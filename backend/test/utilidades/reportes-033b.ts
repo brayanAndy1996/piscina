@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 12; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 pasa de «Uso de descuentos» a «Ajustes de monto».
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
@@ -36,6 +37,7 @@ import {
 } from './reportes';
 import { type Alcance, comprobarHojas, comprobarQueLosMontosSonNumeros, sinTildes } from './reportes-comprobaciones';
 import { rutasRegistradas, type UsuarioDePrueba } from './usuarios';
+import { periodoDe } from './periodo';
 
 /**
  * Utilidades de las pruebas protegidas de la 033b (spec 033-reportes-dinero, criterios 1, 2, 5, 6, 8, 9, 34 y 35 de R8 «Pagos por Yape y transferencia», R9 «Ajustes de monto» (039, criterio 12; reemplaza a «Uso de descuentos») y R14 «Pagos a entrenadores»): las
@@ -109,11 +111,11 @@ export const CLAVES_DE_PAGO_R8 = [
   'enviadoEn',
   'estado',
   'fechaOperacion',
-  'mes',
   'metodo',
   'monto',
   'motivoRechazo',
   'numeroOperacion',
+  'periodo',
   'persona',
   'verificadoEn',
   'verificadoPor',
@@ -126,11 +128,11 @@ export const CLAVES_DE_AJUSTE_R9 = [
   'concepto',
   'diferencia',
   'fecha',
-  'mes',
   'metodo',
   'montoCalculado',
   'montoCobrado',
   'motivo',
+  'periodo',
   'plan',
 ];
 export const CLAVES_DE_TOTALES_R9 = ['cantidad', 'montoCalculado', 'montoCobrado', 'rebajas', 'recargos'];
@@ -893,7 +895,7 @@ export function comprobarR8(cuerpo: Objeto, a: Academia033b, f: FiltroR8, alcanc
     expect(pago['monto'], donde).toBe(esperado.monto);
     expect(pago['persona'], donde).toEqual({ nombres: esperado.alumno.nombres, apellidos: esperado.alumno.apellidos });
     expect(pago['concepto'], donde).toBe('INSCRIPCION');
-    expect(pago['mes'], donde).toBe(esperado.mes);
+    expect(pago['periodo'], donde).toEqual(periodoDe(esperado.mes));
     expect(pago['fechaOperacion'], donde).toBe(esperado.fechaOperacion);
     if (esperado.estado === 'RECHAZADO') {
       expect(pago['verificadoPor'], donde).toEqual({
@@ -939,7 +941,7 @@ export function comprobarR9(cuerpo: Objeto, a: Academia033b, f: FiltroR9, alcanc
     expect(claves(fila), donde).toEqual(CLAVES_DE_AJUSTE_R9);
     expect(fila['alumno'], donde).toEqual(ajuste.alumno);
     expect(typeof fila['plan'], `${donde}: plan`).toBe('string');
-    expect(fila['mes'], donde).toBe('2026-11');
+    expect(fila['periodo'], donde).toEqual(periodoDe('2026-11'));
     expect(fila['concepto'], donde).toBe(ajuste.concepto);
     expect(fila['montoCalculado'], donde).toBe(ajuste.montoCalculado);
     expect(fila['diferencia'], donde).toBe(ajuste.diferencia);

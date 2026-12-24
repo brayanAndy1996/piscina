@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio entero con todas las clases del plan, sin `es_proporcional` ni `clases_por_mes_plan`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): los datos del comprobante llevan `horario` (un `claseIds` es inválido).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -51,6 +52,7 @@ import { jsonAscii } from '../../utilidades/escenario-pagos-007b';
 import { crearAlumnoSolo } from '../../utilidades/inscripciones';
 import { crearMatriculaDeApoyo, filaPagoValida, insertarPago, leerPagos } from '../../utilidades/pagos';
 import { leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 7 (crítico, HU-08, HU-12, RN-04, RN-28, D-04): `PUT /api/alumnos/{id}/renovacion/comprobante`, con la imagen como cuerpo binario (`image/jpeg` o `image/png`) y los datos en la cabecera `X-Renovacion-Datos` (JSON ASCII de hasta 4096 bytes (039, plan 1) que cumple
 // `datosRenovacionComprobanteSchema`, estricto: `{ claveIdempotencia, mes, planId, horario, metodo: 'YAPE' | 'TRANSFERENCIA', numeroOperacion, monto, fechaOperacion }`). Crea, en una transacción, la matrícula `RESERVADA` sin vencimiento, sus clases y el pago
@@ -105,7 +107,7 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
         expect(Object.keys(resultado.renovacion).sort()).toEqual(CLAVES_DE_LA_RENOVACION);
         expect(resultado.repetida).toBe(false);
         expect(resultado.renovacion).toMatchObject({
-          mes: MES_DICIEMBRE,
+          periodo: periodoDe(MES_DICIEMBRE),
           estado: 'EN_VERIFICACION',
           fechaInicio: '2026-12-01',
           fechaFin: '2026-12-31',
@@ -181,7 +183,7 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
       });
 
       expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
-        mes: MES_NOVIEMBRE,
+        periodo: periodoDe(MES_NOVIEMBRE),
         estado: 'EN_VERIFICACION',
         total: '120.00',
       });

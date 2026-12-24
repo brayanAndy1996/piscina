@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, plan, sección 2 y DT-4): la auditoría `MATRICULA_MONTO_AJUSTADO` es de la entidad `cobro` (el ajuste es del cobro entero).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -103,8 +104,8 @@ describe('039: ajustar al renovar', () => {
         const ajustes = await deAjuste();
         expect(ajustes).toHaveLength(1);
         expect(ajustes[0]).toMatchObject({
-          entidad: 'matricula',
-          entidad_id: matricula.id,
+          entidad: 'cobro',
+          entidad_id: matricula.cobro_id,
           actor_id: esc.e.secretariaA.id,
           motivo: AJUSTE.motivo,
           datos_despues: { montoAjustado: '180.00', total: '180.00' },

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento). `montoEsperado` y `cotizacionEsperada` son de precio fijo y sin `esProporcional`.
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
@@ -35,6 +36,7 @@ import type { RelojFijo } from '../../src/infraestructura/reloj';
 import { insertarHorariosDeClases } from './horarios';
 import { horarioDeClases } from './cupos-por-hora';
 import { esColumnaDelCobro, sqlInsertarMatriculaConCobro, sqlMatriculasConCobro } from './cobros-sql';
+import { periodoDe, type Periodo } from './periodo';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 005a (spec.md, "Contrato" y "Cambios al modelo de datos"): un escenario con
@@ -144,7 +146,7 @@ export function preciosDeSiembra(precioPlan: string | undefined, monto: string |
 }
 
 export interface CotizacionEsperada {
-  mes: string;
+  periodo: Periodo;
   fechaInicio: string;
   fechaFin: string;
   clasesRestantes: number;
@@ -163,7 +165,7 @@ export function cotizacionEsperada(
   const hoy = fechaEnLima(ahora);
   const restantes = clasesRestantesEsperadas(clases, ahora);
   return {
-    mes: hoy.mesTexto,
+    periodo: periodoDe(hoy.mesTexto),
     fechaInicio: hoy.texto,
     fechaFin: `${hoy.mesTexto}-${String(hoy.ultimoDia).padStart(2, '0')}`,
     clasesRestantes: restantes,
@@ -449,7 +451,7 @@ export async function cuerpoInscripcion(e: EscenarioInscripcion, opciones: Opcio
     inscripcion: {
       planId: plan.id,
       horario: clases.map((clase) => ({ diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio })),
-      mes: cotizacion.mes,
+      mes: cotizacion.periodo.desde,
       montoMostrado: cotizacion.monto,
     },
     consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },

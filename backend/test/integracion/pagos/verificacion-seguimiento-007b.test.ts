@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -28,6 +29,7 @@ import { actualizarFilas, cuerpoInscripcion, type Objeto, type RespuestaApi } fr
 import { type AppConAlmacen, crearAppConAlmacen, exigirAlmacen } from '../../utilidades/inscripciones-005b';
 import { contarAuditoria } from '../../utilidades/usuarios';
 import { filaPagoValida, insertarPago, T_PAGO } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 28, partes [007b] (crítico, D-05, DR-9 y DR-14 de 005, RNF-05): la vista de seguimiento suma, con las claves de la vista completa de 005 salvo `reservaVenceEn`: `EN_VERIFICACION` con `fotoCargada` y `pago: { metodo, monto, fechaOperacion,
 // enviadoEn }`; `PAGO_RECHAZADO` con `fotoCargada`, `rechazo: { motivo, rechazadoEn }` y `pagableHasta` (el fin del mes de la matrícula en Lima, ISO). Ninguna lleva DNI, apellidos, número de operación, comprobante, quién verificó, ids internos ni el
@@ -42,10 +44,10 @@ const CLAVES_EN_VERIFICACION = [
   'creadaEn',
   'estado',
   'fotoCargada',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
 ];
 const CLAVES_PAGO_RECHAZADO = [
@@ -55,10 +57,10 @@ const CLAVES_PAGO_RECHAZADO = [
   'creadaEn',
   'estado',
   'fotoCargada',
-  'mes',
   'monto',
   'nombres',
   'pagableHasta',
+  'periodo',
   'plan',
   'rechazo',
 ];
@@ -68,10 +70,10 @@ const CLAVES_CONFIRMADA = [
   'codigo',
   'creadaEn',
   'estado',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
 ];
 const HORA = 60 * 60 * 1000;
@@ -138,7 +140,7 @@ describe('seguimiento de una solicitud con un comprobante en revisión, rechazad
         codigo: cliente.codigo,
         estado: 'EN_VERIFICACION',
         nombres: 'Valeria',
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         clasesTotales: 5,
         monto: '42.00',
         fotoCargada: false,
@@ -256,7 +258,7 @@ describe('seguimiento de una solicitud con un comprobante en revisión, rechazad
         codigo: cliente.codigo,
         estado: 'PAGO_RECHAZADO',
         nombres: 'Valeria',
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         monto: '42.00',
         fotoCargada: false,
         rechazo: {
@@ -328,7 +330,7 @@ describe('seguimiento de una solicitud con un comprobante en revisión, rechazad
 
       expect(vista(respuesta)['estado']).toBe('VENCIDA');
       expect(Object.keys(vista(respuesta)).sort()).toEqual(
-        ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'mes', 'monto', 'plan'].sort(),
+        ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'monto', 'periodo', 'plan'].sort(),
       );
       expect(respuesta.texto).not.toContain('Valeria');
       expect(respuesta.texto).not.toContain('rechazo');

@@ -1,4 +1,6 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 19): la auditoría de confirmar un pago de un cobro lleva `cobroId` y `periodo`.
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la aprobación entra a la caja de quien aprueba: la transferencia la aprueba la secretaria dueña de la caja y, donde aprueba también el administrador, abre su caja. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -52,6 +54,7 @@ import { dejarPasarEventos } from '../../utilidades/inscripciones-ronda1';
 import { esperarHasta } from '../../utilidades/modulos';
 import { leerPagos } from '../../utilidades/pagos';
 import { leerUsuarioPorDni, leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 12 (crítico, RN-22, D-34): en una sola transacción se escribe el pago `PENDIENTE_VERIFICACION` (concepto `INSCRIPCION`, método, monto igual al total, número recortado y normalizado, fecha, clave del comprobante, IP,
 // `registrado_por` = el usuario de recepción, `registrado_en` = «ahora», clave de idempotencia en minúsculas, `verificado_*` y `numero_ticket` nulos), la matrícula pasa a `RESERVADA` con `reserva_vence_en` nulo y se audita
@@ -68,11 +71,11 @@ const CLAVES_DEL_PAGO_PENDIENTE = [
   'enviadoEn',
   'fechaOperacion',
   'id',
-  'mes',
   'mesTerminado',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'solicitud',
 ];
 
@@ -423,7 +426,7 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
         enviadoEn: AHORA_007.toISOString(),
         solicitud: { id: cliente.solicitudId, codigo: cliente.codigo },
         cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: cliente.dni },
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         mesTerminado: false,
       });
       expect(respuesta.texto).not.toContain(e.secretariaA.id);
@@ -593,7 +596,12 @@ describe('lo que escribe el registro del comprobante de una solicitud y lo que s
 
       const aprobados = await leerAuditoriaDeAcademia(A(), 'PAGO_APROBADO');
       expect(aprobados).toHaveLength(1);
-      expect(aprobados[0]?.datos_despues).toEqual({ estado: 'CONFIRMADO', numeroTicket: 1 });
+      expect(aprobados[0]?.datos_despues).toEqual({
+        estado: 'CONFIRMADO',
+        numeroTicket: 1,
+        cobroId: (await leerPagos(A()))[0]?.cobro_id,
+        periodo: periodoDe('2026-11'),
+      });
       expect(await leerAuditoriaDeAcademia(A(), 'CAJA_INGRESO_REGISTRADO')).toHaveLength(1);
       expect(await leerAuditoriaDeAcademia(A(), 'USUARIO_CREADO')).toHaveLength(1);
       expect(await leerAuditoriaDeAcademia(A(), 'PAGO_COMPROBANTE_REGISTRADO')).toHaveLength(1);

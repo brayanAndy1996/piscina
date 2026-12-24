@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -44,6 +45,7 @@ import {
 import { archivosBajo } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 10 (crítico, D-05, RN-11, RN-28, D-06): el estado visible de una solicitud con la matrícula `CANCELADA` y su último pago `RECHAZADO` es `PAGO_RECHAZADO` mientras el mes de hoy (Lima) no es posterior al de la matrícula, y `VENCIDA` después (amplía `estadoVisible` y `estadoVisibleSql`; con una matrícula de M el resultado no
 // cambia). Al subir un nuevo comprobante o cobrar en efectivo después de un rechazo, el cupo se vuelve a pedir con el cupo libre para una inscripción nueva en el mes de la matrícula: con las reservas de prioridad si la matrícula es de M+1 respecto de «ahora». Con `RELOJ` fijo el 27/11/2026 y c de aforo 20 con 19 titulares: K1 toma el lugar
@@ -166,7 +168,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
               seleccion: { planId: esc.planUnDia.id, claseIds: [esc.c.id] },
             })
           ).respuesta;
-          expect(renovacionDe(renovacion, 201).renovacion.mes).toBe(MES_DIC);
+          expect(renovacionDe(renovacion, 201).renovacion.periodo).toEqual(periodoDe(MES_DIC));
         }
         expect(await ocupacion(DICIEMBRE, enLima('2026-11-28', '12:00'))).toBe(20);
         await laOcupacionDeDiciembreNoPasaDelAforo(enLima('2026-11-28', '12:00'));
@@ -258,13 +260,18 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           const cookie = en(ctx, esc, instante).admin;
           const respuesta = await ctx.http.get(`/api/solicitudes?estado=${estado}`, { cookie });
           expect(respuesta.status, respuesta.texto).toBe(200);
-          return (respuesta.body?.['solicitudes'] as { estado: string; mes: string }[]).map((s) => [s.estado, s.mes]);
+          return (respuesta.body?.['solicitudes'] as { estado: string; periodo: unknown }[]).map((s) => [
+            s.estado,
+            s.periodo,
+          ]);
         };
 
-        expect(await lista('ACTIVAS', INSTANTE.viernes27a11)).toEqual([['PAGO_RECHAZADO', '2026-12']]);
+        expect(await lista('ACTIVAS', INSTANTE.viernes27a11)).toEqual([['PAGO_RECHAZADO', periodoDe('2026-12')]]);
         expect(await lista('VENCIDAS', INSTANTE.viernes27a11)).toEqual([]);
         expect(await lista('ACTIVAS', enLima('2027-01-01', '00:00:00.000'))).toEqual([]);
-        expect(await lista('VENCIDAS', enLima('2027-01-01', '00:00:00.000'))).toEqual([['VENCIDA', '2026-12']]);
+        expect(await lista('VENCIDAS', enLima('2027-01-01', '00:00:00.000'))).toEqual([
+          ['VENCIDA', periodoDe('2026-12')],
+        ]);
       });
 
       it('criterio 10: con una matrícula de M el resultado no cambia: una solicitud de noviembre rechazada se ve PAGO_RECHAZADO hasta el 30/11 a las 23:59:59.999 y VENCIDA el 1/12 a las 00:00:00.000', async () => {

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): sin `esProporcional`; lo demás del criterio 50 no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -22,6 +23,7 @@ import {
   rutaPublica,
   solicitudDe,
 } from '../../utilidades/inscripciones';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 50 (crítico, RN-25, HU-34, D-03, criterios 9, 12 y 19; ataque ronda 1, F2): el monto cotizado siempre se puede enviar. Un plan
 // puede tener un precio de hasta S/ 99999.99 y, redondeado hacia arriba al sol entero (D-03), el monto de un mes completo puede llegar a
@@ -80,7 +82,7 @@ describe('el monto cotizado siempre se puede enviar (criterio 50)', () => {
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect(respuesta.body?.['cotizacion']).toMatchObject({
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         clasesRestantes: 13,
         clasesTotales: 12,
         clasesPorMes: 12,

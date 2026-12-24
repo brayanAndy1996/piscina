@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
@@ -36,6 +37,7 @@ import { numeroDeOperacionInventado } from './pagos';
 import type { Retenedor } from './planes-clases';
 import { AHORA_007 } from './escenario-pagos';
 import { CLAVE_COMUN, cookieDeUsuario, crearUsuarioDePrueba, dniInventado, rutasRegistradas } from './usuarios';
+import { type Periodo } from './periodo';
 
 /**
  * Utilidades de las pruebas protegidas de la 010a (renovación con prioridad de horario). Solo usan SQL, HTTP y los contratos públicos: no importan
@@ -313,7 +315,7 @@ export const CLAVES_DE_LA_RENOVACION = [
   'fechaFin',
   'fechaInicio',
   'matriculaId',
-  'mes',
+  'periodo',
   'plan',
   'total',
 ];
@@ -321,7 +323,7 @@ export const CLAVES_DE_LA_RENOVACION = [
 export interface RespuestaDeRenovacion {
   renovacion: {
     matriculaId: string;
-    mes: string;
+    periodo: Periodo;
     estado: 'VIGENTE' | 'EN_VERIFICACION';
     plan: { id: string; nombre: string };
     clases: { id: string; diaSemana: number; horaInicio: string; horaFin: string }[];

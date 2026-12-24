@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero y trae las 12 clases del plan.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -32,6 +33,7 @@ import {
   renovacionDe,
 } from '../../utilidades/escenario-renovacion';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 16 (crítico, RN-15, DR-3 de 009): un alumno sin matrícula de M y con su renovación de M en verificación recibe 409 `PAGO_EN_VERIFICACION` (roja) al marcar (criterio 7 f de 009, DR-3 de 009); al aprobarla, marca y descuenta de esa matrícula. Un alumno que renovó
 // diciembre por Yape el 28/11 sin verificar recibe lo mismo el 1/12. Una renovación de diciembre no deja marcar en noviembre, y sus clases de diciembre no cuentan en noviembre.
@@ -142,7 +144,7 @@ describe('la asistencia con una renovación (criterio 16)', () => {
       });
       const renovacion = renovacionDe(respuesta, 201);
       expect(renovacion.renovacion).toMatchObject({
-        mes: MES_DICIEMBRE,
+        periodo: periodoDe(MES_DICIEMBRE),
         estado: 'EN_VERIFICACION',
         fechaInicio: PRIMERO_DE_DICIEMBRE,
       });

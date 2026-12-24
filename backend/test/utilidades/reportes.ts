@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 7, 12 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): los cobros con código pasan a ser cobros con el monto ajustado; R1 trae `ajustes` y las opciones, `ajustadores`.
 // Actualizada por la 040 (spec 040-cierre-caja, criterio 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió, y en los totales las cajas que no cuadran;
 // el sembrado declara el esperado de cada método (el efectivo bajado al 0.10) y el modelo guarda lo que de verdad se declaró.
@@ -407,10 +408,10 @@ export const CLAVES_DE_COBRO = [
   'detalle',
   'fecha',
   'hora',
-  'mes',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'persona',
   'plan',
 ].sort();

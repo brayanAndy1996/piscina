@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo y todas las clases del plan; la cotización pierde `esProporcional` y la matrícula, `es_proporcional` y `clases_por_mes_plan`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos } from '../../utilidades/caja';
@@ -38,6 +39,7 @@ import {
 import { leerPagos } from '../../utilidades/pagos';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { contarAuditoria, leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 4 (crítico, HU-01, HU-02, RN-28, D-05, DR-10, DR-12 de 005): `POST /api/a/{nombreCorto}/inscripcion` con `inscripcion.mes` igual a M+1 y la ventana abierta hace lo del criterio 16 de 005 con la matrícula de M+1: `anio` y `mes` de M+1, `fecha_inicio`
 // el día 1, `fecha_fin` el último día, `clases_totales`, `precio_plan` y `monto_calculado` de la cotización del mes siguiente, y `reserva_vence_en` igual a la reserva sin pago de M+1 (el menor entre «ahora» más 24 horas
@@ -92,7 +94,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         const solicitud = solicitudDe(respuesta);
         expect(solicitud.estado).toBe('PENDIENTE_PAGO');
         expect(solicitud.cotizacion).toEqual({
-          mes: '2026-12',
+          periodo: periodoDe('2026-12'),
           fechaInicio: '2026-12-01',
           fechaFin: '2026-12-31',
           clasesRestantes: 13,
@@ -296,7 +298,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(deNoviembre.status, deNoviembre.texto).toBe(201);
         expect(deDiciembre.status, deDiciembre.texto).toBe(201);
         expect(new Date(solicitudDe(deNoviembre).reservaVenceEn).toISOString()).toBe('2026-12-01T04:59:59.999Z');
-        expect(solicitudDe(deNoviembre).cotizacion['mes']).toBe('2026-11');
+        expect(solicitudDe(deNoviembre).cotizacion['periodo']).toEqual(periodoDe('2026-11'));
         expect(new Date(solicitudDe(deDiciembre).reservaVenceEn).toISOString()).toBe('2026-12-01T15:00:00.000Z');
         const meses = (await leerMatriculas(A())).map((m) => [m.anio, m.mes]).sort();
         expect(meses).toEqual([
@@ -509,7 +511,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
         expect(respuesta.status, respuesta.texto).toBe(201);
         expect(new Date(solicitudDe(respuesta).reservaVenceEn).toISOString()).toBe('2026-12-02T05:00:00.000Z');
-        expect(solicitudDe(respuesta).cotizacion).toMatchObject({ mes: '2026-12', monto: '120.00' });
+        expect(solicitudDe(respuesta).cotizacion).toMatchObject({ periodo: periodoDe('2026-12'), monto: '120.00' });
       });
 
       it('criterio 5: `2027-01` el 30/11 responde 409 MES_CAMBIO (aunque la ventana esté abierta, solo se ofrece el mes siguiente)', async () => {
@@ -551,7 +553,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect([segunda.status, codigoDe(segunda)], segunda.texto).toEqual([409, 'MES_CAMBIO']);
         expect(await estado()).toEqual(antes);
         expect(vista.status, vista.texto).toBe(200);
-        expect(vistaDeRespuesta(vista)).toMatchObject({ estado: 'PENDIENTE_PAGO', mes: '2026-12' });
+        expect(vistaDeRespuesta(vista)).toMatchObject({ estado: 'PENDIENTE_PAGO', periodo: periodoDe('2026-12') });
       });
 
       it('criterio 5: al subir `diasPrioridadRenovacion` a 10 el 21/11 el envío para diciembre pasa de 409 MES_CAMBIO a 201 en la petición siguiente, sin reiniciar', async () => {

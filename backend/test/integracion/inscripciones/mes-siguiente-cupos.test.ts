@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`, el cupo bajado es el de la hora y una hora llena sale con 0 en el formulario.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -36,6 +37,7 @@ import {
   solicitudDe,
 } from '../../utilidades/inscripciones';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 6 (crítico, D-06, RN-11, RN-28, DR-10): una inscripción nueva para M+1 necesita, en cada clase elegida, cupo libre para una inscripción nueva en M+1 (`aforo − ocupación − reservas de prioridad`; quien se inscribe por el formulario es un CLIENTE y nunca es titular); si no, 409
 // `SIN_CUPO` con `detalles.horas` (todas las que no tienen lugar, en el orden pedido), sin escribir, auditar ni enviar correo. Con `RELOJ` fijo el 27/11/2026 (N = 5), la caja abierta de hoy y la clase c (sábado 10:00, aforo 20) con 18 titulares y nada de diciembre: K1 se inscribe a c para diciembre
@@ -139,7 +141,7 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       for (const titular of titulares) respuestas.push(await renovarC(titular, el28.secretaria));
 
       respuestas.forEach((respuesta, indice) => {
-        expect(renovacionDe(respuesta, 201).renovacion.mes, `titular ${indice + 1}`).toBe(MES_DIC);
+        expect(renovacionDe(respuesta, 201).renovacion.periodo, `titular ${indice + 1}`).toEqual(periodoDe(MES_DIC));
       });
       expect(await ocupacion(esc.c.id, DICIEMBRE, INSTANTE.sabado28a10)).toBe(20);
       const otro = await inscribirAC();

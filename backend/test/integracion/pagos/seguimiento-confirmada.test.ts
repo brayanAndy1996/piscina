@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria } from '../../utilidades/usuarios';
@@ -23,6 +24,7 @@ import {
   rutaPublica,
   sembrarSolicitud,
 } from '../../utilidades/inscripciones';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 24 (crítico, D-05, DR-14 de 005): la consulta del seguimiento (por token o por código y DNI) de una solicitud `CONFIRMADA` responde la vista de confirmada (criterio 28) y la página muestra que el
 // pago está confirmado y cómo ingresar (`/a/{nombreCorto}/ingresar`, con su DNI; la página es de la web).
@@ -36,10 +38,10 @@ const CLAVES_DE_LA_VISTA_CONFIRMADA = [
   'codigo',
   'creadaEn',
   'estado',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
 ];
 
@@ -90,7 +92,7 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
       codigo: cliente.codigo,
       estado: 'CONFIRMADA',
       nombres: 'Valeria',
-      mes: '2026-11',
+      periodo: periodoDe('2026-11'),
       clasesTotales: 5,
       monto: '42.00',
       pago: { metodo: 'EFECTIVO', monto: '42.00', confirmadoEn: AHORA_007.toISOString(), numeroTicket: 1 },
@@ -177,7 +179,7 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
     const vencida = await porToken(anterior.token);
 
     expect(Object.keys(vista(vencida)).sort()).toEqual(
-      ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'mes', 'monto', 'plan'].sort(),
+      ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'monto', 'periodo', 'plan'].sort(),
     );
     expect(vista(vencida)['estado']).toBe('VENCIDA');
     expect(vencida.texto).not.toContain('Valeria');
@@ -197,9 +199,9 @@ describe('seguimiento de una solicitud confirmada (criterios 24 y 28)', () => {
         'creadaEn',
         'estado',
         'fotoCargada',
-        'mes',
         'monto',
         'nombres',
+        'periodo',
         'plan',
         'reservaVenceEn',
       ].sort(),

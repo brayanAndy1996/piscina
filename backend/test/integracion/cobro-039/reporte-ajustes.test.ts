@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearCajaDePrueba } from '../../utilidades/caja';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -15,6 +16,7 @@ import {
 import type { Objeto } from '../../utilidades/inscripciones';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { rutaDe } from '../../utilidades/reportes';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterios 12 y 13 (D-43 punto 13; críticos el acceso, el aislamiento y el cuadre): R9 lista los cobros con ajuste cuyo pago está confirmado, hechos por las dos vías (una renovación y una solicitud), R1 trae en `ajustes` los mismos totales,
 // y R13 sigue listando cada ajuste, también el de una renovación. (Los permisos, el aislamiento entre academias y la forma se prueban en `reportes/*-033b`.) Ejemplo: 210 → 180 y 100 → 130: rebajas 30, recargos 30, cobrado 310.
@@ -113,7 +115,7 @@ describe('039: el reporte de ajustes de monto y el cuadre con R1 y R13', () => {
     expect(cobros).toHaveLength(2);
     expect(cobros[0]).toMatchObject({
       fecha: '2026-11-27',
-      mes: '2026-12',
+      periodo: periodoDe('2026-12'),
       plan: 'Plan de S/ 210',
       concepto: 'MENSUALIDAD',
       metodo: 'EFECTIVO',
@@ -124,7 +126,7 @@ describe('039: el reporte de ajustes de monto y el cuadre con R1 y R13', () => {
       ajustadoPor: persona(esc.e.secretariaA),
     });
     expect(cobros[1]).toMatchObject({
-      mes: '2026-11',
+      periodo: periodoDe('2026-11'),
       concepto: 'INSCRIPCION',
       montoCalculado: '100.00',
       montoCobrado: '130.00',

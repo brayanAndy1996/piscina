@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía de noviembre paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -30,6 +31,7 @@ import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima } from '../../utilidades/caja';
 import type { RespuestaApi } from '../../utilidades/inscripciones';
 import { abrirRetenedor, conLimite, esperarEspera, observar } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 3 (crítico, D-06, DR-2, DR-4): el registro responde 409 `MES_NO_PERMITIDO` con `detalles.mesesPermitidos` si el `mes` pedido no es uno de los permitidos, evaluado con «ahora» después de los bloqueos. Con `RELOJ` fijo, N = 5 y el
 // proceso en `TZ=Asia/Tokyo` (y en UTC): diciembre de 2026 no se permite el 25/11 a las 23:59:59.999 de Lima y sí el 26/11 a las 00:00:00.000 y el 30/11 a las 23:59:59.999; el 1/12 a las 00:00:00.000 diciembre ya es M (renovación tardía, con su
@@ -163,7 +165,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         }
         const cuerpo = renovacionDe(respuesta, 201);
         expect(cuerpo.renovacion).toMatchObject({
-          mes: caso.mes,
+          periodo: periodoDe(caso.mes),
           estado: 'EN_VERIFICACION',
           fechaInicio: caso.fechaInicio,
           fechaFin: caso.fechaFin,
@@ -192,7 +194,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
         expect(resumen(no.respuesta), no.respuesta.texto).toEqual([409, 'MES_NO_PERMITIDO']);
         expect(renovacionDe(si.respuesta, 201).renovacion).toMatchObject({
-          mes: MES_DICIEMBRE,
+          periodo: periodoDe(MES_DICIEMBRE),
           estado: 'VIGENTE',
           total: '120.00',
         });
@@ -207,7 +209,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
         const cuerpo = renovacionDe(respuesta, 201);
         expect(cuerpo.renovacion).toMatchObject({
-          mes: MES_DICIEMBRE,
+          periodo: periodoDe(MES_DICIEMBRE),
           estado: 'VIGENTE',
           fechaInicio: '2026-12-01',
           fechaFin: '2026-12-31',
@@ -275,7 +277,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
           const { respuesta } = await registrarRenovacion(ctx, esc, via, cookies.secretaria, alumno.alumnoId);
 
-          expect(renovacionDe(respuesta, 201).renovacion.mes).toBe(MES_DICIEMBRE);
+          expect(renovacionDe(respuesta, 201).renovacion.periodo).toEqual(periodoDe(MES_DICIEMBRE));
           expect(await cuantasDelMes(esc.e.A.id, alumno.alumnoId, DICIEMBRE)).toBe(2);
         });
       });
@@ -340,7 +342,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         );
 
         expect(espero, 'la renovación debía esperar el bloqueo de la fila del alumno').toBe(true);
-        expect(renovacionDe(resultado, 201).renovacion.mes).toBe(MES_DICIEMBRE);
+        expect(renovacionDe(resultado, 201).renovacion.periodo).toEqual(periodoDe(MES_DICIEMBRE));
       });
 
       it('criterio 3 y casos límite: una petición de noviembre que llega el 30/11 a las 23:59:59.999 y obtiene el bloqueo el 1/12 a las 00:00:00.000 ya no es de un mes permitido: 409 MES_NO_PERMITIDO', async () => {
@@ -393,7 +395,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
         expect(resumen(conCinco.respuesta), conCinco.respuesta.texto).toEqual([409, 'MES_NO_PERMITIDO']);
         expect(aDiez.status, aDiez.texto).toBe(200);
-        expect(renovacionDe(conDiez.respuesta, 201).renovacion.mes).toBe(MES_DICIEMBRE);
+        expect(renovacionDe(conDiez.respuesta, 201).renovacion.periodo).toEqual(periodoDe(MES_DICIEMBRE));
 
         const tarde = en(ctx, esc, INSTANTES.viernes27);
         const aTres = await ctx.http.enviar('PATCH', '/api/configuracion', {

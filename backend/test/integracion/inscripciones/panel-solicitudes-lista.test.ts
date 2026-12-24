@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): la solicitud y el ajuste son del cobro: se escriben en `cobros`. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero: el caso de 99.5 pasa a 100.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
@@ -39,6 +40,7 @@ import {
   rutasRegistradas,
   type RolUsuario,
 } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 38 (crítico, sección 2.1, RN-21, D-23; PB1, PB2 y PB11), lista de solicitudes del panel: `GET /api/solicitudes`, con
 // `@Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')` (ADMIN y SECRETARIA), responde 200 con `{ solicitudes }` de la academia de la sesión, de la más nueva a
@@ -62,10 +64,10 @@ const CLAVES_DEL_ELEMENTO = [
   'estado',
   'id',
   'menorDeEdad',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
   'reservaVenceEn',
   'telefono',
@@ -337,7 +339,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
           horaInicio: c.hora_inicio,
           horaFin: c.hora_fin,
         })),
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         clasesTotales: 12,
         monto: '120.00',
         ajuste: null,
@@ -567,7 +569,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
         dni: anterior.dni,
         clasesTotales: 5,
         monto: '77.00',
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         plan: { id: e.plan.id, nombre: e.plan.nombre },
       });
       expect((vieja?.['clases'] as Objeto[]).map((c) => c['id'])).toEqual([e.lunes.id]);

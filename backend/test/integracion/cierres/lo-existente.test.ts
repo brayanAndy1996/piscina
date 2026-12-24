@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   CLAVES_DE_LA_ASISTENCIA,
@@ -43,6 +44,7 @@ import {
   MES_DICIEMBRE,
 } from '../../utilidades/escenario-renovacion';
 import { cuerpoCotizacion, rutaPublica } from '../../utilidades/inscripciones';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 18 (prueba obligatoria): sin cierres, el marcado, el registro posterior, la tarea de faltas, la consulta del mes, la inscripción, la cotización, la renovación, el cobro y los paneles responden lo de hoy, sin claves nuevas. Con un cierre, el cálculo del cobro y las clases restantes de la inscripción y la renovación no cambian (DR-5).
 // Lecturas estrictas elegidas: (1) «lo de hoy» se prueba con cierres que NO afectan a lo que se consulta (otras fechas y otras horas) y con las claves de las respuestas de la 009, la 010 y la 011 (las que ya fijan sus pruebas protegidas); (2) «el cálculo no cambia» se prueba igualando la respuesta antes y después de registrar cierres sobre todas las clases del mes, y con el cobro de la 007 y la renovación de la 010 por los mismos montos de
@@ -145,7 +147,11 @@ describe('lo existente no cambia con los cierres (criterio 18)', () => {
       expect(cotizacionDespues.body).toEqual(cotizacionAntes.body);
       const registro = await registrarRenovacion(ctx, esc, 'EFECTIVO', sesion.secretaria, alumno.alumnoId);
       const renovacion = renovacionDe(registro.respuesta, 201);
-      expect(renovacion.renovacion).toMatchObject({ mes: MES_DICIEMBRE, clasesTotales: 12, total: '120.00' });
+      expect(renovacion.renovacion).toMatchObject({
+        periodo: periodoDe(MES_DICIEMBRE),
+        clasesTotales: 12,
+        total: '120.00',
+      });
     });
   });
 

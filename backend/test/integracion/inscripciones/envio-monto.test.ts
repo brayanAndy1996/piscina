@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo: el monto ya no baja cuando empieza una clase de hoy (ese caso pasa a decir que se acepta) y la cotización no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { actualizarFila } from '../../utilidades/planes-clases';
@@ -21,6 +22,7 @@ import {
   type Objeto,
   rutaPublica,
 } from '../../utilidades/inscripciones';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 19 (crítico, HU-34, HU-19, D-03): el monto que se ve es el que se guarda. El cuerpo trae `inscripcion.mes` y
 // `inscripcion.montoMostrado` (los de la cotización que vio el cliente). Si `mes` no es el mes en curso (Lima), 409 MES_CAMBIO; si el
@@ -103,7 +105,7 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
 
       expect(respuesta.status, respuesta.texto).toBe(201);
       expect(cotizacionEsperada(e.plan, [e.lunes, e.miercoles, e.viernes], ctx.reloj.ahora())).toMatchObject({
-        mes: '2026-12',
+        periodo: periodoDe('2026-12'),
         clasesRestantes: 13,
         clasesTotales: 12,
         monto: '120.00',

@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): los pagos sembrados en masa son del cobro de cada solicitud. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -45,6 +46,7 @@ import {
   sembrarEnMasa,
 } from '../../utilidades/inscripciones-005b';
 import { crearPagoConfirmadoConMovimiento, filaPagoValida, insertarPago, T_PAGO } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 45 (crítico, HU-09, RN-21, D-23): `GET /api/pagos/pendientes` (`VERIFICAR_PAGOS`) responde 200 con `{ pagos }`: los pagos `PENDIENTE_VERIFICACION` de la academia, del más antiguo al más nuevo, como mucho 200, cada uno
 // (`pagoPendienteSchema`, estricto) con `id`, `metodo`, `monto`, `numeroOperacion` (el escrito), `fechaOperacion`, `enviadoEn`, `solicitud` (`id` y `codigo`), `cliente` (`nombres`, `apellidos`, `dni`), `mes` de la matrícula y
@@ -58,11 +60,11 @@ const CLAVES_DEL_PAGO_PENDIENTE = [
   'enviadoEn',
   'fechaOperacion',
   'id',
-  'mes',
   'mesTerminado',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'solicitud',
 ];
 
@@ -152,7 +154,7 @@ describe('la bandeja de verificación y el comprobante (criterios 45 y 46)', () 
         enviadoEn: minutos(0).toISOString(),
         solicitud: { id: cliente.solicitudId, codigo: cliente.codigo },
         cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: cliente.dni },
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         mesTerminado: false,
       });
     });
@@ -338,10 +340,13 @@ describe('la bandeja de verificación y el comprobante (criterios 45 y 46)', () 
       const alFinal = await consultarEn('2026-12-01T04:59:59.999Z');
       const alComenzar = await consultarEn('2026-12-01T05:00:00.000Z');
 
-      expect([alFinal.noviembre?.mes, alFinal.noviembre?.mesTerminado]).toEqual(['2026-11', false]);
-      expect([alFinal.diciembre?.mes, alFinal.diciembre?.mesTerminado]).toEqual(['2026-12', false]);
-      expect([alComenzar.noviembre?.mes, alComenzar.noviembre?.mesTerminado]).toEqual(['2026-11', true]);
-      expect([alComenzar.diciembre?.mes, alComenzar.diciembre?.mesTerminado]).toEqual(['2026-12', false]);
+      expect([alFinal.noviembre?.periodo, alFinal.noviembre?.mesTerminado]).toEqual([periodoDe('2026-11'), false]);
+      expect([alFinal.diciembre?.periodo, alFinal.diciembre?.mesTerminado]).toEqual([periodoDe('2026-12'), false]);
+      expect([alComenzar.noviembre?.periodo, alComenzar.noviembre?.mesTerminado]).toEqual([periodoDe('2026-11'), true]);
+      expect([alComenzar.diciembre?.periodo, alComenzar.diciembre?.mesTerminado]).toEqual([
+        periodoDe('2026-12'),
+        false,
+      ]);
     });
 
     it('criterio 45 y 52: con el proceso en otra zona horaria el mes sigue siendo el de Lima (23:59 del 30 de noviembre en Lima ya es 1 de diciembre en UTC)', async () => {

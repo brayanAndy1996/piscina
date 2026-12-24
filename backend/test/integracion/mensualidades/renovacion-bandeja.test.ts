@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -25,6 +26,7 @@ import {
 import { leerAlumnos } from '../../utilidades/inscripciones';
 import { FIRMA_JPEG, jpeg, leerArchivoDeClave } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 14 (crítico, HU-09): `GET /api/pagos/pendientes` lista también los pagos de renovación, con `solicitud: null` y las mismas claves de siempre (DT-10); el orden, el tope de 200 y `mesTerminado` no cambian. `GET /api/pagos/{id}/comprobante` devuelve el de una renovación.
 // (La web de `/panel/pagos`, que muestra «Renovación» y el mes en lugar del código de la solicitud, es del criterio 22 y de las pruebas de componentes.)
@@ -37,11 +39,11 @@ const CLAVES_DE_UN_ELEMENTO = [
   'enviadoEn',
   'fechaOperacion',
   'id',
-  'mes',
   'mesTerminado',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'solicitud',
 ];
 
@@ -89,7 +91,7 @@ describe('la bandeja de verificación con renovaciones (criterio 14)', () => {
       fechaOperacion: '2026-11-26',
       solicitud: null,
       cliente: { nombres: datos?.nombres, apellidos: datos?.apellidos, dni: alumno.dni },
-      mes: MES_DICIEMBRE,
+      periodo: periodoDe(MES_DICIEMBRE),
       mesTerminado: false,
     });
     expect(elemento?.enviadoEn).toMatch(/^2026-11-27T15:00:00\.\d{3}Z$/);
@@ -143,9 +145,9 @@ describe('la bandeja de verificación con renovaciones (criterio 14)', () => {
     const alDiaSiguiente = en(ctx, esc, INSTANTES.primeroDeDiciembre);
     const pagos = await bandeja(alDiaSiguiente.secretaria);
 
-    expect(pagos.map((p) => [p.mes, p.mesTerminado])).toEqual([
-      [MES_NOVIEMBRE, true],
-      [MES_DICIEMBRE, false],
+    expect(pagos.map((p) => [p.periodo, p.mesTerminado])).toEqual([
+      [periodoDe(MES_NOVIEMBRE), true],
+      [periodoDe(MES_DICIEMBRE), false],
     ]);
   });
 

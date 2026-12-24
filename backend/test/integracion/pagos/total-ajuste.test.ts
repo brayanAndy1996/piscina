@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, plan, sección 2 y DT-4): la auditoría `MATRICULA_MONTO_AJUSTADO` es de la entidad `cobro` (el ajuste es del cobro entero).
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): lo que se escribe a mano (precio y ajuste) es del cobro.
 // Actualizada por la 039a (spec 039-cobro, criterios 4 y 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero (antes 99.5) y la prueba del cambio de precio del plan guarda un precio distinto del monto.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
@@ -245,7 +246,7 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
       expect({ ...despues, ...sinAjuste }).toEqual({ ...antes, ...sinAjuste });
     });
 
-    it('criterio 11: audita MATRICULA_MONTO_AJUSTADO (entidad matricula, el administrador, el motivo, antes y después con los montos como texto con dos decimales)', async () => {
+    it('criterio 11: audita MATRICULA_MONTO_AJUSTADO (entidad cobro, el administrador, el motivo, antes y después con los montos como texto con dos decimales)', async () => {
       const cliente = await sembrarCobrable(e);
 
       await ajustar(cliente, cuerpoAjuste('35', MOTIVO));
@@ -253,8 +254,8 @@ describe('total a cobrar y ajuste del administrador (criterios 10 y 11)', () => 
       const filas = await leerAuditoriaDeAcademia(e.A.id, ACCION);
       expect(filas).toHaveLength(1);
       expect(filas[0]).toMatchObject({
-        entidad: 'matricula',
-        entidad_id: cliente.matriculaId,
+        entidad: 'cobro',
+        entidad_id: (await leerMatriculas(e.A.id))[0]?.cobro_id,
         actor_tipo: 'USUARIO',
         actor_id: e.adminA.id,
         motivo: MOTIVO,

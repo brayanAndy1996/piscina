@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización es del precio entero y de todas las clases del plan, sin `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): dos horas el mismo día son 400 (antes 409 SELECCION_NO_VALIDA).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -20,6 +21,7 @@ import {
 } from '../../utilidades/escenario-renovacion';
 import { crearPlanYClaseSabado, llenarClase, retenerClases } from '../../utilidades/inscripciones';
 import { abrirRetenedor, conLimite, crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 5 (crítico, RN-25, HU-34, D-03; precio fijo de la 039): `POST /api/alumnos/{id}/renovacion/cotizacion` responde `{ cotizacion }`: `monto` es el precio del plan hacia arriba al sol entero, sea el día que sea;
 // `clasesTotales` son las del plan; `clasesRestantes` es informativo (las fechas del horario que quedan, desde las 00:00 de Lima del día 1 de M+1 o desde «ahora» para M, la clase de hoy solo si no empezó); `fechaInicio` es el día 1 de M+1, u hoy para M;
@@ -32,8 +34,8 @@ const CLAVES_DE_LA_COTIZACION = [
   'clasesTotales',
   'fechaFin',
   'fechaInicio',
-  'mes',
   'monto',
+  'periodo',
   'precioPlan',
 ];
 
@@ -81,7 +83,7 @@ describe('la cotización de la renovación (criterio 5)', () => {
     const respuesta = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc), alumno.alumnoId);
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_DICIEMBRE,
+      periodo: periodoDe(MES_DICIEMBRE),
       fechaInicio: '2026-12-01',
       fechaFin: '2026-12-31',
       clasesRestantes: 13,
@@ -102,7 +104,7 @@ describe('la cotización de la renovación (criterio 5)', () => {
     );
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_NOVIEMBRE,
+      periodo: periodoDe(MES_NOVIEMBRE),
       fechaInicio: '2026-11-26',
       fechaFin: '2026-11-30',
       clasesRestantes: 2,
@@ -188,7 +190,7 @@ describe('la cotización de la renovación (criterio 5)', () => {
     );
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_DICIEMBRE,
+      periodo: periodoDe(MES_DICIEMBRE),
       fechaInicio: '2026-12-01',
       fechaFin: '2026-12-31',
       clasesRestantes: 4,
