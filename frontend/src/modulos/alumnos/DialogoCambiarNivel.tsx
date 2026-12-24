@@ -234,7 +234,7 @@ export function DialogoCambiarNivel({
                 <Aviso>
                   Este alumno tiene una recomendación de cambio de nivel pendiente (a{' '}
                   {NOMBRE_NIVEL[lectura.recomendacionPendiente.nivelPropuesto]}). Este cambio no la resuelve: sigue en
-                  «Cambios de nivel» hasta que la rechaces; si la apruebas después, el sistema avisará que el nivel ya
+                  «Aprobaciones» hasta que la rechaces; si la apruebas después, el sistema avisará que el nivel ya
                   cambió.
                 </Aviso>
               ) : null}
@@ -384,7 +384,7 @@ function ResultadoDelCambio({ nombre, hecho, alCerrar }: { nombre: string; hecho
         )}
         {hecho.hayRecomendacionPendiente ? (
           <Aviso>
-            Quedó pendiente una recomendación de cambio de nivel de un entrenador. Revísala en «Cambios de nivel»: si la
+            Quedó pendiente una recomendación de cambio de nivel de un entrenador. Revísala en «Aprobaciones»: si la
             apruebas, el sistema avisará que el nivel ya cambió.
           </Aviso>
         ) : null}

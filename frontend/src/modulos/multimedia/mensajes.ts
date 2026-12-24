@@ -1,7 +1,7 @@
 import { MULTIMEDIA_MAXIMO_POR_MES } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi, ErrorDeApi } from '../../api/cliente';
-import { mensajeGeneral } from '../../lib/errores';
+import { mensajeGeneral, TEXTO_ALUMNO_NO_ENCONTRADO } from '../../lib/errores';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 
 /** Los textos de las fotos, el consentimiento de imagen y la galería (spec 014a, criterios 28 a 30). Todo en español y sin códigos. */
@@ -11,7 +11,6 @@ export const TEXTO_SIN_FOTOS_DEL_ALUMNO = 'Todavía no hay fotos de este alumno.
 export const TEXTO_SIN_FOTOS_PROPIAS = 'Todavía no subiste fotos de este alumno.';
 export const TEXTO_AUTORIZAR_EN_RECEPCION =
   'Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.';
-export const TEXTO_NO_ES_SU_ALUMNO = 'No encontramos a este alumno entre los tuyos.';
 export const TEXTO_FOTO_NO_CARGA = 'No se pudo cargar la foto.';
 export const TEXTO_SOLO_JPG_PNG = 'La foto debe ser un archivo JPG o PNG.';
 export const TEXTO_NO_SE_PUDO_ACHICAR = `No pudimos achicar la foto por debajo de ${FOTO_MEGABYTES_MAXIMOS} MB. Elige otra.`;
@@ -28,8 +27,8 @@ export function textoDeSubidasDelMes(usadas: number, maximo: number): string {
   return `${usadas} de ${maximo} este mes`;
 }
 
-export function mensajeDeLasFotos(error: unknown, entrenador: boolean): string {
-  if (esErrorDeApi(error, 404)) return entrenador ? TEXTO_NO_ES_SU_ALUMNO : 'No encontramos a este alumno.';
+export function mensajeDeLasFotos(error: unknown): string {
+  if (esErrorDeApi(error, 404)) return TEXTO_ALUMNO_NO_ENCONTRADO;
   return mensajeGeneral(error);
 }
 

@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 1, 2 y 24; D-43, punto 16): el alumno de otro entrenador deja de ser 404 (se suma ese caso); el 404 y el orden cuerpo-recurso se comprueban con `INACTIVO`, `CLIENTE` y un alumno de B).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -31,7 +32,7 @@ import { actualizarUsuario, cookieDeUsuario, fijarEstadoDeAcademia } from '../..
 
 // Criterio 3 (crítico, sección 2.1, HU-21, D-29): cada ruta nueva para el rol que dice la matriz, con el orden de las respuestas sesión → academia → cambio obligatorio → permiso → alcance → cuerpo y parámetros → recurso. Sin sesión, o con solo la del Superadmin, 401 `NO_AUTENTICADO`; con
 // el cambio de clave pendiente, 403 `CAMBIO_DE_CLAVE_OBLIGATORIO`; con la academia suspendida, lo mismo que `GET /api/mi-panel`. Además:
-//   - `GET /api/mis-alumnos/{id}/evaluaciones`, `PUT …/evaluacion` y `POST …/recomendacion-nivel`: solo el `ENTRENADOR` (con alcance `SUS_ALUMNOS`); `ADMIN`, `SECRETARIA` y `ALUMNO`, 403 `SIN_PERMISO`;
+//   - `GET /api/mis-alumnos/{id}/evaluaciones`, `PUT …/evaluacion` y `POST …/recomendacion-nivel`: solo el `ENTRENADOR` (desde la 041a, con alcance `CON_APROBACION`); `ADMIN`, `SECRETARIA` y `ALUMNO`, 403 `SIN_PERMISO`;
 //   - `GET /api/cambios-de-nivel`, `POST /api/cambios-de-nivel/{id}/aprobacion` y `.../rechazo`: `ADMIN` y `SECRETARIA`; `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`;
 //   - `GET /api/alumnos/{id}/progreso`: `ADMIN` y `SECRETARIA`; `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`;
 //   - `GET /api/mi-panel/progreso`: solo el `ALUMNO`; `ADMIN`, `SECRETARIA` y `ENTRENADOR`, 403 `SIN_PERMISO`.
@@ -310,10 +311,10 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
   });
 
   describe('el orden de las comprobaciones: permiso y alcance → cuerpo y parámetros → recurso', () => {
-    it('el cuerpo va antes que el recurso: E1 con un cuerpo inválido y un alumno que no existe, no es suyo o no es un UUID recibe 400 SOLICITUD_INVALIDA con el campo, no 404', async () => {
-      const deOtroEntrenador = await crearAlumnoDe012(esc, { claseIds: [esc.c2.id] });
+    it('el cuerpo va antes que el recurso: E1 con un cuerpo inválido y un alumno que no existe, no es visible o no es un UUID recibe 400 SOLICITUD_INVALIDA con el campo, no 404', async () => {
+      const inactivo = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], estadoDelAlumno: 'INACTIVO' });
 
-      for (const id of [randomUUID(), deOtroEntrenador.alumnoId]) {
+      for (const id of [randomUUID(), inactivo.alumnoId]) {
         const evaluacion = await pedirCrudo(ctx.app, 'PUT', rutaEvaluacion(id), {
           cookie: sesiones.e1,
           cuerpo: cuerpoEvaluacion({ mes: 'no-es-un-mes' }),
@@ -354,10 +355,12 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
       ]);
     });
 
-    it('con un cuerpo válido, un alumno o una recomendación que no existe, no es suya o no es un UUID es 404 NO_ENCONTRADO', async () => {
-      const deOtroEntrenador = await crearAlumnoDe012(esc, { claseIds: [esc.c2.id] });
+    it('con un cuerpo válido, un alumno que no existe, no es visible o no es un UUID, o una recomendación que no existe, es 404 NO_ENCONTRADO', async () => {
+      const inactivo = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], estadoDelAlumno: 'INACTIVO' });
+      const cliente = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], estadoDelAlumno: 'CLIENTE' });
+      const deB = await crearAlumnoDe012(esc, { claseIds: [esc.e.lunesB.id], academia: 'B' });
 
-      for (const id of [randomUUID(), 'no-es-un-uuid', deOtroEntrenador.alumnoId]) {
+      for (const id of [randomUUID(), 'no-es-un-uuid', inactivo.alumnoId, cliente.alumnoId, deB.alumnoId]) {
         const respuestas = [
           await pedirCrudo(ctx.app, 'GET', rutaEvaluaciones(id), { cookie: sesiones.e1 }),
           await pedirCrudo(ctx.app, 'PUT', rutaEvaluacion(id), { cookie: sesiones.e1, cuerpo: cuerpoEvaluacion() }),
@@ -388,6 +391,23 @@ describe('permisos y orden de las respuestas de acceso de las rutas nuevas (crit
           ]);
         }
       }
+    });
+
+    it('el alumno de otro entrenador pasa el alcance (041a): E1 lo consulta, le envía su evaluación y lo recomienda', async () => {
+      const deOtroEntrenador = await crearAlumnoDe012(esc, { claseIds: [esc.c2.id] });
+      const id = deOtroEntrenador.alumnoId;
+
+      const consulta = await pedirCrudo(ctx.app, 'GET', rutaEvaluaciones(id), { cookie: sesiones.e1 });
+      const evaluacion = await pedirCrudo(ctx.app, 'PUT', rutaEvaluacion(id), {
+        cookie: sesiones.e1,
+        cuerpo: cuerpoEvaluacion(),
+      });
+      const recomendacion = await pedirCrudo(ctx.app, 'POST', rutaRecomendar(id), {
+        cookie: sesiones.e1,
+        cuerpo: cuerpoRecomendacion(),
+      });
+
+      expect([consulta.status, evaluacion.status, recomendacion.status]).toEqual([200, 200, 201]);
     });
 
     it('la sesión va antes que todo: una cookie de un usuario que ya no existe recibe 401 aunque la academia esté suspendida', async () => {

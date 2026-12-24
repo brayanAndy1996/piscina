@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2 y 5; D-43, punto 16): en la ficha, el alumno de otro entrenador, el de M−1 y el de M+1 pasan de 404 a 200 con `clases: []`, y sus lugares entre los siete 404 los ocupan el `CLIENTE` con matrícula vigente y dos `INACTIVO`. La asistencia no cambia).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -7,6 +8,7 @@ import {
   crearReservaDe24Horas,
   DICIEMBRE_012,
   type EscenarioDelEntrenador,
+  fichaDelEntrenadorDe,
   OCTUBRE_012,
   prepararEscenarioDelEntrenador,
   rutaMiAlumno,
@@ -40,6 +42,11 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
     ids['es un CLIENTE'] = (
       await crearReservaDe24Horas(esc, { claseIds: [esc.c1.id], nombres: 'Cora', apellidos: 'ClienteZq' })
     ).alumnoId;
+    const invisible = async (claseId: string, estadoDelAlumno: 'CLIENTE' | 'INACTIVO', apellidos: string) =>
+      (await crearAlumnoDe012(esc, { claseIds: [claseId], estadoDelAlumno, nombres: 'Gina', apellidos })).alumnoId;
+    ids['CLIENTE con matrícula VIGENTE en su clase'] = await invisible(esc.c1.id, 'CLIENTE', 'ClienteVigenteZq');
+    ids['INACTIVO de su clase'] = await invisible(esc.c1.id, 'INACTIVO', 'InactivoPropioZq');
+    ids['INACTIVO de otro entrenador'] = await invisible(esc.c2.id, 'INACTIVO', 'InactivoAjenoZq');
     ids['de otro entrenador'] = (
       await crearAlumnoDe012(esc, { claseIds: [esc.c2.id], nombres: 'Dario', apellidos: 'DeE2Zq' })
     ).alumnoId;
@@ -68,8 +75,29 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
     'fue suyo en M−1',
     'será suyo en M+1',
   ] as const;
+  /** Los 404 de la ficha desde la 041a: inexistente, de otra academia, `CLIENTE` e `INACTIVO`. */
+  const SIETE_DE_LA_FICHA = [
+    'no es un UUID',
+    'no existe',
+    'de otra academia',
+    'es un CLIENTE',
+    'CLIENTE con matrícula VIGENTE en su clase',
+    'INACTIVO de su clase',
+    'INACTIVO de otro entrenador',
+  ] as const;
+  /** La primera ruta de `rutasDe` es la ficha; las demás, la asistencia (que sigue siendo de sus clases). */
+  const casosDeLaRuta = (indice: number): readonly string[] => (indice === 0 ? SIETE_DE_LA_FICHA : SIETE);
   const pedir = (ruta: string, cookie: string) => pedirCrudo(ctx.app, 'GET', ruta, { cookie });
-  const APELLIDOS = ['DeBZq', 'ClienteZq', 'DeE2Zq', 'DeOctubreZq', 'DeDiciembreZq'];
+  const APELLIDOS = [
+    'DeBZq',
+    'ClienteZq',
+    'DeE2Zq',
+    'DeOctubreZq',
+    'DeDiciembreZq',
+    'ClienteVigenteZq',
+    'InactivoPropioZq',
+    'InactivoAjenoZq',
+  ];
 
   const rutasDe = (id: string): [string, string][] => [
     ['GET /api/mis-alumnos/{id}', rutaMiAlumno(id)],
@@ -92,7 +120,7 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
 
     for (const [indice, ruta] of rutasDe('{id}').entries()) {
       const cuerpos = new Set<string>();
-      for (const caso of SIETE) {
+      for (const caso of casosDeLaRuta(indice)) {
         const id = ids[caso] as string;
         const respuesta = await pedir(rutasDe(id)[indice]?.[1] as string, sesiones.e1);
 
@@ -111,8 +139,9 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
   it('el cuerpo no lleva el id pedido ni el apellido de nadie, y las cabeceras de los siete son las mismas', async () => {
     const cabeceras = new Set<string>();
 
-    for (const caso of SIETE) {
-      for (const [nombre, ruta] of rutasDe(ids[caso] as string)) {
+    for (const [indice] of rutasDe('{id}').entries()) {
+      for (const caso of casosDeLaRuta(indice)) {
+        const [nombre, ruta] = rutasDe(ids[caso] as string)[indice] as [string, string];
         const respuesta = await pedir(ruta, sesiones.e1);
 
         expect(respuesta.texto, `${nombre} (${caso})`).not.toContain(ids[caso] as string);
@@ -130,13 +159,26 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
     expect([...cabeceras], 'las cabeceras que describen el cuerpo no distinguen los casos').toHaveLength(1);
   });
 
-  it('E2 sí ve a su alumno y E1 sigue sin verlo: el 404 es de quien pregunta, no del alumno', async () => {
+  it('el alumno de otro entrenador, el que fue suyo en M−1 y el que será suyo en M+1 tienen la ficha en 200 y sin clases', async () => {
+    for (const caso of ['de otro entrenador', 'fue suyo en M−1', 'será suyo en M+1']) {
+      const respuesta = await pedir(rutaMiAlumno(ids[caso] as string), sesiones.e1);
+
+      expect(respuesta.status, `${caso}: ${respuesta.texto.slice(0, 200)}`).toBe(200);
+      expect(fichaDelEntrenadorDe(respuesta).clases, caso).toEqual([]);
+    }
+  });
+
+  it('E2 ve la asistencia de su alumno y E1 solo su ficha: el 404 de la asistencia es de quien pregunta, no del alumno', async () => {
     const deE2 = ids['de otro entrenador'] as string;
 
-    const comoE2 = await pedir(rutaMiAlumno(deE2), sesiones.e2);
-    const comoE1 = await pedir(rutaMiAlumno(deE2), sesiones.e1);
+    const fichaE2 = await pedir(rutaMiAlumno(deE2), sesiones.e2);
+    const asistenciaE2 = await pedir(rutaMiAsistencia(deE2), sesiones.e2);
+    const fichaE1 = await pedir(rutaMiAlumno(deE2), sesiones.e1);
+    const asistenciaE1 = await pedir(rutaMiAsistencia(deE2), sesiones.e1);
 
-    expect(comoE2.status, comoE2.texto.slice(0, 200)).toBe(200);
-    expect([comoE1.status, codigoDe(comoE1)]).toEqual([404, 'NO_ENCONTRADO']);
+    expect(fichaDelEntrenadorDe(fichaE2).clases.map((clase) => clase.id)).toEqual([esc.c2.id]);
+    expect(asistenciaE2.status, asistenciaE2.texto.slice(0, 200)).toBe(200);
+    expect(fichaDelEntrenadorDe(fichaE1).clases).toEqual([]);
+    expect([asistenciaE1.status, codigoDe(asistenciaE1)]).toEqual([404, 'NO_ENCONTRADO']);
   });
 });

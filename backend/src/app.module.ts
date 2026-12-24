@@ -12,6 +12,7 @@ import { crearOpcionesRegistro } from './infraestructura/registro';
 import { RelojModule } from './infraestructura/reloj';
 import { AcademiasModule } from './modulos/academias';
 import { AlumnosModule } from './modulos/alumnos';
+import { AprobacionesModule } from './modulos/aprobaciones';
 import { AsistenciaModule, TareasAsistenciaModule } from './modulos/asistencia';
 import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
@@ -19,6 +20,7 @@ import { CajaModule } from './modulos/caja';
 import { ClasesModule } from './modulos/clases';
 import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
+import { ComentariosModule } from './modulos/comentarios';
 import { ConfiguracionModule } from './modulos/configuracion';
 import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
@@ -83,6 +85,8 @@ export class AppModule {
         PanelAlumnoModule,
         PanelEntrenadorModule,
         EvaluacionesModule,
+        ComentariosModule,
+        AprobacionesModule,
         MultimediaModule,
         DashboardModule,
         ReportesModule,

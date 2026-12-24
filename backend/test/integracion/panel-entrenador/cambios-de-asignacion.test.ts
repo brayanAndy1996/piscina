@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2 y 5; D-43, punto 16): tras reasignar la clase o cambiar el horario, la ficha del alumno que dejó de ser suyo pasa de 404 a 200 con `clases: []`; su asistencia sigue en 404. El nuevo límite de la ficha, el alumno `INACTIVO`, se suma al caso a)).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { actualizarUsuario } from '../../utilidades/usuarios';
 import {
@@ -7,7 +8,7 @@ import {
   filaAsistenciaValida,
   insertarAsistencia,
 } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   crearAlumnoDe012,
   type EscenarioDelEntrenador,
@@ -50,6 +51,15 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
   const A = () => esc.e.A.id;
   const pedir = (ruta: string, cookie: string) => pedirCrudo(ctx.app, 'GET', ruta, { cookie });
 
+  /** Desde la 041a la ficha se abre aunque no sea de sus clases (y entonces no trae clases); la asistencia, no. */
+  async function soloLaFicha(alumnoId: string, cookie: string): Promise<void> {
+    expect(fichaDelEntrenadorDe(await pedir(rutaMiAlumno(alumnoId), cookie)).clases, 'la ficha, sin clases').toEqual(
+      [],
+    );
+    const asistencia = await pedir(rutaMiAsistencia(alumnoId), cookie);
+    expect([asistencia.status, codigoDe(asistencia)], 'la asistencia').toEqual([404, 'NO_ENCONTRADO']);
+  }
+
   async function asistenciaDeC1(alumno: AlumnoDeAsistencia, fecha: string, hora: string): Promise<void> {
     const llegada = enLima(fecha, hora);
     await insertarAsistencia(
@@ -68,7 +78,7 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
   }
 
   describe('a) el administrador reasigna c1 a E2 (PATCH /api/clases/{c1})', () => {
-    it('E1 deja de ver c1, sus alumnos y la ficha del alumno que solo tenía c1; E2 lo ve, con su asistencia anterior a la reasignación', async () => {
+    it('E1 deja de ver c1, sus alumnos, la asistencia del alumno que solo tenía c1 y sus clases en la ficha; E2 lo ve, con su asistencia anterior a la reasignación; si queda INACTIVO, nadie abre su ficha', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'ReasignadaZq' });
       const otro = await crearAlumnoDe012(esc, { claseIds: [esc.c1b.id], nombres: 'Beto', apellidos: 'SiguePropioZq' });
       await asistenciaDeC1(alumno, '2026-11-02', '18:03');
@@ -77,9 +87,7 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
         alumno.alumnoId,
       ]);
       expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e1)).status, 'control: su ficha').toBe(200);
-      expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e2)).status, 'control: E2 todavía no lo ve').toBe(
-        404,
-      );
+      await soloLaFicha(alumno.alumnoId, sesiones.e2);
 
       const cambio = await ctx.http.enviar('PATCH', `/api/clases/${esc.c1.id}`, {
         cookie: sesiones.admin,
@@ -96,10 +104,7 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
       expect(idsDeLaClase(horarioE1, esc.c1b.id)).toEqual([otro.alumnoId]);
       expect(despuesE1.texto).not.toContain(alumno.alumnoId);
       expect(despuesE1.texto).not.toContain('ReasignadaZq');
-      for (const ruta of [rutaMiAlumno(alumno.alumnoId), rutaMiAsistencia(alumno.alumnoId)]) {
-        const respuesta = await pedir(ruta, sesiones.e1);
-        expect([respuesta.status, codigoDe(respuesta)], ruta).toEqual([404, 'NO_ENCONTRADO']);
-      }
+      await soloLaFicha(alumno.alumnoId, sesiones.e1);
 
       const horarioE2 = horarioDe(await pedir(RUTA_MI_HORARIO, sesiones.e2));
       expect(horarioE2.clases.map((clase) => clase.id)).toEqual([esc.c1.id, esc.c2.id, esc.c2b.id]);
@@ -113,6 +118,12 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
         registros.map((registro) => [registro.fecha, registro.clase.horaInicio]),
         'E2 ve la asistencia de c1 anterior a la reasignación',
       ).toEqual([['2026-11-02', '18:00']]);
+
+      await cambiarAlumno(A(), alumno.alumnoId, { estado: 'INACTIVO' });
+      for (const cookie of [sesiones.e1, sesiones.e2]) {
+        const respuesta = await pedir(rutaMiAlumno(alumno.alumnoId), cookie);
+        expect([respuesta.status, codigoDe(respuesta)], 'INACTIVO').toEqual([404, 'NO_ENCONTRADO']);
+      }
     });
 
     it('la reasignación vale para la siguiente petición con la misma cookie, y devolver la clase a E1 deshace el cambio', async () => {
@@ -121,7 +132,7 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
         cookie: sesiones.admin,
         cuerpo: { entrenadorId: esc.E2.id },
       });
-      expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e1)).status).toBe(404);
+      await soloLaFicha(alumno.alumnoId, sesiones.e1);
 
       const devuelta = await ctx.http.enviar('PATCH', `/api/clases/${esc.c1.id}`, {
         cookie: sesiones.admin,
@@ -129,8 +140,10 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
       });
 
       expect(devuelta.status, devuelta.texto.slice(0, 300)).toBe(200);
-      expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e1)).status).toBe(200);
-      expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e2)).status).toBe(404);
+      const fichaE1 = fichaDelEntrenadorDe(await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e1));
+      expect(fichaE1.clases.map((clase) => clase.id)).toEqual([esc.c1.id]);
+      expect((await pedir(rutaMiAsistencia(alumno.alumnoId), sesiones.e1)).status).toBe(200);
+      await soloLaFicha(alumno.alumnoId, sesiones.e2);
     });
   });
 
@@ -153,10 +166,7 @@ describe('los cambios de asignación y de horario se ven en la siguiente petici�
       const horarioE1 = await pedir(RUTA_MI_HORARIO, sesiones.e1);
       expect(idsDeLaClase(horarioDe(horarioE1), esc.c1.id), 'c1 sigue siendo de E1, sin alumnos').toEqual([]);
       expect(horarioE1.texto).not.toContain('CambiadaZq');
-      for (const ruta of [rutaMiAlumno(alumno.alumnoId), rutaMiAsistencia(alumno.alumnoId)]) {
-        const respuesta = await pedir(ruta, sesiones.e1);
-        expect([respuesta.status, codigoDe(respuesta)], ruta).toEqual([404, 'NO_ENCONTRADO']);
-      }
+      await soloLaFicha(alumno.alumnoId, sesiones.e1);
       const horarioE2 = horarioDe(await pedir(RUTA_MI_HORARIO, sesiones.e2));
       expect(idsDeLaClase(horarioE2, esc.c2.id)).toEqual([alumno.alumnoId]);
       expect((await pedir(rutaMiAlumno(alumno.alumnoId), sesiones.e2)).status).toBe(200);

@@ -19,7 +19,7 @@ import {
 import { clavesDe, grabarSentencias, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilidades/escenario-panel';
 
 // Criterios 12, 16 y 24 de la 013 (pruebas obligatorias, no críticas, HU-21, RN-18, DR-3, DR-9): el contenido de las tres lecturas del progreso y de la bandeja. El progreso del entrenador trae `mesEnCurso`, `alumno`,
-// `estilos`, `miEvaluacionDelMes`, `evaluaciones` (todas, de cualquier entrenador y mes, de la más reciente a la más antigua, con `esMia`) y la recomendación más reciente (con `esMia`); el de recepción trae las
+// `estilos`, `miEvaluacionDelMes`, `evaluaciones` (todas las confirmadas, de cualquier entrenador y mes, de la más reciente a la más antigua, con `esMia`), la recomendación más reciente del entrenador de la sesión y, desde la 041a (criterio 27), `pendienteDeOtro`; el de recepción trae las
 // evaluaciones sin `esMia` y todas las recomendaciones con quién la resolvió; la bandeja, las pendientes de la más antigua a la más nueva.
 // Lecturas elegidas: una lectura es de solo lectura y sin bloqueos (ninguna sentencia de la petición bloquea ni escribe); el alumno A1 tiene clases de E1 y de E2 (es de los dos), dos evaluaciones de noviembre y una de octubre, y
 // tres recomendaciones (una rechazada y vieja, una aprobada y la más nueva, pendiente); el orden dentro del mes es `actualizado_en` descendente.
@@ -117,13 +117,21 @@ describe('el contenido del progreso y de la bandeja (criterios 12, 16 y 24)', ()
   const pedir = (ruta: string, cookie: string) => pedirCrudo(ctx.app, 'GET', ruta, { cookie });
 
   describe('GET /api/mis-alumnos/{id}/evaluaciones (criterio 12)', () => {
-    it('trae exactamente mesEnCurso, alumno, estilos, miEvaluacionDelMes, evaluaciones y recomendacion, sin ningún id más que el del alumno', async () => {
+    it('trae exactamente mesEnCurso, alumno, estilos, miEvaluacionDelMes, evaluaciones, recomendacion y pendienteDeOtro, sin ningún id más que el del alumno', async () => {
       const respuesta = await pedir(rutaEvaluaciones(a1.alumnoId), sesiones.e1);
 
       expect(respuesta.status, respuesta.texto.slice(0, 400)).toBe(200);
       const cuerpo = respuesta.body as Record<string, unknown>;
       expect(Object.keys(cuerpo).sort()).toEqual(
-        ['alumno', 'estilos', 'evaluaciones', 'mesEnCurso', 'miEvaluacionDelMes', 'recomendacion'].sort(),
+        [
+          'alumno',
+          'estilos',
+          'evaluaciones',
+          'mesEnCurso',
+          'miEvaluacionDelMes',
+          'pendienteDeOtro',
+          'recomendacion',
+        ].sort(),
       );
       expect(cuerpo['mesEnCurso']).toBe('2026-11');
       expect(cuerpo['alumno']).toEqual({
@@ -184,7 +192,7 @@ describe('el contenido del progreso y de la bandeja (criterios 12, 16 y 24)', ()
       expect(respuesta.body?.['estilos']).toEqual({ crol: 'AVANZADO', espalda: 'BASICO', pecho: null, mariposa: null });
     });
 
-    it('recomendacion: la más reciente del alumno, de cualquier entrenador, con esMia (la pendiente de E2 no es de E1)', async () => {
+    it('recomendacion: la del entrenador de la sesión; de la pendiente de otro solo llega el nivel propuesto, en pendienteDeOtro (041a, criterio 27)', async () => {
       const comoE1 = await pedir(rutaEvaluaciones(a1.alumnoId), sesiones.e1);
       const comoE2 = await pedir(rutaEvaluaciones(a1.alumnoId), sesiones.e2);
 
@@ -201,6 +209,18 @@ describe('el contenido del progreso y de la bandeja (criterios 12, 16 y 24)', ()
         ].sort(),
       );
       expect(comoE1.body?.['recomendacion']).toEqual({
+        estado: 'RECHAZADA',
+        nivelActual: 'BASICO',
+        nivelPropuesto: 'INTERMEDIO',
+        motivo: 'La rechazada',
+        motivoRechazo: 'Todavía no domina la respiración',
+        creadaEn: '2026-09-01T15:00:00.000Z',
+        resueltaEn: '2026-09-02T15:00:00.000Z',
+        esMia: true,
+      });
+      expect(comoE1.body?.['pendienteDeOtro']).toEqual({ nivelPropuesto: 'INTERMEDIO' });
+      expect(comoE1.texto).not.toContain('La pendiente de E2');
+      expect(comoE2.body?.['recomendacion']).toEqual({
         estado: 'PENDIENTE',
         nivelActual: 'AVANZADO',
         nivelPropuesto: 'INTERMEDIO',
@@ -208,9 +228,9 @@ describe('el contenido del progreso y de la bandeja (criterios 12, 16 y 24)', ()
         motivoRechazo: null,
         creadaEn: CREADA_EN.toISOString(),
         resueltaEn: null,
-        esMia: false,
+        esMia: true,
       });
-      expect((comoE2.body?.['recomendacion'] as { esMia: boolean }).esMia).toBe(true);
+      expect(comoE2.body?.['pendienteDeOtro']).toBeNull();
     });
 
     it('es de solo lectura y sin bloqueos: ninguna sentencia bloquea ni escribe y ninguna tabla cambia', async () => {

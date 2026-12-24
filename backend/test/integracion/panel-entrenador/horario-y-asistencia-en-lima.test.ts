@@ -115,12 +115,19 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(idsDeLaClase(cuerpo, esc.c1.id)).toEqual([noRenovo.alumnoId, renovo.alumnoId].sort());
       });
 
-      it('la ficha cambia con el mes: el 1/12 a las 00:00 quien no renovó es 404 y quien renovó trae los meses [2026-12, 2026-11]', async () => {
+      it('la ficha cambia con el mes: el 1/12 a las 00:00 quien no renovó la conserva sin clases (041a) y sin asistencia, y quien renovó trae los meses [2026-12, 2026-11]', async () => {
         const deNoRenovo = await fichaEn(ctx, esc.E1, noRenovo.alumnoId, PRIMERO_DE_DICIEMBRE_A_MEDIANOCHE);
         const deRenovo = await fichaEn(ctx, esc.E1, renovo.alumnoId, PRIMERO_DE_DICIEMBRE_A_MEDIANOCHE);
         const antes = await fichaEn(ctx, esc.E1, noRenovo.alumnoId, LUNES_30_ULTIMO_INSTANTE);
 
-        expect([deNoRenovo.status, codigoDe(deNoRenovo)]).toEqual([404, 'NO_ENCONTRADO']);
+        expect(fichaDelEntrenadorDe(deNoRenovo).clases, 'ya no es de sus clases').toEqual([]);
+        const asistencia = await asistenciaDelEntrenadorEn(
+          ctx,
+          esc.E1,
+          noRenovo.alumnoId,
+          PRIMERO_DE_DICIEMBRE_A_MEDIANOCHE,
+        );
+        expect([asistencia.status, codigoDe(asistencia)]).toEqual([404, 'NO_ENCONTRADO']);
         const ficha = fichaDelEntrenadorDe(deRenovo);
         expect([ficha.hoy, ficha.mesesDeAsistencia]).toEqual(['2026-12-01', ['2026-12', '2026-11']]);
         expect(ficha.alumno.edad).toBe(13);

@@ -14,7 +14,7 @@ import {
 } from '../../utilidades/escenario-entrenador';
 import { pedirCrudo } from '../../utilidades/escenario-panel';
 
-// Lote 029, criterio 4.4: un alumno cuya inscripción no trajo contacto de emergencia (las dos columnas en NULL) sale con `contactoEmergencia: null` en la ficha del entrenador y en la del personal. No protegida.
+// Lote 029, criterio 4.4: un alumno cuya inscripción no trajo contacto de emergencia (las dos columnas en NULL) sale con `contactoEmergencia: null` en la ficha del personal. No protegida. Desde la 041a, la ficha del entrenador no lleva el contacto de emergencia (041, criterios 3 y 4).
 
 describe('la ficha sin contacto de emergencia (lote 029, criterio 4.4)', () => {
   let ctx: AppCarnet;
@@ -40,12 +40,12 @@ describe('la ficha sin contacto de emergencia (lote 029, criterio 4.4)', () => {
     await ctx?.cerrarTodo();
   });
 
-  it('la ficha del entrenador trae fichaMedica con contactoEmergencia: null', async () => {
+  it('la ficha del entrenador trae fichaMedica sin contacto de emergencia', async () => {
     const respuesta = await pedirCrudo(ctx.app, 'GET', rutaMiAlumno(alumnoId), { cookie: sesiones.e1 });
 
     const ficha = fichaDelEntrenadorDe(respuesta);
     expect(ficha.fichaMedica).not.toBeNull();
-    expect(ficha.fichaMedica?.contactoEmergencia).toBeNull();
+    expect(ficha.fichaMedica).not.toHaveProperty('contactoEmergencia');
   });
 
   it('la ficha del personal trae fichaMedica con contactoEmergencia: null', async () => {

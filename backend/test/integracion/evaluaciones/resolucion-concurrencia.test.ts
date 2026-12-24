@@ -1,5 +1,6 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 13 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cambio de horario ya no se valida por el nivel de una clase: 200 y las filas con el nivel nuevo.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterio 12; D-43, P6): el `PUT` de la evaluación crea una propuesta `PENDIENTE` en `propuestas_evaluacion` y no escribe en `evaluaciones`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -19,6 +20,7 @@ import {
   exigirFuncionalidadDe013,
   leerSolicitudes,
   nivelDelAlumno,
+  propuestasDe,
   rutaAprobar,
   rutaEvaluacion,
   rutaRechazar,
@@ -199,7 +201,8 @@ describe('una recomendación se resuelve una sola vez, también con dos pedidos 
 
         for (const respuesta of respuestas) expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
         expect(await nivelDelAlumno(A(), alumno.alumnoId)).toBe('INTERMEDIO');
-        expect(await evaluacionesDe(A(), alumno.alumnoId)).toHaveLength(1);
+        expect((await propuestasDe(A(), alumno.alumnoId)).map((fila) => fila.estado)).toEqual(['PENDIENTE']);
+        expect(await evaluacionesDe(A(), alumno.alumnoId), 'la evaluación espera aprobación').toEqual([]);
         expect(await auditoriaDeNivel()).toHaveLength(1);
       },
     );

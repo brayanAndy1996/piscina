@@ -1,11 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { NivelNatacion, RecomendarNivel, RespuestaRecomendacion } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { anioYMesEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { leerAlumnoDelEntrenador } from '../alumnos';
+import { leerAlumnoVisible } from '../alumnos';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { nivelIgualAlActual, recomendacionPendiente } from './errores';
@@ -22,10 +21,9 @@ export interface ResultadoDeRecomendar {
 }
 
 /**
- * Recomendar un cambio de nivel (spec 013, criterios 14 y 15; HU-21, D-07, RN-18, DR-6, DT-6, DT-10). Una sola transacción de la academia de la sesión con el orden de
- * DT-6: `bloquearActorVigente` (primera sentencia) → la fila del alumno con `FOR UPDATE` y su `nivel` leído en esa misma sentencia (así dos recomendaciones del mismo alumno
- * se ordenan, y una escritura sin confirmar de otra persona hace esperar a esta) → «ahora» y M → `leerAlumnoDelEntrenador` (404 si no es suyo) → la pendiente del alumno, si hay →
- * el `INSERT`.
+ * Recomendar un cambio de nivel (spec 013, criterios 14 y 15, con la 041a, criterio 17; HU-21, D-07, DR-6, DT-6, DT-10), de cualquier alumno visible. Una sola transacción de la academia
+ * de la sesión con el orden de DT-6: `bloquearActorVigente` (primera sentencia) → la fila del alumno con `FOR UPDATE` y su `nivel` leído en esa misma sentencia (así dos recomendaciones del
+ * mismo alumno se ordenan, y una escritura sin confirmar de otra persona hace esperar a esta) → «ahora» → `leerAlumnoVisible` (404 si no) → la pendiente del alumno, si hay → el `INSERT`.
  *
  * Orden de las decisiones: el actor (401) → el alumno (404) → una pendiente del mismo entrenador con el mismo `nivelPropuesto` (200 con esa, sin escribir) o cualquier otra
  * pendiente (409 `RECOMENDACION_PENDIENTE`) → `nivelPropuesto` igual al nivel actual (409 `NIVEL_IGUAL_AL_ACTUAL`) → se crea la `PENDIENTE` con `nivel_actual` igual al nivel
@@ -71,7 +69,7 @@ export class RecomendacionService {
   ): Promise<ResultadoDeRecomendar> {
     // 1. El actor sigue vigente.
     await bloquearActorVigente(tx, { id: actor.id, versionToken: actor.versionToken }, { registro: this.registro, ip });
-    // 2. La fila del alumno con `FOR UPDATE`, con su nivel de ahora (un id que no es UUID no se consulta: `leerAlumnoDelEntrenador` responde el mismo 404).
+    // 2. La fila del alumno con `FOR UPDATE`, antes de decidir si es visible, con su nivel de ahora (un id que no es UUID no se consulta: `leerAlumnoVisible` responde el mismo 404).
     let nivelDeAhora: NivelNatacion | undefined;
     if (PATRON_UUID.test(alumnoIdPedido)) {
       const filas = await tx.cliente.$queryRaw<{ nivel: NivelNatacion }[]>`
@@ -80,12 +78,11 @@ export class RecomendacionService {
            FOR UPDATE`;
       nivelDeAhora = filas[0]?.nivel;
     }
-    // 3. «Ahora» y M, después de los bloqueos.
+    // 3. «Ahora», después de los bloqueos.
     const ahora = this.reloj.ahora();
-    const mesEnCurso = anioYMesEnLima(ahora);
-    // 4. «Sus alumnos»: 404 si no es suyo.
-    const alumno = await leerAlumnoDelEntrenador(tx, actor.id, alumnoIdPedido, mesEnCurso);
-    if (nivelDeAhora === undefined) throw new Error('El alumno del entrenador no tiene una fila bloqueada.');
+    // 4. El alumno visible: 404 si no.
+    const alumno = await leerAlumnoVisible(tx, alumnoIdPedido);
+    if (nivelDeAhora === undefined) throw new Error('El alumno visible no tiene una fila bloqueada.');
     // 5. La pendiente del alumno, si hay.
     const pendiente = await this.leerPendiente(tx, alumno.id);
     if (pendiente !== null) {

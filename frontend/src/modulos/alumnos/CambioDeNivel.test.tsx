@@ -418,10 +418,11 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
   });
 });
 
-describe('/panel/cambios-de-nivel: recomendación que quedó obsoleta (lote 029, criterios 2.8 y 2.10)', () => {
+describe('/panel/aprobaciones: recomendación que quedó obsoleta (lote 029, criterios 2.8 y 2.10)', () => {
   const ID_SOLICITUD = 'b1111111-1111-4111-8111-111111111111';
   const pendiente = (nivelDeAhora: string) => ({
     id: ID_SOLICITUD,
+    tipo: 'NIVEL',
     alumno: { id: ID_ALUMNO, nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', nivel: nivelDeAhora },
     nivelActual: 'BASICO',
     nivelPropuesto: 'INTERMEDIO',
@@ -432,12 +433,16 @@ describe('/panel/cambios-de-nivel: recomendación que quedó obsoleta (lote 029,
 
   it('con el nivel cambiado muestra «El nivel ya cambió a {nivel}» y oculta «Aprobar»; «Rechazar» sigue', async () => {
     servidor('SECRETARIA', {
-      'GET /api/cambios-de-nivel': () => ({
+      'GET /api/aprobaciones': () => ({
         estado: 200,
-        cuerpo: { pendientes: [pendiente('AVANZADO')], hayMas: false },
+        cuerpo: {
+          pendientes: [pendiente('AVANZADO')],
+          hayMas: false,
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
+        },
       }),
     });
-    mostrar('/panel/cambios-de-nivel');
+    mostrar('/panel/aprobaciones');
     const tarjeta = await screen.findByRole('article', { name: 'Cambio de nivel de Lucía Fernanda Prado Quispe' });
     expect(tarjeta).toHaveTextContent('El nivel ya cambió a Avanzado');
     expect(within(tarjeta).queryByRole('button', { name: /Aprobar/ })).not.toBeInTheDocument();
@@ -446,12 +451,16 @@ describe('/panel/cambios-de-nivel: recomendación que quedó obsoleta (lote 029,
 
   it('con el mismo nivel de siempre no avisa y «Aprobar» sigue', async () => {
     servidor('SECRETARIA', {
-      'GET /api/cambios-de-nivel': () => ({
+      'GET /api/aprobaciones': () => ({
         estado: 200,
-        cuerpo: { pendientes: [pendiente('BASICO')], hayMas: false },
+        cuerpo: {
+          pendientes: [pendiente('BASICO')],
+          hayMas: false,
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
+        },
       }),
     });
-    mostrar('/panel/cambios-de-nivel');
+    mostrar('/panel/aprobaciones');
     const tarjeta = await screen.findByRole('article', { name: 'Cambio de nivel de Lucía Fernanda Prado Quispe' });
     expect(tarjeta).not.toHaveTextContent('El nivel ya cambió');
     expect(within(tarjeta).getByRole('button', { name: /Aprobar/ })).toBeEnabled();

@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2, 12, 13 y 16; D-43, punto 16 y P6): el `PUT` escribe en `propuestas_evaluacion` y `evaluaciones` queda intacta; los casos «dejó de ser suyo → 404» pasan a 200 (con `MES_CAMBIO` para noviembre el 1/12), y el 404 se comprueba con `INACTIVO`, `CLIENTE` y un alumno de B).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -17,6 +18,7 @@ import {
   evaluacionesDe,
   exigirFuncionalidadDe013,
   leerEvaluaciones,
+  propuestasDe,
   rutaEvaluacion,
 } from '../../utilidades/escenario-evaluaciones';
 import { cambiarHorario } from '../../utilidades/escenario-horario';
@@ -26,11 +28,11 @@ import { codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilida
 //   - el `PUT` nunca crea ni cambia una evaluación de otro entrenador (aunque sea del mismo alumno y del mismo mes) ni de otro mes: la fila es siempre (alumno de la dirección, M, E1), y no hay ruta con el id de una evaluación;
 //   - `mes` distinto de M (M−1, M+1, otro año) responde 409 `MES_CAMBIO` con `detalles.mes` igual a M, sin escribir;
 //   - un cuerpo con una clave de más (`entrenadorId`, `alumnoId`, `academiaId`, `anio`, `id`) responde 400 `SOLICITUD_INVALIDA`;
-//   - un alumno que dejó de ser suyo (reasignación de la clase, 004; cambio de horario, 010c; no renovó) responde 404 desde la siguiente petición, y su evaluación anterior no cambia.
-// Comprobación: contenido de `evaluaciones` antes y después, como dueño.
-// Lecturas estrictas elegidas: el mes en curso es noviembre de 2026 (el reloj está en el 15/11 a las 10:00 de Lima); el `PUT` crea la fila de E1 si no existe y reemplaza TODOS sus campos si existe (un campo en `null` borra el valor anterior); «no hay ruta con el id de una evaluación» es que `PUT`, `PATCH` y
-// `DELETE` sobre `/api/mis-alumnos/{id}/evaluacion/{evaluacionId}` y `/api/evaluaciones/{id}` responden 404 como una ruta inexistente y no cambian nada; «no renovó» es el 1/12 a las 08:00 de Lima con el alumno solo con matrícula de noviembre: ni diciembre ni noviembre se pueden guardar (el alumno no es suyo: 404,
-// que va antes que `MES_CAMBIO`); un alumno `INACTIVO` tampoco es suyo; las evaluaciones sembradas son de noviembre y octubre.
+//   - desde la 041a: el `PUT` escribe una propuesta en `propuestas_evaluacion` (una `PENDIENTE` por alumno, mes y entrenador; la anterior queda `REEMPLAZADA`) y no toca `evaluaciones`; un alumno que dejó de ser de sus clases
+//     (reasignación, cambio de horario, no renovó) sigue visible y se le puede enviar; `INACTIVO`, `CLIENTE` y de otra academia son 404.
+// Comprobación: contenido de `evaluaciones` y de `propuestas_evaluacion` antes y después, como dueño.
+// Lecturas estrictas elegidas: el mes en curso es noviembre de 2026 (el reloj está en el 15/11 a las 10:00 de Lima); el `PUT` crea la propuesta de E1 con TODOS sus campos (un campo en `null` queda nulo, no hereda el anterior); «no hay ruta con el id de una evaluación» es que `PUT`, `PATCH` y
+// `DELETE` sobre `/api/mis-alumnos/{id}/evaluacion/{evaluacionId}` y `/api/evaluaciones/{id}` responden 404 como una ruta inexistente y no cambian nada; «no renovó» es el 1/12 a las 08:00 de Lima con el alumno solo con matrícula de noviembre: diciembre se envía y noviembre es `MES_CAMBIO` (041a, criterio 16); las evaluaciones sembradas son de noviembre y octubre.
 
 const MES_ACTUAL = '2026-11';
 const PRIMERO_DE_DICIEMBRE = enLima('2026-12-01', '08:00');
@@ -59,7 +61,7 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
   const instantanea = () => instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
 
   describe('solo la suya: la fila es siempre (alumno de la dirección, M, E1)', () => {
-    it('el PUT crea la evaluación de E1 sin tocar la de E2 del mismo alumno y mes ni la de E1 de octubre', async () => {
+    it('el PUT crea la propuesta PENDIENTE de E1 y no toca las evaluaciones confirmadas (la de E2 del mismo mes y la de E1 de octubre)', async () => {
       const alumno = await crearAlumnoDe012(esc, {
         claseIds: [esc.c1.id, esc.c2.id],
         nombres: 'Ana',
@@ -81,20 +83,21 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
       const respuesta = await guardar(alumno.alumnoId, sesiones.e1, cuerpo);
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-      const despues = await leerEvaluaciones(A());
-      expect(despues, 'una fila más: la de E1 de noviembre').toHaveLength(antes.length + 1);
-      for (const fila of antes) {
-        expect(
-          despues.find((una) => una.id === fila.id),
-          `la fila ${fila.observaciones} no cambia`,
-        ).toEqual(fila);
-      }
-      const nueva = despues.find((fila) => !antes.some((previa) => previa.id === fila.id))!;
-      expect(nueva).toMatchObject({ alumno_id: alumno.alumnoId, entrenador_id: esc.E1.id, anio: 2026, mes: 11 });
-      expect(contenidoDeLaFila(nueva)).toEqual(camposDelCuerpo(cuerpo));
+      expect(respuesta.body?.['evaluacion']).toMatchObject({ mes: MES_ACTUAL, estado: 'PENDIENTE' });
+      expect(await leerEvaluaciones(A()), 'lo confirmado no cambia').toEqual(antes);
+      const versiones = await propuestasDe(A(), alumno.alumnoId);
+      expect(versiones, 'una sola versión').toHaveLength(1);
+      expect(versiones[0]).toMatchObject({
+        alumno_id: alumno.alumnoId,
+        entrenador_id: esc.E1.id,
+        anio: 2026,
+        mes: 11,
+        estado: 'PENDIENTE',
+      });
+      expect(contenidoDeLaFila(versiones[0]!)).toEqual(camposDelCuerpo(cuerpo));
     });
 
-    it('un segundo PUT reemplaza todos los campos de la fila de E1 (un campo en null borra el valor anterior) y deja intactas las de E2 y de octubre', async () => {
+    it('un segundo PUT distinto deja la primera versión REEMPLAZADA y otra PENDIENTE con todos los campos nuevos (un null borra el anterior); lo confirmado sigue intacto', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id, esc.c2.id] });
       await crearEvaluacionSembrada(
         A(),
@@ -117,24 +120,22 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
         tiempo50m: 3999,
         observaciones: null,
       });
+      const confirmadas = await leerEvaluaciones(A());
       expect((await guardar(alumno.alumnoId, sesiones.e1, primero)).status).toBe(200);
-      const deOtros = (await leerEvaluaciones(A())).filter(
-        (fila) => !(fila.entrenador_id === esc.E1.id && fila.mes === 11),
-      );
 
       const respuesta = await guardar(alumno.alumnoId, sesiones.e1, segundo);
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-      const propias = (await evaluacionesDe(A(), alumno.alumnoId)).filter((fila) => fila.entrenador_id === esc.E1.id);
-      expect(propias, 'sigue siendo una sola fila de E1 en noviembre').toHaveLength(1);
-      expect(contenidoDeLaFila(propias[0]!)).toEqual(camposDelCuerpo(segundo));
-      const despuesDeOtros = (await leerEvaluaciones(A())).filter(
-        (fila) => !(fila.entrenador_id === esc.E1.id && fila.mes === 11),
-      );
-      expect(despuesDeOtros, 'las de E2 y la de octubre no cambian').toEqual(deOtros);
+      const versiones = await propuestasDe(A(), alumno.alumnoId);
+      expect(versiones.map((fila) => fila.estado).sort()).toEqual(['PENDIENTE', 'REEMPLAZADA']);
+      const pendiente = versiones.find((fila) => fila.estado === 'PENDIENTE')!;
+      const reemplazada = versiones.find((fila) => fila.estado === 'REEMPLAZADA')!;
+      expect(contenidoDeLaFila(pendiente)).toEqual(camposDelCuerpo(segundo));
+      expect(contenidoDeLaFila(reemplazada), 'la anterior no se reescribe').toEqual(camposDelCuerpo(primero));
+      expect(await leerEvaluaciones(A()), 'las de E2 y la de octubre no cambian').toEqual(confirmadas);
     });
 
-    it('E2 guarda la suya sin tocar la de E1: cada fila es de quien la guardó', async () => {
+    it('E2 envía la suya sin tocar la de E1: cada propuesta es de quien la envió', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id, esc.c2.id] });
       const deE1 = cuerpoEvaluacion({ crol: 'BASICO', observaciones: 'Lo que vio E1' });
       const deE2 = cuerpoEvaluacion({ crol: 'AVANZADO', observaciones: 'Lo que vio E2' });
@@ -143,8 +144,10 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
       const respuesta = await guardar(alumno.alumnoId, sesiones.e2, deE2);
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-      const filas = await evaluacionesDe(A(), alumno.alumnoId);
+      const filas = await propuestasDe(A(), alumno.alumnoId);
       expect(filas).toHaveLength(2);
+      expect(filas.map((fila) => fila.estado)).toEqual(['PENDIENTE', 'PENDIENTE']);
+      expect(await leerEvaluaciones(A()), 'nada confirmado').toEqual([]);
       expect(contenidoDeLaFila(filas.find((fila) => fila.entrenador_id === esc.E1.id)!)).toEqual(camposDelCuerpo(deE1));
       expect(contenidoDeLaFila(filas.find((fila) => fila.entrenador_id === esc.E2.id)!)).toEqual(camposDelCuerpo(deE2));
     });
@@ -220,7 +223,8 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
       const respuesta = await guardar(alumno.alumnoId, sesiones.e1, cuerpoEvaluacion({ mes: MES_ACTUAL }));
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-      expect(await evaluacionesDe(A(), alumno.alumnoId)).toHaveLength(1);
+      expect(await propuestasDe(A(), alumno.alumnoId)).toHaveLength(1);
+      expect(await evaluacionesDe(A(), alumno.alumnoId), 'nada confirmado').toEqual([]);
     });
   });
 
@@ -249,8 +253,8 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
     );
   });
 
-  describe('un alumno que dejó de ser suyo responde 404 desde la siguiente petición, y su evaluación anterior no cambia', () => {
-    it('a) el administrador reasigna c1 a E2 (004): el PUT de E1 responde 404 y E2, que ahora lo tiene, sí guarda la suya', async () => {
+  describe('un alumno que dejó de ser de sus clases sigue visible (041a); el que deja de ser visible responde 404 y no escribe', () => {
+    it('a) el administrador reasigna c1 a E2 (004): el PUT de E1 sigue respondiendo 200, E2 envía la suya y lo confirmado no cambia', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'ReasignadaZq' });
       await crearEvaluacionSembrada(
         A(),
@@ -266,27 +270,23 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
         cuerpo: { entrenadorId: esc.E2.id },
       });
       expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-      const antes = await leerEvaluaciones(A());
+      const confirmadas = await leerEvaluaciones(A());
 
       const comoE1 = await guardar(
         alumno.alumnoId,
         sesiones.e1,
-        cuerpoEvaluacion({ crol: 'BASICO', observaciones: 'Ya no es suyo' }),
+        cuerpoEvaluacion({ crol: 'BASICO', observaciones: 'Ya no está en su clase' }),
       );
       const comoE2 = await guardar(alumno.alumnoId, sesiones.e2, cuerpoEvaluacion({ observaciones: 'Ahora es de E2' }));
 
-      expect([comoE1.status, codigoDe(comoE1)], comoE1.texto.slice(0, 300)).toEqual([404, 'NO_ENCONTRADO']);
+      expect(comoE1.status, comoE1.texto.slice(0, 300)).toBe(200);
       expect(comoE2.status, comoE2.texto.slice(0, 300)).toBe(200);
-      const despues = await leerEvaluaciones(A());
-      for (const fila of antes)
-        expect(
-          despues.find((una) => una.id === fila.id),
-          'la anterior de E1 no cambia',
-        ).toEqual(fila);
-      expect(despues.filter((fila) => fila.entrenador_id === esc.E2.id)).toHaveLength(1);
+      expect(await leerEvaluaciones(A())).toEqual(confirmadas);
+      const pendientes = (await propuestasDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'PENDIENTE');
+      expect(pendientes.map((fila) => fila.entrenador_id).sort()).toEqual([esc.E1.id, esc.E2.id].sort());
     });
 
-    it('b) la secretaria cambia su horario de c1 a c2 (010c): el PUT de E1 responde 404 y su evaluación anterior queda como estaba', async () => {
+    it('b) la secretaria cambia su horario de c1 a c2 (010c): el PUT de E1 sigue respondiendo 200 y su versión anterior queda reemplazada', async () => {
       const alumno = await crearAlumnoDe012(esc, {
         claseIds: [esc.c1.id],
         plan: esc.planUno,
@@ -299,46 +299,53 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
         motivo: MOTIVO,
       });
       expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-      const antes = await leerEvaluaciones(A());
 
       const respuesta = await guardar(
         alumno.alumnoId,
         sesiones.e1,
-        cuerpoEvaluacion({ crol: 'AVANZADO', observaciones: 'Ya no es suyo' }),
+        cuerpoEvaluacion({ crol: 'AVANZADO', observaciones: 'Ya no está en su clase' }),
       );
 
-      expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([404, 'NO_ENCONTRADO']);
-      expect(await leerEvaluaciones(A())).toEqual(antes);
-      expect((await guardar(alumno.alumnoId, sesiones.e2, cuerpoEvaluacion())).status, 'E2 sí lo ve').toBe(200);
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
+      expect((await propuestasDe(A(), alumno.alumnoId)).map((fila) => fila.estado).sort()).toEqual([
+        'PENDIENTE',
+        'REEMPLAZADA',
+      ]);
+      expect((await guardar(alumno.alumnoId, sesiones.e2, cuerpoEvaluacion())).status, 'E2 también').toBe(200);
     });
 
-    it('c) no renovó: el 1/12 a las 08:00 de Lima, con solo la matrícula de noviembre, el PUT de E1 responde 404 con diciembre y con noviembre, y la evaluación de noviembre no cambia', async () => {
+    it('c) no renovó: el 1/12 a las 08:00 de Lima, con solo la matrícula de noviembre, el PUT de E1 admite diciembre, con noviembre responde 409 MES_CAMBIO y lo confirmado de noviembre no cambia', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Dora', apellidos: 'NoRenovoZq' });
       await crearEvaluacionSembrada(
         A(),
         { alumnoId: alumno.alumnoId, entrenadorId: esc.E1.id },
         { observaciones: 'La de noviembre' },
       );
-      const antes = await leerEvaluaciones(A());
+      const confirmadas = await leerEvaluaciones(A());
       const dia1 = sesionesDe012(ctx, esc, PRIMERO_DE_DICIEMBRE);
 
-      for (const mes of ['2026-12', MES_ACTUAL]) {
-        const respuesta = await guardar(
-          alumno.alumnoId,
-          dia1.e1,
-          cuerpoEvaluacion({ mes, observaciones: 'No debe guardarse' }),
-        );
+      const noviembre = await guardar(
+        alumno.alumnoId,
+        dia1.e1,
+        cuerpoEvaluacion({ mes: MES_ACTUAL, observaciones: 'No debe guardarse' }),
+      );
+      const diciembre = await guardar(alumno.alumnoId, dia1.e1, cuerpoEvaluacion({ mes: '2026-12' }));
 
-        expect([respuesta.status, codigoDe(respuesta)], `${mes}: ${respuesta.texto.slice(0, 300)}`).toEqual([
-          404,
-          'NO_ENCONTRADO',
-        ]);
-      }
-      expect(await leerEvaluaciones(A())).toEqual(antes);
+      expect([noviembre.status, codigoDe(noviembre)], noviembre.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
+      expect(detallesDe(noviembre)?.['mes']).toBe('2026-12');
+      expect(diciembre.status, diciembre.texto.slice(0, 300)).toBe(200);
+      expect(await leerEvaluaciones(A())).toEqual(confirmadas);
+      expect(await propuestasDe(A(), alumno.alumnoId, 2026, 12)).toHaveLength(1);
+      expect(await propuestasDe(A(), alumno.alumnoId, 2026, 11)).toEqual([]);
     });
 
-    it('d) un alumno INACTIVO tampoco es suyo: el PUT responde 404 y no escribe', async () => {
-      const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], estadoDelAlumno: 'INACTIVO' });
+    it.each([
+      ['un alumno INACTIVO', { estadoDelAlumno: 'INACTIVO' }],
+      ['un CLIENTE', { estadoDelAlumno: 'CLIENTE' }],
+      ['un alumno de otra academia', { academia: 'B' }],
+    ] as const)('d) %s no es visible: el PUT responde 404 y no escribe', async (_nombre, opciones) => {
+      const esDeB = 'academia' in opciones;
+      const alumno = await crearAlumnoDe012(esc, { claseIds: [esDeB ? esc.e.lunesB.id : esc.c1.id], ...opciones });
       const antes = await instantanea();
 
       const respuesta = await guardar(alumno.alumnoId, sesiones.e1, cuerpoEvaluacion());
@@ -362,8 +369,9 @@ describe('la evaluación propia del mes en curso (criterio 8)', () => {
       expect([noviembre.status, codigoDe(noviembre)], noviembre.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
       expect(detallesDe(noviembre)?.['mes']).toBe('2026-12');
       expect(diciembre.status, diciembre.texto.slice(0, 300)).toBe(200);
-      expect(await evaluacionesDe(A(), alumno.alumnoId, 2026, 12)).toHaveLength(1);
-      expect(await evaluacionesDe(A(), alumno.alumnoId, 2026, 11)).toEqual([]);
+      expect(await propuestasDe(A(), alumno.alumnoId, 2026, 12)).toHaveLength(1);
+      expect(await propuestasDe(A(), alumno.alumnoId, 2026, 11)).toEqual([]);
+      expect(await leerEvaluaciones(A()), 'nada confirmado').toEqual([]);
     });
   });
 });

@@ -11,10 +11,11 @@ import { anioYMesEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { leerAlumnoDeLaSesion, leerAlumnoDelEntrenador } from '../alumnos';
+import { leerAlumnoDeLaSesion, leerAlumnoVisible } from '../alumnos';
 import { textoDelMes } from '../mensualidades/dominio/ventana';
 import { alumnoNoEncontrado } from './errores';
 import { leerAlumnoDelProgreso, leerEvaluacionesDelAlumno, leerRecomendacionesDelAlumno } from './lectura';
+import { leerUltimaPropuestaDelMes } from './propuestas';
 import { aEvaluacion, camposDeLaEvaluacion, camposDeLaRecomendacion, estilosDe } from './respuestas';
 
 /**
@@ -30,7 +31,10 @@ export class ProgresoService {
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
-  /** `GET /api/mis-alumnos/{id}/evaluaciones` (criterio 12): el alumno sale de `leerAlumnoDelEntrenador` (404 si no es suyo), en la misma transacción que la lectura. */
+  /**
+   * `GET /api/mis-alumnos/{id}/evaluaciones` (criterio 12; 041a, criterio 27): de cualquier alumno visible, lo confirmado de todos y lo suyo en cualquier estado, con el motivo si se rechazó.
+   * De otro entrenador solo se sabe que hay un cambio de nivel pendiente y a qué nivel, y nunca quién resolvió. `evaluaciones` y `estilos` salen solo de `evaluaciones` (lo confirmado).
+   */
   async delEntrenador(
     academiaId: string,
     entrenadorId: string,
@@ -40,33 +44,52 @@ export class ProgresoService {
     const leido = await this.baseDatos.conAcademia(
       academiaId,
       async (tx) => {
-        const alumno = await leerAlumnoDelEntrenador(tx, entrenadorId, alumnoIdPedido, mesEnCurso);
-        const evaluaciones = await leerEvaluacionesDelAlumno(tx, alumno.id);
-        const recomendaciones = await leerRecomendacionesDelAlumno(tx, alumno.id, 1);
-        return { alumno, evaluaciones, recomendacion: recomendaciones[0] ?? null };
+        const alumno = await leerAlumnoVisible(tx, alumnoIdPedido);
+        return {
+          alumno,
+          evaluaciones: await leerEvaluacionesDelAlumno(tx, alumno.id),
+          ultima: await leerUltimaPropuestaDelMes(tx, { alumnoId: alumno.id, entrenadorId, ...mesEnCurso }),
+          recomendaciones: await leerRecomendacionesDelAlumno(tx, alumno.id),
+        };
       },
       { aislamiento: 'RepeatableRead' },
     );
 
-    const { alumno, evaluaciones, recomendacion } = leido;
+    const { alumno, evaluaciones, ultima, recomendaciones } = leido;
     const esMia = (id: string): boolean => id.toLowerCase() === entrenadorId.toLowerCase();
-    const propia = evaluaciones.find(
+    const textoMes = textoDelMes(mesEnCurso);
+    // Sin ninguna versión (una evaluación de ejemplo anterior a la 041a, sin propuesta), la confirmada de M es la suya.
+    const confirmada = evaluaciones.find(
       (fila) => esMia(fila.entrenadorId) && fila.anio === mesEnCurso.anio && fila.mes === mesEnCurso.mes,
     );
+    const miEvaluacionDelMes =
+      ultima !== null
+        ? {
+            mes: textoMes,
+            ...camposDeLaEvaluacion(ultima),
+            actualizadaEn: ultima.creadaEn.toISOString(),
+            estado: ultima.estado,
+            motivoRechazo: ultima.motivoRechazo,
+          }
+        : confirmada === undefined
+          ? null
+          : { ...aEvaluacion(confirmada), estado: 'CONFIRMADA', motivoRechazo: null };
+    // La suya: la pendiente si la tiene (siempre es la más nueva) y, si no, la última.
+    const propias = recomendaciones.filter((fila) => esMia(fila.entrenadorId));
+    const recomendacion = propias.find((fila) => fila.estado === 'PENDIENTE') ?? propias[0];
+    const deOtro = recomendaciones.find((fila) => !esMia(fila.entrenadorId) && fila.estado === 'PENDIENTE');
     return progresoDelEntrenadorSchema.parse({
-      mesEnCurso: textoDelMes(mesEnCurso),
+      mesEnCurso: textoMes,
       alumno: { id: alumno.id, nombres: alumno.nombres, apellidos: alumno.apellidos, nivel: alumno.nivel },
       estilos: estilosDe(evaluaciones),
-      miEvaluacionDelMes: propia === undefined ? null : aEvaluacion(propia),
+      miEvaluacionDelMes,
       evaluaciones: evaluaciones.map((fila) => ({
         ...aEvaluacion(fila),
         entrenador: { nombres: fila.entrenadorNombres, apellidos: fila.entrenadorApellidos },
         esMia: esMia(fila.entrenadorId),
       })),
-      recomendacion:
-        recomendacion === null
-          ? null
-          : { ...camposDeLaRecomendacion(recomendacion), esMia: esMia(recomendacion.entrenadorId) },
+      recomendacion: recomendacion === undefined ? null : { ...camposDeLaRecomendacion(recomendacion), esMia: true },
+      pendienteDeOtro: deOtro === undefined ? null : { nivelPropuesto: deOtro.nivelPropuesto },
     });
   }
 

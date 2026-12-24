@@ -1,5 +1,6 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2 y 5; D-43, punto 16): la ficha deja de depender de la clase: los que no son suyos pasan de 404 a 200 con `clases: []`, y el 404 queda para el `CLIENTE` y el `INACTIVO`. El horario y la asistencia no cambian).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -7,6 +8,7 @@ import {
   crearReservaDe24Horas,
   DICIEMBRE_012,
   type EscenarioDelEntrenador,
+  fichaDelEntrenadorDe,
   horarioDe,
   idsDeAlumnosDelHorario,
   idsDeLaClase,
@@ -35,7 +37,12 @@ interface Caso {
   /** Si es alumno de E1 y de E2 (en alguna de sus clases). */
   deE1: boolean;
   deE2: boolean;
+  /** Si es visible para cualquier entrenador (041a): de la academia y ni `CLIENTE` ni `INACTIVO`. */
+  visible: boolean;
 }
+
+/** Los que ningún entrenador ve: los `CLIENTE` (e, e2) y el `INACTIVO` (g). */
+const NO_VISIBLES: readonly string[] = ['e', 'e2', 'g'];
 
 const CLAVES = ['a', 'b', 'c', 'd1', 'd2', 'e', 'e2', 'f1', 'f2', 'f3', 'f4', 'g', 'h', 'i', 'j', 'k'] as const;
 type Clave = (typeof CLAVES)[number];
@@ -80,7 +87,7 @@ describe('quiénes son sus alumnos (criterio 1)', () => {
     ).id;
     const apellido = (clave: Clave) => `Apellido${clave.toUpperCase()}Zq`;
     const registrar = (clave: Clave, id: string, deE1: boolean, deE2: boolean) => {
-      casos[clave] = { id, apellidos: apellido(clave), deE1, deE2 };
+      casos[clave] = { id, apellidos: apellido(clave), deE1, deE2, visible: !NO_VISIBLES.includes(clave) };
     };
     const alumno = async (
       clave: Clave,
@@ -179,35 +186,50 @@ describe('quiénes son sus alumnos (criterio 1)', () => {
   });
 
   describe('GET /api/mis-alumnos/{id} y GET /api/mis-alumnos/{id}/asistencias', () => {
+    /** La ficha: 404 para quien no es visible; si no, 200, con clases solo cuando es su alumno (041a, criterios 2 y 3). */
+    async function comprobarFicha(caso: Caso, cookie: string, esSuyo: boolean, contexto: string): Promise<void> {
+      const respuesta = await pedir(rutaMiAlumno(caso.id), cookie);
+      const detalle = `${contexto} — ficha: ${respuesta.texto.slice(0, 200)}`;
+      if (!caso.visible) {
+        expect([respuesta.status, codigoDe(respuesta)], detalle).toEqual([404, 'NO_ENCONTRADO']);
+        return;
+      }
+      expect(respuesta.status, detalle).toBe(200);
+      const clases = fichaDelEntrenadorDe(respuesta).clases;
+      if (esSuyo) expect(clases.length, detalle).toBeGreaterThan(0);
+      else expect(clases, detalle).toEqual([]);
+    }
+
+    /** La asistencia sigue siendo de sus clases (041a, criterio 5): 200 solo para su alumno. */
+    async function comprobarAsistencia(caso: Caso, cookie: string, esSuyo: boolean, contexto: string): Promise<void> {
+      for (const ruta of [rutaMiAsistencia(caso.id), rutaMiAsistencia(caso.id, '2026-11')]) {
+        const respuesta = await pedir(ruta, cookie);
+        const detalle = `${contexto} — ${ruta}: ${respuesta.texto.slice(0, 200)}`;
+        if (esSuyo) expect(respuesta.status, detalle).toBe(200);
+        else expect([respuesta.status, codigoDe(respuesta)], detalle).toEqual([404, 'NO_ENCONTRADO']);
+      }
+    }
+
     it.each(CLAVES)(
-      '%s: 200 para quien es su alumno y 404 NO_ENCONTRADO para quien no, en las dos rutas y con las dos sesiones',
+      '%s: la ficha responde 200 a los dos si es visible (clases solo para quien es su entrenador) y la asistencia solo a quien es su alumno; 404 en lo demás',
       async (clave) => {
         const caso = casos[clave];
         for (const [entrenador, cookie, esSuyo] of [
           ['E1', sesiones.e1, caso.deE1],
           ['E2', sesiones.e2, caso.deE2],
         ] as const) {
-          for (const ruta of [rutaMiAlumno(caso.id), rutaMiAsistencia(caso.id), rutaMiAsistencia(caso.id, '2026-11')]) {
-            const respuesta = await pedir(ruta, cookie);
-
-            const contexto = `${DESCRIPCION[clave]} — ${entrenador} — ${ruta}: ${respuesta.texto.slice(0, 200)}`;
-            if (esSuyo) {
-              expect(respuesta.status, contexto).toBe(200);
-            } else {
-              expect([respuesta.status, codigoDe(respuesta)], contexto).toEqual([404, 'NO_ENCONTRADO']);
-            }
-          }
+          const contexto = `${DESCRIPCION[clave]} — ${entrenador}`;
+          await comprobarFicha(caso, cookie, esSuyo, contexto);
+          await comprobarAsistencia(caso, cookie, esSuyo, contexto);
         }
       },
     );
 
-    it('E3, sin clases, recibe 404 con el id de cualquiera de los alumnos', async () => {
+    it('E3, sin clases, ve la ficha de cualquier alumno visible sin clases, 404 con un CLIENTE o un INACTIVO, y ninguna asistencia', async () => {
       for (const clave of CLAVES) {
-        for (const ruta of [rutaMiAlumno(casos[clave].id), rutaMiAsistencia(casos[clave].id)]) {
-          const respuesta = await pedir(ruta, sesiones.e3);
-
-          expect([respuesta.status, codigoDe(respuesta)], `${clave} ${ruta}`).toEqual([404, 'NO_ENCONTRADO']);
-        }
+        const contexto = `${DESCRIPCION[clave]} — E3`;
+        await comprobarFicha(casos[clave], sesiones.e3, false, contexto);
+        await comprobarAsistencia(casos[clave], sesiones.e3, false, contexto);
       }
     });
   });

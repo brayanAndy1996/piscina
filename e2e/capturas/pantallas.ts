@@ -871,6 +871,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: () => '/panel/mi-horario',
     preparar: desplegarUnaClase,
   },
+  { nombre: 'mis-alumnos', rol: 'ENTRENADOR', ruta: () => '/panel/mis-alumnos' },
   { nombre: 'mis-alumnos-ficha', rol: 'ENTRENADOR', ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}` },
   {
     nombre: 'mis-alumnos-ficha-recomendar-nivel',
@@ -1110,7 +1111,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     rol: 'ADMIN',
     ruta: (d) => `/panel/cierres/${d.cierreId ?? '00000000-0000-4000-8000-000000000000'}`,
   },
-  { nombre: 'cambios-de-nivel', rol: 'ADMIN', ruta: () => '/panel/cambios-de-nivel' },
+  { nombre: 'aprobaciones', rol: 'ADMIN', ruta: () => '/panel/aprobaciones' },
   { nombre: 'pagos-entrenadores', rol: 'ADMIN', ruta: () => '/panel/pagos-entrenadores' },
 
   // Los diálogos y estados de estas pantallas (021e, criterio 204; criterio 198): abiertos por su nombre, sin enviar, solo la ventana.
@@ -1158,9 +1159,9 @@ export const PANTALLAS: readonly Pantalla[] = [
     abrirDialogoPorNombre(/^(Asignar|Cambiar) recuperación de /),
   ),
   dialogoEnLaVentana(
-    'cambios-de-nivel-rechazar',
+    'aprobaciones-rechazar',
     'ADMIN',
-    () => '/panel/cambios-de-nivel',
+    () => '/panel/aprobaciones',
     abrirDialogoPorNombre(/^Rechazar el cambio de nivel de /),
   ),
   dialogoEnLaVentana(
