@@ -2,7 +2,9 @@
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cupos del formulario se leen en `horas`.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): a fin de mes, el mes en curso se envía desde recepción; en 55 c las cinco reservas públicas del 30 se siembran y el sexto envío, público, es para diciembre.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import { cuposEnFormulario } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { obtenerBaseDatos, type TransaccionAcademiaPrueba } from '../../utilidades/modulos';
@@ -25,6 +27,7 @@ import {
   sembrarSolicitud,
   solicitudDe,
 } from '../../utilidades/inscripciones';
+import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Criterio 54 (crítico, RN-28, DR-1, DR-12, RNF-12; respuesta R1, ronda 1), pruebas de integración con `RELOJ`: la reserva sin pago vence a las
 // 24 horas o a las 23:59:59.999 del último día del mes en America/Lima, lo que ocurra primero; ese mismo instante es `matriculas.reserva_vence_en`,
@@ -82,10 +85,16 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       else process.env['TZ'] = ZONA_ORIGINAL;
     });
 
-    const enviar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+    const enviar = (cuerpo: unknown, cookie?: string) =>
+      ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, cookie === undefined ? {} : { cookie });
+    /** A fin de noviembre el mes en curso solo se inscribe en recepción (039, criterio 30): desde el día 15 se envía con la sesión del administrador. */
     const enviarEn = async (ahora: Date, sobre: Objeto = {}, cotizadoEn: Date = ahora) => {
       ctx.reloj.fijar(ahora);
-      return enviar(await cuerpoInscripcion(e, { ahora: cotizadoEn, sobre }));
+      const dia = Number(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima', day: '2-digit' }).format(ahora));
+      return enviar(
+        await cuerpoInscripcion(e, { ahora: cotizadoEn, sobre }),
+        dia >= 15 ? cookieDeUsuario(e.adminA, ahora) : undefined,
+      );
     };
     const consultar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/solicitudes/consulta'), cuerpo);
     const vista = (respuesta: { body: Objeto | null }): Objeto => respuesta.body?.['solicitud'] as Objeto;
@@ -203,13 +212,33 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect(await leerAlumnos(e.A.id)).toHaveLength(1);
       });
 
-      it('criterio 55 c: con 5 solicitudes activas creadas el 30 desde una conexión, un envío a las 23:59:59.998 del 30 responde 409 LIMITE_DE_RESERVAS_PENDIENTES y uno el 1 de diciembre a las 00:00 responde 201 (las 5 ya vencieron)', async () => {
+      it('criterio 55 c: con 5 solicitudes activas creadas el 30 desde una conexión, un envío público a las 23:59:59.998 del 30 responde 409 LIMITE_DE_RESERVAS_PENDIENTES y uno el 1 de diciembre a las 00:00 responde 201 (las 5 ya vencieron)', async () => {
+        // La conexión de las pruebas: la que guarda un envío de recepción (que no cuenta en el límite). Las cinco son públicas y del 30, hasta el fin de noviembre.
+        const deRecepcion = await enviarEn(LUNES_30_A_LAS_10);
+        expect(deRecepcion.status, deRecepcion.texto).toBe(201);
+        const { rows } = await ejecutarComo(
+          'propietario',
+          'SELECT host(ip_origen) AS ip FROM solicitudes_inscripcion WHERE academia_id = $1::uuid',
+          [e.A.id],
+          { academiaId: e.A.id },
+        );
+        const ipOrigen = (rows[0] as { ip: string }).ip;
         for (let i = 0; i < 5; i++) {
-          const creada = await enviarEn(LUNES_30_A_LAS_10);
-          expect(creada.status, `reserva ${i + 1}: ${creada.texto}`).toBe(201);
+          await sembrarSolicitud(e.A.id, {
+            planId: e.plan.id,
+            claseIds: [e.lunes.id],
+            ahora: LUNES_30_A_LAS_10,
+            mes: { anio: 2026, mes: 11 },
+            reservaVenceEn: new Date(FIN_DE_NOVIEMBRE),
+            ipOrigen,
+          });
         }
+        const aDiciembre = async (ahora: Date) => {
+          ctx.reloj.fijar(ahora);
+          return enviar(await cuerpoInscripcion(e, { ahora, sobre: { inscripcion: { mes: '2026-12' } } }));
+        };
 
-        const sexta = await enviarEn(MS_ANTES_DEL_FIN, {}, LUNES_30_A_LAS_10);
+        const sexta = await aDiciembre(MS_ANTES_DEL_FIN);
         expect([sexta.status, codigoDe(sexta)], sexta.texto).toEqual([409, 'LIMITE_DE_RESERVAS_PENDIENTES']);
 
         const enDiciembre = await enviarEn(PRIMER_INSTANTE_DE_DICIEMBRE);
