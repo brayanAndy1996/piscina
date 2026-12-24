@@ -1,6 +1,6 @@
 # Integración continua (spec 000, criterios 3, 25, 42 y 49; spec 001, criterio 64).
 # Trabajos: Linux con PostgreSQL 16 real (todo menos la integración del backend), la integración del backend repartida
-# en 4 trabajos en paralelo (D-31), Windows (D-26: detecta lo que no funcione en la PC del responsable) y verificación de
+# en 6 trabajos en paralelo (D-31), Windows (D-26: detecta lo que no funcione en la PC del responsable) y verificación de
 # pruebas protegidas. Cualquier paso que falle deja el check en rojo.
 name: CI
 
@@ -27,7 +27,7 @@ jobs:
     name: Linux
     runs-on: ubuntu-latest
     # La integración del backend (`backend-integracion`), que es casi todo el tiempo de la suite, corre aparte en
-    # `integracion` (4 trabajos). Aquí quedan los demás proyectos de Vitest, la compilación y el E2E.
+    # `integracion` (6 trabajos). Aquí quedan los demás proyectos de Vitest, la compilación y el E2E.
     timeout-minutes: 60
     services:
       postgres:
@@ -91,16 +91,17 @@ jobs:
           retention-days: 7
 
   integracion:
-    # `backend-integracion` repartido en 4 trabajos con `--shard` de Vitest (D-31). Cada uno tiene su propio PostgreSQL,
+    # `backend-integracion` repartido en 6 trabajos con `--shard` de Vitest (D-31). Cada uno tiene su propio PostgreSQL,
     # así que los archivos no comparten base. Entre `linux` e `integracion` se ejecutan todos los proyectos de `npm test`.
     # Límite de 90 minutos (20/12/2026): en el PR #67 las partes tardaban entre 32 y 58 minutos y dos se cortaron a los 60.
-    name: Integración (${{ matrix.parte }}/4)
+    # De 4 a 6 partes (23/12/2026): en el PR #79 una parte de 54 minutos pasó de los 90 en un servidor más lento.
+    name: Integración (${{ matrix.parte }}/6)
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        parte: [1, 2, 3, 4]
+        parte: [1, 2, 3, 4, 5, 6]
     services:
       postgres:
         image: postgres:16
@@ -134,7 +135,7 @@ jobs:
       - name: Preparar las bases de datos
         run: npm run db:preparar
       - name: Pruebas de integración (parte ${{ matrix.parte }} de 4)
-        run: npx vitest run --project backend-integracion --shard=${{ matrix.parte }}/4
+        run: npx vitest run --project backend-integracion --shard=${{ matrix.parte }}/6
 
   windows:
     name: Windows

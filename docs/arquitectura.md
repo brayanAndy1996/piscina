@@ -2412,7 +2412,7 @@ piscina/
 │   ├── hooks/preparar-sesion.mjs Prepara cada sesión en la nube
 │   └── settings.json
 ├── .github/
-│   ├── workflows/ci.yml          Revisión automática: Linux con PostgreSQL real, integración en 4 trabajos, Windows y pruebas protegidas
+│   ├── workflows/ci.yml          Revisión automática: Linux con PostgreSQL real, integración en 6 trabajos, Windows y pruebas protegidas
 │   └── pull_request_template.md
 ├── backend/
 │   ├── prisma/
@@ -2483,7 +2483,7 @@ base de datos.
 - La integración continua también instala y compila en Windows, porque Prisma, `sharp` y `@node-rs/argon2` traen
   binarios distintos por sistema operativo.
 - `preparar-sesion.mjs` solo actúa en la nube; en la PC no hace nada.
-- La integración continua (`.github/workflows/ci.yml`) tiene cuatro trabajos de integración del backend, `integracion (1/4)`
-  a `(4/4)`, en paralelo y con `--shard` de Vitest (D-31). Cada uno tiene su propio PostgreSQL, así que no comparten base.
+- La integración continua (`.github/workflows/ci.yml`) tiene seis trabajos de integración del backend, `integracion (1/6)`
+  a `(6/6)`, en paralelo y con `--shard` de Vitest (D-31). Cada uno tiene su propio PostgreSQL, así que no comparten base.
   `linux` corre el resto de los proyectos de Vitest, el formato, el lint, los tipos, la compilación y el E2E; `windows`,
   el formato, los tipos, la compilación y las pruebas unitarias; `pruebas-protegidas` verifica el rango de cada PR.
