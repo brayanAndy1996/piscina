@@ -434,9 +434,10 @@ export function motivoNoElegible(plan: PlanDeInscripcion, nivel: string, context
   if (inicio === null || inicio <= hoy) return 'No se puede elegir por ahora';
   const siguiente = mesSiguiente(hoy.slice(0, 7));
   if (inicio.slice(0, 7) > siguiente) return `Desde ${formatearMes(inicio.slice(0, 7))}`;
-  // Si empieza el 1 del mes siguiente o antes, se elige cuando abre ese mes; si empieza otro día de él, desde ese día (criterio 48).
-  const conElMes = inicio <= `${siguiente}-01` && aperturaMesSiguiente !== null;
-  return `Se podrá elegir desde el ${formatearDiaYMes(conElMes ? aperturaMesSiguiente : inicio)}`;
+  // La fecha más temprana en que se puede elegir (criterio 48): su inicio o, si ya rige el 1 del mes siguiente, el día en que abre ese mes,
+  // lo que llegue primero.
+  const abreAntes = inicio <= `${siguiente}-01` && aperturaMesSiguiente !== null && aperturaMesSiguiente < inicio;
+  return `Se podrá elegir desde el ${formatearDiaYMes(abreAntes ? aperturaMesSiguiente : inicio)}`;
 }
 
 export { nuevaClaveUuid as nuevaClaveDeEnvio } from '../../lib/uuid';
