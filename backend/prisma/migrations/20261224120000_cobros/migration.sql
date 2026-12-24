@@ -47,6 +47,7 @@ CREATE TABLE "cobros" (
     "actualizado_en" TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "cobros_pkey" PRIMARY KEY ("id"),
+    CONSTRAINT "cobros_academia_id_id_key" UNIQUE ("academia_id", "id"),
     CONSTRAINT "cobros_anio_rango" CHECK ("anio" BETWEEN 2000 AND 9999),
     CONSTRAINT "cobros_mes_rango" CHECK ("mes" BETWEEN 1 AND 12),
     CONSTRAINT "cobros_meses_rango" CHECK ("meses" BETWEEN 1 AND 12),
@@ -67,7 +68,6 @@ CREATE TABLE "cobros" (
     )
 );
 
-CREATE UNIQUE INDEX "cobros_academia_id_id_key" ON "cobros"("academia_id", "id");
 CREATE UNIQUE INDEX "cobros_academia_id_solicitud_id_key" ON "cobros"("academia_id", "solicitud_id");
 CREATE UNIQUE INDEX "cobros_academia_id_id_alumno_id_key" ON "cobros"("academia_id", "id", "alumno_id");
 CREATE UNIQUE INDEX "cobros_academia_id_id_alumno_id_plan_id_key" ON "cobros"("academia_id", "id", "alumno_id", "plan_id");
