@@ -138,6 +138,7 @@ DECLARE
   v_afectados uuid[];
   v_cobro record;
   v_meses record;
+  v_vistos integer := 0;
 BEGIN
   IF TG_TABLE_NAME = 'cobros' THEN
     v_afectados := ARRAY[NEW.id];
@@ -151,6 +152,7 @@ BEGIN
       FROM public.cobros c
      WHERE c.academia_id = NEW.academia_id AND c.id = ANY (v_afectados)
   LOOP
+    v_vistos := v_vistos + 1;
     SELECT count(*) AS total, count(DISTINCT m.anio * 12 + m.mes - 1) AS distintos, min(m.anio * 12 + m.mes - 1) AS primero,
            max(m.anio * 12 + m.mes - 1) AS ultimo, bool_or(m.reserva_vence_en IS NOT NULL) AS con_vencimiento
       INTO v_meses
@@ -164,6 +166,10 @@ BEGIN
       RAISE EXCEPTION 'Solo un cobro con solicitud reserva con vencimiento' USING ERRCODE = 'check_violation', CONSTRAINT = 'cobros_completos';
     END IF;
   END LOOP;
+  -- Corre al confirmar: si el contexto de la academia cambió antes, la RLS esconde el cobro. Nunca se da por bueno lo que no se ve (como el criterio 58 de 007).
+  IF v_vistos <> (SELECT count(DISTINCT a) FROM unnest(v_afectados) AS a) THEN
+    RAISE EXCEPTION 'No se puede comprobar el cobro: el contexto de la academia cambió antes de confirmar' USING ERRCODE = 'check_violation', CONSTRAINT = 'cobros_completos';
+  END IF;
   RETURN NULL;
 END
 $$;
