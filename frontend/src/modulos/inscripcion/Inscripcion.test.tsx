@@ -4,7 +4,7 @@ import {
   textosConsentimiento,
   VERSION_CONSENTIMIENTOS,
 } from '@aquagestion/contratos';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -353,8 +353,9 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     // Sin nivel no hay planes. Con Avanzado se ven los dos, desactivados con su motivo.
     expect(screen.queryByLabelText(/Plan 2 veces/)).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Nivel'), 'AVANZADO');
-    expect(screen.getByRole('radio', { name: /Plan 2 veces.*Para Básico y Intermedio/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Plan 2 veces.*Para Básico e Intermedio/ })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Plan 3 veces.*Para Básico/ })).toBeDisabled();
+    expect(screen.getByText(/Por ahora no puedes elegir ningún plan de este nivel/)).toHaveTextContent(TELEFONO);
 
     // Intermedio: solo se puede el plan de 2 veces.
     await user.selectOptions(screen.getByLabelText('Nivel'), 'INTERMEDIO');
@@ -1809,5 +1810,272 @@ describe('Formulario de inscripción: todos los planes (038c, criterios 48 y 49)
     expect(screen.getByRole('alert')).toHaveTextContent('Mensaje de PLAN_NO_DISPONIBLE');
     expect(screen.getByRole('radio', { name: /Plan 2 veces/ })).not.toBeChecked();
     await waitFor(() => expect(llamadas(api, GET_OFERTA)).toHaveLength(2));
+  });
+});
+
+// --- Ataque de la 038c: lo que llega con el formulario abierto -----------------------------------------------------------------------
+
+/** Vuelve la conexión: la página pide otra vez los meses y la oferta. */
+async function reconectar() {
+  await act(async () => {
+    window.dispatchEvent(new Event('offline'));
+    window.dispatchEvent(new Event('online'));
+    await new Promise((resolver) => setTimeout(resolver, 50));
+  });
+}
+
+describe('Formulario de inscripción: una oferta nueva no elige por la persona (038c, criterio 48)', () => {
+  const SIN_LAS_17 = HORAS.filter((h) => h.horaInicio !== '17:00');
+  const AVISO_HORARIO = 'El horario que elegiste ya no está disponible. Revisa y elige otra vez.';
+
+  it('en el resumen, si la hora elegida se cierra, vuelve al plan con aviso y no marca la que queda', async () => {
+    let horas = HORAS;
+    const api = servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas }) }) });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    horas = SIN_LAS_17;
+    await reconectar();
+
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(screen.getByText(AVISO_HORARIO)).toBeInTheDocument();
+    expect(screen.getByText(/Quitamos la hora porque ya no hay lugar: Lunes 17:00 a 18:00/)).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+    expect(radioDeHora(/18:00 a 19:00/)).not.toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByText('Elige la hora.')).toBeInTheDocument();
+    expect(llamadas(api, POST_ENVIO)).toHaveLength(0);
+    expect(llamadas(api, POST_COTIZACION)).toHaveLength(1);
+  });
+
+  it('si lo elegido sigue valiendo, no pasa nada', async () => {
+    let horas = HORAS;
+    servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas }) }) });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    horas = HORAS.map((h) => ({ ...h, cuposRestantes: h.cuposRestantes + 1 }));
+    await reconectar();
+    expect(screen.getByRole('heading', { name: 'Resumen y confirmación' })).toBeInTheDocument();
+    expect(screen.queryByText(AVISO_HORARIO)).not.toBeInTheDocument();
+  });
+
+  it('si la hora se cierra mientras se está cotizando, no se queda en la foto: vuelve al plan con aviso', async () => {
+    let horas = HORAS;
+    const espera = diferido();
+    servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas }) }),
+      [POST_COTIZACION]: async () => {
+        await espera.promesa;
+        return { estado: 200, cuerpo: { cotizacion: COTIZACION } };
+      },
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    horas = SIN_LAS_17;
+    await reconectar();
+    await act(async () => {
+      espera.resolver();
+      await new Promise((resolver) => setTimeout(resolver, 50));
+    });
+    expect(await screen.findByText(AVISO_HORARIO)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Plan y horario' })).toBeInTheDocument();
+    expect(radioDeHora(/18:00 a 19:00/)).not.toBeChecked();
+  });
+
+  it('antes del paso del plan no cambia nada: se revisa al llegar', async () => {
+    let horas = HORAS;
+    servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas }) }) });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await user.click(screen.getByRole('button', { name: 'Atrás' }));
+
+    horas = SIN_LAS_17;
+    await reconectar();
+    expect(screen.getByRole('heading', { name: 'Ficha médica' })).toBeInTheDocument();
+    horas = HORAS;
+    await reconectar();
+    await siguiente(user, 'Plan y horario');
+    expect(radioDeHora(/17:00 a 18:00/)).toBeChecked();
+    expect(screen.queryByText(/Quitamos la hora/)).not.toBeInTheDocument();
+  });
+
+  it('si el plan deja de ofrecerse en el resumen, vuelve al plan con aviso (nunca queda vacío)', async () => {
+    let planes = [PLAN_2, PLAN_3];
+    servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ planes }) }) });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    planes = [PLAN_3];
+    await reconectar();
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(
+      screen.getByText('El plan que elegiste ya no se puede elegir. Elige otro plan y su horario.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Plan 3 veces/ })).not.toBeChecked();
+  });
+
+  const DOS_MESES = [
+    { mes: '2026-11', fechaInicio: '2026-11-27', inscripcionHasta: '2026-11-30' },
+    { mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-11-30' },
+  ];
+  const DESCUENTO = {
+    codigo: 'PROMO',
+    tipo: 'PORCENTAJE',
+    valor: '10.00',
+    totalSinDescuento: '90.00',
+    montoDescontado: '9.00',
+    total: '81.00',
+  };
+
+  /** Diciembre se puede cerrar y abrir mientras la persona está en el formulario. */
+  function conDiciembre(abierto: () => boolean, extra: Record<string, Manejador> = {}) {
+    const planes = () => planesDe(abierto() ? ['2026-11', '2026-12'] : ['2026-11']);
+    return servidor({
+      [GET_MESES]: () => ({
+        estado: 200,
+        cuerpo: {
+          hoy: '2026-11-27',
+          meses: abierto() ? DOS_MESES : DOS_MESES.slice(0, 1),
+          aperturaMesSiguiente: abierto() ? null : '2026-11-29',
+        },
+      }),
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy: '2026-11-27', planes: planes() }) }),
+      [GET_OFERTA_DICIEMBRE]: () => ({
+        estado: 200,
+        cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', planes: planes() }),
+      }),
+      [POST_COTIZACION]: (cuerpo) => {
+        const pedido = cuerpo as { mes: string; codigoDescuento?: string };
+        const cotizacion = pedido.mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION;
+        return { estado: 200, cuerpo: { cotizacion, ...(pedido.codigoDescuento ? { descuento: DESCUENTO } : {}) } };
+      },
+      ...extra,
+    });
+  }
+
+  it('si se cierra el mes elegido, vuelve al plan diciéndolo y no cotiza otro mes por la persona', async () => {
+    let abierto = true;
+    const api = conDiciembre(() => abierto);
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await user.click(screen.getByLabelText(/Plan 2 veces/));
+    await user.click(screen.getByRole('radio', { name: /^Diciembre completo/ }));
+    await screen.findByRole('checkbox', { name: 'Lunes' });
+    await marcarDia(user, 'Lunes');
+    await marcarDia(user, 'Miércoles');
+    await user.click(radioDeHora(/17:00 a 18:00/));
+    await pasarPorLaFotoAlResumen(user);
+
+    abierto = false;
+    await reconectar();
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(
+      screen.getByText('El mes que elegiste ya no está disponible. Revisa el mes y el horario.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Noviembre, desde hoy')).toBeInTheDocument();
+    expect(llamadas(api, POST_COTIZACION)).toHaveLength(1);
+  });
+
+  it('el código de descuento cotiza el mes ya cotizado, aunque después se abra otro', async () => {
+    let abierto = false;
+    const api = conDiciembre(() => abierto);
+    const user = await abrir();
+    await llegarAlResumen(user);
+    abierto = true;
+    await reconectar();
+    expect(screen.getByRole('heading', { name: 'Resumen y confirmación' })).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Código de descuento'), 'PROMO');
+    await user.click(screen.getByRole('button', { name: 'Aplicar' }));
+    await waitFor(() => expect(llamadas(api, POST_COTIZACION)).toHaveLength(2));
+    expect(llamadas(api, POST_COTIZACION)[1]).toMatchObject({ mes: '2026-11', codigoDescuento: 'PROMO' });
+  });
+
+  it('un 400 en el apoderado pide la oferta otra vez, y con la fecha de hoy nueva sale el aviso de edad (criterio 46)', async () => {
+    let hoy = '2026-11-20';
+    const api = servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy }) }),
+      [POST_ENVIO]: () =>
+        error('SOLICITUD_INVALIDA', 400, { errores: [{ campo: 'apoderado', mensaje: 'No lleva apoderado.' }] }),
+    });
+    const user = await abrir('MENOR');
+    await llenarApoderado(user);
+    await llenarDatos(user, '2008-11-21', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await pasarPorLaFotoAlResumen(user);
+    hoy = '2026-11-21';
+    await user.click(screen.getByLabelText(/tratamiento de datos personales/));
+    await user.click(screen.getByLabelText(/deslinde de responsabilidad/));
+    await user.click(screen.getByRole('button', { name: 'Enviar inscripción' }));
+    await screen.findByRole('heading', { name: 'Apoderado' });
+    await waitFor(() => expect(llamadas(api, GET_OFERTA)).toHaveLength(2));
+    await siguiente(user, 'Datos personales del alumno');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(await screen.findByText('Según la fecha de nacimiento, es mayor de edad.')).toBeInTheDocument();
+  });
+
+  it('al volver a elegir se piden también los meses, y el aviso de sin clases los usa', async () => {
+    let abierto = false;
+    const api = conDiciembre(() => abierto, {
+      // La ventana se abre justo cuando la persona intenta seguir.
+      [POST_COTIZACION]: () => {
+        abierto = true;
+        return error('SIN_CLASES_EN_EL_MES', 409);
+      },
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent('Puedes elegir diciembre completo aquí mismo.'),
+    );
+    expect(screen.getByRole('radio', { name: /^Diciembre completo/ })).not.toBeChecked();
+    expect(llamadas(api, GET_MESES).length).toBeGreaterThan(1);
+  });
+
+  it('«Inscribir como mayor de edad» revisa los datos, quita los consentimientos y no guarda el apoderado', async () => {
+    let hoy = '2026-11-20';
+    servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy }) }) });
+    const user = await abrir('MENOR');
+    await llenarApoderado(user);
+    await llenarDatos(user, '2008-11-21', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await pasarPorLaFotoAlResumen(user);
+    await user.click(screen.getByLabelText(/tratamiento de datos personales/));
+    await user.click(screen.getByLabelText(/deslinde de responsabilidad/));
+    await user.click(screen.getByLabelText(/uso de imagen/));
+    hoy = '2026-11-21';
+    await reconectar();
+    await user.click(screen.getByRole('button', { name: 'Enviar inscripción' }));
+
+    await screen.findByRole('heading', { name: 'Datos personales del alumno' });
+    escribir('DNI', '1');
+    await user.click(screen.getByRole('button', { name: 'Inscribir como mayor de edad' }));
+    expect(screen.getByRole('heading', { name: 'Datos personales del alumno' })).toBeInTheDocument();
+    expect(screen.getByText('El DNI debe tener exactamente 8 dígitos.')).toBeInTheDocument();
+    escribir('DNI', '45678912');
+    await siguiente(user, 'Ficha médica');
+    await siguiente(user, 'Plan y horario');
+    await pasarPorLaFotoAlResumen(user);
+    for (const casilla of screen.getAllByRole('checkbox')) expect(casilla).not.toBeChecked();
+    await waitFor(
+      () => {
+        const guardado = JSON.parse(sessionStorage.getItem('aquagestion:inscripcion:delfines') ?? '{}') as {
+          paso?: string;
+          campos?: { apoderado: { nombres: string; dni: string } };
+        };
+        expect(guardado.paso).toBe('resumen');
+        expect(guardado.campos?.apoderado).toMatchObject({ nombres: '', dni: '' });
+      },
+      { timeout: 3000 },
+    );
   });
 });

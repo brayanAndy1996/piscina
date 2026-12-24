@@ -1757,7 +1757,7 @@ npm ci</code></pre>
       <thead><tr><th>Estado</th><th>Qué significa</th></tr></thead>
       <tbody>
         <tr><td><span class="m-estado ok">Vigente</span></td><td>El plan está activo y hoy está dentro de sus fechas de vigencia (o no tiene fechas).</td></tr>
-        <tr><td><span class="m-estado pend">Programado</span></td><td>Está activo, pero su fecha «Vigente desde» todavía no llega.</td></tr>
+        <tr><td><span class="m-estado pend">Programado</span></td><td>Está activo, pero su fecha «Vigente desde» todavía no llega. En la inscripción aparece desactivado, con la fecha desde la que se podrá elegir.</td></tr>
         <tr><td><span class="m-estado pend">Vencido</span></td><td>Está activo, pero su fecha «Vigente hasta» ya pasó.</td></tr>
         <tr><td><span class="m-estado gris">Inactivo</span></td><td>Lo desactivaste. Se conserva, pero no se ofrece en inscripciones nuevas.</td></tr>
       </tbody>
@@ -1930,7 +1930,7 @@ npm ci</code></pre>
     <li>Déjalos vacíos si la clase se dicta todo el año. Si la clase sigue igual el mes siguiente, no le pongas fin: sus alumnos conservan la prioridad para renovar.</li>
     <li>Haz clic en <kbd>Guardar cambios</kbd> (o en <kbd>Crear clase</kbd>). La grilla muestra la vigencia en la clase: <strong>Desde ene. 2027</strong>, <strong>Hasta dic. 2026</strong> o <strong>Terminó en nov. 2026</strong>.</li>
   </ol>
-  <div class="regla"><p>Una clase solo se ofrece en la inscripción y se usa en la renovación, el cambio de horario, la recuperación y la asistencia en los meses de su vigencia. Una clase de enero no se ofrece en diciembre, y una que termina en diciembre no se ofrece para enero: sus titulares renuevan en otra clase con los cupos libres.</p></div>
+  <div class="regla"><p>Una clase solo se dicta en los meses de su vigencia, y es la que se usa en la renovación, el cambio de horario, la recuperación y la asistencia. Una clase de enero no se dicta en diciembre, y una que termina en diciembre no se dicta en enero: sus alumnos quedan «Sin entrenador asignado» hasta que haya otra clase en su hora.</p></div>
   <div class="atencion"><p>Si la clase tiene alumnos en un mes que el cambio dejaría fuera, no se guarda nada. Junto al campo aparece «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.». Mueve a esos alumnos a otra clase (o cancela sus solicitudes) y vuelve a guardar. Los meses que ya pasaron no cuentan para este aviso.</p></div>
   <div class="regla"><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, y un entrenador no puede tener dos en el mismo bloque, aunque sus meses no se crucen. Si el horario sigue igual en enero, usa la misma clase y, si hace falta, sube el cupo de esa hora en <a href="#configuracion">Configuración</a>: sus alumnos de diciembre conservan la prioridad. Para cambiar de entrenador desde enero, edita la clase el 01/01.</p></div>
 
@@ -1958,7 +1958,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.»?</summary><div><p>La clase tiene alumnos inscritos en un mes que el cambio dejaría fuera de su vigencia. Muévelos a otra clase o cancela sus solicitudes, y vuelve a guardar. Mientras tanto, nadie pierde su lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes de fin no puede ser anterior al de inicio.»?</summary><div><p>«Hasta» es anterior a «Se dicta desde». Elige un mes igual o posterior, o quita el fin.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes debe ser de un año entre 2000 y 2100.»?</summary><div><p>La vigencia solo acepta años de 2000 a 2100. Escribe el mes y el año completos, por ejemplo 01/2027.</p></div></details>
-  <details class="faq"><summary>¿Por qué la clase de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque no se dicta en diciembre. Aparece cuando el cliente elige el mes siguiente, si ya está abierto para inscribirse: desde la fecha que abriste en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, o en los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué el horario de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque la clase no se dicta en diciembre. El horario de enero aparece cuando el cliente elige enero, si ya está abierto para inscribirse: desde la fecha que abriste en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, o en los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase o cambia el bloque.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -2137,7 +2137,7 @@ npm ci</code></pre>
     <li>La secretaria y el administrador la encuentran en el menú, como la opción <kbd>Nueva inscripción</kbd>. Se abre el mismo formulario en otra pestaña.
       <p>Desde recepción no se aplican los límites por conexión que sí tiene el cliente (ver las preguntas frecuentes).</p>
     </li>
-    <li>Arriba verás «Paso 1 de 6» (o el número que corresponda) y una barra de avance. Usa <kbd>Siguiente</kbd> para avanzar y <kbd>Atrás</kbd> para corregir lo anterior.</li>
+    <li>Arriba verás «Paso 1 de 6» (de 7 para un menor de edad) y una barra de avance. Usa <kbd>Siguiente</kbd> para avanzar y <kbd>Atrás</kbd> para corregir lo anterior.</li>
   </ol>
   <div class="regla"><p>El formulario es el mismo para el cliente y para la secretaria. Así el cálculo del monto y la reserva del cupo funcionan igual en los dos casos.</p></div>
   <div class="consejo"><p>Si la persona ya se inscribió antes, en la parte de arriba hay un enlace <kbd>Consulta tu solicitud</kbd> que lleva a <a href="#seguimiento">el seguimiento</a>.</p></div>
@@ -2146,11 +2146,11 @@ npm ci</code></pre>
   <p>Los pasos cambian según el caso. Esta tabla muestra cuándo aparece cada uno.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Paso</th><th>Cuándo aparece</th><th>Qué se hace</th></tr>
-    <tr><td>¿Desde cuándo?</td><td>Solo cuando la academia ofrece dos meses (ver «Inscribirse para el mes siguiente»).</td><td>Elegir si empieza este mes o el siguiente completo.</td></tr>
+    <tr><td>¿A quién inscribes?</td><td>Siempre. Es el primer paso.</td><td>Elegir «A un menor de edad» o «A mí (soy mayor de edad)». En recepción, la segunda opción dice «A una persona mayor de edad».</td></tr>
     <tr><td>Datos personales del alumno</td><td>Siempre.</td><td>Datos de quien va a nadar.</td></tr>
     <tr><td>Ficha médica</td><td>Siempre.</td><td>Tipo de sangre (opcional), salud y contacto de emergencia (opcional; obligatorio para un menor).</td></tr>
-    <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años. Para un menor va antes de la ficha médica.</td><td>Datos del padre, madre o apoderado.</td></tr>
-    <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan y clases.</td></tr>
+    <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años. Para un menor va antes de los datos del alumno.</td><td>Datos del padre, madre o apoderado.</td></tr>
+    <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan, mes (si el plan tiene dos) y días y hora.</td></tr>
     <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
     <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
   </table></div>
@@ -2159,24 +2159,32 @@ npm ci</code></pre>
   <p>Lo que escribes en el formulario se guarda en esta pestaña del navegador. Si recargas la página, vuelve con lo que habías escrito y en el mismo paso, con el aviso «Recuperamos los datos que habías escrito. Si elegiste una foto, vuelve a elegirla.».</p>
   <ul>
     <li>La foto, el comprobante y los consentimientos no se guardan: vuelve a elegir la foto y a marcar las casillas.</li>
+    <li>Al volver, el plan, el mes, los días y la hora se revisan con la oferta de hoy. Lo que ya no se puede elegir se quita, y el formulario te lo dice.</li>
     <li>Lo escrito vence a las 2 horas del último cambio, y se borra al enviar la inscripción.</li>
     <li>Para empezar de cero, usa <kbd>Borrar datos y empezar de nuevo</kbd>, que aparece justo antes de la barra de <kbd>Atrás</kbd> y <kbd>Siguiente</kbd> mientras hay algo escrito.</li>
     <li>Cada pestaña tiene su propio borrador, y al cerrarla se borra. Lo que escribió una persona no aparece en el formulario de la siguiente.</li>
   </ul>
   <div class="consejo"><p>En la PC de recepción, usa <kbd>Borrar datos y empezar de nuevo</kbd> al terminar cada inscripción, sobre todo si la siguiente persona va a usar el formulario de inmediato.</p></div>
 
+  <h3>Paso «¿A quién inscribes?»</h3>
+  <ol class="pasos">
+    <li>Elige <strong>A mí (soy mayor de edad)</strong> si la persona que se inscribe tiene 18 años o más, o <strong>A un menor de edad</strong> si tiene menos. En recepción, la segunda opción dice «A una persona mayor de edad».</li>
+    <li>Pulsa <kbd>Siguiente</kbd>. Esta respuesta ordena los pasos: si es un menor, el paso del <strong>Apoderado</strong> va antes de los datos del alumno.</li>
+  </ol>
+  <div class="regla"><p>La respuesta no se envía ni se guarda en la academia. Lo que decide es la fecha de nacimiento del paso siguiente: si no cuadra con esta respuesta, el formulario no avanza y te lo dice, con <kbd>Corregir la fecha</kbd>, <kbd>Inscribir como mayor de edad</kbd> o <kbd>Agregar al apoderado</kbd>, según el caso. Lo que escribiste no se pierde.</p></div>
+
   <h3>Paso «Datos personales del alumno»</h3>
   <ol class="pasos">
     <li>Escribe <strong>Nombres</strong> y <strong>Apellidos</strong>.</li>
     <li>Escribe el <strong>DNI</strong>: son 8 dígitos exactos. Si empieza con cero, escríbelo igual (por ejemplo <code>01234567</code>).</li>
-    <li>Elige la <strong>Fecha de nacimiento</strong>. No puede ser futura ni de hace más de 100 años. Con esta fecha el sistema sabe si la persona es menor de edad y agrega el paso del apoderado.
+    <li>Elige la <strong>Fecha de nacimiento</strong>. No puede ser futura ni de hace más de 100 años. Con esta fecha el sistema sabe si la persona es menor de edad. Si no coincide con lo que respondiste en «¿A quién inscribes?», no avanza y te lo dice.
       <p>Si cambias la fecha de nacimiento, las casillas de consentimiento del último paso se desmarcan y hay que aceptarlas de nuevo.</p>
     </li>
     <li>Escribe el <strong>Celular</strong>: 9 dígitos que empiezan con 9.</li>
     <li>Opcionales: <strong>Correo (opcional)</strong>, <strong>Dirección (opcional)</strong> y <strong>Grado de estudios (opcional)</strong>, que se elige de una lista (de Inicial a 5.° de secundaria, Superior técnico, Universidad o «No estudia»).</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">/a/delfines/inscripcion → Paso 1 de 6</div>
+    <div class="maqueta-barra">/a/delfines/inscripcion → Paso 2 de 6</div>
     <div class="maqueta-cuerpo">
       <h5>Datos personales del alumno</h5>
       <div class="m-fila">
@@ -2193,7 +2201,7 @@ npm ci</code></pre>
         <span class="m-boton suave">Atrás</span> <span class="m-boton">Siguiente</span>
       </div>
     </div>
-    <figcaption>Primer paso del formulario. Los campos marcados «(opcional)» se pueden dejar vacíos. Si falta algún dato obligatorio, bajo el campo aparece «Este dato es obligatorio.»</figcaption>
+    <figcaption>Segundo paso del formulario, después de «¿A quién inscribes?». Los campos marcados «(opcional)» se pueden dejar vacíos. Si falta algún dato obligatorio, bajo el campo aparece «Este dato es obligatorio.»</figcaption>
   </figure>
   <div class="consejo"><p>Hoy el sistema no envía correos: el correo que escribas se guarda para cuando se active, y lo activa quien administra la plataforma, sin que la academia haga nada. No es obligatorio. El código y el enlace para seguir la solicitud se muestran en pantalla al terminar: guárdalos.</p></div>
 
@@ -2213,13 +2221,14 @@ npm ci</code></pre>
     <li>En <strong>Parentesco</strong> elige «Padre», «Madre» u «Otro apoderado».</li>
     <li>Opcional: <strong>Correo del apoderado (opcional)</strong>.</li>
   </ol>
-  <div class="regla"><p>Si la persona es menor, el apoderado es obligatorio, va antes de la ficha médica y es quien acepta los consentimientos. Su DNI no puede ser igual al de la persona que se inscribe: el formulario avisa «El DNI del apoderado no puede ser igual al de la persona que se inscribe.»</p></div>
+  <div class="regla"><p>Si la persona es menor, el apoderado es obligatorio, va antes de los datos del alumno y es quien acepta los consentimientos. Su DNI no puede ser igual al de la persona que se inscribe: el formulario avisa, en el campo del alumno, «Este DNI es el del apoderado. Escribe el DNI de la persona que se inscribe.»</p></div>
 
   <h3>Paso «Plan y horario»</h3>
   <ol class="pasos">
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado). Si no sabes cuál es, pregunta en recepción.</li>
-    <li>Aparecen los <strong>Plan</strong>es de ese nivel. Cada uno dice cuántas veces por semana, cuántas clases al mes y su precio, por ejemplo «2 veces por semana · 8 clases al mes · S/ 120.00 al mes». Elige uno.</li>
-    <li>En <strong>Días y horario</strong> marca los días que pide el plan: uno por cada vez por semana (la página dice «Días (elige 2)», por ejemplo). Hasta que los marques todos, las horas dicen «Elige primero tus 2 días.». Después elige una sola hora, la misma para todos los días. Cada hora muestra sus cupos («3 cupos», «1 cupo») o «Llena».</li>
+    <li>Aparecen <strong>todos los planes</strong>. Cada uno dice cuántas veces por semana, cuántas clases al mes y su precio, por ejemplo «2 veces por semana · 8 clases al mes · S/ 120.00 al mes». Los que no son de tu nivel salen desactivados, con su motivo («Para Intermedio y Avanzado», por ejemplo). Los que todavía no se pueden elegir también salen desactivados, con la fecha desde la que se podrán («Desde marzo de 2027», por ejemplo). Elige uno que esté activo.</li>
+    <li>Si el plan tiene dos meses, aparece <strong>Mes</strong> con dos opciones: «Diciembre, desde hoy» (empiezas hoy y pagas lo que queda del mes) o «Enero completo» (empiezas el 1 con el mes entero). Ninguna viene marcada: elige tú. Si el plan tiene un solo mes, aparece ese mes y no hay que elegir.</li>
+    <li>En <strong>Días</strong> marca los días que pide el plan: uno por cada vez por semana (la página dice «Días (elige 2)», por ejemplo). Hasta que los marques todos, las horas dicen «Elige primero tus 2 días.». Después elige una sola hora, la misma para todos los días. Cada hora muestra sus cupos («3 cupos», «1 cupo») o «Llena».</li>
     <li>Pulsa <kbd>Siguiente</kbd>. El sistema calcula el monto en ese momento.</li>
   </ol>
   <figure class="maqueta">
@@ -2241,7 +2250,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Elige un plan, después los días del plan y una sola hora. Las horas llenas aparecen bloqueadas.</figcaption>
   </figure>
-  <div class="regla"><p>Solo se ofrecen los planes que aplican al nivel elegido y las horas con lugar libre en ese mes. Si cambias el nivel o el plan, los días y la hora elegidos se quitan y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
+  <div class="regla"><p>Se ven todos los planes, pero solo se pueden elegir los que aplican al nivel y tienen algún mes abierto para inscribirse. Cambiar de mes conserva el plan, los días y la hora si siguen libres. Si cambias el nivel o el plan, los días y la hora elegidos se quitan y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
 
   <h3>Paso «Foto (opcional)»</h3>
   <ol class="pasos">
@@ -2254,7 +2263,7 @@ npm ci</code></pre>
 
   <h3>Paso «Resumen y confirmación»</h3>
   <ol class="pasos">
-    <li>Revisa «Persona que se inscribe», «Nivel», «Plan», «Mes» y «Clases».</li>
+    <li>Revisa «Persona que se inscribe», «Nivel», «Plan», «Mes» y «Horario».</li>
     <li>Si tienes un código de descuento, escríbelo en <strong>Código de descuento</strong> (bajo «¿Tienes un código de descuento?») y pulsa <kbd>Aplicar</kbd>. Se muestra «Código … aplicado.» y puedes usar <kbd>Quitar</kbd>. Hay más sobre los códigos en <a href="#descuentos">Códigos de descuento</a>.</li>
     <li>Revisa el cuadro <strong>Monto a pagar</strong> (ver más abajo cómo se calcula).</li>
     <li>Lee los textos de <strong>Consentimientos</strong> y marca las casillas. Las dos primeras son obligatorias: tratamiento de datos personales y deslinde de responsabilidad. La tercera, «Autorizo el uso de imagen (opcional)», se puede dejar sin marcar.
@@ -2270,7 +2279,7 @@ npm ci</code></pre>
         <tr><td>Persona que se inscribe</td><td>Mateo Rojas</td></tr>
         <tr><td>Nivel</td><td>Básico</td></tr>
         <tr><td>Plan</td><td>Plan Delfín 2x</td></tr>
-        <tr><td>Clases</td><td>Martes de 17:00 a 18:00; Jueves de 17:00 a 18:00</td></tr>
+        <tr><td>Horario</td><td>Martes 17:00 a 18:00; Jueves 17:00 a 18:00</td></tr>
       </table>
       <div class="m-fila">
         <label class="m-campo"><span>Código de descuento</span><span>VERANO10</span></label>
@@ -2297,13 +2306,13 @@ npm ci</code></pre>
   <div class="atencion"><p>Si el monto cambió mientras llenabas el formulario (por ejemplo, se venció el descuento), el sistema te muestra el aviso con el monto de antes y el de ahora, y el botón pasa a decir <kbd>Confirmar el nuevo monto y enviar</kbd>. Revisa el monto antes de confirmar.</p></div>
 
   <h3>Inscribirse para el mes siguiente</h3>
-  <p>Cuando el mes siguiente está abierto, el formulario ofrece dos opciones en el paso «¿Desde cuándo?». Está abierto en los últimos días del mes (por defecto, los últimos 5) o desde la fecha que la academia abrió en <a href="#inscripcion-anticipada">Inscripción anticipada</a>. Las dos opciones se muestran con el mismo peso; el sistema no sugiere ninguna.</p>
+  <p>Cuando el mes siguiente está abierto, el paso <strong>Plan y horario</strong> pregunta el <strong>Mes</strong>, con dos opciones: «Diciembre, desde hoy» o «Enero completo». Está abierto en los últimos días del mes (por defecto, los últimos 5) o desde la fecha que la academia abrió en <a href="#inscripcion-anticipada">Inscripción anticipada</a>. Las dos opciones se muestran con el mismo peso y ninguna viene marcada: el sistema no elige por ti.</p>
   <ol class="pasos">
-    <li><strong>Este mes, desde hoy</strong>: empiezas hoy y pagas solo las clases que quedan del mes.</li>
-    <li><strong>Mes siguiente completo, desde el 1</strong> (por ejemplo «Diciembre completo, desde el 1»): empiezas el día 1 con el mes entero. El paso indica hasta qué día se puede elegir.</li>
+    <li><strong>El mes en curso, desde hoy</strong> (por ejemplo, «Diciembre, desde hoy»): empiezas hoy y pagas solo las clases que quedan del mes.</li>
+    <li><strong>El mes siguiente completo</strong> (por ejemplo, «Enero completo»): empiezas el día 1 con el mes entero. Debajo dice hasta qué día se puede elegir, por ejemplo «Puedes elegir enero hasta el 31/12.».</li>
   </ol>
   <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes para lo elegido, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
-  <div class="atencion"><p>Los planes y los cupos son de un mes concreto, y aparece «Los planes y los cupos son de …». Si cambias de mes, el plan, los días y la hora elegidos se quitan y hay que elegirlos otra vez.</p></div>
+  <div class="atencion"><p>Las horas son de un mes concreto. Si cambias de mes, el plan, los días y la hora se conservan si siguen libres en ese mes; si no, se quitan y el formulario te lo dice.</p></div>
 
   <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
   <p>Cuando todo está bien aparece «Tu solicitud quedó registrada», de arriba abajo:</p>
@@ -2344,11 +2353,12 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «El DNI debe tener exactamente 8 dígitos.»?</summary><div><p>Escribe solo los 8 números, sin espacios ni letras. Si empieza con cero, no lo quites.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El celular debe tener 9 dígitos y empezar con 9.»?</summary><div><p>Escribe el número de celular sin el código del país. Los espacios y guiones se ignoran.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha de nacimiento no puede ser futura.»?</summary><div><p>Revisa el día, el mes y el año. También avisa si la fecha es de hace más de 100 años.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Elige una opción.», «Elige un plan.» o «Elige primero tus 2 días.»?</summary><div><p>Falta elegir una lista desplegable, el plan, los días o la hora. Si el plan es de 2 veces por semana, marca 2 días distintos y después una hora.</p></div></details>
+  <details class="faq"><summary>¿Por qué no avanza con «Según la fecha de nacimiento…»?</summary><div><p>La fecha de nacimiento no coincide con tu respuesta de «¿A quién inscribes?». Si la persona es menor, pulsa <kbd>Agregar al apoderado</kbd>. Si es mayor, pulsa <kbd>Corregir la fecha</kbd> o <kbd>Inscribir como mayor de edad</kbd>. Lo que escribiste se conserva.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige a quién inscribes.», «Elige un plan.», «Elige el mes.» o «Elige primero tus 2 días.»?</summary><div><p>Falta elegir a quién inscribes, el plan, el mes, los días o la hora. Si el plan es de 2 veces por semana, marca 2 días distintos y después una hora.</p></div></details>
   <details class="faq"><summary>¿Por qué las horas se marcan como «Llena»?</summary><div><p>Se llenaron mientras elegías. Si pasa al enviar, el sistema te devuelve al paso del plan con el aviso «Se llenó: …. Elige otra opción.» y quita esa hora de tu elección.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Por ahora no hay planes para este nivel.» o «Este plan no tiene horarios abiertos por ahora.»?</summary><div><p>La academia no tiene planes o cupos abiertos para esa combinación. Prueba con otro plan u otro nivel, o llama a la academia: el mensaje trae el teléfono si lo tiene registrado.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con las clases elegidas.»?</summary><div><p>Ya pasaron todas las clases de ese mes con tu elección. El mensaje dice desde qué fecha abre el mes siguiente o te pide volver al primer paso y elegir el mes siguiente completo.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Cambió el mes desde que empezaste la inscripción.»?</summary><div><p>Empezaste el formulario antes de un cambio de mes. Elige otra vez desde cuándo quieres empezar, el plan, los días y la hora.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Por ahora no puedes elegir ningún plan de este nivel.» o «Este plan no tiene horarios abiertos por ahora.»?</summary><div><p>Ningún plan de ese nivel se puede elegir ahora, o el plan no tiene horas abiertas. Prueba con otro plan u otro nivel, o llama a la academia: el mensaje trae el teléfono si lo tiene registrado.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con los días elegidos.»?</summary><div><p>Ya pasaron todas las clases de ese mes con los días que elegiste. El mensaje dice desde qué fecha abre el mes siguiente, o que puedes elegir el mes siguiente completo ahí mismo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Cambió el mes desde que empezaste la inscripción.»?</summary><div><p>Empezaste el formulario antes de un cambio de mes. Elige otra vez el plan y el horario.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu solicitud ya se registró. Tu código es …»?</summary><div><p>Ya hay una solicitud para ese DNI esperando el pago. Usa el código y el DNI en <a href="#seguimiento">Consulta tu solicitud</a>. No hace falta inscribirse otra vez.</p></div></details>
   <details class="faq"><summary>¿Qué hago si el sistema dice que el DNI ya está registrado?</summary><div><p>Esa persona ya existe en la academia. Debajo del mensaje hay un enlace «Consultar mi solicitud con el código y mi DNI» y el teléfono de la academia. Si ya es alumno, entra con su DNI desde el <a href="#acceso">acceso</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hiciste demasiados envíos desde esta conexión»?</summary><div><p>Desde una misma conexión de internet hay un límite de envíos y de solicitudes sin pagar. Espera un rato e inténtalo otra vez, o llama a la academia. La secretaria que inscribe desde «Nueva inscripción» no tiene este límite.</p></div></details>
@@ -3546,7 +3556,7 @@ npm ci</code></pre>
   <div class="consejo"><p>Un Yape del mes anterior que se apruebe después del día 1 igual se cuenta: la mensualidad del mes anterior queda vigente hasta el siguiente cierre.</p></div>
 
   <h3>Inscripción de una persona nueva al mes siguiente</h3>
-  <p>Cuando el mes siguiente está abierto (en la ventana de renovación o desde la fecha que abrió el administrador), el formulario de <a href="#inscripcion">Inscripción</a> pregunta desde cuándo empieza la persona: este mes o el mes siguiente completo. Para el mes siguiente solo se ofrecen los cupos que quedan libres después de las reservas de los alumnos vigentes, y el lugar se reserva mientras se paga. En recepción usas el mismo formulario.</p>
+  <p>Cuando el mes siguiente está abierto (en la ventana de renovación o desde la fecha que abrió el administrador), el formulario de <a href="#inscripcion">Inscripción</a> pregunta el mes en el paso <strong>Plan y horario</strong>: el mes en curso, desde hoy, o el mes siguiente completo, si el plan tiene los dos. Para el mes siguiente solo se ofrecen los cupos que quedan libres después de las reservas de los alumnos vigentes, y el lugar se reserva mientras se paga. En recepción usas el mismo formulario.</p>
 
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">

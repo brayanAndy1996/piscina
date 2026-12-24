@@ -42,8 +42,9 @@ export class InscripcionPublicaController {
   }
 
   /**
-   * Los datos del formulario: planes vigentes, clases con cupo y textos de consentimiento (criterio 6). Con `?mes=` (010d, criterio 2) los de ese mes: solo
-   * se lee la clave `mes` (repetida o mal escrita, 400 en ese campo); las demás se ignoran (criterio 7 de 005). Se valida después de resolver la academia.
+   * Los datos del formulario: todos los planes vigentes y programados, las horas con cupo y los textos de consentimiento (criterio 6). Con
+   * `?mes=` (010d, criterio 2) las horas son las de ese mes: solo se lee la clave `mes` (repetida o mal escrita, 400 en ese campo); las demás
+   * se ignoran (criterio 7 de 005). Se valida después de resolver la academia.
    */
   @Get()
   formulario(

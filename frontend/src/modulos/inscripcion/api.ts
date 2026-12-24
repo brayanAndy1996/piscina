@@ -22,7 +22,10 @@ export async function obtenerMeses(nombreCorto: string) {
   return (await pedirJson(`${base(nombreCorto)}/meses`, mesesInscripcionSchema)).datos;
 }
 
-/** La oferta del formulario del mes `mes` (`AAAA-MM`): planes, clases con cupo y textos de consentimiento (010d, criterio 2). */
+/**
+ * La oferta del formulario del mes `mes` (`AAAA-MM`): todos los planes vigentes y programados (los mismos para cualquier mes), las horas con
+ * cupo de ese mes y los textos de consentimiento (010d, criterio 2; 038c, criterio 44).
+ */
 export async function obtenerFormulario(nombreCorto: string, mes: string) {
   return (await pedirJson(`${base(nombreCorto)}?mes=${encodeURIComponent(mes)}`, respuestaFormularioInscripcionSchema))
     .datos;

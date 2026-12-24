@@ -1,16 +1,18 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): la oferta de M también trae el plan que empieza en M+1, con solo ese mes en sus `meses`.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): el mes se pregunta después del plan, ya no en «¿Desde cuándo?». No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { llamar } from '../capturas/sembrar';
+import { elegirAQuien } from '../utilidades/inscripcion';
 import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 
 // Historia 031b, criterio 26 (D-40): abrir el mes siguiente, inscribir y cobrar, de punta a punta, con el reloj real.
 //   1. El administrador crea un plan «Verano» y tres clases de 19:00 que se dictan desde el mes siguiente (M+1), y abre la inscripción de M+1 desde hoy en «Inscripción anticipada».
-//   2. El formulario público ya pregunta «¿Desde cuándo?» con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
+//   2. El formulario público, con el plan elegido, ya pregunta el mes con los dos meses y la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
 //   3. Un cliente se inscribe a una clase vigente desde M+1 (con la sesión del administrador, que es la recepción: no gasta el presupuesto de 10 envíos públicos por hora de la corrida).
 //   4. La secretaria abre su caja y cobra en efectivo la inscripción: la persona queda ALUMNO_ACTIVO con la mensualidad de M+1 y todo se ve sin desbordar a 360 px.
 // Cada corrida siembra su propia academia (`sembrarDescuentos`). Si la corrida cae en los últimos días del mes, M+1 ya está abierto por la ventana de renovación y no se muestra «Abrir hoy».
@@ -160,7 +162,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   }
   await verificarSinDesplazamientoHorizontal(administrador);
 
-  // 2. El formulario público pregunta «¿Desde cuándo?» con la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
+  // 2. El formulario público, con el plan elegido, pregunta el mes con la fecha límite; la oferta de M+1 trae el plan nuevo con la hora abierta, y en la de M sale solo con M+1 en sus `meses`.
   const despues = await leerMeses(administrador.request, datos.nombreCorto);
   expect(despues.meses.map((m) => m.mes)).toEqual([mes, siguiente]);
   expect(despues.aperturaMesSiguiente).toBeNull();
@@ -176,7 +178,23 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
 
   const publica = await browser.newPage({ baseURL: test.info().project.use.baseURL as string, locale: 'es-PE' });
   await publica.goto(`/a/${datos.nombreCorto}/inscripcion`);
-  await expect(publica.getByRole('heading', { name: '¿Desde cuándo?' })).toBeVisible();
+  const botonSiguiente = publica.getByRole('button', { name: 'Siguiente', exact: true });
+  await elegirAQuien(publica, 'MAYOR');
+  await botonSiguiente.click();
+  await publica.getByLabel('Nombres', { exact: true }).fill('Valentina Isabel');
+  await publica.getByLabel('Apellidos', { exact: true }).fill('Núñez Campos');
+  await publica.getByLabel('DNI', { exact: true }).fill(dniInventado());
+  await publica.getByLabel('Fecha de nacimiento').fill('1994-06-15');
+  await publica.getByLabel('Celular', { exact: true }).fill('987654321');
+  await botonSiguiente.click();
+  await publica.getByLabel('Tipo de sangre').selectOption({ index: 1 });
+  await publica.getByLabel('Nombre del contacto').fill('Marta Huamán Rojas');
+  await publica.getByLabel('Celular del contacto').fill('988777666');
+  await botonSiguiente.click();
+  await publica.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
+  await publica.getByRole('radio', { name: new RegExp(datos.plan.nombre) }).check();
+  await expect(publica.getByRole('radio', { name: /desde hoy/ })).toBeVisible();
+  await expect(publica.getByRole('radio', { name: / completo/ })).toBeVisible();
   await expect(
     publica.getByText(`Puedes elegir ${nombreDelSiguiente} hasta el ${diaYMes(ultimoDia(mes))}.`),
   ).toBeVisible();
