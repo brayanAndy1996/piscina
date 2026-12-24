@@ -2,7 +2,7 @@ import { type RespuestaInscripcionCreada } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/ui';
-import { formatearFechaHora, formatearMesDesde } from '../../lib/fechas';
+import { formatearFechaHora, formatearPeriodoDesde } from '../../lib/fechas';
 import { formatearSoles } from '../../lib/dinero';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { useQrDeSolicitud } from '../qr-yape/hooks';
@@ -151,7 +151,7 @@ export function ConfirmacionInscripcion({
 
       <p className="text-noche">
         Tu inscripción es para:{' '}
-        <strong>{formatearMesDesde(solicitud.cotizacion.mes, solicitud.cotizacion.fechaInicio)}</strong>.
+        <strong>{formatearPeriodoDesde(solicitud.cotizacion.periodo, solicitud.cotizacion.fechaInicio)}</strong>.
       </p>
 
       <p className="text-noche">

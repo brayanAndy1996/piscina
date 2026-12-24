@@ -5,7 +5,7 @@ import { LogoDeAcademia } from '../../componentes/Distintivo';
 import { Alerta, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearFechaHora, formatearPeriodo } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -23,7 +23,7 @@ const ETIQUETA_CONCEPTO: Readonly<Record<Ticket['concepto'], string>> = {
 };
 
 /**
- * El concepto como se imprime. El ticket de una clase particular (016, criterio 27) no lleva plan ni mes: dice «Clase particular · 15/12/2026,
+ * El concepto como se imprime. El ticket de una clase particular (016, criterio 27) no lleva plan ni periodo: dice «Clase particular · 15/12/2026,
  * 10:00 a 11:00 · Entrenador Nombre Apellido».
  */
 function conceptoDelTicket(ticket: Ticket): string {
@@ -127,13 +127,19 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
         {ticket.plan ? (
           <>
             <dt className="font-medium">Plan</dt>
-            <dd className="break-words text-right">{ticket.plan.nombre}</dd>
+            <dd className="break-words text-right">
+              {ticket.plan.nombre}
+              {/* Con varios meses van con el plan: «Plan 3 veces · enero a marzo de 2027 (3 meses)» (039, criterio 26). */}
+              {ticket.periodo && ticket.periodo.cantidad > 1
+                ? ` · ${formatearPeriodo(ticket.periodo)} (${ticket.periodo.cantidad} meses)`
+                : ''}
+            </dd>
           </>
         ) : null}
-        {ticket.mes ? (
+        {ticket.periodo?.cantidad === 1 ? (
           <>
             <dt className="font-medium">Mes</dt>
-            <dd className="text-right">{formatearMes(ticket.mes)}</dd>
+            <dd className="text-right">{formatearPeriodo(ticket.periodo)}</dd>
           </>
         ) : null}
         <dt className="font-medium">Método</dt>

@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Manejador, mostrar, sesionDe, simularApi } from '../../pruebas-api';
@@ -29,7 +30,7 @@ const PENDIENTE = {
   enviadoEn: '2026-11-24T14:30:00.000Z',
   solicitud: { id: S1, codigo: 'AQ-7F3K9X' },
   cliente: { nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', dni: '45678912' },
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   mesTerminado: false,
 };
 
@@ -98,7 +99,7 @@ function solicitud(extra: Record<string, unknown> = {}) {
     menorDeEdad: false,
     plan: { id: PLAN, nombre: 'Plan 3 veces' },
     clases: [{ id: CLASE, nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     clasesTotales: 5,
     monto: '88.00',
     ajuste: null,

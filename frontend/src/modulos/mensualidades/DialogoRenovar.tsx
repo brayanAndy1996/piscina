@@ -24,7 +24,7 @@ import {
 } from '../../componentes/ui';
 import { formatearSoles, normalizarMonto } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes, hoyEnLima } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearMes, formatearPeriodo, hoyEnLima, rotuloDeMeses } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
@@ -488,7 +488,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                   {formatearSoles(total ?? '')}
                 </span>
                 <span className="block text-sm tabular-nums text-pizarra">
-                  {cotizacion.data.cotizacion.clasesTotales} clases · del{' '}
+                  {cotizacion.data.cotizacion.clasesTotales} clases
+                  {cotizacion.data.cotizacion.periodo.cantidad > 1 ? ' por mes' : ''} · del{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaInicio)} al{' '}
                   {formatearFechaCalendario(cotizacion.data.cotizacion.fechaFin)}. El precio ya incluye IGV.
                 </span>
@@ -691,6 +692,7 @@ function ResultadoDeRenovacion({
 }) {
   const { renovacion, pago, repetida } = respuesta;
   const enVerificacion = renovacion.estado === 'EN_VERIFICACION';
+  const variosMeses = renovacion.periodo.cantidad > 1;
   return (
     <Modal titulo={enVerificacion ? 'Renovación enviada a verificación' : 'Renovación registrada'} alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
@@ -707,14 +709,15 @@ function ResultadoDeRenovacion({
           <Aviso>Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.</Aviso>
         ) : null}
         <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[auto_1fr]">
-          <dt className="font-medium text-pizarra">Mes</dt>
-          <dd className="tabular-nums text-noche">{formatearMes(renovacion.mes)}</dd>
+          <dt className="font-medium text-pizarra">{rotuloDeMeses(renovacion.periodo)}</dt>
+          <dd className="tabular-nums text-noche">{formatearPeriodo(renovacion.periodo)}</dd>
           <dt className="font-medium text-pizarra">Plan</dt>
           <dd className="text-noche">{renovacion.plan.nombre}</dd>
           <dt className="font-medium text-pizarra">Clases</dt>
           <dd className="tabular-nums text-noche">
-            {renovacion.clasesTotales} del {formatearFechaCalendario(renovacion.fechaInicio)} al{' '}
-            {formatearFechaCalendario(renovacion.fechaFin)}
+            {renovacion.clasesTotales}
+            {renovacion.periodo.cantidad > 1 ? ' por mes,' : ''} del {formatearFechaCalendario(renovacion.fechaInicio)}{' '}
+            al {formatearFechaCalendario(renovacion.fechaFin)}
           </dd>
           <dt className="font-medium text-pizarra">Horario</dt>
           <dd className="tabular-nums text-noche">
@@ -723,8 +726,8 @@ function ResultadoDeRenovacion({
         </dl>
         <p className="text-sm text-pizarra">
           {enVerificacion
-            ? 'El lugar queda reservado. La mensualidad empieza a valer cuando se apruebe el comprobante en «Pagos por verificar».'
-            : 'La mensualidad ya está vigente y el ingreso quedó en tu caja de hoy.'}
+            ? `El lugar queda reservado. ${variosMeses ? 'Las mensualidades empiezan' : 'La mensualidad empieza'} a valer cuando se apruebe el comprobante en «Pagos por verificar».`
+            : `${variosMeses ? 'Las mensualidades ya están vigentes' : 'La mensualidad ya está vigente'} y el ingreso quedó en tu caja de hoy.`}
         </p>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>

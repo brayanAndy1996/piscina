@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archivoDePrueba, type Manejador, mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -65,7 +66,7 @@ const OFERTA = {
 
 const COTIZACION = {
   cotizacion: {
-    mes: '2026-12',
+    periodo: periodoDeMeses('2026-12'),
     fechaInicio: '2026-12-01',
     fechaFin: '2026-12-31',
     clasesRestantes: 13,
@@ -97,7 +98,7 @@ function respuesta(extra: { renovacion?: Record<string, unknown>; pago?: Record<
   return {
     renovacion: {
       matriculaId: MATRICULA,
-      mes: '2026-12',
+      periodo: periodoDeMeses('2026-12'),
       estado: 'VIGENTE',
       plan: { id: PLAN3, nombre: 'Plan 3 veces' },
       clases: CLASES_DEL_MES,

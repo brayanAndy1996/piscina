@@ -5,9 +5,10 @@ import type {
   TotalesDeAjustes,
 } from '@aquagestion/contratos';
 import { formatearSoles } from '../../lib/dinero';
-import { formatearFechaCalendario, formatearMesCorto } from '../../lib/fechas';
+import { formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
+import { CeldaDePeriodo } from './CeldaDePeriodo';
 import { ETIQUETA_DE_CONCEPTO, formatearSolesConSigno, nombreCompleto } from './formato';
 import { type Columna, Tabla } from './Tabla';
 
@@ -26,7 +27,7 @@ const COLUMNAS_DE_COBRO: readonly Columna<CobroAjustadoDeReporte>[] = [
   { titulo: 'Fecha', celda: (cobro) => formatearFechaCalendario(cobro.fecha) },
   { titulo: 'Alumno', celda: (cobro) => nombreCompleto(cobro.alumno) },
   { titulo: 'Plan', celda: (cobro) => cobro.plan ?? SIN_VALOR },
-  { titulo: 'Mes', celda: (cobro) => (cobro.mes === null ? SIN_VALOR : formatearMesCorto(cobro.mes)) },
+  { titulo: 'Mes', celda: (cobro) => <CeldaDePeriodo periodo={cobro.periodo} /> },
   { titulo: 'Concepto', celda: (cobro) => ETIQUETA_DE_CONCEPTO[cobro.concepto] },
   { titulo: 'Método', celda: (cobro) => ETIQUETA_METODO[cobro.metodo] },
   { titulo: 'Calculado', numerica: true, celda: (cobro) => formatearSoles(cobro.montoCalculado) },

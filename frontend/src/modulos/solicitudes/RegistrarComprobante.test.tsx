@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -44,7 +45,7 @@ function solicitud(extra: Record<string, unknown> = {}) {
     menorDeEdad: false,
     plan: { id: PLAN, nombre: 'Plan 3 veces' },
     clases: [{ id: CLASE, nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     clasesTotales: 5,
     monto: '88.00',
     ajuste: null,

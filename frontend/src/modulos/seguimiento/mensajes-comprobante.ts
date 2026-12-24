@@ -4,6 +4,7 @@ import { frasePorTelefono } from '../../componentes/Telefono';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
+import { detalleDeMesesSinCupo } from '../horario/mensajes';
 
 /** Lo que se le dice a la persona cuando la subida del comprobante falla (criterios 37 a 42 de 007b), con una salida humana. */
 
@@ -45,7 +46,7 @@ export function mensajeDeFalloDeComprobante(falla: unknown, telefono: string | n
     return `Ese número de operación ya se registró. Revisa el número o acércate a recepción.`;
   }
   if (esErrorDeApi(falla, 409, 'SIN_CUPO')) {
-    return `Ya no hay cupo en alguno de los días y horas de tu solicitud, así que no podemos volver a reservarlo. Acércate a recepción.${ayuda}`;
+    return `Ya no hay cupo en alguno de los días y horas de tu solicitud, así que no podemos volver a reservarlo. Acércate a recepción.${detalleDeMesesSinCupo(falla)}${ayuda}`;
   }
   if (esErrorDeApi(falla, 409, 'SOLICITUD_NO_EDITABLE')) {
     return `Esta solicitud ya no admite comprobantes: venció o se canceló. Si todavía quieres inscribirte, llena el formulario de nuevo.${ayuda}`;

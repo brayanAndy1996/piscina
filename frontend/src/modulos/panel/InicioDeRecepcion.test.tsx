@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, rutaActual, sesionDe, simularApi } from '../../pruebas-api';
@@ -99,7 +100,7 @@ function pendiente(n = 1, extra: Record<string, unknown> = {}) {
     enviadoEn: '2026-12-07T14:30:00.000Z',
     solicitud: { id: uuid(4000 + n), codigo: `AQ-${n}F3K9X` },
     cliente: { nombres: `Persona${n}`, apellidos: `Apellido${n} Segundo`, dni: '45678912' },
-    mes: '2026-12',
+    periodo: periodoDeMeses('2026-12'),
     mesTerminado: false,
     ...extra,
   };
@@ -119,7 +120,7 @@ function solicitud(n = 1, estado = 'PENDIENTE_PAGO') {
     menorDeEdad: false,
     plan: { id: PLAN, nombre: 'Plan 3 veces' },
     clases: [{ id: CLASE, nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-    mes: '2026-12',
+    periodo: periodoDeMeses('2026-12'),
     clasesTotales: 5,
     monto: '88.00',
     ajuste: null,
@@ -500,12 +501,12 @@ describe('bloque de comprobantes (criterio 55)', () => {
   it('el rótulo es el mismo de la bandeja: código de la solicitud, renovación o clase particular, sin código', async () => {
     const renovacion = pendiente(2, {
       solicitud: null,
-      mes: '2026-11',
+      periodo: periodoDeMeses('2026-11'),
       cliente: { nombres: 'Mario', apellidos: 'Rojas Díaz', dni: '71234567' },
     });
     const clase = pendiente(3, {
       solicitud: null,
-      mes: '2026-12',
+      periodo: periodoDeMeses('2026-12'),
       cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: '20000001' },
       claseParticular: {
         id: uuid(6000),
