@@ -1,5 +1,6 @@
 // spec: 014-multimedia (pruebas protegidas)
 // Ajustada por el ataque de la ronda 1 (spec 014-multimedia, criterio 33 y DT-27, aprobada por el orquestador el 30/11/2026): una `DESCARTADA` solo queda con `archivos_borrados_en` anotado si su `creado_en` es anterior a «ahora» menos 30 minutos (15 de la subida y 15 de margen) y la tarea borró sus dos archivos en esa vuelta; las `SUBIENDO` que la tarea descarta y que tienen menos de 30 minutos se descartan sin anotar. Los casos que sembraban una `SUBIENDO` vencida de 25, 30 o 15 minutos y esperaban el borrado anotado en la misma vuelta ahora usan una de 45 o 31 minutos, y el caso del borde de 15:01 comprueba que no se anota y que la vuelta que cumple 30:01 sí. No se quitó ni se debilitó nada más.
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 42 y 47; D-43): la tarea reintenta también los archivos de las `RECHAZADA` (sin el margen de las `DESCARTADA`) y nunca toca los de una `PENDIENTE`. No se quitó ni se cambió nada más.)
 import { SchedulerRegistry } from '@nestjs/schedule';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -17,6 +18,7 @@ import {
   ejecutarLimpieza,
   existeClave,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   fotoPorId,
   NOMBRE_DE_LA_TAREA_DE_LIMPIEZA,
@@ -241,6 +243,58 @@ describe('la tarea de limpieza de multimedia (criterio 25)', () => {
 
       expect(existenLosDos(visible)).toBe(true);
       expect(existenLosDos(reciente)).toBe(true);
+    });
+  });
+
+  describe('041b, criterios 42 y 47: las RECHAZADA se limpian y las PENDIENTE no se tocan', () => {
+    beforeEach(exigirModeloDe041b);
+
+    it('una RECHAZADA con archivos_borrados_en nulo, aunque se haya subido hace un minuto, pierde sus dos archivos y queda anotada, con su motivo y su estado; la ya anotada no vuelve al almacén', async () => {
+      const rechazada = await deA({ estado: 'RECHAZADA', creadaEn: hace(1), resueltaEn: hace(0, 30) });
+      const yaBorrada = await deA({ estado: 'RECHAZADA', archivosBorrados: true });
+      fallos.llamadas.length = 0;
+
+      await vuelta();
+
+      expect(noExisteNinguno(rechazada)).toBe(true);
+      const fila = await estado(A(), rechazada);
+      expect(fila.archivos_borrados_en).not.toBeNull();
+      expect(fila).toMatchObject({ estado: 'RECHAZADA', motivo_rechazo: rechazada.motivoRechazo });
+      const borrados = fallos.llamadas.filter((l) => l.operacion === 'borrar').map((l) => l.clave);
+      expect(borrados.sort()).toEqual([rechazada.archivoClave, rechazada.miniaturaClave].sort());
+      expect(borrados).not.toContain(yaBorrada.archivoClave);
+    });
+
+    it('si el almacén falla, la RECHAZADA queda sin anotar y la vuelta siguiente lo reintenta', async () => {
+      const rechazada = await deA({ estado: 'RECHAZADA' });
+      fallos.fallarBorrar = true;
+
+      await vuelta();
+
+      expect((await estado(A(), rechazada)).archivos_borrados_en).toBeNull();
+      expect(existenLosDos(rechazada)).toBe(true);
+      fallos.fallarBorrar = false;
+      await vuelta(new Date(AHORA.getTime() + 15 * MINUTO));
+      expect(noExisteNinguno(rechazada)).toBe(true);
+      expect((await estado(A(), rechazada)).archivos_borrados_en).not.toBeNull();
+    });
+
+    it('una PENDIENTE nunca se toca, por vieja que sea: ni su estado, ni sus archivos, ni archivos_borrados_en, en A y en B', async () => {
+      const vieja = new Date(AHORA.getTime() - 400 * 24 * 60 * MINUTO);
+      const pendientes = [
+        await deA({ estado: 'PENDIENTE', creadaEn: vieja }),
+        await deA({ estado: 'PENDIENTE', creadaEn: hace(31) }),
+        await deB({ estado: 'PENDIENTE', creadaEn: vieja }),
+      ];
+      const antes = await Promise.all(pendientes.map((foto) => estado(foto.academiaId, foto)));
+      fallos.llamadas.length = 0;
+
+      await vuelta();
+      await vuelta(new Date(AHORA.getTime() + 24 * 60 * MINUTO));
+
+      expect(await Promise.all(pendientes.map((foto) => estado(foto.academiaId, foto)))).toEqual(antes);
+      for (const foto of pendientes) expect(existenLosDos(foto)).toBe(true);
+      expect(fallos.llamadas.filter((l) => l.operacion === 'borrar')).toEqual([]);
     });
   });
 
