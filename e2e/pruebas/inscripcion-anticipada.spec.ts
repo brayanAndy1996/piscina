@@ -194,7 +194,7 @@ test('el administrador abre el mes siguiente, un cliente se inscribe a una clase
   await publica.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
   await publica.getByRole('radio', { name: new RegExp(datos.plan.nombre) }).check();
   await expect(publica.getByRole('radio', { name: /desde hoy/ })).toBeVisible();
-  await expect(publica.getByRole('radio', { name: / completo/ })).toBeVisible();
+  await expect(publica.getByRole('radio', { name: /^[A-ZÁÉÍÓÚ][a-záéíóú]+ completo/ })).toBeVisible();
   await expect(
     publica.getByText(`Puedes elegir ${nombreDelSiguiente} hasta el ${diaYMes(ultimoDia(mes))}.`),
   ).toBeVisible();
