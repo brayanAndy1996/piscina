@@ -67,6 +67,22 @@ export async function leerDiasYHorasDeMatriculas(
   return filas.map((fila) => ({ diaSemana: fila.dia, horaInicio: fila.hora }));
 }
 
+/** Los días y horas de cada una de estas matrículas (la clave es su id), por día y hora. Lo usan quienes deciden el cupo mes por mes (039b, criterio 21). */
+export async function leerHorariosPorMatricula(
+  tx: TransaccionAcademia,
+  matriculaIds: readonly string[],
+): Promise<Map<string, DiaYHoraDelHorario[]>> {
+  const horarios = new Map<string, DiaYHoraDelHorario[]>(matriculaIds.map((id) => [id, []]));
+  if (matriculaIds.length === 0) return horarios;
+  const filas = await tx.cliente.$queryRaw<{ matricula_id: string; dia: number; hora: string }[]>`
+    SELECT h.matricula_id::text AS matricula_id, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora
+      FROM matricula_horarios h
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY(${[...matriculaIds]}::uuid[])
+     ORDER BY 1, 2, 3`;
+  for (const fila of filas) horarios.get(fila.matricula_id)?.push({ diaSemana: fila.dia, horaInicio: fila.hora });
+  return horarios;
+}
+
 /** El horario de una matrícula recién creada (inscripción y renovación): un día, una hora y el `nivel` por fila, con `agregada_en` nula. */
 export async function insertarHorario(
   tx: TransaccionAcademia,

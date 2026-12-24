@@ -180,7 +180,8 @@ export class UsuariosService {
       SELECT a.estado::text AS estado,
              EXISTS (SELECT 1
                        FROM solicitudes_inscripcion s
-                       JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
+                       JOIN cobros c ON c.academia_id = s.academia_id AND c.solicitud_id = s.id
+                       JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id
                       WHERE s.academia_id = a.academia_id AND s.alumno_id = a.id AND s.estado = 'PENDIENTE_PAGO'::estado_solicitud
                         AND m.estado = 'RESERVADA'::estado_matricula
                         AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)) AS activa

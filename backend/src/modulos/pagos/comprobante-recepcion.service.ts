@@ -31,13 +31,19 @@ import { AuditoriaService, ipParaAuditoria } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
-import { estadoVisible, unirUltimoPago } from '../inscripciones/estado-visible';
+import { estadoVisible, unirCobroDeSolicitud, unirUltimoPago } from '../inscripciones/estado-visible';
 import { solicitudInvalida } from '../inscripciones/errores';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
 import { totalGuardado } from '../matriculas';
-import { bloquearFilasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
+import {
+  bloquearFilasDelCobro,
+  estadoVisibleDelCobro,
+  horasDelCobro,
+  leerDniDeLaSolicitud,
+  primerMesDelCobro,
+} from './bloqueos';
 import { leerPago } from './cobros.service';
-import { exigirCupoDeLaMatricula } from './cupo';
+import { exigirCupoDelCobro } from './cupo';
 import {
   claveYaUsada,
   dniDelPersonal,
@@ -55,7 +61,7 @@ const ESPERA_RELECTURA_MS = 5000;
 /** Las restricciones únicas que, al chocar, indican que otra transacción llegó antes: se vuelve a decidir una vez con lo que esa transacción confirmó (DT-13). */
 const RESTRICCIONES_DE_CARRERA: readonly string[] = [
   'pagos_academia_id_clave_idempotencia_key',
-  'pagos_un_abierto_por_matricula',
+  'pagos_un_abierto_por_cobro',
 ];
 
 /** Las decisiones de la propia transacción (409, 404, 401, academia): con ellas es seguro que no se confirmó nada. */
@@ -76,7 +82,7 @@ export interface ResultadoDelRegistro {
 
 interface FilaDeLaSolicitud {
   solicitud_id: string;
-  matricula_id: string;
+  cobro_id: string;
   estado_solicitud: EstadoSolicitud;
   estado_matricula: 'RESERVADA' | 'VIGENTE' | 'FINALIZADA' | 'CANCELADA';
   reserva_vence_en: Date | null;
@@ -89,7 +95,7 @@ interface FilaDeLaSolicitud {
 
 interface FilaDelPagoDeLaClave {
   id: string;
-  matricula_id: string | null;
+  cobro_id: string | null;
   metodo: string;
   monto: string;
   numero_operacion_normalizado: string | null;
@@ -109,7 +115,7 @@ type Actor = ReturnType<typeof actorDeSesion>;
  *    y el estado visible (409).
  * 3. La imagen, fuera de toda transacción: firma, `sharp`, lados y megapíxeles (400 `IMAGEN_NO_VALIDA`), recodificada como JPEG de como mucho 2000 píxeles y sin metadatos. Se guarda con
  *    `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg` **antes** de la transacción (un archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
- * 4. La transacción: `bloquearActorVigente` → consultivo del DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → todas las horas de la matrícula. «Ahora» se lee después de bloquear las horas. Decide otra vez la clave, el estado, el monto, el número de operación, tras un rechazo el cupo
+ * 4. La transacción: `bloquearActorVigente` → consultivo del DNI → `alumnos` → `solicitudes_inscripcion` → `cobros` → `matriculas` → `pagos` → las horas de todos los meses del cobro. «Ahora» se lee después de bloquear las horas. Decide otra vez la clave, el estado, el monto, el número de operación, tras un rechazo el cupo
  *    y el DNI del personal; y escribe el pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja (el ingreso entra al aprobar, D-04).
  * 5. Si la transacción rechazó (o ya existía: 200), se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el pago por su id y se decide con lo que
  *    se ve. Un comprobante guardado y referenciado nunca se borra (es evidencia). Sin correos ni otros efectos.
@@ -215,7 +221,7 @@ export class ComprobanteRecepcionService {
     const restriccion = restriccionDeUnicidadViolada(error);
     if (restriccion === 'pagos_numero_operacion_abierto_key') return numeroOperacionYaUsado();
     if (restriccion === 'pagos_academia_id_clave_idempotencia_key') return claveYaUsada();
-    if (restriccion === 'pagos_un_abierto_por_matricula') return pagoEnVerificacion();
+    if (restriccion === 'pagos_un_abierto_por_cobro') return pagoEnVerificacion();
     return null;
   }
 
@@ -237,22 +243,20 @@ export class ComprobanteRecepcionService {
     const ahora = this.reloj.ahora();
     if (!PATRON_UUID.test(solicitudIdPedido)) throw noEncontrado();
     const filas = await tx.cliente.$queryRaw<FilaDeLaSolicitud[]>`
-      SELECT s.id::text AS solicitud_id, m.id::text AS matricula_id, s.estado::text AS estado_solicitud, m.estado::text AS estado_matricula,
+      SELECT s.id::text AS solicitud_id, c.id::text AS cobro_id, s.estado::text AS estado_solicitud, m.estado::text AS estado_matricula,
              m.reserva_vence_en, m.anio::int AS anio, m.mes::int AS mes, s.creado_en AS creada_en,
              up.estado::text AS estado_ultimo_pago, up.hay_pendiente AS hay_pago_pendiente
         FROM solicitudes_inscripcion s
-        JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
+        ${unirCobroDeSolicitud}
         ${unirUltimoPago}
-       WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = ${solicitudIdPedido.toLowerCase()}::uuid
-       ORDER BY m.creado_en DESC
-       LIMIT 1`;
+       WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = ${solicitudIdPedido.toLowerCase()}::uuid`;
     const fila = filas[0];
     if (!fila) throw noEncontrado();
 
     // La clave de idempotencia: antes que la fecha y el estado.
     const repetido = await this.leerPagoDeLaClave(tx, datos.claveIdempotencia);
     if (repetido) {
-      if (!this.esElMismoComprobante(repetido, fila.matricula_id, datos)) throw claveYaUsada();
+      if (!this.esElMismoComprobante(repetido, fila.cobro_id, datos)) throw claveYaUsada();
       return { reintento: true, respuesta: await this.respuestaDe(tx, ahora, fila.solicitud_id, repetido.id) };
     }
 
@@ -266,7 +270,7 @@ export class ComprobanteRecepcionService {
       ]);
     }
 
-    this.exigirEstadoRegistrable(fila, ahora);
+    this.exigirEstadoRegistrable(estadoVisible(fila, ahora));
     return { reintento: false, fila };
   }
 
@@ -276,17 +280,17 @@ export class ComprobanteRecepcionService {
     claveIdempotencia: string,
   ): Promise<FilaDelPagoDeLaClave | undefined> {
     const filas = await tx.cliente.$queryRaw<FilaDelPagoDeLaClave[]>`
-      SELECT id::text AS id, matricula_id::text AS matricula_id, metodo::text AS metodo, monto::text AS monto,
+      SELECT id::text AS id, cobro_id::text AS cobro_id, metodo::text AS metodo, monto::text AS monto,
              numero_operacion_normalizado, fecha_operacion::text AS fecha_operacion
         FROM pagos
        WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${claveIdempotencia.toLowerCase()}::uuid`;
     return filas[0];
   }
 
-  /** «Los mismos datos»: la misma matrícula, el mismo método, el mismo monto, la misma fecha y el mismo número de operación normalizado. */
-  private esElMismoComprobante(pago: FilaDelPagoDeLaClave, matriculaId: string, datos: DatosComprobante): boolean {
+  /** «Los mismos datos»: el mismo cobro, el mismo método, el mismo monto, la misma fecha y el mismo número de operación normalizado. */
+  private esElMismoComprobante(pago: FilaDelPagoDeLaClave, cobroId: string, datos: DatosComprobante): boolean {
     return (
-      pago.matricula_id === matriculaId &&
+      pago.cobro_id === cobroId &&
       pago.metodo === datos.metodo &&
       montosIguales(pago.monto, datos.monto) &&
       pago.fecha_operacion === datos.fechaOperacion &&
@@ -298,20 +302,7 @@ export class ComprobanteRecepcionService {
    * Solo se registra con el estado visible `PENDIENTE_PAGO` (reserva vigente) o `PAGO_RECHAZADO` (criterio 7). Los demás, 409 sin escribir: `SOLICITUD_YA_PAGADA`, `PAGO_EN_VERIFICACION` o
    * `SOLICITUD_NO_COBRABLE` con `{ estado }` (`VENCIDA` o `CANCELADA`, también en el instante del vencimiento; DT-3).
    */
-  private exigirEstadoRegistrable(
-    fila: Pick<
-      FilaDeLaSolicitud,
-      | 'estado_solicitud'
-      | 'estado_matricula'
-      | 'reserva_vence_en'
-      | 'estado_ultimo_pago'
-      | 'hay_pago_pendiente'
-      | 'anio'
-      | 'mes'
-    >,
-    ahora: Date,
-  ): 'PENDIENTE_PAGO' | 'PAGO_RECHAZADO' {
-    const estado = estadoVisible(fila, ahora);
+  private exigirEstadoRegistrable(estado: EstadoSolicitud): 'PENDIENTE_PAGO' | 'PAGO_RECHAZADO' {
     if (estado === 'CONFIRMADA') throw solicitudYaPagada();
     if (estado === 'EN_VERIFICACION') throw pagoEnVerificacion();
     if (estado === 'PENDIENTE_PAGO' || estado === 'PAGO_RECHAZADO') return estado;
@@ -360,7 +351,7 @@ export class ComprobanteRecepcionService {
       { id: actor.id, versionToken: actor.versionToken },
       { registro: this.registro, ip: nuevo.ip },
     );
-    // 2. Las filas, en el orden de la regla: consultivo del DNI → alumno → solicitud → matrícula → pagos.
+    // 2. Las filas, en el orden de la regla: consultivo del DNI → alumno → solicitud → cobro → matrículas → pagos.
     const dni = await leerDniDeLaSolicitud(tx, previa.solicitud_id);
     if (dni === null) throw noEncontrado();
     const filas = await bloquearFilasDelCobro(tx, {
@@ -369,38 +360,24 @@ export class ComprobanteRecepcionService {
       dni: dni.dni,
     });
     if (filas === null) throw noEncontrado();
-    // 3. Siempre, una sola vez y con todas las horas de la matrícula, antes de leer «ahora» y de decidir: con la reserva vigente no se cuenta el cupo (ya es suyo), pero sí se espera a quien lo
+    // 3. Siempre, una sola vez y con las horas de todos los meses del cobro, antes de leer «ahora» y de decidir: con la reserva vigente no se cuenta el cupo (ya es suyo), pero sí se espera a quien lo
     //    cuenta en el instante del vencimiento.
-    const cupos = await bloquearHorasParaCupo(
-      tx,
-      filas.horario.map((fila) => fila.horaInicio),
-    );
+    const cupos = await bloquearHorasParaCupo(tx, horasDelCobro(filas));
     // 4. «Ahora» después de bloquear: toda decisión de la transacción usa este instante.
     const ahora = this.reloj.ahora();
 
     // 5. La clave de idempotencia con lo que otra transacción ya confirmó (criterio 14).
     const repetido = await this.leerPagoDeLaClave(tx, datos.claveIdempotencia);
     if (repetido) {
-      if (!this.esElMismoComprobante(repetido, filas.matricula.id, datos)) throw claveYaUsada();
+      if (!this.esElMismoComprobante(repetido, filas.cobro.id, datos)) throw claveYaUsada();
       return { ...(await this.respuestaDe(tx, ahora, filas.solicitud.id, repetido.id)), creado: false };
     }
 
     // 6. El estado, otra vez, con las filas bloqueadas (criterio 7).
-    const estado = this.exigirEstadoRegistrable(
-      {
-        estado_solicitud: filas.solicitud.estado,
-        estado_matricula: filas.matricula.estado,
-        reserva_vence_en: filas.matricula.reservaVenceEn,
-        estado_ultimo_pago: filas.pagos[0]?.estado ?? null,
-        hay_pago_pendiente: filas.pagos.some((pago) => pago.estado === 'PENDIENTE_VERIFICACION'),
-        anio: filas.matricula.anio,
-        mes: filas.matricula.mes,
-      },
-      ahora,
-    );
+    const estado = this.exigirEstadoRegistrable(estadoVisibleDelCobro(filas, ahora));
 
     // 7. El monto: ni parcial ni de más; decide el total con lo ya confirmado (criterio 8).
-    const total = totalGuardado(filas.matricula);
+    const total = totalGuardado(filas.cobro);
     if (!montosIguales(aDecimal(datos.monto), total)) throw montoDistinto(aTextoMonto(total));
 
     // 8. El número de operación sin duplicados entre los pagos abiertos del mismo método, venga de donde venga (criterio 10). El índice único lo vuelve a decidir si dos registros de
@@ -415,7 +392,7 @@ export class ComprobanteRecepcionService {
 
     // 9. El cupo, solo tras un rechazo (criterio 11): con la reserva vigente el cupo ya es suyo.
     if (estado === 'PAGO_RECHAZADO') {
-      await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
+      await exigirCupoDelCobro(tx, filas, cupos, ahora);
     }
 
     // 10. El DNI del personal (criterio 17, DR-11): un cliente (sin cuenta) con el DNI de un usuario de la academia no se puede aprobar nunca (DR-1 de 007). Sin bloqueo, como la confirmación.
@@ -425,12 +402,12 @@ export class ComprobanteRecepcionService {
       if (personal[0]?.existe === true) throw dniDelPersonal();
     }
 
-    // 11. El pago pendiente (sin caja: el Yape entra al aprobarlo, D-04), la matrícula reservada sin vencimiento (RN-28) y la auditoría.
+    // 11. El pago pendiente (sin caja: el Yape entra al aprobarlo, D-04), las matrículas de todos los meses reservadas sin vencimiento (RN-28) y la auditoría.
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+      INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                          numero_operacion_normalizado, fecha_operacion, comprobante_clave, ip_origen, registrado_por,
                          registrado_en, clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${nuevo.pagoId}::uuid, ${tx.academiaId}::uuid, ${filas.alumno.id}::uuid, ${filas.matricula.id}::uuid,
+      VALUES (${nuevo.pagoId}::uuid, ${tx.academiaId}::uuid, ${filas.alumno.id}::uuid, ${filas.cobro.id}::uuid,
               'INSCRIPCION'::concepto_movimiento_caja, ${datos.metodo}::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago,
               ${aTextoMonto(total)}::numeric, ${datos.numeroOperacion}, ${numeroNormalizado}, ${datos.fechaOperacion}::date,
               ${nuevo.clave}, ${ipParaAuditoria(nuevo.ip)}::inet, ${actor.id}::uuid, ${ahora}::timestamptz,
@@ -438,7 +415,7 @@ export class ComprobanteRecepcionService {
     await tx.cliente.$executeRaw`
       UPDATE matriculas
          SET estado = 'RESERVADA'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${filas.matricula.id}::uuid`;
+       WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${filas.cobro.id}::uuid`;
     await this.auditoria.registrarEnAcademia(tx, {
       actorTipo: 'USUARIO',
       actorId: actor.id,
@@ -446,7 +423,7 @@ export class ComprobanteRecepcionService {
       entidad: 'pago',
       entidadId: nuevo.pagoId,
       datosDespues: {
-        matriculaId: filas.matricula.id,
+        matriculaId: primerMesDelCobro(filas).id,
         metodo: datos.metodo,
         monto: aTextoMonto(total),
         numeroOperacionNormalizado: numeroNormalizado,

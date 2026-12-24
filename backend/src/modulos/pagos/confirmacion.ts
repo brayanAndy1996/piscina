@@ -1,7 +1,9 @@
+import type { Periodo } from '@aquagestion/contratos';
 import type { ConceptoIngreso, MetodoPago } from '../caja/movimientos';
 import { aTextoMonto } from '../../comun/dinero';
 import { anioYMesEnLima } from '../../comun/fechas';
 import { ErrorNegocio } from '../../comun/errores';
+import { periodoDelCobro } from '../../comun/periodo';
 import type { Decimal, TransaccionAcademia } from '../../infraestructura/prisma';
 import { nuevoTokenQr } from '../alumnos/dominio/token-qr';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
@@ -12,7 +14,7 @@ import { dniDelPersonal } from './errores';
 /**
  * Confirmar un pago (spec 007, criterio 20; D-04, HU-04, RN-01, RN-02, RN-17). Sin Nest, dentro de la transacción de quien llama (el cobro en
  * efectivo, la aprobación de un Yape o una transferencia de la 007b, la renovación de la 010 y la clase particular de la 016). Precondiciones:
- * quien llama ya llamó a `bloquearActorVigente`, tomó el bloqueo consultivo del DNI, bloqueó el alumno, la solicitud, la matrícula y los pagos
+ * quien llama ya llamó a `bloquearActorVigente`, tomó el bloqueo consultivo del DNI, bloqueó el alumno, la solicitud, el cobro, sus matrículas y los pagos
  * (`bloquearFilasDelCobro`) y, si mueve cupo, las horas; y ya decidió todos los 409 que van antes de la caja. En este orden:
  *
  * 1. si el alumno es `CLIENTE`, que no haya ya un usuario de la academia con su DNI (409 `DNI_DEL_PERSONAL`, sin escribir nada): se decide
@@ -28,13 +30,13 @@ import { dniDelPersonal } from './errores';
  * 5. si el alumno es `CLIENTE`, su cuenta con `crearEnTransaccion` (rol `ALUMNO`, usuario y contraseña inicial iguales a su DNI, con el cambio
  *    obligatorio) y pasa a `ALUMNO_ACTIVO` con su `usuario_id`, su token del QR y la fecha de su generación (008a, criterio 2; solo al
  *    pasar de `CLIENTE` a alumno: una renovación no lo toca);
- * 6. la matrícula pasa a `VIGENTE` sin vencimiento y la solicitud, si tiene, a `CONFIRMADA`; si el alumno estaba `ALUMNO_VENCIDO` y la matrícula
- *    es del mes en curso de Lima, pasa a `ALUMNO_ACTIVO` (010a: la renovación en efectivo y la aprobación de una renovación);
- * 7. la auditoría del pago (`PAGO_REGISTRADO` o `PAGO_APROBADO`).
+ * 6. TODAS las matrículas del cobro pasan a `VIGENTE` sin vencimiento en una sola sentencia y la solicitud, si tiene, a `CONFIRMADA`; si el alumno
+ *    estaba `ALUMNO_VENCIDO` y alguna es del mes en curso de Lima, pasa a `ALUMNO_ACTIVO` (010a; 039b, criterio 19);
+ * 7. la auditoría del pago (`PAGO_REGISTRADO` o `PAGO_APROBADO`), con el cobro y su periodo.
  *
- * Con `claseParticularId` (spec 016, DT-5; el pago de una clase particular, sin matrícula) la confirmación salta los pasos 1, 5 y 6 —no hay cuenta que crear, ni matrícula ni
+ * Con `claseParticularId` (spec 016, DT-5; el pago de una clase particular, sin cobro) la confirmación salta los pasos 1, 5 y 6 —no hay cuenta que crear, ni matrícula ni
  * solicitud que tocar: quien paga una clase sigue siendo cliente, DR-2— y en su lugar pasa la clase a `PAGADA` (la fila ya está bloqueada y `AUTORIZADA`); la auditoría lleva
- * `claseParticularId` en lugar de `matriculaId`.
+ * `claseParticularId` en lugar de `cobroId` y `periodo`.
  *
  * Cualquier error (el de la caja, el del DNI, el de la base) hace que `conAcademia` revierta la transacción completa: no queda ni el pago, ni la
  * cuenta, ni el movimiento, ni la auditoría. Después de la caja solo se insertan filas y se actualizan las que la transacción ya bloqueó.
@@ -42,9 +44,9 @@ import { dniDelPersonal } from './errores';
 export interface EntradaDeConfirmacion {
   readonly pagoId: string;
   readonly alumnoId: string;
-  /** La matrícula que se paga; `null` con `claseParticularId` (un pago es de una matrícula o de una clase particular, nunca de las dos). */
-  readonly matriculaId: string | null;
-  /** La clase particular que se paga (016): sin matrícula, sin solicitud y sin cuenta que crear. */
+  /** El cobro que se paga; `null` con `claseParticularId` (un pago es de un cobro o de una clase particular, nunca de los dos). */
+  readonly cobroId: string | null;
+  /** La clase particular que se paga (016): sin cobro, sin solicitud y sin cuenta que crear. */
   readonly claseParticularId?: string | null;
   readonly solicitudId: string | null;
   readonly concepto: ConceptoIngreso;
@@ -78,9 +80,9 @@ export async function confirmarPagoEnTransaccion(
   ahora: Date,
 ): Promise<ResultadoDeConfirmacion> {
   const claseParticularId = entrada.claseParticularId ?? null;
-  const matriculaId = entrada.matriculaId;
-  if ((claseParticularId === null) === (matriculaId === null)) {
-    throw new Error('Un pago es de una matrícula o de una clase particular, nunca de las dos ni de ninguna.');
+  const cobroId = entrada.cobroId;
+  if ((claseParticularId === null) === (cobroId === null)) {
+    throw new Error('Un pago es de un cobro o de una clase particular, nunca de los dos ni de ninguno.');
   }
   if (claseParticularId !== null && entrada.solicitudId !== null) {
     throw new Error('El pago de una clase particular no tiene solicitud.');
@@ -129,9 +131,9 @@ export async function confirmarPagoEnTransaccion(
   // 4. El pago, confirmado y completo.
   if (entrada.nuevo !== undefined) {
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, clase_particular_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
+      INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, clase_particular_id, concepto, metodo, estado, monto, registrado_por, verificado_por,
                          registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${entrada.pagoId}::uuid, ${tx.academiaId}::uuid, ${entrada.alumnoId}::uuid, ${matriculaId}::uuid, ${claseParticularId}::uuid,
+      VALUES (${entrada.pagoId}::uuid, ${tx.academiaId}::uuid, ${entrada.alumnoId}::uuid, ${cobroId}::uuid, ${claseParticularId}::uuid,
               ${entrada.concepto}::concepto_movimiento_caja, ${entrada.metodo}::metodo_pago, 'CONFIRMADO'::estado_pago, ${monto}::numeric,
               ${entrada.actor.id}::uuid, ${entrada.actor.id}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz, ${numeroTicket}::int,
               ${entrada.nuevo.claveIdempotencia}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
@@ -179,20 +181,24 @@ export async function confirmarPagoEnTransaccion(
       UPDATE clases_particulares SET estado = 'PAGADA'::estado_clase_particular, actualizado_en = ${ahora}::timestamptz
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseParticularId}::uuid`;
   }
-  // 6. La matrícula y la solicitud.
-  if (matriculaId !== null) {
+  // 6. Las matrículas del cobro (todas, en una sola sentencia) y la solicitud.
+  let periodo: Periodo | null = null;
+  if (cobroId !== null) {
     await tx.cliente.$executeRaw`
       UPDATE matriculas SET estado = 'VIGENTE'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid`;
-  }
-  // 6 b. Un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo, en la misma transacción (8.8, 4.5; spec 010a, criterios 6 y 15).
-  //      La de otro mes (la renovación del mes siguiente) no lo cambia: lo decide el cierre de mes (010b). La fila del alumno ya está bloqueada.
-  if (matriculaId !== null && alumno.estado === 'ALUMNO_VENCIDO') {
-    const matriculas = await tx.cliente.$queryRaw<{ anio: number; mes: number }[]>`
-      SELECT anio::int AS anio, mes::int AS mes FROM matriculas
-       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${matriculaId}::uuid`;
+       WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${cobroId}::uuid`;
+    const cobros = await tx.cliente.$queryRaw<{ anio: number; mes: number; meses: number }[]>`
+      SELECT anio::int AS anio, mes::int AS mes, meses::int AS meses FROM cobros
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${cobroId}::uuid`;
+    const cobro = cobros[0];
+    if (!cobro) throw new Error('El cobro del pago no existe.');
+    periodo = periodoDelCobro(cobro);
+    // 6 b. Un alumno vencido que paga el mes en curso (uno de los meses del cobro) vuelve a estar activo, en la misma transacción (8.8, 4.5; spec 010a, criterios 6
+    //      y 15; 039b, criterio 19). Los de otros meses no lo cambian: lo decide el cierre de mes (010b). La fila del alumno ya está bloqueada.
     const enCurso = anioYMesEnLima(ahora);
-    if (matriculas[0]?.anio === enCurso.anio && matriculas[0]?.mes === enCurso.mes) {
+    const indiceEnCurso = enCurso.anio * 12 + enCurso.mes;
+    const primero = cobro.anio * 12 + cobro.mes;
+    if (alumno.estado === 'ALUMNO_VENCIDO' && indiceEnCurso >= primero && indiceEnCurso < primero + cobro.meses) {
       await tx.cliente.$executeRaw`
         UPDATE alumnos SET estado = 'ALUMNO_ACTIVO'::estado_alumno, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${entrada.alumnoId}::uuid`;
@@ -204,7 +210,8 @@ export async function confirmarPagoEnTransaccion(
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${entrada.solicitudId}::uuid`;
   }
 
-  // 7. La auditoría del pago, sin el DNI.
+  // 7. La auditoría del pago, sin el DNI. Un pago de un cobro lleva `cobroId` y su periodo (039b, criterio 19); el de una clase particular, `claseParticularId` (016).
+  const delCobro = periodo === null ? { claseParticularId } : { cobroId, periodo };
   await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
     actorTipo: 'USUARIO',
     actorId: entrada.actor.id,
@@ -214,15 +221,17 @@ export async function confirmarPagoEnTransaccion(
     ...(entrada.nuevo !== undefined
       ? {
           datosDespues: {
-            // Una clase particular lleva `claseParticularId` en lugar de `matriculaId` (016, criterio 19).
-            ...(claseParticularId === null ? { matriculaId } : { claseParticularId }),
+            ...delCobro,
             metodo: entrada.metodo,
             monto,
             concepto: entrada.concepto,
             numeroTicket,
           },
         }
-      : { datosAntes: { estado: 'PENDIENTE_VERIFICACION' }, datosDespues: { estado: 'CONFIRMADO', numeroTicket } }),
+      : {
+          datosAntes: { estado: 'PENDIENTE_VERIFICACION' },
+          datosDespues: { estado: 'CONFIRMADO', numeroTicket, ...(periodo === null ? {} : { cobroId, periodo }) },
+        }),
     ip: entrada.ip,
   });
   return { numeroTicket, usuarioCreado };

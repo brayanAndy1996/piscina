@@ -1,4 +1,4 @@
-import type { Cotizacion } from '@aquagestion/contratos';
+import { type Cotizacion, periodoDeMeses } from '@aquagestion/contratos';
 import { Decimal } from '../../../infraestructura/prisma';
 import { hoyEnLima } from '../../../comun/fechas';
 import { aTextoMonto } from '../../../comun/dinero';
@@ -22,7 +22,7 @@ export function cotizarInscripcion(plan: PlanParaCotizar, clases: readonly Clase
   const [anio = '0', mes = '0'] = hoy.split('-');
   const monto = totalDelCobro({ precioPlan: new Decimal(plan.precio), meses: 1 });
   return {
-    mes: `${anio}-${mes}`,
+    periodo: periodoDeMeses(`${anio}-${mes}`),
     fechaInicio: hoy,
     fechaFin: `${anio}-${mes}-${String(diasDelMes(Number(anio), Number(mes))).padStart(2, '0')}`,
     clasesRestantes: clasesRestantes(clases, ahora),

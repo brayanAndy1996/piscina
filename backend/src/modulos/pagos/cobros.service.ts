@@ -9,6 +9,7 @@ import {
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal, aTextoMonto, montosIguales } from '../../comun/dinero';
+import { periodoDelCobro } from '../../comun/periodo';
 import { ENVIADOR_CORREO, type EnviadorCorreo } from '../../infraestructura/correo';
 import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
@@ -18,12 +19,11 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
 import { totalGuardado } from '../matriculas';
-import { estadoVisible } from '../inscripciones/estado-visible';
 import { leerElementosDelPanel } from '../inscripciones/panel-solicitudes';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { avisarPagoConfirmado, type DestinatarioDelAviso, destinatariosDelAviso } from './avisos';
-import { bloquearFilasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
-import { exigirCupoDeLaMatricula } from './cupo';
+import { bloquearFilasDelCobro, estadoVisibleDelCobro, horasDelCobro, leerDniDeLaSolicitud } from './bloqueos';
+import { exigirCupoDelCobro } from './cupo';
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import {
   claveYaUsada,
@@ -38,7 +38,7 @@ import {
 /** Las restricciones únicas que, al chocar, indican que otra transacción llegó antes: se vuelve a decidir con lo que ya se confirmó. */
 const RESTRICCIONES_DE_CARRERA: readonly string[] = [
   'pagos_academia_id_clave_idempotencia_key',
-  'pagos_un_abierto_por_matricula',
+  'pagos_un_abierto_por_cobro',
   'pagos_academia_id_numero_ticket_key',
 ];
 
@@ -95,7 +95,7 @@ export async function leerPago(tx: TransaccionAcademia, pagoId: string): Promise
  *
  * - `cobrarEnEfectivo`: una lectura corta previa (sin bloqueos) trae el DNI del alumno y, solo si es un cliente, se calcula el hash argon2 de su
  *   contraseña inicial **antes** de abrir la transacción (criterio 23). La transacción toma `usuarios` (actor) → bloqueo consultivo del DNI →
- *   `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → `cupos_por_hora` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
+ *   `alumnos` → `solicitudes_inscripcion` → `cobros` → `matriculas` → `pagos` → `cupos_por_hora` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
  *   horas (DT-10, criterio 18 b). Las decisiones siguen el orden del contrato: clave de idempotencia (200 o `CLAVE_YA_USADA`), estado de la
  *   solicitud, monto, cupo, DNI del personal y caja. El correo va después de confirmar, sin esperar.
  * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12). Guarda quién ajustó y cuándo (039, criterio 9): el del último cambio; el
@@ -154,7 +154,7 @@ export class CobrosService {
       } catch (error) {
         const restriccion = restriccionDeUnicidadViolada(error);
         if (restriccion !== null && RESTRICCIONES_DE_CARRERA.includes(restriccion) && intento === 0) continue;
-        if (restriccion === 'pagos_un_abierto_por_matricula') throw solicitudYaPagada();
+        if (restriccion === 'pagos_un_abierto_por_cobro') throw solicitudYaPagada();
         if (restriccion === 'pagos_academia_id_clave_idempotencia_key') throw claveYaUsada();
         throw error;
       }
@@ -174,32 +174,29 @@ export class CobrosService {
     // 1. El actor sigue vigente: 401 antes que cualquier 404 o 409.
     await bloquearActorVigente(tx, { id: actor.id, versionToken: actor.versionToken }, { registro: this.registro, ip });
     if (previa === null) throw noEncontrado();
-    // 2. Las filas, en el orden de la regla: consultivo del DNI → alumno → solicitud → matrícula → pagos.
+    // 2. Las filas, en el orden de la regla: consultivo del DNI → alumno → solicitud → cobro → matrículas → pagos.
     const filas = await bloquearFilasDelCobro(tx, {
       solicitudId: solicitudIdPedido,
       alumnoId: previa.alumnoId,
       dni: previa.dni,
     });
     if (filas === null) throw noEncontrado();
-    // 3. Las horas de la matrícula, en una sola llamada y antes de decidir (DT-10): quien las tuvo antes ya terminó.
-    const cupos = await bloquearHorasParaCupo(
-      tx,
-      filas.horario.map((fila) => fila.horaInicio),
-    );
+    // 3. Las horas de todos los meses del cobro, en una sola llamada y antes de decidir (DT-10): quien las tuvo antes ya terminó.
+    const cupos = await bloquearHorasParaCupo(tx, horasDelCobro(filas));
     // 4. «Ahora» después de bloquear las horas (criterio 18 b): toda decisión de la transacción usa este instante.
     const ahora = this.reloj.ahora();
     const claveIdempotencia = datos.claveIdempotencia.toLowerCase();
 
     // 5. La clave de idempotencia (criterio 17): antes que el estado de la solicitud y que la caja.
     const previos = await tx.cliente.$queryRaw<
-      { id: string; matricula_id: string | null; metodo: string; estado: string; monto: string }[]
+      { id: string; cobro_id: string | null; metodo: string; estado: string; monto: string }[]
     >`
-      SELECT id::text AS id, matricula_id::text AS matricula_id, metodo::text AS metodo, estado::text AS estado, monto::text AS monto
+      SELECT id::text AS id, cobro_id::text AS cobro_id, metodo::text AS metodo, estado::text AS estado, monto::text AS monto
         FROM pagos WHERE academia_id = ${tx.academiaId}::uuid AND clave_idempotencia = ${claveIdempotencia}::uuid`;
     const repetido = previos[0];
     if (repetido) {
       const mismoCobro =
-        repetido.matricula_id === filas.matricula.id &&
+        repetido.cobro_id === filas.cobro.id &&
         repetido.metodo === 'EFECTIVO' &&
         repetido.estado === 'CONFIRMADO' &&
         montosIguales(repetido.monto, datos.montoMostrado);
@@ -208,29 +205,18 @@ export class CobrosService {
     }
 
     // 6. El estado visible de la solicitud (criterio 15).
-    const estado = estadoVisible(
-      {
-        estado_solicitud: filas.solicitud.estado,
-        estado_matricula: filas.matricula.estado,
-        reserva_vence_en: filas.matricula.reservaVenceEn,
-        estado_ultimo_pago: filas.pagos[0]?.estado ?? null,
-        hay_pago_pendiente: filas.pagos.some((pago) => pago.estado === 'PENDIENTE_VERIFICACION'),
-        anio: filas.matricula.anio,
-        mes: filas.matricula.mes,
-      },
-      ahora,
-    );
+    const estado = estadoVisibleDelCobro(filas, ahora);
     if (estado === 'CONFIRMADA') throw solicitudYaPagada();
     if (estado === 'EN_VERIFICACION') throw pagoEnVerificacion();
     if (estado === 'VENCIDA' || estado === 'CANCELADA') throw solicitudNoCobrable(estado);
 
     // 7. El monto que vio quien cobra es el total (criterio 16).
-    const total = totalGuardado(filas.matricula);
+    const total = totalGuardado(filas.cobro);
     if (!montosIguales(datos.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
 
     // 8. El cupo (criterio 18): con la reserva vigente el cupo ya es suyo y no se cuenta (a); tras un rechazo (007b) vuelve a pedirlo (c).
     if (estado === 'PAGO_RECHAZADO') {
-      await exigirCupoDeLaMatricula(tx, filas, cupos, ahora);
+      await exigirCupoDelCobro(tx, filas, cupos, ahora);
     }
 
     // 9. El pago: el DNI del personal y la caja, al final, los decide la confirmación.
@@ -241,7 +227,7 @@ export class CobrosService {
       {
         pagoId,
         alumnoId: filas.alumno.id,
-        matriculaId: filas.matricula.id,
+        cobroId: filas.cobro.id,
         solicitudId: filas.solicitud.id,
         concepto: 'INSCRIPCION',
         metodo: 'EFECTIVO',
@@ -256,7 +242,13 @@ export class CobrosService {
     return {
       ...(await this.respuestaDe(tx, ahora, filas.solicitud.id, pagoId)),
       creado: true,
-      aviso: await destinatariosDelAviso(tx, filas.alumno.id, filas.solicitud.codigo, ahora),
+      aviso: await destinatariosDelAviso(
+        tx,
+        filas.alumno.id,
+        filas.solicitud.codigo,
+        periodoDelCobro(filas.cobro),
+        ahora,
+      ),
     };
   }
 
@@ -299,44 +291,35 @@ export class CobrosService {
       });
       if (filas === null) throw noEncontrado();
       const ahora = this.reloj.ahora();
-      const estado = estadoVisible(
-        {
-          estado_solicitud: filas.solicitud.estado,
-          estado_matricula: filas.matricula.estado,
-          reserva_vence_en: filas.matricula.reservaVenceEn,
-          estado_ultimo_pago: filas.pagos[0]?.estado ?? null,
-          hay_pago_pendiente: filas.pagos.some((pago) => pago.estado === 'PENDIENTE_VERIFICACION'),
-          anio: filas.matricula.anio,
-          mes: filas.matricula.mes,
-        },
-        ahora,
-      );
+      const estado = estadoVisibleDelCobro(filas, ahora);
       if (estado !== 'PENDIENTE_PAGO' && estado !== 'PAGO_RECHAZADO') throw solicitudNoAjustable(estado);
 
+      // El ajuste es del cobro entero, no de un mes (DT-4).
+      const { cobro } = filas;
       const nuevo = aDecimal(datos.montoAjustado);
-      const mismoMonto = filas.matricula.montoAjustado !== null && filas.matricula.montoAjustado.equals(nuevo);
-      const mismoMotivo = filas.matricula.motivoAjuste === datos.motivo;
+      const mismoMonto = cobro.montoAjustado !== null && cobro.montoAjustado.equals(nuevo);
+      const mismoMotivo = cobro.motivoAjuste === datos.motivo;
       // El mismo monto con el mismo motivo que ya tiene: nada que escribir ni auditar.
       if (!(mismoMonto && mismoMotivo)) {
         const antes = {
-          montoAjustado: filas.matricula.montoAjustado === null ? null : aTextoMonto(filas.matricula.montoAjustado),
-          total: aTextoMonto(totalGuardado(filas.matricula)),
+          montoAjustado: cobro.montoAjustado === null ? null : aTextoMonto(cobro.montoAjustado),
+          total: aTextoMonto(totalGuardado(cobro)),
         };
         await tx.cliente.$executeRaw`
-          UPDATE matriculas
+          UPDATE cobros
              SET monto_ajustado = ${aTextoMonto(nuevo)}::numeric, motivo_ajuste = ${datos.motivo}, ajustado_por = ${actor.id}::uuid,
                  ajustado_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
-           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${filas.matricula.id}::uuid`;
+           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${cobro.id}::uuid`;
         const despues = {
           montoAjustado: aTextoMonto(nuevo),
-          total: aTextoMonto(totalGuardado({ ...filas.matricula, montoAjustado: nuevo })),
+          total: aTextoMonto(totalGuardado({ ...cobro, montoAjustado: nuevo })),
         };
         await this.auditoria.registrarEnAcademia(tx, {
           actorTipo: 'USUARIO',
           actorId: actor.id,
           accion: 'MATRICULA_MONTO_AJUSTADO',
-          entidad: 'matricula',
-          entidadId: filas.matricula.id,
+          entidad: 'cobro',
+          entidadId: cobro.id,
           motivo: datos.motivo,
           datosAntes: antes,
           datosDespues: despues,
