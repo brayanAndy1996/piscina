@@ -25,6 +25,7 @@ import { clasesDeLaMatricula, crearAlumnoDeHorario, ordenados, resumen } from '.
 import { llenarClase } from '../../utilidades/inscripciones';
 import { INSTANTES, NOVIEMBRE } from '../../utilidades/escenario-renovacion';
 
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 27): la lectura ofrece horas del plan con su cupo, no clases.
 // Criterios 2.1 (lectura), 2.8 (recomendación pendiente) y 2.9 (sin `horario`) del lote 029: pruebas obligatorias, no protegidas.
 
 describe('lectura y efectos laterales del cambio de nivel directo (criterios 2.1, 2.8 y 2.9)', () => {
@@ -48,7 +49,7 @@ describe('lectura y efectos laterales del cambio de nivel directo (criterios 2.1
     ctx.http.get(`/api/alumnos/${alumnoId}/cambio-de-nivel?${consulta}`, { cookie });
 
   describe('2.1: GET /api/alumnos/{id}/cambio-de-nivel?nivel=', () => {
-    it('responde 200 con opcionesCambioDeNivelSchema: las clases del nivel nuevo con su cupo, planAplica y sin recomendación pendiente; no escribe ni audita', async () => {
+    it('responde 200 con opcionesCambioDeNivelSchema: las horas del plan con su cupo, planAplica y sin recomendación pendiente; no escribe ni audita', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await llenarClase(A(), esc.interViernes.id, esc.e.plan.id, 20, { mes: NOVIEMBRE });
       const antes = await instantaneaDeNivel(esc);
@@ -66,18 +67,17 @@ describe('lectura y efectos laterales del cambio de nivel directo (criterios 2.1
       expect(matricula?.id).toBe(alumno.matriculaId);
       expect(matricula?.planAplica).toBe(true);
       expect(matricula?.clases.map((clase) => clase.id).sort()).toEqual(ordenados(delBasico(esc)));
-      const delPlan = matricula?.clasesDelPlan ?? [];
-      expect(delPlan.every((clase) => clase.nivel === 'INTERMEDIO')).toBe(true);
-      expect(delPlan.map((clase) => clase.id)).toEqual(
-        expect.arrayContaining([esc.e.intermedioLunes.id, esc.interMiercoles.id, esc.interViernes.id]),
-      );
-      expect(delPlan.find((clase) => clase.id === esc.interViernes.id)?.cuposRestantes).toBe(0);
-      expect(delPlan.find((clase) => clase.id === esc.interMiercoles.id)?.cuposRestantes).toBe(20);
+      const delPlan = matricula?.horasDelPlan ?? [];
+      const hora = (diaSemana: number) =>
+        delPlan.find((fila) => fila.diaSemana === diaSemana && fila.horaInicio === '18:00');
+      expect([1, 3, 5].map((dia) => hora(dia) !== undefined)).toEqual([true, true, true]);
+      expect(hora(5)?.cuposRestantes).toBe(0);
+      expect(hora(3)?.cuposRestantes).toBeGreaterThan(0);
       expect(await instantaneaDeNivel(esc), 'una lectura no escribe').toBe(antes);
       expect(await leerAuditoriaDeAcademia(A(), ACCION_NIVEL)).toEqual([]);
     });
 
-    it('con un plan que no aplica al nivel nuevo, planAplica es false y clasesDelPlan es []', async () => {
+    it('con un plan que no aplica al nivel nuevo, planAplica es false y horasDelPlan es []', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc, { plan: esc.planSoloBasico, claseIds: [esc.e.lunes.id] });
 
       const respuesta = await leer(cookies.admin, alumno.alumnoId);
@@ -85,7 +85,7 @@ describe('lectura y efectos laterales del cambio de nivel directo (criterios 2.1
       expect(respuesta.status, respuesta.texto).toBe(200);
       const matricula = opcionesCambioDeNivelSchema.parse(respuesta.body).matriculas[0];
       expect(matricula?.planAplica).toBe(false);
-      expect(matricula?.clasesDelPlan).toEqual([]);
+      expect(matricula?.horasDelPlan).toEqual([]);
     });
 
     it('trae la recomendación pendiente del alumno ({ id, nivelPropuesto })', async () => {

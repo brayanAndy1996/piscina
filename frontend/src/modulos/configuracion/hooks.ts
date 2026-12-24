@@ -1,4 +1,4 @@
-import type { ConfiguracionAcademia, LogoAcademia, QrYape } from '@aquagestion/contratos';
+import type { ConfiguracionAcademia, CuposPorHora, LogoAcademia, QrYape } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fijarVersionDeLogo, marcarLogoQuitado } from '../../lib/logo';
 import { useUsuario } from '../sesion/contexto';
@@ -161,6 +161,41 @@ export function useQuitarQrYape() {
     },
     onSuccess: () => {
       cliente.setQueryData(claveDelQr(usuario), null);
+    },
+  });
+}
+
+function claveDeCupos(usuario: { id: string; academia: { nombreCorto: string } }) {
+  return ['cupos-por-hora', usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** El cupo de la piscina por hora (038b, criterio 40). Los inscritos cambian: se vuelve a pedir al entrar. */
+export function useCuposPorHora() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: claveDeCupos(usuario),
+    queryFn: api.obtenerCuposPorHora,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Guarda las horas que cambiaron. Antes confirma que la sesión sigue siendo la de la página. La ocupación y los indicadores dependen del cupo. */
+export function useGuardarCuposPorHora() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (datos: Parameters<typeof api.guardarCuposPorHora>[0]) => {
+      await confirmarSesion();
+      return api.guardarCuposPorHora(datos);
+    },
+    onSuccess: async (cupos) => {
+      await cliente.cancelQueries({ queryKey: claveDeCupos(usuario) });
+      cliente.setQueryData<CuposPorHora>(claveDeCupos(usuario), cupos);
+      void cliente.invalidateQueries({ queryKey: ['ocupacion'] });
+      void cliente.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

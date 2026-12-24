@@ -1,6 +1,8 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo. No cambia ninguna comprobación.
 // Actualizada por la 038a (spec 038-cupo-por-hora, «Impacto en especificaciones anteriores» y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): se retira el trigger `matricula_clases_clase_vigente` con su tabla (la matrícula ya no guarda la clase; la vigencia por mes la comprueba la vista `horarios_con_clase`, criterio 2 de la 038). Queda el CHECK, sin cambios.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { hayColumnaAforo } from '../../utilidades/cupos-por-hora';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
 import { conClienteComo, ejecutarComo, limpiarBase, type RolPruebas } from '../../utilidades/base-datos';
 import {
@@ -45,10 +47,14 @@ async function conZona(
   });
 }
 
-const SQL_INSERTAR_CLASE = `INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo,
-                                              vigencia_inicio, vigencia_fin, creado_en, actualizado_en)
-     VALUES (gen_random_uuid(), $1::uuid, 'BASICO'::nivel_natacion, $2::smallint, '08:00'::time, '09:00'::time, $3::uuid, 30, true,
+/** `clases.aforo` desaparece en la 038b (criterio 16): mientras exista, la inserción a mano la llena. */
+async function sqlInsertarClase(): Promise<string> {
+  const conAforo = await hayColumnaAforo();
+  return `INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, ${conAforo ? 'aforo, ' : ''}activo,
+                              vigencia_inicio, vigencia_fin, creado_en, actualizado_en)
+     VALUES (gen_random_uuid(), $1::uuid, 'BASICO'::nivel_natacion, $2::smallint, '08:00'::time, '09:00'::time, $3::uuid, ${conAforo ? '30, ' : ''}true,
              $4::date, $5::date, now(), now())`;
+}
 
 describe('criterio 1: el CHECK clases_vigencia_por_mes', () => {
   let A: AcademiaDePrueba;
@@ -104,7 +110,7 @@ describe('criterio 1: el CHECK clases_vigencia_por_mes', () => {
         'criterio 1: al insertar, %s falla con 23514 y no se escribe nada',
         async (_n, inicio, fin) => {
           await expect(
-            conZona(rol, A.id, zona, SQL_INSERTAR_CLASE, [A.id, 1, entrenadorId, inicio, fin]),
+            conZona(rol, A.id, zona, await sqlInsertarClase(), [A.id, 1, entrenadorId, inicio, fin]),
           ).rejects.toMatchObject({
             code: '23514',
           });
@@ -122,7 +128,7 @@ describe('criterio 1: el CHECK clases_vigencia_por_mes', () => {
       );
 
       it.each(VALIDAS)('criterio 1: al insertar, %s se acepta', async (_n, inicio, fin) => {
-        await conZona(rol, A.id, zona, SQL_INSERTAR_CLASE, [A.id, 1, entrenadorId, inicio, fin]);
+        await conZona(rol, A.id, zona, await sqlInsertarClase(), [A.id, 1, entrenadorId, inicio, fin]);
 
         const { rows } = await ejecutarComo(
           'propietario',

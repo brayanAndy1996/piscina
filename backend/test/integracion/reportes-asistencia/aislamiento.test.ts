@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 36; D-43 punto 9, aprobada por Bryan el 22/12/2026): la utilidad de R4 pide las filas por hora (aquí `null`: la premisa solo mira cantidades).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
@@ -65,8 +66,8 @@ describe('R4 y R5: cada academia ve solo lo suyo (criterio 5)', () => {
   ];
 
   it('la premisa: las cifras de B son distintas de cero y de las de A', () => {
-    const deA = totalesDeR4(sesionesEsperadas(s.A, RANGO));
-    const deB = totalesDeR4(sesionesEsperadas(s.B, RANGO));
+    const deA = totalesDeR4(sesionesEsperadas(s.A, RANGO), null);
+    const deB = totalesDeR4(sesionesEsperadas(s.B, RANGO), null);
 
     for (const cifra of [
       'sesiones',

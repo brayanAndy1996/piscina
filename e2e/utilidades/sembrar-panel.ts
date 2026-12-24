@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
@@ -149,8 +150,8 @@ export async function sembrarPanelDelAlumno(hoy: string = hoyEnLima()): Promise<
     );
     const planId = plan.rows[0]?.id as string;
     const clase = await cliente.query<{ id: string }>(
-      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-       VALUES ($1::uuid, 'BASICO', $2, '18:00', '19:00', $3::uuid, 20) RETURNING id::text AS id`,
+      `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+       VALUES ($1::uuid, 'BASICO', $2, '18:00', '19:00', $3::uuid) RETURNING id::text AS id`,
       [academiaId, diaDeLaClase, entrenadorId],
     );
     const claseId = clase.rows[0]?.id as string;

@@ -10,16 +10,17 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { avisoDeClasesCreadas } from './campos';
 import { FormularioClase } from './FormularioClase';
-import { type AlumnosPorClase, GrillaSemanal, type OcupacionPorClase } from './GrillaSemanal';
+import { type AlumnosPorClase, type ClaseNueva, GrillaSemanal } from './GrillaSemanal';
 import { useClasesDeLaLista } from '../alumnos/hooks';
 import { SeccionAperturas } from './SeccionAperturas';
+import { AvisoSinCupos } from '../configuracion/AvisoSinCupos';
 import { useClases, useOcupacion } from './hooks';
 
-type Dialogo = { tipo: 'nueva' } | { tipo: 'editar'; id: string };
+type Dialogo = { tipo: 'nueva'; inicial?: ClaseNueva } | { tipo: 'editar'; id: string };
 
 const AVISO_SIN_COMPROBAR = 'No pudimos comprobar si las clases cambiaron. Lo que ves puede estar desactualizado.';
 
-/** `/panel/clases`: la semana de clases con su entrenador y su aforo (HU-17). Solo el administrador (sección 2.1). */
+/** `/panel/clases`: la semana de clases con su entrenador y el cupo de cada hora (HU-17; 038b, criterio 41). Solo el administrador (sección 2.1). */
 export function PaginaClases() {
   return (
     <RequierePermiso permiso="CONFIGURAR_PLANES_HORARIOS_AFORO">
@@ -38,17 +39,15 @@ function ContenidoClases() {
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [creada, setCreada] = useState<Clase[] | null>(null);
   const clases = consulta.data;
-  const ocupacion = useMemo<OcupacionPorClase | undefined>(
-    () =>
-      ocupacionConsulta.data
-        ? new Map(ocupacionConsulta.data.ocupacion.map((fila) => [fila.claseId, fila]))
-        : undefined,
-    [ocupacionConsulta.data],
-  );
+  const ocupacion = ocupacionConsulta.data;
   // Las personas de cada clase para «Ver alumnos (N)»: informativas, sin ellas el enlace no lleva número (criterio 31).
   const alumnos = useMemo<AlumnosPorClase | undefined>(
     () =>
-      alumnosConsulta.data ? new Map(alumnosConsulta.data.clases.map((fila) => [fila.id, fila.total])) : undefined,
+      alumnosConsulta.data
+        ? new Map(
+            alumnosConsulta.data.clases.flatMap((fila) => (fila.id === null ? [] : [[fila.id, fila.total] as const])),
+          )
+        : undefined,
     [alumnosConsulta.data],
   );
   // La clase que se edita es siempre la última que llegó: el formulario decide qué hacer con una base nueva (criterio 27 de 003).
@@ -75,12 +74,13 @@ function ContenidoClases() {
         ) : null}
       </div>
       <p className="text-pizarra">
-        Las clases duran un bloque de 1 hora, de 06:00 a 21:00. Toca una clase para cambiar su entrenador, su aforo (de
-        20 a 50 alumnos) o su estado. Cada clase muestra sus inscritos frente a su aforo; no cuentan las reservas
-        vencidas ni las canceladas. «Ver alumnos (N)» cuenta a las personas que tienen su cupo en la clase este mes,
-        incluidas las que aún no pagan; por eso puede diferir de «Inscritos», que toma el mes con más inscritos y suma
-        las recuperaciones del día.
+        Las clases duran un bloque de 1 hora, de 06:00 a 21:00. Cada bloque muestra cuántos lugares de la piscina están
+        ocupados frente al cupo de esa hora, que se escribe en Configuración; «Inscritos» es el mes con más inscritos de
+        la clase. Toca una clase para cambiar su entrenador o su estado. Quien se inscribió a un día y hora sin clase
+        sale como «Sin entrenador asignado» y se une solo cuando la creas. «Ver alumnos (N)» cuenta a las personas que
+        tienen su cupo en la clase este mes, incluidas las que aún no pagan; por eso puede diferir de «Inscritos».
       </p>
+      <AvisoSinCupos />
       {creada && creada.length > 0 ? (
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
           {avisoDeClasesCreadas(creada)}
@@ -97,7 +97,7 @@ function ContenidoClases() {
           ) : null}
           {ocupacionConsulta.isError && !esErrorDeApi(ocupacionConsulta.error, 401) ? (
             <p className="text-sm text-atencion">
-              No pudimos cargar los inscritos de cada clase. Por ahora se ve solo el aforo.
+              No pudimos cargar la ocupación de cada hora. Por ahora se ven solo las clases.
             </p>
           ) : null}
           <GrillaSemanal
@@ -106,6 +106,10 @@ function ContenidoClases() {
             alumnos={alumnos}
             mesEnCurso={ocupacionConsulta.data?.mes}
             alElegir={(clase) => setDialogo({ tipo: 'editar', id: clase.id })}
+            alCrear={(inicial) => {
+              setCreada(null);
+              setDialogo({ tipo: 'nueva', inicial });
+            }}
           />
         </>
       ) : consulta.isError ? (
@@ -126,6 +130,7 @@ function ContenidoClases() {
       {dialogo?.tipo === 'nueva' ? (
         <FormularioClase
           clase={null}
+          inicial={dialogo.inicial}
           alCerrar={() => setDialogo(null)}
           alCrear={(nuevas) => {
             setCreada(nuevas);

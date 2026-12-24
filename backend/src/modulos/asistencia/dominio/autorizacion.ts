@@ -13,14 +13,13 @@ export interface SesionDeLaAutorizacion {
   readonly horaFin: string;
 }
 
-/** La clase C, tal como la devuelve `bloquearClasesParaCupo`. */
+/** La clase C (con su hora y su fila ya bloqueadas). */
 export interface ClaseDeLaAutorizacion {
   readonly activo: boolean;
   /** El día de la semana ISO de la clase (1 lunes … 7 domingo). */
   readonly diaSemana: number;
   readonly horaInicio: string;
   readonly horaFin: string;
-  readonly aforo: number;
 }
 
 /** Lo que `decidirAutorizacion` necesita saber, ya leído de la base dentro de la transacción y después de los bloqueos (DT-3). */
@@ -45,7 +44,9 @@ export interface EntradaDeLaAutorizacion {
   readonly clase: ClaseDeLaAutorizacion;
   /** La ocurrencia de hoy de la clase C cae en un cierre vigente. */
   readonly claseCerrada: boolean;
-  /** La ocupación de C hoy (matrículas del mes + agendadas + autorizadas de hoy). */
+  /** El cupo de la hora de C (0 si está cerrada). */
+  readonly cupo: number;
+  /** La ocupación de esa hora hoy (matrículas del mes con ese día y hora + extras de hoy). */
   readonly ocupacion: number;
 }
 
@@ -67,9 +68,9 @@ export type DecisionDeAutorizacion =
   | { readonly tipo: 'SIN_CUPO' }
   | { readonly tipo: 'REGISTRAR'; readonly estadoLlegada: EstadoLlegada };
 
-/** Los cupos libres de una clase ese día: `max(0, aforo − ocupación)`. */
-export function cuposLibres(aforo: number, ocupacion: number): number {
-  return Math.max(0, aforo - ocupacion);
+/** Los cupos libres de una hora ese día: `max(0, cupo − ocupación)`. */
+export function cuposLibres(cupo: number, ocupacion: number): number {
+  return Math.max(0, cupo - ocupacion);
 }
 
 /**
@@ -91,7 +92,7 @@ export function motivoDeClaseNoEnCurso(
 
 /**
  * Qué hacer con la autorización (criterio 4). La primera validación que falla decide, en este orden: alumno inactivo → ya tiene una asistencia hoy → sin matrícula del día con un pago en verificación →
- * sin matrícula del día → sin clases restantes → alguna sesión suya contiene «ahora» → C no está en curso → la ocurrencia de C está cerrada → sin cupo en C hoy. Si pasan todas, registrar con el estado de
+ * sin matrícula del día → sin clases restantes → alguna sesión suya contiene «ahora» → C no está en curso → la ocurrencia de C está cerrada → sin cupo en la hora de C hoy. Si pasan todas, registrar con el estado de
  * llegada contra el inicio de C (D-11, por minuto). No mira `CLASE_NO_INCLUIDA`, los días ni las franjas del plan, ni el nivel.
  */
 export function decidirAutorizacion(entrada: EntradaDeLaAutorizacion): DecisionDeAutorizacion {
@@ -114,7 +115,7 @@ export function decidirAutorizacion(entrada: EntradaDeLaAutorizacion): DecisionD
   const motivo = motivoDeClaseNoEnCurso(entrada.clase, entrada.hoy, entrada.diaIsoDeHoy, entrada.ahora);
   if (motivo !== null) return { tipo: 'CLASE_NO_EN_CURSO', motivo };
   if (entrada.claseCerrada) return { tipo: 'HORARIO_CERRADO' };
-  if (cuposLibres(entrada.clase.aforo, entrada.ocupacion) < 1) return { tipo: 'SIN_CUPO' };
+  if (cuposLibres(entrada.cupo, entrada.ocupacion) < 1) return { tipo: 'SIN_CUPO' };
 
   const ventana = ventanaDeLaClase(entrada.hoy, entrada.clase.horaInicio, entrada.clase.horaFin);
   return {

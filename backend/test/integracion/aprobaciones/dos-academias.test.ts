@@ -135,7 +135,6 @@ describe('la misma persona entrenadora y la misma alumna en dos academias (041a,
         nivel: 'AVANZADO',
         dia_semana: 5,
         hora_inicio: '19:00',
-        aforo: 20,
       });
     const deEnA = await clase(esc.e.A.id, enA.id);
     const deEnB = await clase(esc.e.B.id, enB.id);

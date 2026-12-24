@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { crearAlumnoSolo } from '../../utilidades/inscripciones';
 import {
   type AppInscripciones,
@@ -74,7 +75,9 @@ describe('el orden de los 409 del envío y de la cotización', () => {
       await cuerpoInscripcion(e, { sobre: { alumno: { dni }, inscripcion: { planId: INEXISTENTE } } }),
     );
     const registrado = await enviar(
-      await cuerpoInscripcion(e, { sobre: { alumno: { dni }, inscripcion: { claseIds: [e.lunes.id] } } }),
+      await cuerpoInscripcion(e, {
+        sobre: { alumno: { dni }, inscripcion: { horario: horarioDeClases([e.lunes.id]) } },
+      }),
     );
 
     expect(codigoDe(plan)).toBe('PLAN_NO_DISPONIBLE');
@@ -83,7 +86,7 @@ describe('el orden de los 409 del envío y de la cotización', () => {
 
   it('SELECCION_NO_VALIDA gana a SIN_CLASES_EN_EL_MES, SIN_CLASES_EN_EL_MES a SIN_CUPO y SIN_CUPO a MONTO_CAMBIO', async () => {
     await llenarClase(e.A.id, e.lunes.id, e.plan.id, 20);
-    const sobreSeleccion = { inscripcion: { claseIds: [e.lunes.id], montoMostrado: '1.00' } };
+    const sobreSeleccion = { inscripcion: { horario: horarioDeClases([e.lunes.id]), montoMostrado: '1.00' } };
     const seleccion = await enviar(await cuerpoInscripcion(e, { sobre: sobreSeleccion }));
     const cupo = await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: '1.00' } } }));
     ctx.reloj.fijar(new Date('2026-12-01T04:59:59.000Z')); // lunes 30 de noviembre, 23:59:59 en Lima: no quedan clases

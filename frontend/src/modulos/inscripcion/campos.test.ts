@@ -1,10 +1,8 @@
-import type { ClasePublica, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, PlanPublico } from '@aquagestion/contratos';
 import { describe, expect, it } from 'vitest';
 import {
-  alternarClase,
   CAMPOS_INICIALES,
   type CamposInscripcion,
-  clasesParaPlan,
   construirEnvio,
   esMenor,
   fichaSaltada,
@@ -15,6 +13,7 @@ import {
   planesParaNivel,
   validarPaso,
 } from './campos';
+import { SIN_SELECCION } from '../horario/horario';
 
 const PLAN: PlanPublico = {
   id: 'a1111111-1111-4111-8111-111111111111',
@@ -28,21 +27,9 @@ const PLAN: PlanPublico = {
   nivelesAplicables: ['BASICO'],
 };
 
-function clase(
-  id: string,
-  nivel: ClasePublica['nivel'],
-  diaSemana: ClasePublica['diaSemana'],
-  horaInicio: ClasePublica['horaInicio'],
-) {
-  return { id, nivel, diaSemana, horaInicio, horaFin: '20:00', cuposRestantes: 3 } satisfies ClasePublica;
+function elegir(dias: DiaSemana[], hora = '') {
+  return { ...SIN_SELECCION, dias, hora, porDia: {} };
 }
-
-const LUN_17 = clase('c1111111-1111-4111-8111-111111111111', 'BASICO', 1, '17:00');
-const LUN_18 = clase('c2222222-2222-4222-8222-222222222222', 'BASICO', 1, '18:00');
-const MIE_18 = clase('c3333333-3333-4333-8333-333333333333', 'BASICO', 3, '18:00');
-const MIE_19 = clase('c4444444-4444-4444-8444-444444444444', 'BASICO', 3, '19:00');
-const MAR_17 = clase('c5555555-5555-4555-8555-555555555555', 'BASICO', 2, '17:00');
-const INT_LUN_17 = clase('c6666666-6666-4666-8666-666666666666', 'INTERMEDIO', 1, '17:00');
 
 function campos(extra: Partial<CamposInscripcion> = {}): CamposInscripcion {
   return {
@@ -83,7 +70,7 @@ describe('pasos y edad', () => {
     expect(pasoDeCampo('alumno.nivel')).toBe('plan');
     expect(pasoDeCampo('fichaMedica.contactoEmergencia.telefono')).toBe('ficha');
     expect(pasoDeCampo('apoderado')).toBe('apoderado');
-    expect(pasoDeCampo('inscripcion.claseIds')).toBe('plan');
+    expect(pasoDeCampo('inscripcion.horario')).toBe('plan');
     expect(pasoDeCampo('consentimientos.deslinde')).toBe('resumen');
   });
 });
@@ -254,21 +241,32 @@ describe('validación por paso con los esquemas compartidos', () => {
     expect(validarPaso('apoderado', campos({ apoderado: { ...apoderado, dni: '41234567' } }), CONTEXTO)).toEqual({});
   });
 
-  it('plan: pide nivel, plan y exactamente tantas clases como veces por semana', () => {
+  it('plan: pide nivel, plan, tantos días como veces por semana y la hora', () => {
     const errores = validarPaso('plan', CAMPOS_INICIALES, { hoy: CONTEXTO.hoy, plan: undefined });
     expect(errores['alumno.nivel']).toBe('Elige tu nivel.');
     expect(errores['inscripcion.planId']).toBe('Elige un plan.');
 
-    const conUna = campos({
+    const con = (seleccion: ReturnType<typeof elegir>) =>
+      campos({
+        alumno: { ...campos().alumno, nivel: 'BASICO' },
+        inscripcion: { planId: PLAN.id, seleccion, mes: '' },
+      });
+    expect(validarPaso('plan', con(elegir([1])), CONTEXTO)['inscripcion.dias']).toBe('Elige 2 días.');
+    expect(validarPaso('plan', con(elegir([1, 3])), CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
+    expect(validarPaso('plan', con(elegir([1, 3], '17:00')), CONTEXTO)).toEqual({});
+  });
+
+  it('plan: las horas distintas por día solo cuentan con sesión de recepción', () => {
+    const distintas = campos({
       alumno: { ...campos().alumno, nivel: 'BASICO' },
-      inscripcion: { planId: PLAN.id, claseIds: [LUN_17.id], mes: '' },
+      inscripcion: {
+        planId: PLAN.id,
+        seleccion: { dias: [1, 3], hora: '', distintas: true, porDia: { '1': '17:00', '3': '18:00' } },
+        mes: '',
+      },
     });
-    expect(validarPaso('plan', conUna, CONTEXTO)['inscripcion.claseIds']).toBe('Elige 2 clases, una por día.');
-    const completo = campos({
-      alumno: { ...campos().alumno, nivel: 'BASICO' },
-      inscripcion: { planId: PLAN.id, claseIds: [LUN_17.id, MIE_18.id], mes: '' },
-    });
-    expect(validarPaso('plan', completo, CONTEXTO)).toEqual({});
+    expect(validarPaso('plan', distintas, { ...CONTEXTO, permiteDistintas: true })).toEqual({});
+    expect(validarPaso('plan', distintas, CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
   });
 
   it('foto: es opcional, así que el paso no pide nada', () => {
@@ -294,6 +292,7 @@ describe('cuerpo del envío', () => {
       version: 'v1',
       menor: false,
     }) as Record<string, Record<string, unknown>>;
+    expect(cuerpo['inscripcion']).toMatchObject({ horario: [] });
     expect(cuerpo['alumno']).not.toHaveProperty('correo');
     expect(cuerpo['alumno']).not.toHaveProperty('direccion');
     expect(cuerpo['alumno']).not.toHaveProperty('gradoColegio');
@@ -360,32 +359,11 @@ describe('cuerpo del envío', () => {
   });
 });
 
-describe('oferta de planes y clases', () => {
+describe('oferta de planes', () => {
   it('los planes del nivel', () => {
     expect(planesParaNivel([PLAN], 'BASICO')).toEqual([PLAN]);
     expect(planesParaNivel([PLAN], 'AVANZADO')).toEqual([]);
     expect(planesParaNivel([PLAN], '')).toEqual([]);
-  });
-
-  it('las clases del nivel en los días y franjas del plan, por día y hora', () => {
-    const todas = [MIE_18, LUN_18, MIE_19, MAR_17, INT_LUN_17, LUN_17];
-    expect(clasesParaPlan(todas, PLAN, 'BASICO').map((c) => c.id)).toEqual([LUN_17.id, LUN_18.id, MIE_18.id]);
-  });
-
-  it('una sola clase por día: otra del mismo día reemplaza a la anterior', () => {
-    const conocidas = [LUN_17, LUN_18, MIE_18];
-    expect(alternarClase([LUN_17.id], LUN_18, conocidas, 2)).toEqual([LUN_18.id]);
-    expect(alternarClase([LUN_17.id], MIE_18, conocidas, 2)).toEqual([LUN_17.id, MIE_18.id]);
-    // Quitar la elegida.
-    expect(alternarClase([LUN_17.id, MIE_18.id], MIE_18, conocidas, 2)).toEqual([LUN_17.id]);
-  });
-
-  it('no agrega un día más que las veces por semana del plan', () => {
-    const viernes = clase('c7777777-7777-4777-8777-777777777777', 'BASICO', 5, '18:00');
-    const conocidas = [LUN_17, MIE_18, viernes];
-    expect(alternarClase([LUN_17.id, MIE_18.id], viernes, conocidas, 2)).toEqual([LUN_17.id, MIE_18.id]);
-    // Pero cambiar la hora de un día ya elegido sí se puede.
-    expect(alternarClase([LUN_17.id, MIE_18.id], LUN_18, [...conocidas, LUN_18], 2)).toEqual([MIE_18.id, LUN_18.id]);
   });
 });
 

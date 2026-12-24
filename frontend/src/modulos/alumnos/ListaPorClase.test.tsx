@@ -334,3 +334,67 @@ describe('quién ve la vista (criterio 30)', () => {
     expect(await screen.findByRole('heading', { level: 2, name: /Alumnos de la clase Básico/ })).toBeInTheDocument();
   });
 });
+
+// Spec 038b, criterio 39: la vista por día y hora (`?dia=&hora=&grupo=`): el grupo «Sin entrenador asignado» (`id: null`) y toda la hora.
+describe('la vista por día y hora (038b, criterio 39)', () => {
+  const CLASES_CON_GRUPO = {
+    mes: '2026-11',
+    clases: [
+      ...CLASES.clases,
+      {
+        id: null,
+        nivel: 'INTERMEDIO',
+        diaSemana: 2,
+        horaInicio: '07:00',
+        horaFin: '08:00',
+        total: 2,
+        pagoPendiente: 0,
+      },
+    ],
+  };
+  const conGrupo = () =>
+    servidor({
+      [RUTA_CLASES]: () => ({ estado: 200, cuerpo: CLASES_CON_GRUPO }),
+      [RUTA_LISTA]: (cuerpo) => {
+        const { horario } = cuerpo as { horario?: unknown };
+        return { estado: 200, cuerpo: horario ? lista([LUCIA]) : lista([LUCIA, MARIO]) };
+      },
+    });
+
+  it('elegir un grupo sin entrenador pide su nivel, día y hora, y lo dice en el título', async () => {
+    const api = conGrupo();
+    mostrar('/panel/alumnos');
+    const usuario = userEvent.setup();
+    const opcion = 'Martes 07:00 a 08:00 · Intermedio · Sin entrenador asignado';
+    await screen.findByRole('option', { name: opcion });
+    await usuario.selectOptions(screen.getByRole('combobox', { name: 'Clase' }), opcion);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Alumnos de Intermedio del martes de 07:00 a 08:00 · Noviembre de 2026 · Sin entrenador asignado',
+      }),
+    ).toBeInTheDocument();
+    expect(rutaActual()).toBe('/panel/alumnos?dia=2&hora=07%3A00&grupo=INTERMEDIO');
+    expect(llamadas(api, RUTA_LISTA).at(-1)).toEqual({
+      horario: { diaSemana: 2, horaInicio: '07:00', nivel: 'INTERMEDIO' },
+      pagina: 1,
+    });
+    expect(screen.queryByText('No encontramos esa clase.')).not.toBeInTheDocument();
+  });
+
+  it('sin grupo pide toda la hora, y el mes siguiente con «SIGUIENTE»', async () => {
+    const api = conGrupo();
+    mostrar('/panel/alumnos?dia=1&hora=18%3A00&mes=siguiente');
+    expect(await screen.findByRole('heading', { name: /^Alumnos del lunes de 18:00 a 19:00 ·/ })).toBeInTheDocument();
+    expect(llamadas(api, RUTA_LISTA)).toEqual([
+      { horario: { diaSemana: 1, horaInicio: '18:00' }, mes: 'SIGUIENTE', pagina: 1 },
+    ]);
+    expect(screen.getByRole('combobox', { name: 'Clase' })).toHaveValue('1|18:00|');
+  });
+
+  it('una dirección con un día o una hora que no existen muestra toda la lista', async () => {
+    const api = conGrupo();
+    mostrar('/panel/alumnos?dia=7&hora=25%3A00');
+    await screen.findByRole('list', { name: 'Alumnos encontrados' });
+    expect(llamadas(api, RUTA_LISTA)).toEqual([{ pagina: 1 }]);
+  });
+});

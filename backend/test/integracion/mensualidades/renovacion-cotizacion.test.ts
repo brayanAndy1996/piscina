@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): dos horas el mismo día son 400 (antes 409 SELECCION_NO_VALIDA).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/caja';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -264,7 +265,8 @@ describe('la cotización de la renovación (criterio 5)', () => {
     );
     const enero = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc, { mes: '2027-01' }), alumno.alumnoId);
 
-    expect(resumen(dosEnElMismoDia), dosEnElMismoDia.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+    // 038b, criterio 23: dos horas el mismo día no cumplen el contrato.
+    expect(resumen(dosEnElMismoDia), dosEnElMismoDia.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
     expect(resumen(sinPlan), sinPlan.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
     expect(resumen(enero), enero.texto).toEqual([409, 'MES_NO_PERMITIDO']);
     expect(detallesDe(enero)['mesesPermitidos']).toEqual([MES_NOVIEMBRE, MES_DICIEMBRE]);

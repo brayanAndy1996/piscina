@@ -1,4 +1,5 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { type APIRequestContext, expect, type Page } from '@playwright/test';
 import { dniInventado } from '../ayudas-caja';
@@ -11,12 +12,12 @@ import type { Recepcion } from './sembrar-recepcion';
 // por conexión para toda la corrida y los necesita la 021b-1. Todo lo que suma sale de la sesión del administrador (la API de recepción no cuenta contra ese límite):
 //   - una clase inactiva y una clase cuyo entrenador está inactivo (los dos avisos de la grilla);
 //   - un plan, un código de descuento, un cierre vigente y un usuario con nombres muy largos y sin espacios (cortan línea dentro de su tarjeta).
-// Lo demás ya lo trae el sembrado de las capturas (planes y clases con inscritos, la clase de aforo 30, un código de descuento, un cierre vigente con clases afectadas y otro
+// Lo demás ya lo trae el sembrado de las capturas (planes y clases con inscritos, la otra clase de las 11:00, un código de descuento, un cierre vigente con clases afectadas y otro
 // anulado, un cambio de nivel pendiente, un pago a entrenador vigente y otro anulado, un usuario inactivo y un cobro en efectivo con su ticket): `exigirDatosDeLa021e` falla con el
 // motivo si algo falta, en vez de medir pantallas vacías.
 //
 // Las clases creadas aquí no tienen inscritos y no cambian la ocupación de las demás. Nada de lo que prueba la 021e se confirma: los diálogos se abren y se cierran sin enviar, y el
-// 409 del aforo se responde en el navegador (`page.route`): no llega al servidor.
+// 409 del cupo se responde en el navegador (`page.route`): no llega al servidor.
 
 export interface DatosDe021e {
   /** Una clase desactivada (insignia «Inactiva» en la grilla). */
@@ -40,7 +41,7 @@ const diaEnLima = (desplazamientoEnDias: number): string =>
 /** Crea una clase en el primer día de la semana (de 1 a 7) en que la API la acepta para ese nivel y esa hora. */
 async function crearClaseEnAlgunDia(
   admin: APIRequestContext,
-  clase: { nivel: string; horaInicio: string; entrenadorId: string; aforo: number },
+  clase: { nivel: string; horaInicio: string; entrenadorId: string },
 ): Promise<{ id: string; diaSemana: number }> {
   const intentos: string[] = [];
   for (let diaSemana = 1; diaSemana <= 6; diaSemana += 1) {
@@ -68,7 +69,6 @@ export async function sembrarLa021e(admin: APIRequestContext, recepcion: Recepci
   const inactiva = await crearClaseEnAlgunDia(admin, {
     ...claseInactiva,
     entrenadorId: idDe(recepcion.base.otroEntrenador.dni),
-    aforo: 25,
   });
   await llamar(admin.patch(`/api/clases/${inactiva.id}`, { data: { activo: false } }), 'desactivar la clase');
 
@@ -83,7 +83,6 @@ export async function sembrarLa021e(admin: APIRequestContext, recepcion: Recepci
   const delInactivo = await crearClaseEnAlgunDia(admin, {
     ...claseDelInactivo,
     entrenadorId: entrenador.usuario.id,
-    aforo: 20,
   });
   await llamar(
     admin.post(`/api/usuarios/${entrenador.usuario.id}/desactivar`, { data: {} }),
@@ -169,7 +168,7 @@ export async function exigirDatosDeLa021e(
   propios: DatosDe021e,
 ): Promise<void> {
   const delSembrado = [
-    'clase con aforo de 30',
+    'clase de las 11:00',
     'cambio de nivel pendiente',
     'cierre anulado',
     'día de cierre',
@@ -187,17 +186,14 @@ export async function exigirDatosDeLa021e(
     return (await respuesta.json()) as T;
   };
 
-  const clases = await leer<{ clases: { aforo: number; activo: boolean; entrenador: { activo: boolean } }[] }>(
-    '/api/clases',
-  );
+  const clases = await leer<{ clases: { activo: boolean; entrenador: { activo: boolean } }[] }>('/api/clases');
   if (clases) {
-    if (!clases.clases.some((c) => c.aforo === 30 && c.activo)) faltan.push('una clase activa de aforo 30');
     if (!clases.clases.some((c) => !c.activo)) faltan.push('una clase inactiva');
     if (!clases.clases.some((c) => c.activo && !c.entrenador.activo))
       faltan.push('una clase con el entrenador inactivo');
   }
-  const ocupacion = await leer<{ ocupacion: { inscritos: number }[] }>('/api/clases/ocupacion');
-  if (ocupacion && !ocupacion.ocupacion.some((o) => o.inscritos > 0)) faltan.push('una clase con inscritos');
+  const ocupacion = await leer<{ clases: { inscritos: number }[] }>('/api/clases/ocupacion');
+  if (ocupacion && !ocupacion.clases.some((o) => o.inscritos > 0)) faltan.push('una clase con inscritos');
 
   const planes = await leer<{ planes: unknown[] }>('/api/planes');
   if (planes && planes.planes.length < 2) faltan.push('al menos dos planes');
@@ -284,13 +280,13 @@ export async function abrirEditarClase(page: Page): Promise<void> {
 }
 
 /**
- * «El aforo es menor que los inscritos»: se baja el aforo de la clase de 30 y el `PATCH` responde en el navegador con el 409 (DT-84); nada llega al servidor. Devuelve cuántos `PATCH` de
- * clases salieron del navegador, para comprobar que el servidor no recibió ninguno.
+ * «El cupo es menor que los inscritos» (038b, criterio 40): en Configuración se baja el cupo de las 18:00 y el `PUT` responde en el navegador con el 409
+ * (DT-84); nada llega al servidor. Devuelve cuántos `PUT` de cupos salieron del navegador, para comprobar que el servidor no recibió ninguno.
  */
-export async function abrirElAforoMenor(page: Page): Promise<{ patchsInterceptados: () => number }> {
+export async function abrirElCupoMenor(page: Page): Promise<{ putsInterceptados: () => number }> {
   let interceptados = 0;
-  await page.route(/\/api\/clases\/[0-9a-f-]{36}$/, async (ruta) => {
-    if (ruta.request().method() !== 'PATCH') {
+  await page.route(/\/api\/configuracion\/cupos-por-hora$/, async (ruta) => {
+    if (ruta.request().method() !== 'PUT') {
       await ruta.fallback();
       return;
     }
@@ -299,22 +295,19 @@ export async function abrirElAforoMenor(page: Page): Promise<{ patchsInterceptad
       status: 409,
       contentType: 'application/json',
       body: JSON.stringify({
-        codigo: 'AFORO_MENOR_QUE_INSCRITOS',
-        mensaje: 'La clase tiene más inscritos que el aforo nuevo.',
-        detalles: { inscritos: 28 },
+        codigo: 'CUPO_MENOR_QUE_INSCRITOS',
+        mensaje: 'Esa hora tiene más inscritos que el cupo nuevo.',
+        detalles: { horas: [{ horaInicio: '18:00', inscritos: 28 }] },
       }),
     });
   });
-  const clase = /Editar la clase.*aforo 30/;
-  await irAlDiaConElBoton(page, clase);
-  await abrirConElBoton(clase)(page);
-  const dialogo = page.getByRole('dialog', { name: 'Editar clase', exact: true });
-  await dialogo.getByLabel('Aforo (alumnos)').fill('20');
-  await dialogo.getByRole('button', { name: 'Guardar cambios', exact: true }).click({ timeout: 5000 });
-  await expect(page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true })).toBeVisible({
+  const seccion = page.getByRole('region', { name: 'Cupos por hora' });
+  await seccion.getByRole('textbox', { name: /18:00 a 19:00/ }).fill('1');
+  await seccion.getByRole('button', { name: 'Guardar cupos', exact: true }).click({ timeout: 5000 });
+  await expect(page.getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true })).toBeVisible({
     timeout: 8000,
   });
-  return { patchsInterceptados: () => interceptados };
+  return { putsInterceptados: () => interceptados };
 }
 
 /** «Restablecer contraseña de …» desde la búsqueda por DNI: se busca la cuenta recién creada y se abre el diálogo de confirmación, sin restablecer nada. */

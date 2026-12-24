@@ -128,11 +128,12 @@ describe('R11: el documento', () => {
     desde: '2026-11',
     hasta: '2026-11',
     filtros: null,
-    clases: [
+    horas: [
       {
-        clase: CLASE,
-        entrenador: ENTRENADOR,
-        aforo: 20,
+        diaSemana: 1,
+        horaInicio: '18:00',
+        horaFin: '19:00',
+        cupo: 20,
         pagados: 4,
         reservados: 2,
         extras: 0,
@@ -141,9 +142,10 @@ describe('R11: el documento', () => {
         porcentajeOcupacion: '30.0',
       },
       {
-        clase: { ...CLASE, id: '00000000-0000-4000-8000-0000000000c2', diaSemana: 4 },
-        entrenador: ENTRENADOR,
-        aforo: 20,
+        diaSemana: 4,
+        horaInicio: '18:00',
+        horaFin: '19:00',
+        cupo: 20,
         pagados: 22,
         reservados: 0,
         extras: 0,
@@ -152,32 +154,19 @@ describe('R11: el documento', () => {
         porcentajeOcupacion: '110.0',
       },
     ],
-    totales: { clases: 2, aforo: 40, ocupados: 28, libres: 14, porcentajeOcupacion: '70.0' },
+    totales: { horas: 2, cupo: 40, ocupados: 28, libres: 14, porcentajeOcupacion: '70.0' },
   };
 
-  it('«Clases» con los porcentajes como celdas de porcentaje y la fila «Total» con las cantidades', () => {
+  it('«Horas» con los porcentajes como celdas de porcentaje y la fila «Total» con las cantidades', () => {
     const documento = documentoDeOcupacionDeAforo(respuesta, CONTEXTO);
 
-    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Clases']);
+    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Horas']);
     const tabla = documento.hojas[0]?.tablas[0];
     expect(tabla?.columnas.filter((columna) => columna.tipo === 'porcentaje').map((columna) => columna.titulo)).toEqual(
       ['Ocupación'],
     );
-    expect(tabla?.filas[0]).toEqual([
-      'Lunes',
-      '18:00 a 19:00',
-      'Básico',
-      'Mario Castro',
-      1,
-      20,
-      4,
-      2,
-      0,
-      6,
-      14,
-      '30.0',
-    ]);
-    expect(tabla?.total).toEqual(['Total', null, null, null, 2, 40, 26, 2, 0, 28, 14, '70.0']);
+    expect(tabla?.filas[0]).toEqual(['Lunes', '18:00 a 19:00', 20, 4, 2, 0, 6, 14, '30.0']);
+    expect(tabla?.total).toEqual(['Total', null, 40, 26, 2, 0, 28, 14, '70.0']);
     expect(documento.periodo).toBe('Noviembre de 2026');
     expect(JSON.stringify(documento)).not.toContain('00000000-0000-4000');
   });

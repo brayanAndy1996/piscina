@@ -14,6 +14,7 @@ import { useClavesPagos } from '../pagos/hooks';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
+import { claveDeHorario } from '../horario/horario';
 
 /** Las claves llevan la identidad de la sesión: lo de otra academia o de otra persona nunca se reutiliza (criterio 20). */
 export function useClavesMensualidades() {
@@ -44,7 +45,7 @@ export function useClavesMensualidades() {
         'cotizacion',
         datos.mes,
         datos.planId,
-        [...datos.claseIds].sort(),
+        datos.horario.map(claveDeHorario).sort(),
         datos.codigoDescuento ?? null,
       ] as const,
   };

@@ -45,7 +45,6 @@ describe(`criterio 36: bordes de Lima de la asistencia de hoy con el proceso en 
       nivel: 'AVANZADO',
       dia_semana: 1,
       hora_inicio: '19:00',
-      aforo: 20,
     });
     const alumno = async (apellidos: string, claseIds: string[]) => {
       const sembrado = await sembrarAlumno(esc, {

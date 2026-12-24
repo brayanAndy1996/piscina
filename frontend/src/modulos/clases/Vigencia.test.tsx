@@ -21,7 +21,6 @@ function clase(extra: Record<string, unknown>) {
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 30,
     activo: true,
     vigenciaInicio: null,
     vigenciaFin: null,
@@ -65,7 +64,10 @@ function servidor(clases: ReturnType<typeof clase>[] = [SIN_VIGENCIA], extra: Re
     }),
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases } }),
-    'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: { mes: '2026-12', ocupacion: [] } }),
+    'GET /api/clases/ocupacion': () => ({
+      estado: 200,
+      cuerpo: { mes: '2026-12', horas: [], clases: [], sinClase: [] },
+    }),
     ...extra,
   });
 }
@@ -95,7 +97,6 @@ async function llenarNueva(usuario: ReturnType<typeof userEvent.setup>) {
   await usuario.click(within(screen.getByRole('group', { name: 'Días' })).getByRole('checkbox', { name: 'Martes' }));
   await usuario.selectOptions(screen.getByLabelText('Bloque'), '19:00 a 20:00');
   await usuario.selectOptions(screen.getByLabelText('Entrenador'), 'Castro Vega, Mario');
-  await usuario.type(screen.getByLabelText('Aforo (alumnos)'), '25');
 }
 
 async function abrirEdicion(nombre: RegExp | string = EDITAR_C1) {
@@ -131,7 +132,7 @@ describe('Nueva clase con vigencia (criterios 3 y 12)', () => {
     await usuario.click(screen.getByRole('button', { name: 'Crear clase' }));
     await screen.findByText(/Clase creada/);
     expect(llamadas(api, 'POST /api/clases/lote')).toEqual([
-      { nivel: 'INTERMEDIO', diasSemana: [2], horaInicio: '19:00', entrenadorId: ID_MARIO, aforo: 25 },
+      { nivel: 'INTERMEDIO', diasSemana: [2], horaInicio: '19:00', entrenadorId: ID_MARIO },
     ]);
   });
 
@@ -155,7 +156,6 @@ describe('Nueva clase con vigencia (criterios 3 y 12)', () => {
         diasSemana: [2],
         horaInicio: '19:00',
         entrenadorId: ID_MARIO,
-        aforo: 25,
         vigenciaInicio: '2027-01',
         vigenciaFin: '2027-03',
       },
@@ -313,7 +313,7 @@ describe('la grilla con la vigencia (criterio 12)', () => {
     mostrar('/panel/clases');
     const desde = await screen.findByRole('button', { name: /Editar la clase Intermedio del martes/ });
     expect(within(desde).getByText('Desde ene. 2027')).toBeInTheDocument();
-    expect(desde).toHaveAccessibleName(/Intermedio, Mario Castro, Aforo 30, Desde ene\. 2027$/);
+    expect(desde).toHaveAccessibleName(/Intermedio, Mario Castro, Desde ene\. 2027$/);
 
     const hasta = screen.getByRole('button', { name: /Editar la clase Avanzado del miércoles/ });
     await waitFor(() => expect(within(hasta).getByText('Hasta dic. 2026')).toBeInTheDocument());
@@ -333,7 +333,10 @@ describe('la grilla con la vigencia (criterio 12)', () => {
 
   it('con el mes de la API en enero, una clase que acabó en diciembre dice «Terminó en dic. 2026»', async () => {
     servidor([HASTA], {
-      'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: { mes: '2027-01', ocupacion: [] } }),
+      'GET /api/clases/ocupacion': () => ({
+        estado: 200,
+        cuerpo: { mes: '2027-01', horas: [], clases: [], sinClase: [] },
+      }),
     });
     mostrar('/panel/clases');
     const boton = await screen.findByRole('button', { name: /Editar la clase Avanzado del miércoles/ });

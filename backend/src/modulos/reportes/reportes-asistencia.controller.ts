@@ -173,7 +173,7 @@ export class ReportesDeAsistenciaController {
     return this.archivo('CLASES_PARTICULARES', 'pdf', sesion, solicitud, respuesta);
   }
 
-  /** R11 · Ocupación de aforo: las clases de la grilla del mes de hoy frente a su aforo, sin periodo; solo el administrador (permiso de planes, horarios y aforo). */
+  /** R11 · Ocupación por hora: cada día y hora del mes de hoy frente a su cupo, sin periodo; solo el administrador (permiso de planes, horarios y aforo). */
   @Get('ocupacion-aforo')
   @Permiso('VER_REPORTES_ASISTENCIA')
   @Header('Cache-Control', 'no-store')

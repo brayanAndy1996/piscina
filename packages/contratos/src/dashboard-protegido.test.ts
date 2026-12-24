@@ -1,14 +1,14 @@
 // spec: 032-dashboard (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 35 y 43; D-43 punto 9, aprobada por Bryan el 22/12/2026): `ocupacion.clases` (con entrenador y aforo) pasa a `ocupacion.horas` (por día y hora, con `cupo`).
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
 
 // Criterios 3 y 6 (críticos; spec 032, «Contrato»): en `packages/contratos/src/dashboard.ts`, reexportados en el índice del paquete:
 //   - `consultaDashboardSchema`: un objeto vacío estricto (la ruta no recibe academia ni ningún otro parámetro, criterio 3);
 //   - `respuestaDashboardSchema`: estricto en todos sus objetos (criterio 6): `hoy`, `mes`, `generadoEn`, `ingresos.dia` e `ingresos.mes` (`efectivo`, `yape`, `transferencia` y `total`, montos de texto con dos
-//     decimales), `alumnos` (`activos`, `porVencer` y `porVencerDesde`), `pagosPorVerificar` (`cantidad`, `monto` y `masAntiguoEn`, ISO 8601 o `null`) y `ocupacion.clases` (por clase, `id`, `nivel`, `diaSemana`, `horaInicio`, `horaFin`,
-//     `aforo`, `ocupados`, `libres` y los `nombres` y `apellidos` de su `entrenador`). Nada más: ningún dato personal de un alumno, ningún id de alumno, pago, matrícula o caja, ningún número de operación ni monto individual.
-// Lecturas elegidas: (1) los esquemas se leen con una comprobación previa para que, antes de implementarlos, la prueba falle con un mensaje claro y no con un error de tipos; (2) el nivel de la clase es uno de los tres niveles
-// de natación del sistema (`BASICO`, `INTERMEDIO`, `AVANZADO`) y el día de la semana, un entero de 1 a 7 (`diaSemanaSchema`); (3) no se fija cuántas clases trae la lista, pero sí que sea una lista.
+//     decimales), `alumnos` (`activos`, `porVencer` y `porVencerDesde`), `pagosPorVerificar` (`cantidad`, `monto` y `masAntiguoEn`, ISO 8601 o `null`) y `ocupacion.horas` (038b, criterio 35: por día y hora, `diaSemana`, `horaInicio`, `horaFin`,
+//     `cupo` (`null` si está cerrada), `ocupados` y `libres`), sin clases ni entrenadores. Nada más: ningún dato personal de un alumno, ningún id de alumno, pago, matrícula o caja, ningún número de operación ni monto individual.
+// Lecturas elegidas: (1) los esquemas se leen con una comprobación previa para que, antes de implementarlos, la prueba falle con un mensaje claro y no con un error de tipos; (2) el día de la semana, un entero de 1 a 7 (`diaSemanaSchema`); (3) no se fija cuántas horas trae la lista, pero sí que sea una lista.
 
 interface Esquema {
   safeParse: (valor: unknown) => { success: boolean };
@@ -23,16 +23,13 @@ function esquema(nombre: string): Esquema {
 }
 
 const MONTOS = { efectivo: '15.15', yape: '20.20', transferencia: '30.30', total: '65.65' };
-const CLASE = {
-  id: '6f1c6d3e-3b52-4d4b-9a40-0a7a3d6c9f11',
-  nivel: 'BASICO',
+const HORA = {
   diaSemana: 1,
   horaInicio: '18:00',
   horaFin: '19:00',
-  aforo: 20,
+  cupo: 20,
   ocupados: 6,
   libres: 14,
-  entrenador: { nombres: 'Mario', apellidos: 'Castro' },
 };
 const RESPUESTA = {
   hoy: '2026-11-27',
@@ -41,7 +38,7 @@ const RESPUESTA = {
   ingresos: { dia: MONTOS, mes: { ...MONTOS, total: '65.65' } },
   alumnos: { activos: 4, porVencer: 2, porVencerDesde: '2026-11-26' },
   pagosPorVerificar: { cantidad: 2, monto: '200.00', masAntiguoEn: '2026-11-20T15:00:00.000Z' },
-  ocupacion: { clases: [CLASE] },
+  ocupacion: { horas: [HORA] },
 };
 const VACIA = {
   hoy: '2026-11-27',
@@ -53,7 +50,7 @@ const VACIA = {
   },
   alumnos: { activos: 0, porVencer: 0, porVencerDesde: '2026-11-26' },
   pagosPorVerificar: { cantidad: 0, monto: '0.00', masAntiguoEn: null },
-  ocupacion: { clases: [] },
+  ocupacion: { horas: [] },
 };
 
 /** Una copia de la respuesta con `cambio` aplicado sobre el objeto que está en `ruta`. */
@@ -91,14 +88,15 @@ describe('consultaDashboardSchema (criterio 3)', () => {
 describe('respuestaDashboardSchema (criterio 6)', () => {
   const { safeParse } = { safeParse: (valor: unknown) => esquema('respuestaDashboardSchema').safeParse(valor) };
 
-  it('acepta una respuesta completa y la de una academia sin datos (ceros, masAntiguoEn null y sin clases)', () => {
+  it('acepta una respuesta completa y la de una academia sin datos (ceros, masAntiguoEn null y sin horas)', () => {
     expect(safeParse(RESPUESTA).success).toBe(true);
     expect(safeParse(VACIA).success).toBe(true);
   });
 
-  it('acepta una clase llena (libres 0) y una con la ocupación por encima del aforo, mostrada tal cual', () => {
-    expect(safeParse(conCambio(['ocupacion', 'clases', 0], { ocupados: 20, libres: 0 })).success).toBe(true);
-    expect(safeParse(conCambio(['ocupacion', 'clases', 0], { ocupados: 23, libres: 0 })).success).toBe(true);
+  it('acepta una hora llena (libres 0), una por encima del cupo, mostrada tal cual, y una cerrada con gente (cupo null)', () => {
+    expect(safeParse(conCambio(['ocupacion', 'horas', 0], { ocupados: 20, libres: 0 })).success).toBe(true);
+    expect(safeParse(conCambio(['ocupacion', 'horas', 0], { ocupados: 23, libres: 0 })).success).toBe(true);
+    expect(safeParse(conCambio(['ocupacion', 'horas', 0], { cupo: null, ocupados: 6, libres: 0 })).success).toBe(true);
   });
 
   it.each([
@@ -110,10 +108,12 @@ describe('respuestaDashboardSchema (criterio 6)', () => {
     ['alumnos', ['alumnos'], { nombres: ['x'] }],
     ['pagosPorVerificar', ['pagosPorVerificar'], { numeroOperacion: '123' }],
     ['ocupacion', ['ocupacion'], { reservas: [] }],
-    ['una clase', ['ocupacion', 'clases', 0], { alumnoId: 'x' }],
-    ['una clase (inscritos)', ['ocupacion', 'clases', 0], { inscritos: [] }],
-    ['el entrenador', ['ocupacion', 'clases', 0, 'entrenador'], { dni: '12345678' }],
-    ['el entrenador (id)', ['ocupacion', 'clases', 0, 'entrenador'], { id: '6f1c6d3e-3b52-4d4b-9a40-0a7a3d6c9f11' }],
+    ['una hora (clases)', ['ocupacion', 'horas', 0], { clases: [] }],
+    ['una hora (entrenador)', ['ocupacion', 'horas', 0], { entrenador: { nombres: 'Mario', apellidos: 'Castro' } }],
+    ['una hora (nivel)', ['ocupacion', 'horas', 0], { nivel: 'BASICO' }],
+    ['una hora (aforo)', ['ocupacion', 'horas', 0], { aforo: 20 }],
+    ['una hora (inscritos)', ['ocupacion', 'horas', 0], { inscritos: [] }],
+    ['la ocupación por clase de antes', ['ocupacion'], { clases: [] }],
   ])('es estricto: rechaza un campo de más en %s', (_donde, ruta, extra) => {
     expect(safeParse(conCambio(ruta as (string | number)[], extra)).success).toBe(false);
   });
@@ -178,59 +178,42 @@ describe('respuestaDashboardSchema (criterio 6)', () => {
         `cantidad ${String(valor)}`,
       ).toBe(false);
       expect(
-        safeParse(conCambio(['ocupacion', 'clases', 0], { ocupados: valor })).success,
+        safeParse(conCambio(['ocupacion', 'horas', 0], { ocupados: valor })).success,
         `ocupados ${String(valor)}`,
       ).toBe(false);
       expect(
-        safeParse(conCambio(['ocupacion', 'clases', 0], { libres: valor })).success,
+        safeParse(conCambio(['ocupacion', 'horas', 0], { libres: valor })).success,
         `libres ${String(valor)}`,
       ).toBe(false);
     }
   });
 
-  it('exige de cada clase sus ocho datos y los nombres y apellidos de su entrenador', () => {
-    for (const clave of [
-      'id',
-      'nivel',
-      'diaSemana',
-      'horaInicio',
-      'horaFin',
-      'aforo',
-      'ocupados',
-      'libres',
-      'entrenador',
-    ]) {
-      const sinClave = JSON.parse(JSON.stringify(RESPUESTA)) as { ocupacion: { clases: Record<string, unknown>[] } };
-      delete sinClave.ocupacion.clases[0]?.[clave];
-      expect(safeParse(sinClave).success, `clase sin ${clave}`).toBe(false);
-    }
-    for (const clave of ['nombres', 'apellidos']) {
-      const sinNombre = JSON.parse(JSON.stringify(RESPUESTA)) as {
-        ocupacion: { clases: { entrenador: Record<string, unknown> }[] };
-      };
-      delete sinNombre.ocupacion.clases[0]?.entrenador[clave];
-      expect(safeParse(sinNombre).success, `entrenador sin ${clave}`).toBe(false);
+  it('exige de cada hora sus seis datos', () => {
+    for (const clave of ['diaSemana', 'horaInicio', 'horaFin', 'cupo', 'ocupados', 'libres']) {
+      const sinClave = JSON.parse(JSON.stringify(RESPUESTA)) as { ocupacion: { horas: Record<string, unknown>[] } };
+      delete sinClave.ocupacion.horas[0]?.[clave];
+      expect(safeParse(sinClave).success, `hora sin ${clave}`).toBe(false);
     }
   });
 
-  it('rechaza una clase con un id que no es uuid, un nivel inventado, un día fuera de 1 a 7 o una hora que no es HH:MM', () => {
+  it('rechaza una hora con un día fuera de rango, una hora que no es HH:MM o un cupo que no es un entero', () => {
     for (const cambio of [
-      { id: 'no-es-uuid' },
-      { nivel: 'EXPERTO' },
       { diaSemana: 8 },
       { diaSemana: 0 },
       { diaSemana: 1.5 },
       { horaInicio: '6pm' },
       { horaFin: '7pm' },
-      { aforo: '20' },
+      { cupo: '20' },
+      { cupo: 20.5 },
+      { cupo: -1 },
     ]) {
-      expect(safeParse(conCambio(['ocupacion', 'clases', 0], cambio)).success, JSON.stringify(cambio)).toBe(false);
+      expect(safeParse(conCambio(['ocupacion', 'horas', 0], cambio)).success, JSON.stringify(cambio)).toBe(false);
     }
   });
 
-  it('rechaza que las clases no sean una lista', () => {
-    for (const clases of [null, {}, 'x', CLASE]) {
-      expect(safeParse(conCambio(['ocupacion'], { clases })).success, JSON.stringify(clases)).toBe(false);
+  it('rechaza que las horas no sean una lista', () => {
+    for (const horas of [null, {}, 'x', HORA]) {
+      expect(safeParse(conCambio(['ocupacion'], { horas })).success, JSON.stringify(horas)).toBe(false);
     }
   });
 });

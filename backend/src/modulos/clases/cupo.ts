@@ -1,67 +1,114 @@
-import type { NivelNatacion } from '@aquagestion/contratos';
+import { BLOQUES, type NivelNatacion } from '@aquagestion/contratos';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 
-/** Una clase bloqueada para el cupo, en el formato de la API (horas `HH:MM` locales de Lima, sin zona). */
+/**
+ * El cupo de la piscina por hora (spec 038b, D-43 punto 9, DT-3). Una fila de `cupos_por_hora` por academia y hora es a la vez el dato y el bloqueo. Sin Nest, con la `tx` de quien llama.
+ */
+
+/** Las horas pedidas que son un bloque de 06:00 a 20:00, sin repetir y en orden ascendente. */
+function bloquesValidos(horas: readonly string[]): string[] {
+  const bloques: readonly string[] = BLOQUES;
+  return [...new Set(horas.filter((hora) => bloques.includes(hora)))].sort();
+}
+
+/**
+ * Bloquea (`FOR UPDATE`) con **una** sola sentencia, ordenada por hora, las filas de cupo de `tx.academiaId` de las horas pedidas y devuelve el cupo de cada una: 0 si la hora no tiene fila o está cerrada
+ * (criterio 20). Toda operación que ocupa, libera o mueve cupo la llama una sola vez, con todas las horas que toca, antes de contar y de leer «ahora»; en el orden de bloqueos va después de
+ * `clases_recuperables` y antes de `clases` (criterio 33). Todas toman las filas en el mismo orden, así que dos operaciones que piden `[07, 18]` y `[18, 07]` no se esperan en cruz.
+ *
+ * Una hora sin fila no tiene nada que bloquear y vale 0: nadie puede pasar por ella. Si el `PUT` la abre a la vez, quien no ve la fila confirmada recibe `SIN_CUPO`, y quien sí la ve la toma ya
+ * con su cupo nuevo (las filas nunca se borran: cerrar una hora deja `cupo` en nulo, y quien esperaba ese bloqueo lee el valor nuevo). Las horas repetidas no cambian nada; una lista sin horas no ejecuta
+ * ninguna sentencia.
+ */
+export async function bloquearHorasParaCupo(
+  tx: TransaccionAcademia,
+  horas: readonly string[],
+): Promise<Map<string, number>> {
+  const pedidas = bloquesValidos(horas);
+  const cupos = new Map<string, number>(pedidas.map((hora) => [hora, 0]));
+  if (pedidas.length === 0) return cupos;
+  const filas = await tx.cliente.$queryRaw<{ hora: string; cupo: number | null }[]>`
+    SELECT to_char(hora_inicio, 'HH24:MI') AS hora, cupo::int AS cupo
+      FROM cupos_por_hora
+     WHERE academia_id = ${tx.academiaId}::uuid AND hora_inicio = ANY(${pedidas}::time(0)[])
+     ORDER BY hora_inicio
+       FOR UPDATE`;
+  for (const fila of filas) cupos.set(fila.hora, fila.cupo ?? 0);
+  return cupos;
+}
+
+/** El cupo escrito de cada hora de la academia (`null` si está cerrada; una hora sin fila no está en el mapa). Sin bloquear: para las lecturas. */
+export async function leerCuposPorHora(tx: TransaccionAcademia): Promise<Map<string, number | null>> {
+  const filas = await tx.cliente.$queryRaw<{ hora: string; cupo: number | null }[]>`
+    SELECT to_char(hora_inicio, 'HH24:MI') AS hora, cupo::int AS cupo
+      FROM cupos_por_hora
+     WHERE academia_id = ${tx.academiaId}::uuid
+     ORDER BY hora_inicio`;
+  return new Map(filas.map((fila) => [fila.hora, fila.cupo]));
+}
+
+/** Las horas abiertas (con cupo escrito) de la academia, en orden, con su cupo. Sin bloquear. */
+export async function leerHorasAbiertas(tx: TransaccionAcademia): Promise<Map<string, number>> {
+  const abiertas = new Map<string, number>();
+  for (const [hora, cupo] of await leerCuposPorHora(tx)) if (cupo !== null) abiertas.set(hora, cupo);
+  return abiertas;
+}
+
+/** Una clase bloqueada, en el formato de la API (horas `HH:MM` locales de Lima, sin zona). */
 export interface ClaseBloqueada {
   id: string;
   nivel: NivelNatacion;
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
   activo: boolean;
   entrenadorId: string;
 }
 
-interface FilaClaseBloqueada {
-  id: string;
-  nivel: NivelNatacion;
-  dia_semana: number;
-  hora_inicio: string;
-  hora_fin: string;
-  aforo: number;
-  activo: boolean;
-  entrenador_id: string;
+/**
+ * La hora de inicio de una clase de la academia, sin bloquear (`undefined` si `claseId` no es un UUID, no existe o es de otra academia). La hora de una clase no cambia nunca, así que sirve para
+ * bloquear primero la hora y después la clase (criterio 33).
+ */
+export async function leerHoraDeClase(tx: TransaccionAcademia, claseId: string): Promise<string | undefined> {
+  if (!PATRON_UUID.test(claseId)) return undefined;
+  const filas = await tx.cliente.$queryRaw<{ hora: string }[]>`
+    SELECT to_char(hora_inicio, 'HH24:MI') AS hora FROM clases
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId.toLowerCase()}::uuid`;
+  return filas[0]?.hora;
 }
 
 /**
- * Bloquea las clases de `tx.academiaId` que estén en `claseIds` y devuelve su estado actual (spec 004, criterio 23; RN-11).
- *
- * Es la regla común del cupo: toda operación que ocupa, libera o mueve cupos (inscripción y su reserva, renovación, recuperación,
- * cambio de horario, asistencia en otro horario) y todo cambio del aforo o del estado de una clase la llama con todas las clases que
- * toca, en una sola llamada, después de `bloquearActorVigente` (si hay actor) y antes de contar la ocupación o escribir. Así dos
- * operaciones sobre el último cupo se ordenan, y ninguna cuenta con un aforo viejo. Nunca se bloquea una clase y después una fila de
- * `usuarios` con `FOR UPDATE` o `FOR SHARE`.
- *
- * Una sola sentencia, `ORDER BY id FOR UPDATE`: todas las transacciones toman las filas en el mismo orden y dos operaciones que piden
- * `[c1, c2]` y `[c2, c1]` no se esperan en cruz (`40P01`). Los ids de otra academia, los que no existen, los repetidos y los que no
- * son UUID no devuelven nada de más ni fallan; con una lista sin ids válidos no ejecuta ninguna sentencia. Es una función sin Nest,
- * como `leerConfiguracion`, para que las historias 005 a 020 la usen sin depender del módulo.
+ * La clase `claseId` de la academia con `FOR UPDATE`, o `undefined` si no existe, es de otra academia o no es un UUID. La usan la agenda, la asistencia en otro horario y el `PATCH`, **después** de
+ * `bloquearHorasParaCupo` con su hora.
  */
-export async function bloquearClasesParaCupo(
-  tx: TransaccionAcademia,
-  claseIds: readonly string[],
-): Promise<ClaseBloqueada[]> {
-  const ids = [...new Set(claseIds.filter((id) => PATRON_UUID.test(id)).map((id) => id.toLowerCase()))];
-  if (ids.length === 0) return [];
-  // `clases.id` y no `id` en el ORDER BY: `id` sería la columna de salida (texto), que se ordena distinto de la columna uuid.
-  const filas = await tx.cliente.$queryRaw<FilaClaseBloqueada[]>`
-    SELECT clases.id::text AS id, clases.nivel::text AS nivel, clases.dia_semana::int AS dia_semana,
-           to_char(clases.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(clases.hora_fin, 'HH24:MI') AS hora_fin,
-           clases.aforo::int AS aforo, clases.activo, clases.entrenador_id::text AS entrenador_id
+export async function bloquearClase(tx: TransaccionAcademia, claseId: string): Promise<ClaseBloqueada | undefined> {
+  if (!PATRON_UUID.test(claseId)) return undefined;
+  const filas = await tx.cliente.$queryRaw<
+    {
+      id: string;
+      nivel: NivelNatacion;
+      dia_semana: number;
+      hora_inicio: string;
+      hora_fin: string;
+      activo: boolean;
+      entrenador_id: string;
+    }[]
+  >`
+    SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+           to_char(hora_fin, 'HH24:MI') AS hora_fin, activo, entrenador_id::text AS entrenador_id
       FROM clases
-     WHERE clases.academia_id = ${tx.academiaId}::uuid AND clases.id = ANY(${ids}::uuid[])
-     ORDER BY clases.id
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${claseId.toLowerCase()}::uuid
        FOR UPDATE`;
-  return filas.map((fila) => ({
+  const fila = filas[0];
+  if (!fila) return undefined;
+  return {
     id: fila.id,
     nivel: fila.nivel,
     diaSemana: fila.dia_semana,
     horaInicio: fila.hora_inicio,
     horaFin: fila.hora_fin,
-    aforo: fila.aforo,
     activo: fila.activo,
     entrenadorId: fila.entrenador_id,
-  }));
+  };
 }

@@ -15,6 +15,7 @@ import {
   mostrar,
   peticiones,
   simularApi,
+  sesionDe,
   simularUrlLocal,
 } from '../../pruebas-api';
 
@@ -25,19 +26,7 @@ const NOMBRE = 'Academia de Natación Los Delfines';
 const TELEFONO = '987654321';
 const P2 = 'a1111111-1111-4111-8111-111111111111';
 const P3 = 'a2222222-2222-4222-8222-222222222222';
-const C_LUN_17 = 'c1111111-1111-4111-8111-111111111111';
-const C_LUN_18 = 'c2222222-2222-4222-8222-222222222222';
-const C_MIE_18 = 'c3333333-3333-4333-8333-333333333333';
-const C_VIE_18 = 'c4444444-4444-4444-8444-444444444444';
-const C_INTERMEDIO_LUN_18 = 'c5555555-5555-4555-8555-555555555555';
-const C_LUN_19 = 'c6666666-6666-4666-8666-666666666666';
-const C_MAR_17 = 'c7777777-7777-4777-8777-777777777777';
 const TOKEN = 'dUg8U3s15Gr1QAQy0Rjl0cG5bd86JkGqUa__duZr1Ew';
-
-function clase(id: string, nivel: string, diaSemana: number, horaInicio: string, cuposRestantes = 12) {
-  const fin = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-  return { id, nivel, diaSemana, horaInicio, horaFin: fin, cuposRestantes };
-}
 
 const PLAN_2 = {
   id: P2,
@@ -61,15 +50,27 @@ const PLAN_3 = {
   nivelesAplicables: ['BASICO'],
 };
 
-const CLASES = [
-  clase(C_LUN_17, 'BASICO', 1, '17:00', 5),
-  clase(C_LUN_18, 'BASICO', 1, '18:00', 1),
-  clase(C_MIE_18, 'BASICO', 3, '18:00'),
-  clase(C_VIE_18, 'BASICO', 5, '18:00'),
-  clase(C_INTERMEDIO_LUN_18, 'INTERMEDIO', 1, '18:00'),
+/** Los lugares de un día y una hora abiertos (038b): el cupo es de toda la piscina, sin nivel ni clase. */
+function hora(diaSemana: number, horaInicio: string, cuposRestantes = 12) {
+  return { diaSemana, horaInicio, cuposRestantes };
+}
+
+const HORAS = [
+  hora(1, '17:00', 5),
+  hora(1, '18:00', 1),
+  hora(3, '17:00', 8),
+  hora(3, '18:00'),
+  hora(5, '17:00'),
+  hora(5, '18:00'),
   // Fuera de la franja y fuera de los días de los planes: no se ofrecen.
-  clase(C_LUN_19, 'BASICO', 1, '19:00'),
-  clase(C_MAR_17, 'BASICO', 2, '17:00'),
+  hora(1, '19:00'),
+  hora(2, '17:00'),
+];
+
+/** Lo que se envía con `elegirPlanDeDos`: lunes y miércoles a las 17:00. */
+const HORARIO = [
+  { diaSemana: 1, horaInicio: '17:00' },
+  { diaSemana: 3, horaInicio: '17:00' },
 ];
 
 function oferta(extra: Record<string, unknown> = {}) {
@@ -78,7 +79,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     mes: '2026-11',
     hoy: '2026-11-20',
     planes: [PLAN_2, PLAN_3],
-    clases: CLASES,
+    horas: HORAS,
     consentimientos: {
       version: VERSION_CONSENTIMIENTOS,
       textos: textosConsentimiento(NOMBRE, { menor: false }),
@@ -211,16 +212,22 @@ async function llenarApoderado(user: ReturnType<typeof userEvent.setup>) {
   await siguiente(user, 'Ficha médica');
 }
 
-async function elegirClase(user: ReturnType<typeof userEvent.setup>, dia: string, horario: RegExp) {
-  await user.click(within(screen.getByRole('group', { name: dia })).getByLabelText(horario));
+async function marcarDia(user: ReturnType<typeof userEvent.setup>, dia: string) {
+  await user.click(screen.getByRole('checkbox', { name: dia }));
 }
 
-/** Plan de 2 veces, nivel Básico, lunes 17:00 y miércoles 18:00. */
+/** La hora de todos los días (con «Días» completos). */
+function radioDeHora(horario: RegExp) {
+  return screen.getByRole('radio', { name: horario });
+}
+
+/** Plan de 2 veces, nivel Básico, lunes y miércoles a las 17:00. */
 async function elegirPlanDeDos(user: ReturnType<typeof userEvent.setup>) {
   await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
   await user.click(screen.getByLabelText(/Plan 2 veces/));
-  await elegirClase(user, 'Lunes', /17:00 a 18:00/);
-  await elegirClase(user, 'Miércoles', /18:00 a 19:00/);
+  await marcarDia(user, 'Lunes');
+  await marcarDia(user, 'Miércoles');
+  await user.click(radioDeHora(/17:00 a 18:00/));
 }
 
 /** Del paso del plan al resumen, pasando por el paso de la foto (opcional) sin elegir ninguna. */
@@ -330,7 +337,7 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     expect(screen.getByRole('heading', { name: 'Apoderado' })).toBeInTheDocument();
   });
 
-  it('ofrece solo los planes del nivel y solo las clases del nivel con cupo, en los días y franjas del plan, con sus cupos', async () => {
+  it('ofrece solo los planes del nivel y, con los días completos, las horas abiertas del plan con el menor cupo de esos días', async () => {
     servidor();
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
@@ -346,20 +353,24 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     expect(screen.getByLabelText(/Plan 2 veces/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Plan 3 veces/)).not.toBeInTheDocument();
 
-    // Básico: los dos planes. Con el de 2 veces, las clases del nivel en los días y franjas del plan.
+    // Básico: los dos planes. Con el de 2 veces, primero los días del plan (no el martes) y las horas esperan.
     await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
     expect(screen.getByLabelText(/Plan 3 veces/)).toBeInTheDocument();
     await user.click(screen.getByLabelText(/Plan 2 veces/));
-    const lunes = within(screen.getByRole('group', { name: 'Lunes' }));
-    expect(lunes.getByLabelText(/17:00 a 18:00/)).toHaveAccessibleName(/5 cupos/);
-    expect(lunes.getByLabelText(/18:00 a 19:00/)).toHaveAccessibleName(/1 cupo\b/);
-    // La de las 19:00 (fuera de franja), la del martes (fuera de días) y la de otro nivel no se ofrecen.
-    expect(lunes.queryByLabelText(/19:00 a 20:00/)).not.toBeInTheDocument();
-    expect(lunes.getAllByRole('checkbox')).toHaveLength(2);
-    expect(screen.queryByRole('group', { name: 'Martes' })).not.toBeInTheDocument();
+    expect(screen.getByText('Elige primero tus 2 días.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Martes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /a 18:00/ })).not.toBeInTheDocument();
+
+    await marcarDia(user, 'Lunes');
+    await marcarDia(user, 'Miércoles');
+    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/5 cupos/);
+    expect(radioDeHora(/18:00 a 19:00/)).toHaveAccessibleName(/1 cupo\b/);
+    // La de las 19:00 está fuera de las franjas del plan. Sin sesión de recepción no hay horas distintas.
+    expect(screen.queryByRole('radio', { name: /19:00 a 20:00/ })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Horas distintas por día/)).not.toBeInTheDocument();
   });
 
-  it('elige una clase por día y tantas como las veces por semana del plan, mostrando cuántas lleva', async () => {
+  it('elige tantos días como las veces por semana del plan, mostrando cuántos lleva, y una sola hora', async () => {
     servidor();
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
@@ -368,23 +379,81 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     await user.click(screen.getByLabelText(/Plan 2 veces/));
     expect(screen.getByText('Elegiste 0 de 2.')).toBeInTheDocument();
 
-    const lunes = within(screen.getByRole('group', { name: 'Lunes' }));
-    await user.click(lunes.getByLabelText(/17:00 a 18:00/));
-    await user.click(lunes.getByLabelText(/18:00 a 19:00/));
-    // Otra del mismo día reemplaza a la anterior.
-    expect(lunes.getByLabelText(/17:00 a 18:00/)).not.toBeChecked();
-    expect(lunes.getByLabelText(/18:00 a 19:00/)).toBeChecked();
+    await marcarDia(user, 'Lunes');
     expect(screen.getByText('Elegiste 1 de 2.')).toBeInTheDocument();
-
-    await elegirClase(user, 'Miércoles', /18:00 a 19:00/);
+    await marcarDia(user, 'Miércoles');
     expect(screen.getByText('Elegiste 2 de 2.')).toBeInTheDocument();
-    // Con las dos elegidas, el viernes ya no se puede marcar hasta quitar una.
-    expect(within(screen.getByRole('group', { name: 'Viernes' })).getByLabelText(/18:00 a 19:00/)).toBeDisabled();
-    await elegirClase(user, 'Miércoles', /18:00 a 19:00/);
-    expect(within(screen.getByRole('group', { name: 'Viernes' })).getByLabelText(/18:00 a 19:00/)).toBeEnabled();
+    // Con los dos elegidos, el viernes ya no se puede marcar hasta quitar uno.
+    expect(screen.getByRole('checkbox', { name: 'Viernes' })).toBeDisabled();
+    await user.click(radioDeHora(/17:00 a 18:00/));
+    await user.click(radioDeHora(/18:00 a 19:00/));
+    expect(radioDeHora(/17:00 a 18:00/)).not.toBeChecked();
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
+    await marcarDia(user, 'Miércoles');
+    expect(screen.getByRole('checkbox', { name: 'Viernes' })).toBeEnabled();
+    await marcarDia(user, 'Viernes');
+    // La hora elegida sigue libre el viernes: se conserva.
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
   });
 
-  it('pide el nivel, el plan y todas las clases antes de seguir', async () => {
+  it('si el día nuevo no tiene lugar a esa hora, la quita y lo dice', async () => {
+    servidor({
+      [GET_OFERTA]: () => ({
+        estado: 200,
+        cuerpo: oferta({ horas: [hora(1, '17:00'), hora(3, '17:00'), hora(5, '17:00', 0)] }),
+      }),
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await marcarDia(user, 'Miércoles');
+    await marcarDia(user, 'Viernes');
+    expect(screen.getByText(/Quitamos la hora porque ya no hay lugar: Viernes 17:00 a 18:00/)).toBeInTheDocument();
+    expect(radioDeHora(/17:00 a 18:00/)).toBeDisabled();
+    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/Llena/);
+    expect(radioDeHora(/17:00 a 18:00/)).not.toBeChecked();
+  });
+
+  it('un plan con tantos días permitidos como veces por semana ya los trae marcados', async () => {
+    servidor();
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await user.click(screen.getByLabelText(/Plan 3 veces/));
+    expect(screen.getByText('Elegiste 3 de 3.')).toBeInTheDocument();
+    expect(radioDeHora(/18:00 a 19:00/)).toHaveAccessibleName(/1 cupo\b/);
+  });
+
+  it('un plan sin horarios abiertos lo dice con el teléfono y no deja seguir', async () => {
+    servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas: [] }) }) });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await user.click(screen.getByLabelText(/Plan 2 veces/));
+    expect(screen.getByText(/Este plan no tiene horarios abiertos por ahora/)).toHaveTextContent(TELEFONO);
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByRole('heading', { name: 'Plan y horario' })).toBeInTheDocument();
+  });
+
+  it('con una sola hora abierta en el plan, al completar los días ya va marcada; cada día es un grupo con su nombre', async () => {
+    servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas: [hora(1, '18:00'), hora(3, '18:00')] }) }),
+    });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
+    await user.click(screen.getByLabelText(/Plan 2 veces/));
+    await user.click(within(screen.getByRole('group', { name: 'Lunes' })).getByRole('checkbox'));
+    await user.click(within(screen.getByRole('group', { name: 'Miércoles' })).getByRole('checkbox'));
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
+    await siguiente(user, 'Foto (opcional)');
+  });
+
+  it('pide el nivel, el plan, los días y la hora antes de seguir', async () => {
     servidor();
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
@@ -397,9 +466,12 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     expect(screen.getByText('Elige un plan.')).toBeInTheDocument();
 
     await user.click(screen.getByLabelText(/Plan 2 veces/));
-    await elegirClase(user, 'Lunes', /17:00 a 18:00/);
+    await marcarDia(user, 'Lunes');
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    expect(screen.getByText('Elige 2 clases, una por día.')).toBeInTheDocument();
+    expect(screen.getByText('Elige 2 días.')).toBeInTheDocument();
+    await marcarDia(user, 'Miércoles');
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+    expect(screen.getByText('Elige la hora.')).toBeInTheDocument();
   });
 
   it('cambiar el nivel o el plan limpia lo elegido', async () => {
@@ -407,25 +479,24 @@ describe('Formulario de inscripción: pasos y validación (criterio 43)', () => 
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
     await llenarFicha(user, 'Plan y horario');
-    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
-    await user.click(screen.getByLabelText(/Plan 2 veces/));
-    await elegirClase(user, 'Lunes', /17:00 a 18:00/);
+    await elegirPlanDeDos(user);
     await user.click(screen.getByLabelText(/Plan 3 veces/));
-    expect(screen.getByText('Elegiste 0 de 3.')).toBeInTheDocument();
+    // Los días son los del plan nuevo y la hora de antes (17:00) ya no existe; la única que tiene va marcada.
+    expect(screen.getByText('Elegiste 3 de 3.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /17:00 a 18:00/ })).not.toBeInTheDocument();
+    expect(radioDeHora(/18:00 a 19:00/)).toBeChecked();
     await user.selectOptions(screen.getByLabelText('Nivel'), 'INTERMEDIO');
     expect(screen.queryByText(/Elegiste/)).not.toBeInTheDocument();
   });
 });
 
 describe('Formulario de inscripción: cotización y envío (criterio 43)', () => {
-  it('pide la cotización con el plan, el nivel y las clases, y muestra el monto en soles, el proporcional, el IGV y los consentimientos', async () => {
+  it('pide la cotización con el plan, el nivel y el horario, y muestra el monto en soles, el proporcional, el IGV y los consentimientos', async () => {
     const api = servidor();
     const user = await abrir();
     await llegarAlResumen(user);
 
-    expect(llamadas(api, POST_COTIZACION)).toEqual([
-      { planId: P2, nivel: 'BASICO', claseIds: [C_LUN_17, C_MIE_18], mes: '2026-11' },
-    ]);
+    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-11' }]);
     const monto = screen.getByRole('region', { name: 'Monto a pagar' });
     expect(within(monto).getByText('S/ 34.00')).toBeInTheDocument();
     expect(within(monto).getByText(/Proporcional: 3 de 8 clases/)).toBeInTheDocument();
@@ -486,7 +557,7 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     expect(cuerpo['apoderado']).toBeUndefined();
     expect(cuerpo['inscripcion']).toEqual({
       planId: P2,
-      claseIds: [C_LUN_17, C_MIE_18],
+      horario: HORARIO,
       mes: '2026-11',
       montoMostrado: '34.00',
     });
@@ -586,18 +657,20 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
 });
 
 describe('Formulario de inscripción: respuestas de la API que piden otra decisión (criterio 43)', () => {
-  it('SIN_CUPO: marca las clases llenas, vuelve a pedir la oferta y pide otra opción', async () => {
+  it('SIN_CUPO: dice qué día y hora se llenaron, los quita, vuelve a pedir la oferta y pide otra opción', async () => {
     let ofertas = 0;
     const api = servidor({
       [GET_OFERTA]: () => {
         ofertas += 1;
-        // Al volver a pedirla, la clase del lunes 17:00 ya no tiene cupo.
+        // Al volver a pedirla, el lunes a las 17:00 ya no tiene lugar.
         return {
           estado: 200,
-          cuerpo: oferta(ofertas > 1 ? { clases: CLASES.filter((c) => c.id !== C_LUN_17) } : {}),
+          cuerpo: oferta(
+            ofertas > 1 ? { horas: HORAS.map((h) => (h === HORAS[0] ? { ...h, cuposRestantes: 0 } : h)) } : {},
+          ),
         };
       },
-      [POST_ENVIO]: () => error('SIN_CUPO', 409, { clasesSinCupo: [C_LUN_17] }),
+      [POST_ENVIO]: () => error('SIN_CUPO', 409, { horas: [{ diaSemana: 1, horaInicio: '17:00' }] }),
     });
     const user = await abrir();
     await llegarAlResumen(user);
@@ -606,20 +679,61 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     await screen.findByRole('heading', { name: 'Plan y horario' });
     expect(screen.getByText('Se llenó: Lunes 17:00 a 18:00. Elige otra opción.')).toBeInTheDocument();
     await waitFor(() => expect(llamadas(api, GET_OFERTA)).toHaveLength(2));
-    const lunes = within(screen.getByRole('group', { name: 'Lunes' }));
-    expect(lunes.getByLabelText(/17:00 a 18:00/)).toBeDisabled();
-    expect(lunes.getByLabelText(/17:00 a 18:00/)).toHaveAccessibleName(/Llena/);
-    // Sigue elegida la del miércoles; la llena se quitó de la selección.
-    expect(screen.getByText('Elegiste 1 de 2.')).toBeInTheDocument();
-    await elegirClase(user, 'Lunes', /18:00 a 19:00/);
+    await waitFor(() => expect(radioDeHora(/17:00 a 18:00/)).toBeDisabled());
+    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/Llena/);
+    // Los días siguen elegidos; la hora llena se quitó.
+    expect(screen.getByText('Elegiste 2 de 2.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /a 1[89]:00/, checked: true })).not.toBeInTheDocument();
+    await user.click(radioDeHora(/18:00 a 19:00/));
     await pasarPorLaFotoAlResumen(user);
     expect(llamadas(api, POST_COTIZACION)).toHaveLength(2);
     expect(llamadas(api, POST_COTIZACION)[1]).toEqual({
       planId: P2,
       nivel: 'BASICO',
-      claseIds: [C_MIE_18, C_LUN_18],
+      horario: [
+        { diaSemana: 1, horaInicio: '18:00' },
+        { diaSemana: 3, horaInicio: '18:00' },
+      ],
       mes: '2026-11',
     });
+  });
+
+  it('con sesión de recepción de la academia ofrece «Horas distintas por día» y las envía', async () => {
+    const api = servidor({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }) });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    await user.click(screen.getByRole('checkbox', { name: /Horas distintas por día/ }));
+    await user.click(
+      within(screen.getByRole('group', { name: 'Hora del miércoles' })).getByRole('radio', { name: /18:00 a 19:00/ }),
+    );
+    await pasarPorLaFotoAlResumen(user);
+    expect(llamadas(api, POST_COTIZACION)[0]).toMatchObject({
+      horario: [
+        { diaSemana: 1, horaInicio: '17:00' },
+        { diaSemana: 3, horaInicio: '18:00' },
+      ],
+    });
+    const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
+    expect(within(resumen).getByText('Miércoles 18:00 a 19:00')).toBeInTheDocument();
+    await aceptarYEnviar(user);
+    await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
+    expect(cuerpoDeEnvio(api)['inscripcion']).toMatchObject({
+      horario: [
+        { diaSemana: 1, horaInicio: '17:00' },
+        { diaSemana: 3, horaInicio: '18:00' },
+      ],
+    });
+  });
+
+  it('una sesión de un entrenador no ofrece horas distintas', async () => {
+    servidor({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('ENTRENADOR') }) });
+    const user = await abrir();
+    await llenarDatos(user, '2000-05-10', 'Ficha médica');
+    await llenarFicha(user, 'Plan y horario');
+    await elegirPlanDeDos(user);
+    expect(screen.queryByLabelText(/Horas distintas por día/)).not.toBeInTheDocument();
   });
 
   it('MONTO_CAMBIO: muestra el monto nuevo y pide confirmar antes de enviar otra vez, con la misma clave', async () => {
@@ -647,7 +761,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(cuerpoDeEnvio(api, 1)['claveIdempotencia']).toBe(cuerpoDeEnvio(api, 0)['claveIdempotencia']);
   });
 
-  it('MES_CAMBIO con un solo mes: pide los meses y la oferta otra vez y pide elegir el plan y las clases de nuevo', async () => {
+  it('MES_CAMBIO con un solo mes: pide los meses y la oferta otra vez y pide elegir el plan y el horario de nuevo', async () => {
     let pedidosDeMeses = 0;
     let envios = 0;
     const api = servidor({
@@ -682,7 +796,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     // Sin mes que elegir (un solo mes), vuelve al plan con la oferta de diciembre y nada elegido.
     await screen.findByRole('heading', { name: 'Plan y horario' });
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y las clases.',
+      'Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.',
     );
     expect(llamadas(api, GET_MESES)).toHaveLength(2);
     await waitFor(() => expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(1));
@@ -690,8 +804,9 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(llamadas(api, POST_ENVIO)).toHaveLength(1);
 
     await user.click(await screen.findByLabelText(/Plan 2 veces/));
-    await elegirClase(user, 'Lunes', /17:00 a 18:00/);
-    await elegirClase(user, 'Miércoles', /18:00 a 19:00/);
+    await marcarDia(user, 'Lunes');
+    await marcarDia(user, 'Miércoles');
+    await user.click(radioDeHora(/17:00 a 18:00/));
     await pasarPorLaFotoAlResumen(user);
     expect(llamadas(api, POST_COTIZACION)[1]).toMatchObject({ mes: '2026-12' });
     expect(screen.getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
@@ -765,7 +880,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(screen.getByRole('alert')).toHaveTextContent(`llama a la academia al ${TELEFONO}`);
   });
 
-  it('SELECCION_NO_VALIDA en la cotización: vuelve al paso de las clases con el mensaje', async () => {
+  it('SELECCION_NO_VALIDA en la cotización: vuelve al paso del plan con el mensaje', async () => {
     const api = servidor({ [POST_COTIZACION]: () => error('SELECCION_NO_VALIDA', 409) });
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
@@ -785,7 +900,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     await elegirPlanDeDos(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con las clases elegidas.');
+    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con los días elegidos.');
     expect(alerta).toHaveTextContent('Las inscripciones para diciembre se abren el 26/11.');
     expect(alerta).not.toHaveTextContent('Vuelve el primer día');
     expect(screen.queryByRole('heading', { name: 'Resumen y confirmación' })).not.toBeInTheDocument();
@@ -1028,12 +1143,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     aperturaMesSiguiente: null,
   };
   // Los cupos de diciembre son otros (los lugares apartados de quienes ya renovaron no se ofrecen).
-  const CLASES_DICIEMBRE = [
-    clase(C_LUN_17, 'BASICO', 1, '17:00', 3),
-    clase(C_LUN_18, 'BASICO', 1, '18:00', 1),
-    clase(C_MIE_18, 'BASICO', 3, '18:00', 2),
-    clase(C_VIE_18, 'BASICO', 5, '18:00', 4),
-  ];
+  const HORAS_DICIEMBRE = [hora(1, '17:00', 3), hora(1, '18:00', 1), hora(3, '17:00', 4), hora(3, '18:00', 2)];
 
   // Con `hoy` el 27/11, la cotización de este mes empieza el 27/11.
   const COTIZACION_HOY_27 = { ...COTIZACION, fechaInicio: '2026-11-27' };
@@ -1044,7 +1154,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
       [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy: '2026-11-27' }) }),
       [GET_OFERTA_DICIEMBRE]: () => ({
         estado: 200,
-        cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', clases: CLASES_DICIEMBRE }),
+        cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', horas: HORAS_DICIEMBRE }),
       }),
       [POST_COTIZACION]: (cuerpo) => ({
         estado: 200,
@@ -1103,14 +1213,10 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     expect(screen.getByText('Los planes y los cupos son de diciembre de 2026.')).toBeInTheDocument();
     await elegirPlanDeDos(user);
     // Los cupos son los de diciembre.
-    expect(within(screen.getByRole('group', { name: 'Lunes' })).getByLabelText(/17:00 a 18:00/)).toHaveAccessibleName(
-      /3 cupos/,
-    );
+    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/3 cupos/);
     await pasarPorLaFotoAlResumen(user);
 
-    expect(llamadas(api, POST_COTIZACION)).toEqual([
-      { planId: P2, nivel: 'BASICO', claseIds: [C_LUN_17, C_MIE_18], mes: '2026-12' },
-    ]);
+    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-12' }]);
     const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
     expect(within(resumen).getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
     expect(
@@ -1138,7 +1244,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     expect(within(resumen).getByText('Noviembre de 2026, desde el 27/11')).toBeInTheDocument();
   });
 
-  it('cambiar de mes descarta el plan, las clases y la cotización y pide la oferta del otro mes', async () => {
+  it('cambiar de mes descarta el plan, el horario y la cotización y pide la oferta del otro mes', async () => {
     const api = servidorConDosMeses();
     const user = await abrirEnElMes();
     await elegirMes(user, /Este mes, desde hoy/);
@@ -1154,7 +1260,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     await waitFor(() => expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(1));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled());
     await siguiente(user, 'Datos personales del alumno');
-    // Lo escrito en los datos sigue ahí; el plan y las clases no.
+    // Lo escrito en los datos sigue ahí; el plan y el horario no.
     expect(screen.getByLabelText('Nombres')).toHaveValue('Lucía Fernanda');
     await siguiente(user, 'Ficha médica');
     await siguiente(user, 'Plan y horario');
@@ -1169,7 +1275,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
         intentos += 1;
         return intentos === 1
           ? error('ERROR_INTERNO', 500)
-          : { estado: 200, cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', clases: CLASES_DICIEMBRE }) };
+          : { estado: 200, cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', horas: HORAS_DICIEMBRE }) };
       },
     });
     const user = await abrirEnElMes();
@@ -1248,7 +1354,7 @@ describe('Formulario de inscripción: ¿Desde cuándo? con la ventana abierta (0
     await elegirPlanDeDos(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Ya no quedan clases este mes con las clases elegidas. Puedes volver al primer paso y elegir diciembre completo.',
+      'Ya no quedan clases este mes con los días elegidos. Puedes volver al primer paso y elegir diciembre completo.',
     );
   });
 
@@ -1372,7 +1478,7 @@ describe('Formulario de inscripción con la apertura anticipada (031b, criterio 
     await elegirPlanDeDos(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con las clases elegidas.');
+    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con los días elegidos.');
     expect(alerta).toHaveTextContent('Las inscripciones para enero se abren el 10/12.');
   });
 });

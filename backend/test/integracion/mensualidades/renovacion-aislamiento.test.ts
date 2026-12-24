@@ -1,6 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 18, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): la oferta trae `horas` y ya no se pueden pedir ids de clase (400).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia, en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -163,31 +165,17 @@ describe('aislamiento entre academias en la renovación (criterio 18)', () => {
 
   describe('una clase o un plan de B en la petición de A responden como inexistentes', () => {
     it.each(VIAS)(
-      'criterio 18 (%s): las tres clases de B responden SELECCION_NO_VALIDA, igual que tres clases que no existen en ninguna academia',
-      async (via) => {
-        const deOtra = await registrarRenovacion(ctx, esc, via, cookies.secretaria, deA.alumnoId, {
-          seleccion: { claseIds: [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id] },
-        });
-        const inexistentes = await registrarRenovacion(ctx, esc, via, cookies.secretaria, deA.alumnoId, {
-          seleccion: { claseIds: [randomUUID(), randomUUID(), randomUUID()] },
-        });
-
-        expect(resumen(deOtra.respuesta), deOtra.respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-        expect(sinIds(deOtra.respuesta)).toBe(sinIds(inexistentes.respuesta));
-        expect(await cuantasDelMes(esc.e.A.id, deA.alumnoId, DICIEMBRE)).toBe(0);
-      },
-    );
-
-    it.each(VIAS)(
-      'criterio 18 (%s): una sola clase de B entre las de A también responde SELECCION_NO_VALIDA, sin escribir',
+      'criterios 18 y 23 (%s): los ids de clase de B en `claseIds` responden 400, sin escribir ni mencionar nada de B',
       async (via) => {
         const antes = await instantaneaDeRenovacion(ctx, esc);
+        const deB = [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id];
 
         const { respuesta } = await registrarRenovacion(ctx, esc, via, cookies.secretaria, deA.alumnoId, {
-          seleccion: { claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernesB.id] },
+          sobre: { horario: undefined, claseIds: deB },
         });
 
-        expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+        expect(resumen(respuesta), respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
+        for (const id of deB) expect(respuesta.texto).not.toContain(id);
         expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
       },
     );
@@ -207,21 +195,24 @@ describe('aislamiento entre academias en la renovación (criterio 18)', () => {
       },
     );
 
-    it('criterio 18: la oferta de A solo trae los planes y las clases de A', async () => {
+    it('criterio 18: la oferta de A solo trae los planes y las horas de A (una hora abierta solo en B no aparece)', async () => {
+      await ponerCupo(esc.e.B.id, '17:00', 7);
+      await ponerCupo(esc.e.A.id, '17:00', null);
+
       const respuesta = await pedirOferta(ctx, cookies.secretaria, deA.alumnoId);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       const ids = (lista: unknown) => (lista as { id: string }[]).map((x) => x.id);
       expect(ids(respuesta.body?.['planes'])).not.toContain(esc.e.planB.id);
-      for (const claseDeB of [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id]) {
-        expect(ids(respuesta.body?.['clases'])).not.toContain(claseDeB);
-      }
-      expect(ids(respuesta.body?.['clases'])).toContain(esc.e.lunes.id);
+      const horas = respuesta.body?.['horas'] as { diaSemana: number; horaInicio: string }[];
+      expect(horas.map((h) => h.horaInicio)).toContain('18:00');
+      expect(horas.map((h) => h.horaInicio)).not.toContain('17:00');
+      expect(respuesta.texto).not.toContain(esc.e.lunesB.id);
     });
   });
 
   describe('la ocupación y las reservas de prioridad solo cuentan la academia de la sesión', () => {
-    it('criterio 18: con la clase de B llena de titulares (20 de 20), la misma hora en A sigue libre: el alumno de A renueva (201)', async () => {
+    it('criterio 18: con la hora de B llena de titulares (20 de 20), la misma hora en A sigue libre: el alumno de A renueva (201)', async () => {
       await sembrarTitulares(esc.e.B.id, esc.e.planB.id, 20, {
         claseIds: [esc.e.lunesB.id, esc.e.miercolesB.id, esc.e.viernesB.id],
       });
@@ -256,10 +247,10 @@ describe('aislamiento entre academias en la renovación (criterio 18)', () => {
       const respuesta = await pedirOferta(ctx, cookies.secretaria, deA.alumnoId, '2026-12');
 
       expect(respuesta.status, respuesta.texto).toBe(200);
-      const lunes = (respuesta.body?.['clases'] as { id: string; cuposRestantes: number }[]).find(
-        (c) => c.id === esc.e.lunes.id,
-      );
-      // 20 de aforo, ninguna matrícula de diciembre en A y el propio lugar del alumno (es el único titular de A en el lunes): 20 − 0 − 1 + 1 = 20.
+      const lunes = (
+        respuesta.body?.['horas'] as { diaSemana: number; horaInicio: string; cuposRestantes: number }[]
+      ).find((h) => h.diaSemana === 1 && h.horaInicio === '18:00');
+      // 20 de cupo, ninguna matrícula de diciembre en A y el propio lugar del alumno (es el único titular de A en el lunes): 20 − 0 − 1 + 1 = 20.
       expect(lunes?.cuposRestantes).toBe(20);
     });
   });

@@ -1,13 +1,13 @@
 import {
   type ActualizarClase,
-  AFORO_MAXIMO,
-  AFORO_MINIMO,
   BLOQUES,
   type Clase,
+  type DiaSemana,
   DIAS_SEMANA,
   detallesChoqueDeLoteSchema,
   horaFinDe,
   NIVELES,
+  type NivelNatacion,
   NOMBRE_DIA,
   NOMBRE_NIVEL,
 } from '@aquagestion/contratos';
@@ -70,12 +70,6 @@ export function mensajeClaseConInscritos(inscritos: number | null): string {
   return `${frasePorInscritos(inscritos)}, así que no se puede desactivar. Primero hay que moverlos a otra clase o cancelar sus solicitudes.`;
 }
 
-/** El aforo que se quiere guardar y cuántos inscritos tiene la clase, a la espera de que la persona lo confirme. */
-interface AforoPorConfirmar {
-  cambios: ActualizarClase;
-  inscritos: number | null;
-}
-
 export const AYUDA_VIGENCIA =
   'Déjalos vacíos si la clase se dicta todo el año. Si la clase sigue igual el mes siguiente, no le pongas fin: sus alumnos conservan la prioridad para renovar.';
 const IDENTIFICADOR_AYUDA_VIGENCIA = 'ayuda-vigencia-de-la-clase';
@@ -95,26 +89,33 @@ export function nombreDeEntrenador(entrenador: { nombres: string; apellidos: str
 interface Propiedades {
   /** La clase que se edita (lo último que llegó del servidor), o `null` para crear una nueva. */
   clase: Clase | null;
+  /** Al crear desde un grupo «Sin entrenador asignado» de la grilla (038b, criterio 41): el nivel, el día y la hora ya van puestos. */
+  inicial?: { nivel: NivelNatacion; diaSemana: DiaSemana; horaInicio: string } | undefined;
   alCerrar: () => void;
   /** Se llama con las clases nuevas (una por día, de lunes a sábado) apenas responde la creación. */
   alCrear?: (clases: Clase[]) => void;
 }
 
 /**
- * "Nueva clase" y "Editar clase" (HU-17). Una clase creada solo cambia de entrenador, de aforo y de estado: para moverla se desactiva y
+ * "Nueva clase" y "Editar clase" (HU-17). Una clase creada solo cambia de entrenador, de estado y de vigencia: para moverla se desactiva y
  * se crea otra (DR-4 de 004). Valida con los esquemas compartidos y muestra junto a cada campo los errores 400 y 409
  * (`ENTRENADOR_NO_VALIDO`, `ENTRENADOR_OCUPADO` y `CLASE_DUPLICADA`).
  *
  * "Nueva clase" elige uno o más días con casillas y crea una clase por día con `POST /api/clases/lote`, también con un solo día (spec 024,
  * DT-4). Es todo o nada: ante el 409 de un choque se nombra el día que chocó y no se creó ninguna clase.
  */
-export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
-  const form = useForm<CamposClase>({ defaultValues: aCamposClase(clase) });
+export function FormularioClase({ clase, inicial, alCerrar, alCrear }: Propiedades) {
+  // El punto de partida de una clase nueva se fija al abrir: la base de llenado sigue siendo «ninguna».
+  const [partida] = useState<CamposClase>(() => ({
+    ...aCamposClase(clase),
+    ...(clase === null && inicial
+      ? { nivel: inicial.nivel, diasSemana: [inicial.diaSemana], horaInicio: inicial.horaInicio }
+      : {}),
+  }));
+  const form = useForm<CamposClase>({ defaultValues: partida });
   const { register, handleSubmit, setValue, setError, clearErrors, reset, control, formState } = form;
   const valores = useWatch({ control });
   const [guardado, setGuardado] = useState(false);
-  // DR-5: bajar el aforo por debajo de los inscritos pide una confirmación aparte, que reenvía el mismo cuerpo con `confirmarAforoMenor`.
-  const [porConfirmar, setPorConfirmar] = useState<AforoPorConfirmar | null>(null);
   const entrenadores = useEntrenadores();
 
   const { baseDeLlenado, fijarBase, avisoBaseNueva } = useBaseDeLlenado<CamposClase, Clase | null>({
@@ -130,14 +131,13 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
   const actualizar = useActualizarClase((guardadaAhora) => {
     fijarBase(guardadaAhora);
     reset(aCamposClase(guardadaAhora));
-    setPorConfirmar(null);
     setGuardado(true);
   });
   const escritura = editando ? actualizar : crear;
   const pendiente = crear.isPending || actualizar.isPending;
   useAlPerderSesion(crear.error, actualizar.error, entrenadores.error);
 
-  const actuales: CamposClase = { ...aCamposClase(baseDeLlenado), ...valores };
+  const actuales: CamposClase = { ...(baseDeLlenado ? aCamposClase(baseDeLlenado) : partida), ...valores };
   const hayCambios = baseDeLlenado ? Object.keys(cambiosDeClase(actuales, baseDeLlenado)).length > 0 : true;
 
   // Los choques del bloque dependen del nivel, el día, la hora, el entrenador y el estado: al cambiar uno, el aviso de choque ya no vale.
@@ -146,7 +146,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
       // Los dos meses se juzgan juntos (fin ≥ inicio, y los meses con alumnos): al tocar uno, el aviso del otro ya no vale.
       clearErrors(['vigenciaInicio', 'vigenciaFin']);
     } else {
-      clearErrors(campo === 'aforo' ? campo : ['nivel', 'entrenadorId', 'activo', 'diasSemana', campo]);
+      clearErrors(['nivel', 'entrenadorId', 'activo', 'diasSemana', campo]);
     }
     setGuardado(false);
   };
@@ -158,12 +158,6 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
   };
 
   const alFallar = (error: unknown, cambios?: ActualizarClase) => {
-    if (esErrorDeApi(error, 409, 'AFORO_MENOR_QUE_INSCRITOS') && cambios) {
-      setPorConfirmar({ cambios, inscritos: inscritosDe(error) });
-      return;
-    }
-    // Cualquier otra respuesta que marca campos cierra la confirmación: los mensajes se ven en el formulario.
-    if (esErrorDeApi(error, 409) || esErrorDeApi(error, 400)) setPorConfirmar(null);
     if (esErrorDeApi(error, 409, 'CLASE_CON_INSCRITOS')) {
       setError('activo', { message: mensajeClaseConInscritos(inscritosDe(error)) });
       return;
@@ -203,7 +197,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
 
   const enviar = handleSubmit((enviados) => {
     setGuardado(false);
-    const campos: CamposClase = { ...aCamposClase(baseDeLlenado), ...enviados };
+    const campos: CamposClase = { ...(baseDeLlenado ? aCamposClase(baseDeLlenado) : partida), ...enviados };
     if (baseDeLlenado === null) {
       const validado = validarClasesNuevas(campos);
       if (!validado.correcto) return ponerErrores(validado.errores);
@@ -218,15 +212,6 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
       { onError: (falla) => alFallar(falla, validado.datos) },
     );
   });
-
-  const confirmarAforoMenor = () => {
-    if (!porConfirmar || !baseDeLlenado || actualizar.isPending) return;
-    // El mismo cuerpo, con la confirmación.
-    actualizar.mutate(
-      { id: baseDeLlenado.id, cambios: { ...porConfirmar.cambios, confirmarAforoMenor: true } },
-      { onError: (falla) => alFallar(falla, porConfirmar.cambios) },
-    );
-  };
 
   const errorGeneral =
     escritura.isError &&
@@ -248,46 +233,6 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
     elegibles.push(baseDeLlenado.entrenador);
   }
   elegibles.sort((a, b) => nombreDeEntrenador(a).localeCompare(nombreDeEntrenador(b), 'es'));
-
-  if (porConfirmar && baseDeLlenado) {
-    const { inscritos, cambios } = porConfirmar;
-    const falloDeLaConfirmacion =
-      actualizar.isError &&
-      !esErrorDeApi(actualizar.error, 401) &&
-      !esErrorDeCambioDeSesion(actualizar.error) &&
-      !esErrorDeApi(actualizar.error, 409, 'AFORO_MENOR_QUE_INSCRITOS');
-    return (
-      <Modal titulo="El aforo es menor que los inscritos" alCerrar={() => !pendiente && setPorConfirmar(null)}>
-        <div className="mt-2 space-y-2 text-pizarra">
-          <p>
-            {frasePorInscritos(inscritos)} y quieres bajar su aforo a {cambios.aforo}.
-          </p>
-          <p>
-            Nadie pierde su lugar, pero la clase no recibirá inscripciones nuevas hasta que sus inscritos bajen del
-            aforo.
-          </p>
-        </div>
-        {falloDeLaConfirmacion ? (
-          <div className="mt-4">
-            <Alerta>{mensajeGeneral(actualizar.error)}</Alerta>
-          </div>
-        ) : null}
-        <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            onClick={() => setPorConfirmar(null)}
-            disabled={pendiente}
-            className={ESTILO_BOTON.secundario}
-          >
-            Volver
-          </button>
-          <button type="button" onClick={confirmarAforoMenor} disabled={pendiente} className={ESTILO_BOTON.primario}>
-            {pendiente ? 'Guardando…' : 'Confirmar'}
-          </button>
-        </div>
-      </Modal>
-    );
-  }
 
   return (
     <Modal titulo={editando ? 'Editar clase' : 'Nueva clase'} alCerrar={cerrar}>
@@ -320,7 +265,7 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
               </CampoSelect>
               <GrupoCasillas
                 leyenda="Días"
-                ayuda="Se crea una clase por cada día, con el mismo nivel, hora, entrenador y aforo."
+                ayuda="Se crea una clase por cada día, con el mismo nivel, hora y entrenador."
                 error={error('diasSemana')}
                 opciones={OPCIONES_DIAS}
                 seleccionados={actuales.diasSemana}
@@ -371,14 +316,6 @@ export function FormularioClase({ clase, alCerrar, alCrear }: Propiedades) {
             </p>
           ) : null}
 
-          <CampoTexto
-            etiqueta="Aforo (alumnos)"
-            inputMode="numeric"
-            autoComplete="off"
-            ayuda={`De ${AFORO_MINIMO} a ${AFORO_MAXIMO} alumnos.`}
-            error={error('aforo')}
-            {...register('aforo', { onChange: () => alEditar('aforo') })}
-          />
           <fieldset aria-describedby={IDENTIFICADOR_AYUDA_VIGENCIA} className="min-w-0 space-y-3">
             <legend className="text-etiqueta font-semibold text-noche">Vigencia de la clase</legend>
             <p id={IDENTIFICADOR_AYUDA_VIGENCIA} className="text-etiqueta text-pizarra">

@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `conPrioridad` es una lista de día y hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -40,7 +42,7 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 // Criterio 5 (parte del guardado): la matrícula guarda `precio_plan`, `clases_por_mes_plan`, `clases_totales`, `monto_calculado` y `es_proporcional`, y el pago y la caja usan el total de lo guardado (HU-19).
 // Lecturas estrictas elegidas: (1) «No crea cuenta ni cambia el QR»: ningún usuario nuevo, `alumnos.usuario_id`, `qr_token` y `qr_generado_en` quedan como estaban; (2) el paso a `ALUMNO_ACTIVO` es solo para la matrícula de M: un `ALUMNO_VENCIDO` que renueva M+1 en la
 // ventana sigue `ALUMNO_VENCIDO` hasta que el cierre de mes (010b) lo decida el 1/12; (3) el ticket de la 007a (`GET /api/pagos/{id}/ticket`) sirve para la renovación: concepto `MENSUALIDAD` y mes `2026-12`; (4) el cobro de efectivo registra el ingreso por el
-// total y con el alumno; (5) `conPrioridad` de la respuesta lista, ordenados, los ids de las clases en las que el alumno era titular (aquí, las tres de noviembre).
+// total y con el alumno; (5) `conPrioridad` de la respuesta lista (038b) los días y horas en los que el alumno era titular (aquí, las tres de noviembre).
 
 describe('la renovación en efectivo (criterios 5 y 6)', () => {
   let ctx: AppCarnet;
@@ -100,7 +102,9 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
         horaInicio: '18:00',
         horaFin: '19:00',
       });
-      expect(resultado.renovacion.conPrioridad.slice().sort()).toEqual(clasesDeNoviembre());
+      expect([...resultado.renovacion.conPrioridad].sort((a, b) => a.diaSemana - b.diaSemana)).toEqual(
+        horarioOrdenado(clasesDeNoviembre()),
+      );
       const contratos = await cargarContratosDe010a();
       expect(contratos.respuestaRenovacionSchema.safeParse(respuesta.body).success, respuesta.texto).toBe(true);
       expect(resultado.pago).toMatchObject({

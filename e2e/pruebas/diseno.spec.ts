@@ -1,3 +1,4 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -39,7 +40,7 @@ import {
 import {
   abrirConElBoton,
   abrirEditarClase,
-  abrirElAforoMenor,
+  abrirElCupoMenor,
   abrirElFormularioDeCierre,
   abrirElRegistroDePago,
   abrirElRestablecerPorDni,
@@ -1812,33 +1813,24 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     const dialogo = page.getByRole('dialog', { name: 'Renovar la mensualidad' });
     await expect(dialogo).toBeVisible();
     await dialogo.getByRole('radio').first().check();
-    // Elige clases (una por día) hasta completar las del plan. Marcar una clase de un día que ya tiene otra elegida la REEMPLAZA (no la bloquea), así que cada
-    // paso toma la primera clase habilitada de un día que todavía no tiene ninguna marcada: no depende del día en que corra la prueba (la semilla pone dos clases
-    // de hoy, y si hoy es el primer día de la lista, marcar «la primera libre» alternaría entre las dos sin pasar a otro día).
-    const elegidas = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
-    const diasSinElegir = dialogo
-      .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)$/ })
-      .filter({ hasNot: page.locator('input[type="checkbox"]:checked') })
-      .filter({ has: page.locator('input[type="checkbox"]:not(:disabled)') });
-    const leerContador = async (): Promise<{ hechas: number; total: number }> => {
-      const [hechas = 0, total = 0] = ((await elegidas.textContent()) ?? '').match(/\d+/g)!.map(Number);
-      return { hechas, total };
-    };
-    const { total: planTotal } = await leerContador();
-    for (let paso = 0; paso < planTotal; paso += 1) {
-      const { hechas, total } = await leerContador();
-      if (hechas === total) break;
-      if ((await diasSinElegir.count()) === 0) {
-        throw new Error(
-          `Elegiste ${hechas} de ${total}, pero no queda ningún día sin clase elegida con una clase habilitada.`,
-        );
-      }
-      await diasSinElegir.first().locator('input[type="checkbox"]:not(:disabled)').first().check();
-      await expect(elegidas, `la elección ${paso + 1} debe subir el contador`).toHaveText(
-        `Elegiste ${hechas + 1} de ${total}.`,
-      );
+    // Primero los días (hasta completar los del plan) y después una sola hora para todos, la primera libre (038b, criterio 42). Si ya van marcados por ser los
+    // de su mensualidad, quedan como están.
+    const elegidos = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
+    const [, total = 0] = ((await elegidos.textContent()) ?? '').match(/\d+/g)!.map(Number);
+    const dias = dialogo
+      .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+      .getByRole('checkbox');
+    for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+      if ((await dialogo.getByRole('checkbox', { checked: true }).and(dias).count()) >= total) break;
+      const casilla = dias.nth(posicion);
+      if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check();
     }
-    await expect(elegidas).toHaveText(/^Elegiste (\d+) de \1\.$/);
+    await expect(elegidos).toHaveText(`Elegiste ${total} de ${total}.`);
+    await dialogo
+      .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+      .and(page.locator(':enabled'))
+      .first()
+      .check();
     const cobrar = dialogo.getByRole('button', { name: /^Cobrar S\/ / });
     await expect(cobrar).toBeEnabled({ timeout: 15_000 });
     await cobrar.click();
@@ -3203,10 +3195,10 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Entrega 021e (spec-021e, criterios 191 y 197 a 200; DT-84): administración, configuración, selector de archivo y ticket.
 //
-// Parte de la academia de recepción (la misma de las 021b a 021d: la clase de aforo 30, el cambio de nivel pendiente, los dos cierres, los pagos a entrenadores, el usuario
+// Parte de la academia de recepción (la misma de las 021b a 021d: la otra clase de las 11:00, el cambio de nivel pendiente, los dos cierres, los pagos a entrenadores, el usuario
 // inactivo y el cobro en efectivo con su ticket) y le suma, con la sesión del administrador (`sembrar-021e.ts`), una clase inactiva, una clase con el entrenador inactivo y datos
 // largos sin espacios. NO gasta ninguna inscripción pública (el límite de 10 por hora y por conexión es de toda la corrida): las páginas públicas mandan sus peticiones con la cookie de
-// recepción. Nada se confirma: los diálogos se abren y se cierran sin enviar y el 409 del aforo se responde en el navegador con `page.route`, sin llegar al servidor.
+// recepción. Nada se confirma: los diálogos se abren y se cierran sin enviar y el 409 del cupo se responde en el navegador con `page.route`, sin llegar al servidor.
 //
 // Nada depende de la hora del día: los días de la grilla se recorren todos y las comprobaciones comparan contra lo que la API tiene, no contra «hoy».
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -3464,29 +3456,30 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     }
   });
 
-  test.describe('«El aforo es menor que los inscritos» con el 409 simulado en el navegador (DT-84)', () => {
+  test.describe('«El cupo es menor que los inscritos» con el 409 simulado en el navegador (DT-84)', () => {
     for (const ancho of ANCHOS) {
       test(`ADMIN a ${ancho} px: el diálogo cumple los criterios, se cierra con «Volver» y nada llega al servidor`, async () => {
         const page = await paginaDe021e('ADMIN');
-        await abrirPantalla(page, '/panel/clases', ancho);
-        const antes: unknown = await (await adminApi.get('/api/clases')).json();
-        const { patchsInterceptados } = await abrirElAforoMenor(page);
-        const aforo = page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true });
-        await expect(aforo.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
-        await expect(aforo.getByRole('button', { name: 'Confirmar', exact: true })).toBeVisible();
-        // La `Alerta` del diálogo solo aparece si la confirmación falla: con el 409 simulado todavía no hay ninguna.
-        await expect(aforo.getByRole('alert')).toHaveCount(0);
-        await revisarZona(page, DIALOGO, `ADMIN · aforo menor · ${ancho} px`);
+        await abrirPantalla(page, '/panel/configuracion', ancho);
+        const antes: unknown = await (await adminApi.get('/api/configuracion/cupos-por-hora')).json();
+        const { putsInterceptados } = await abrirElCupoMenor(page);
+        const cupo = page.getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true });
+        await expect(cupo.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
+        await expect(cupo.getByRole('button', { name: 'Confirmar', exact: true })).toBeVisible();
+        // El diálogo no lleva ninguna alerta: el 409 ya se dice con las horas y los inscritos.
+        await expect(cupo.getByRole('alert')).toHaveCount(0);
+        await revisarZona(page, DIALOGO, `ADMIN · cupo menor · ${ancho} px`);
 
-        await aforo.getByRole('button', { name: 'Volver', exact: true }).click();
-        await expect(
-          page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true }),
-        ).toHaveCount(0);
-        // Salió un solo PATCH del navegador y lo respondió `page.route`: la API conserva las clases como estaban.
-        expect(patchsInterceptados(), 'PATCH interceptados').toBe(1);
-        expect(await (await adminApi.get('/api/clases')).json(), 'las clases en el servidor no cambiaron').toEqual(
-          antes,
+        await cupo.getByRole('button', { name: 'Volver', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true })).toHaveCount(
+          0,
         );
+        // Salió un solo PUT del navegador y lo respondió `page.route`: la API conserva los cupos como estaban.
+        expect(putsInterceptados(), 'PUT interceptados').toBe(1);
+        expect(
+          await (await adminApi.get('/api/configuracion/cupos-por-hora')).json(),
+          'los cupos en el servidor no cambiaron',
+        ).toEqual(antes);
         await page.close();
       });
     }

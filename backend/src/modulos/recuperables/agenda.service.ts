@@ -16,8 +16,15 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia } from '../cierres';
-import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
-import { contarAgendadasDelDia, contarMatriculasQueOcupan, contarReservasDePrioridad } from '../matriculas';
+import { sinCupoEnHoras } from '../../comun/errores';
+import {
+  bloquearClase,
+  bloquearHorasParaCupo,
+  leerCuposPorHora,
+  leerHoraDeClase,
+  marcarClasesNoVigentes,
+} from '../clases';
+import { claveDeDiaYHora, leerDiasYHorasDeMatriculas, leerOcupacionDelDia } from '../matriculas';
 import { mesSiguiente } from '../mensualidades/dominio/ventana';
 import {
   claseEnLaOferta,
@@ -39,7 +46,6 @@ import {
   recuperableNoDisponible,
   recuperacionAsistida,
   recuperacionYaEmpezo,
-  sinCupo,
 } from './errores';
 import {
   aClaseRecuperable,
@@ -61,7 +67,6 @@ import {
   leerAgendadasDeLaHabilitacion,
   leerAlumnoParaAgendar,
   leerClasesCandidatasDeLaOferta,
-  leerIdsDeClasesDeLasMatriculas,
   leerMatriculasDelMes,
   leerPrimeraSesionDelDia,
 } from './lectura-agenda';
@@ -79,8 +84,8 @@ function mesDeLaFecha(fecha: string): { anio: number; mes: number } {
 
 /**
  * La agenda de recuperación (spec 018b, criterios 21 y 24 a 27; HU-36, RN-24, RN-11, D-06, D-14). La academia sale siempre de la sesión. Agendar toma, en este orden (DT-8): `bloquearActorVigente`
- * (`usuarios`) → el consultivo compartido de cierres → el alumno con `FOR UPDATE` → la clave → la habilitación con `FOR UPDATE` → `bloquearClasesParaCupo` → «ahora» → lecturas sin bloqueo → las decisiones →
- * `INSERT` → auditoría. Cancelar toma `usuarios` → el alumno → la habilitación → la agendada, sin el consultivo ni las clases (liberar un lugar no puede pasar del aforo). La oferta y el detalle son lecturas:
+ * (`usuarios`) → el consultivo compartido de cierres → el alumno con `FOR UPDATE` → la clave → la habilitación con `FOR UPDATE` → `bloquearHorasParaCupo` con la hora de la clase → la clase con `FOR UPDATE` → «ahora» → lecturas sin bloqueo → las decisiones →
+ * `INSERT` → auditoría. Cancelar toma `usuarios` → el alumno → la habilitación → la agendada, sin el consultivo, las horas ni las clases (liberar un lugar no puede pasar del cupo). La oferta y el detalle son lecturas:
  * no bloquean, no escriben y no auditan. Un rechazo no escribe ni audita; un 200 de reintento, tampoco.
  */
 @Injectable()
@@ -149,25 +154,32 @@ export class AgendaService {
         if (candidatas.length === 0) return [];
         const cierres = await leerCierresVigentesDelDia(tx, fecha);
         const matriculas = await leerMatriculasDelMes(tx, alumno.id, mes, ahora);
-        const propias = await leerIdsDeClasesDeLasMatriculas(
-          tx,
-          matriculas.map((m) => m.id),
+        // No se ofrece un día y hora que ya están en el horario del alumno (038b, criterio 29), sea de la clase que sea.
+        const propias = new Set(
+          (
+            await leerDiasYHorasDeMatriculas(
+              tx,
+              matriculas.map((m) => m.id),
+            )
+          ).map((fila) => claveDeDiaYHora(fila.diaSemana, fila.horaInicio)),
         );
         const ofrecidas = candidatas.filter(
-          (clase) => !propias.has(clase.id) && claseEnLaOferta(clase, alumno.nivel, fecha, ahora, cierres),
+          (clase) =>
+            !propias.has(claveDeDiaYHora(clase.diaSemana, clase.horaInicio)) &&
+            claseEnLaOferta(clase, alumno.nivel, fecha, ahora, cierres),
         );
         if (ofrecidas.length === 0) return [];
-        const ocupaciones = await this.ocupacionesDelDia(
-          tx,
-          ofrecidas.map((clase) => clase.id),
-          fecha,
-          ahora,
-        );
+        const horas = [...new Set(ofrecidas.map((clase) => clase.horaInicio))];
+        const cupos = await leerCuposPorHora(tx);
+        const ocupaciones = await this.ocupacionesDelDia(tx, horas, fecha, ahora);
         return ofrecidas.map((clase) => ({
           id: clase.id,
           horaInicio: clase.horaInicio,
           horaFin: clase.horaFin,
-          cuposRestantes: cuposRestantesDelDia(clase.aforo, ocupaciones.get(clase.id) ?? vacia(fecha, ahora)),
+          cuposRestantes: cuposRestantesDelDia(
+            cupos.get(clase.horaInicio) ?? 0,
+            ocupaciones.get(clase.horaInicio) ?? vacia(fecha, ahora),
+          ),
           entrenador: { nombres: clase.entrenadorNombres, apellidos: clase.entrenadorApellidos },
         }));
       },
@@ -176,31 +188,18 @@ export class AgendaService {
     return ofertaDeRecuperacionSchema.parse({ fecha, clases });
   }
 
-  /** Lo que cuenta para el cupo de cada clase en `fecha` (criterio 21): matrículas del mes, agendadas del día y, si es del mes siguiente, las reservas de prioridad. Cuenta sin bloquear. */
+  /** Lo que cuenta para el cupo de cada hora en `fecha` (criterio 21; 038b, criterio 29): matrículas del mes con ese día y hora, extras del día y, si es del mes siguiente, las reservas de prioridad. Cuenta sin bloquear. */
   private async ocupacionesDelDia(
     tx: TransaccionAcademia,
-    claseIds: readonly string[],
+    horas: readonly string[],
     fecha: string,
     ahora: Date,
   ): Promise<Map<string, OcupacionDelDia>> {
-    const enCurso = anioYMesEnLima(ahora);
-    const siguiente = mesSiguiente(enCurso);
-    const mes = mesDeLaFecha(fecha);
-    const esMesSiguiente = mes.anio === siguiente.anio && mes.mes === siguiente.mes;
-    const matriculas = await contarMatriculasQueOcupan(tx, claseIds, mes, ahora);
-    const agendadas = await contarAgendadasDelDia(tx, claseIds, fecha);
-    const reservas = esMesSiguiente
-      ? await contarReservasDePrioridad(tx, claseIds, enCurso, ahora)
-      : new Map<string, number>();
+    // Matrículas, extras y reservas salen de una sola sentencia (criterio 30 b).
+    const { esMesSiguiente } = vacia(fecha, ahora);
+    const lugares = await leerOcupacionDelDia(tx, horas, fecha, ahora);
     const resultado = new Map<string, OcupacionDelDia>();
-    for (const id of claseIds) {
-      resultado.set(id, {
-        matriculas: matriculas.get(id) ?? 0,
-        agendadas: agendadas.get(id) ?? 0,
-        reservas: reservas.get(id) ?? 0,
-        esMesSiguiente,
-      });
-    }
+    for (const [hora, lugar] of lugares) resultado.set(hora, { ...lugar, esMesSiguiente });
     return resultado;
   }
 
@@ -255,10 +254,14 @@ export class AgendaService {
       if (!esElMismoPedido(previa, habilitacionId.toLowerCase(), claseId, datos.fecha)) throw claveYaUsada();
       return { recuperacionAgendada: aRecuperacionAgendada(previa, this.reloj.ahora()), creada: false };
     }
-    // 4. La habilitación con `FOR UPDATE`, ya con el alumno, y las clases para el cupo (404 si no devuelve la clase: no existe o es de otra academia).
+    // 4. La habilitación con `FOR UPDATE`, ya con el alumno, y después la hora de la clase y su fila, en ese orden (038b, criterio 33): 404 si la clase no existe o es de otra academia. La hora de una
+    //    clase no cambia nunca, así que se lee antes de bloquear.
     const habilitacion = await bloquearHabilitacion(tx, habilitacionId);
     if (habilitacion === null) throw noEncontrado();
-    const bloqueada = (await bloquearClasesParaCupo(tx, [claseId]))[0];
+    const horaDeLaClase = await leerHoraDeClase(tx, claseId);
+    if (horaDeLaClase === undefined) throw noEncontrado();
+    const cupos = await bloquearHorasParaCupo(tx, [horaDeLaClase]);
+    const bloqueada = await bloquearClase(tx, claseId);
     if (bloqueada === undefined) throw noEncontrado();
     // Una clase que no se dicta en el mes del día pedido se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`.
     const clase = (await marcarClasesNoVigentes(tx, [bloqueada], mesDeLaFecha(datos.fecha)))[0] ?? bloqueada;
@@ -275,8 +278,8 @@ export class AgendaService {
       diaIso: diaIsoEnLima(datos.fecha),
       matriculas,
     });
-    const ocupacion = (await this.ocupacionesDelDia(tx, [clase.id], datos.fecha, ahora)).get(clase.id);
-    if (ocupacion === undefined) throw new Error('La ocupación del día de la clase no se calculó.');
+    const ocupacion = (await this.ocupacionesDelDia(tx, [clase.horaInicio], datos.fecha, ahora)).get(clase.horaInicio);
+    if (ocupacion === undefined) throw new Error('La ocupación del día de la hora no se calculó.');
     const decision = decidirAgenda({
       alumnoInactivo: alumno.estado === 'INACTIVO',
       habilitacion: {
@@ -295,14 +298,14 @@ export class AgendaService {
         horaInicio: clase.horaInicio,
         horaFin: clase.horaFin,
         activo: clase.activo,
-        aforo: clase.aforo,
       },
+      cupo: cupos.get(clase.horaInicio) ?? 0,
       nivelDelAlumno: alumno.nivel,
       cierres,
       sesionDelDia,
       ocupacion,
     });
-    if (decision.tipo === 'RECHAZO') throw errorDelRechazo(decision.rechazo, clase.id);
+    if (decision.tipo === 'RECHAZO') throw errorDelRechazo(decision.rechazo, clase);
 
     // 7. La agendada, `AGENDADA` y sin asistencia. No toca matrículas, asistencias, pagos ni caja.
     const id = await insertarAgendada(tx, {
@@ -405,19 +408,22 @@ function esElMismoPedido(previa: FilaDeAgendada, habilitacionId: string, claseId
   return previa.clase_recuperable_id === habilitacionId && previa.clase_id === claseId && previa.fecha === fecha;
 }
 
-/** Una ocupación sin matrículas ni agendadas (una clase de la oferta sin conteos, que no ocurre: `ocupacionesDelDia` llena todas). */
+/** Una ocupación sin matrículas ni extras (una hora de la oferta sin conteos, que no ocurre: `ocupacionesDelDia` llena todas). */
 function vacia(fecha: string, ahora: Date): OcupacionDelDia {
   const siguiente = mesSiguiente(anioYMesEnLima(ahora));
   const mes = mesDeLaFecha(fecha);
   return {
     matriculas: 0,
-    agendadas: 0,
+    extras: 0,
     reservas: 0,
     esMesSiguiente: mes.anio === siguiente.anio && mes.mes === siguiente.mes,
   };
 }
 
-function errorDelRechazo(rechazo: RechazoDeAgendar<Parameters<typeof horarioCerrado>[0]>, claseId: string): Error {
+function errorDelRechazo(
+  rechazo: RechazoDeAgendar<Parameters<typeof horarioCerrado>[0]>,
+  clase: { diaSemana: number; horaInicio: string },
+): Error {
   switch (rechazo.codigo) {
     case 'ALUMNO_INACTIVO':
       return alumnoInactivo();
@@ -432,6 +438,6 @@ function errorDelRechazo(rechazo: RechazoDeAgendar<Parameters<typeof horarioCerr
     case 'ALUMNO_CON_SESION_ESE_DIA':
       return alumnoConSesionEseDia(rechazo.sesion);
     case 'SIN_CUPO':
-      return sinCupo([claseId]);
+      return sinCupoEnHoras([clase]);
   }
 }

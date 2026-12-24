@@ -14,7 +14,7 @@ import {
 } from './index';
 
 const ID = '3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f';
-const OTRO = '9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';
+const HORARIO = [{ diaSemana: 1, horaInicio: '18:00' }];
 
 function cuerpoValido() {
   return {
@@ -31,7 +31,7 @@ function cuerpoValido() {
       tipoSangre: TIPOS_SANGRE[0],
       contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
     },
-    inscripcion: { planId: ID, claseIds: [ID, OTRO], mes: '2026-11', montoMostrado: '90.00' },
+    inscripcion: { planId: ID, horario: HORARIO, mes: '2026-11', montoMostrado: '90.00' },
     consentimientos: { version: VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
   };
 }
@@ -136,17 +136,16 @@ describe('enviarInscripcionSchema (criterios 12 a 14)', () => {
     ).toBe(false);
   });
 
-  it('las clases son de 1 a 7, sin repetidos (sin distinguir mayúsculas) y UUID', () => {
+  it('el horario es de 1 a 6 días y horas, uno por día', () => {
     const cuerpo = cuerpoValido();
-    const con = (claseIds: unknown) =>
-      enviarInscripcionSchema.safeParse({ ...cuerpo, inscripcion: { ...cuerpo.inscripcion, claseIds } }).success;
+    const con = (horario: unknown) =>
+      enviarInscripcionSchema.safeParse({ ...cuerpo, inscripcion: { ...cuerpo.inscripcion, horario } }).success;
+    const dia = (diaSemana: number, horaInicio = '18:00') => ({ diaSemana, horaInicio });
 
     expect(con([])).toBe(false);
-    expect(con([ID, ID])).toBe(false);
-    expect(con([OTRO, OTRO.toUpperCase()])).toBe(false);
-    expect(con(['uno'])).toBe(false);
-    expect(con(Array.from({ length: 8 }, (_, i) => `3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e0${i}`))).toBe(false);
-    expect(con([ID])).toBe(true);
+    expect(con([dia(1), dia(1, '07:00')])).toBe(false);
+    expect(con([1, 2, 3, 4, 5, 6, 1].map((d) => dia(d)))).toBe(false);
+    expect(con([1, 2, 3, 4, 5, 6].map((d) => dia(d)))).toBe(true);
   });
 
   it('el mes es AAAA-MM y el monto mostrado cumple montoSchema', () => {
@@ -208,12 +207,11 @@ describe('enviarInscripcionSchema (criterios 12 a 14)', () => {
 });
 
 describe('cotizarInscripcionSchema', () => {
-  it('pide plan, nivel y clases, y es estricto', () => {
-    expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'BASICO', claseIds: [OTRO] }).success).toBe(true);
-    expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'EXPERTO', claseIds: [OTRO] }).success).toBe(false);
-    expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'BASICO', claseIds: [OTRO], x: 1 }).success).toBe(
-      false,
-    );
+  it('pide plan, nivel y horario, y es estricto', () => {
+    const base = { planId: ID, nivel: 'BASICO', horario: HORARIO };
+    expect(cotizarInscripcionSchema.safeParse(base).success).toBe(true);
+    expect(cotizarInscripcionSchema.safeParse({ ...base, nivel: 'EXPERTO' }).success).toBe(false);
+    expect(cotizarInscripcionSchema.safeParse({ ...base, x: 1 }).success).toBe(false);
     expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'BASICO' }).success).toBe(false);
   });
 });
@@ -248,25 +246,24 @@ describe('respuestas de la inscripción', () => {
     );
   });
 
-  it('respuestaFormularioInscripcionSchema no admite entrenador, aforo ni ocupación en las clases', () => {
-    const clase = { id: ID, nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 20 };
+  it('respuestaFormularioInscripcionSchema no admite entrenador, cupo ni ocupación en las horas', () => {
+    const hora = { diaSemana: 1, horaInicio: '18:00', cuposRestantes: 20 };
     const textos = { DATOS_PERSONALES: 'a', DESLINDE: 'b', IMAGEN: 'c' };
     const base = {
       academia: { nombre: 'Los Delfines', telefono: null },
       mes: '2026-11',
       hoy: '2026-11-11',
       planes: [],
-      clases: [clase],
+      horas: [hora],
       consentimientos: { version: VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },
     };
 
     expect(respuestaFormularioInscripcionSchema.safeParse(base).success).toBe(true);
-    expect(respuestaFormularioInscripcionSchema.safeParse({ ...base, clases: [{ ...clase, aforo: 20 }] }).success).toBe(
+    expect(respuestaFormularioInscripcionSchema.safeParse({ ...base, horas: [{ ...hora, cupo: 20 }] }).success).toBe(
       false,
     );
     expect(
-      respuestaFormularioInscripcionSchema.safeParse({ ...base, clases: [{ ...clase, entrenador: { id: ID } }] })
-        .success,
+      respuestaFormularioInscripcionSchema.safeParse({ ...base, horas: [{ ...hora, entrenador: { id: ID } }] }).success,
     ).toBe(false);
   });
 });

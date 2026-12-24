@@ -10,6 +10,7 @@ import {
   type ConfiguracionAcademia,
   CONFIGURACION_POR_DEFECTO,
   LIMITES_CONFIGURACION,
+  puede,
 } from '@aquagestion/contratos';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
@@ -20,7 +21,9 @@ import { esErrorDeApi } from '../../api/cliente';
 import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { AvisoSinCupos } from './AvisoSinCupos';
 import { useActualizarConfiguracion, useConfiguracion } from './hooks';
+import { SeccionCuposPorHora } from './SeccionCuposPorHora';
 import { SeccionLogo } from './SeccionLogo';
 import { SeccionQrYape } from './SeccionQrYape';
 
@@ -147,6 +150,8 @@ function ContenidoConfiguracion() {
   const [yaMostrado, setYaMostrado] = useState(false);
   if (recienPedida && !yaMostrado) setYaMostrado(true);
   const verFormulario = recienPedida || (yaMostrado && consulta.data !== undefined);
+  // El cupo por hora es de quien configura los horarios (criterio 18): hoy, el mismo administrador.
+  const verCupos = puede(useUsuario().rol, 'CONFIGURAR_PLANES_HORARIOS_AFORO');
 
   return (
     <div className="flex flex-col gap-4">
@@ -160,7 +165,9 @@ function ContenidoConfiguracion() {
       {verFormulario && consulta.data ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? <Alerta>{AVISO_SIN_COMPROBAR}</Alerta> : null}
+          {verCupos ? <AvisoSinCupos /> : null}
           <FormularioConfiguracion base={consulta.data} />
+          {verCupos ? <SeccionCuposPorHora /> : null}
           <SeccionQrYape />
           <SeccionLogo />
         </>

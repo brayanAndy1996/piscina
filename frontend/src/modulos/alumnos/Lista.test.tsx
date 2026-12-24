@@ -637,7 +637,7 @@ describe('los diálogos (criterio 19)', () => {
           ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
     });
@@ -670,7 +670,7 @@ describe('los diálogos (criterio 19)', () => {
           ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
       [`${RUTA_OFERTA}?mes=2026-11`]: () => ({
@@ -688,7 +688,7 @@ describe('los diálogos (criterio 19)', () => {
           ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
     });
@@ -718,25 +718,9 @@ describe('los diálogos (criterio 19)', () => {
           clases: [{ id: CLASE_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
           clasesTotales: 4,
           clasesUsadas: 0,
-          clasesDelPlan: [
-            {
-              id: CLASE_LUN,
-              nivel: 'INTERMEDIO',
-              diaSemana: 1,
-              horaInicio: '18:00',
-              horaFin: '19:00',
-              cuposRestantes: 2,
-              conPrioridad: false,
-            },
-            {
-              id: CLASE_VIE,
-              nivel: 'INTERMEDIO',
-              diaSemana: 5,
-              horaInicio: '18:00',
-              horaFin: '19:00',
-              cuposRestantes: 5,
-              conPrioridad: false,
-            },
+          horasDelPlan: [
+            { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 2, conPrioridad: false },
+            { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 5, conPrioridad: false },
           ],
         },
       ],
@@ -846,10 +830,8 @@ describe('los diálogos (criterio 19)', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Cambiar horario de diciembre de 2026' }));
     const cambio = await screen.findByRole('dialog', { name: 'Cambiar horario' });
     // Ya estaba marcada la del lunes: se pasa al viernes.
-    const casillas = within(cambio).getAllByRole('checkbox');
-    const viernes = casillas[casillas.length - 1]!;
-    if ((casillas[0] as HTMLInputElement).checked) await usuario.click(casillas[0]!);
-    await usuario.click(viernes);
+    await usuario.click(within(cambio).getByRole('checkbox', { name: 'Lunes' }));
+    await usuario.click(within(cambio).getByRole('checkbox', { name: 'Viernes' }));
     await usuario.type(within(cambio).getByLabelText('Motivo'), 'Cambió de turno');
     const antes = llamadas(api, RUTA_LISTA).length;
     await usuario.click(within(cambio).getByRole('button', { name: 'Cambiar horario' }));

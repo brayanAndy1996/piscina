@@ -231,18 +231,6 @@ export async function leerMatriculasDelMes(
             OR (estado = 'RESERVADA'::estado_matricula AND (reserva_vence_en IS NULL OR reserva_vence_en > ${ahora}::timestamptz)))`;
 }
 
-/** Los ids de las clases unidas al horario de unas matrículas: las que la oferta no repite. */
-export async function leerIdsDeClasesDeLasMatriculas(
-  tx: TransaccionAcademia,
-  matriculaIds: readonly string[],
-): Promise<Set<string>> {
-  if (matriculaIds.length === 0) return new Set();
-  const filas = await tx.cliente.$queryRaw<{ clase_id: string }[]>`
-    SELECT DISTINCT clase_id::text AS clase_id FROM horarios_con_clase
-     WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculaIds}::uuid[]) AND clase_id IS NOT NULL`;
-  return new Set(filas.map((fila) => fila.clase_id));
-}
-
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Las sesiones que el alumno ya tiene en un día (DR-9)
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -311,7 +299,6 @@ interface FilaDeClaseDeLaOferta {
   hora_inicio: string;
   hora_fin: string;
   activo: boolean;
-  aforo: number;
   nombres: string;
   apellidos: string;
 }
@@ -326,7 +313,7 @@ export async function leerClasesCandidatasDeLaOferta(
 ): Promise<ClaseDeLaOferta[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeClaseDeLaOferta[]>`
     SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio,
-           to_char(c.hora_fin, 'HH24:MI') AS hora_fin, c.activo, c.aforo::int AS aforo, u.nombres, u.apellidos
+           to_char(c.hora_fin, 'HH24:MI') AS hora_fin, c.activo, u.nombres, u.apellidos
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
      WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', filtro.mes)} AND c.nivel = ${filtro.nivel}::nivel_natacion AND c.dia_semana = ${filtro.diaIso}::int
@@ -338,7 +325,6 @@ export async function leerClasesCandidatasDeLaOferta(
     horaInicio: fila.hora_inicio,
     horaFin: fila.hora_fin,
     activo: fila.activo,
-    aforo: fila.aforo,
     entrenadorNombres: fila.nombres,
     entrenadorApellidos: fila.apellidos,
   }));

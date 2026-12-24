@@ -1,17 +1,12 @@
-import type {
-  ClaseDelDashboard,
-  IngresosPorMetodo as IngresosDeLaRespuesta,
-  NivelNatacion,
-} from '@aquagestion/contratos';
+import type { IngresosPorMetodo as IngresosDeLaRespuesta } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../../comun/dinero';
 import { Decimal } from '../../../infraestructura/prisma';
-import { ordenDeClases } from '../../clases/dominio/clase';
 import { elegirMensualidades, type MensualidadDeUnMes } from '../../mensualidades/dominio/mensualidad-elegida';
 import { mesDeTexto, ultimoDiaDelMes } from '../../mensualidades/dominio/ventana';
 
 /**
  * Los cálculos del dashboard del administrador (spec 032, DT-4, DT-5, DT-7, DT-8). Funciones puras: sin base de datos, sin Nest y sin depender de la zona del
- * proceso (por eso importa solo los archivos de dominio de clases y mensualidades, no sus módulos de Nest). `hoy` ya es la fecha de Lima (`AAAA-MM-DD`) y los meses van como `AAAA-MM`. Los montos son siempre `Decimal`, nunca `number`.
+ * proceso (por eso importa solo los archivos de dominio de las mensualidades, no sus módulos de Nest). `hoy` ya es la fecha de Lima (`AAAA-MM-DD`) y los meses van como `AAAA-MM`. Los montos son siempre `Decimal`, nunca `number`.
  */
 
 export interface EntradaDeAlumnos<F> {
@@ -70,44 +65,4 @@ export function ingresosParaLaRespuesta(ingresos: IngresosSumados): IngresosDeLa
     transferencia: aTextoMonto(ingresos.transferencia),
     total: aTextoMonto(total),
   };
-}
-
-/** Los cupos libres de una clase: `max(0, aforo − ocupados)`, la misma cifra de `cuposRestantes` de la ocupación de clases (criterio 14 e). */
-export function cuposLibres(aforo: number, ocupados: number): number {
-  return Math.max(0, aforo - ocupados);
-}
-
-export interface ClaseLeida {
-  readonly id: string;
-  readonly nivel: NivelNatacion;
-  readonly diaSemana: number;
-  readonly horaInicio: string;
-  readonly horaFin: string;
-  readonly aforo: number;
-  readonly nombres: string;
-  readonly apellidos: string;
-}
-
-/**
- * Las clases del dashboard en el orden de la grilla (día, hora de inicio, nivel e id), cada una con su ocupación (0 si no aparece en `ocupacion`) y sus
- * cupos libres. El entrenador lleva solo nombres y apellidos (DT-8).
- */
-export function armarClases(
-  clases: readonly ClaseLeida[],
-  ocupacion: ReadonlyMap<string, number>,
-): ClaseDelDashboard[] {
-  return [...clases].sort(ordenDeClases).map((clase) => {
-    const ocupados = ocupacion.get(clase.id) ?? 0;
-    return {
-      id: clase.id,
-      nivel: clase.nivel,
-      diaSemana: clase.diaSemana as ClaseDelDashboard['diaSemana'],
-      horaInicio: clase.horaInicio as ClaseDelDashboard['horaInicio'],
-      horaFin: clase.horaFin,
-      aforo: clase.aforo,
-      ocupados,
-      libres: cuposLibres(clase.aforo, ocupados),
-      entrenador: { nombres: clase.nombres, apellidos: clase.apellidos },
-    };
-  });
 }

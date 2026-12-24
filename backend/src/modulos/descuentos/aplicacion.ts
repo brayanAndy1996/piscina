@@ -8,7 +8,7 @@ import { descuentoNoAplicable } from './errores';
  * Aplicar un código de descuento (spec 015, criterios 14 a 17, 21, 24, 27 y 30; DT-3, DT-4, DT-14, DT-19). Sin Nest, dentro de la transacción de quien llama
  * (`conAcademia`): lo usan las inscripciones, los pagos y las renovaciones. Todo corre con la academia de `tx`; un código de otra academia no existe (D-23).
  *
- * Orden de bloqueos (criterio 30): quien toma un código lo bloquea con `FOR UPDATE` **después** de las clases (`bloquearClasesParaCupo`) y **antes** de la caja; dos códigos
+ * Orden de bloqueos (criterio 30): quien toma un código lo bloquea con `FOR UPDATE` **después** de las horas (`bloquearHorasParaCupo`) y **antes** de la caja; dos códigos
  * (reemplazar uno por otro) en una sola sentencia, ordenados por id. Los usos no se guardan: se cuentan con las matrículas, después de bloquear el código, con «ahora».
  */
 

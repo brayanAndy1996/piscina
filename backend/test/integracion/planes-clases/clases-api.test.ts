@@ -1,5 +1,6 @@
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la respuesta de crear una clase (criterio 16) lleva `vigenciaInicio` y `vigenciaFin`, nulas si no se indican. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): no hay clases en domingo y los bloques van de 06:00 a 20:00 (antes de 08:00 a 19:00). No se quitó ninguna otra comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31): la clase ya no tiene aforo.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -81,7 +82,6 @@ describe('clases: API de la academia', () => {
         diaSemana: 3,
         horaInicio: '10:00',
         horaFin: '11:00',
-        aforo: 30,
         activo: true,
         vigenciaInicio: null,
         vigenciaFin: null,
@@ -93,14 +93,13 @@ describe('clases: API de la academia', () => {
         dia_semana: 3,
         hora_inicio: '10:00',
         hora_fin: '11:00',
-        aforo: 30,
         activo: true,
         entrenador_id: e.entrenadorA.id,
       });
     });
 
     it('criterio 16: registra CLASE_CREADA con la entidad clase, su id, el actor USUARIO, la IP y los datos de la clase', async () => {
-      const respuesta = await crear(cuerpoClase(e.entrenadorA.id, { aforo: 25 }));
+      const respuesta = await crear(cuerpoClase(e.entrenadorA.id));
 
       const auditoria = await leerAuditoriaDeAcademia(e.A.id, ACCION_CLASE_CREADA);
       expect(auditoria).toHaveLength(1);
@@ -116,7 +115,6 @@ describe('clases: API de la academia', () => {
           horaInicio: '08:00',
           horaFin: '09:00',
           entrenadorId: e.entrenadorA.id,
-          aforo: 25,
           activo: true,
         },
       });
@@ -331,7 +329,6 @@ describe('clases: API de la academia', () => {
         nivel: 'BASICO',
         dia_semana: 2,
         hora_inicio: '10:00',
-        aforo: 30,
       });
     });
 
@@ -339,7 +336,8 @@ describe('clases: API de la academia', () => {
       ['nivel', { nivel: 'AVANZADO' }],
       ['diaSemana', { diaSemana: 3 }],
       ['horaInicio', { horaInicio: '11:00' }],
-      ['horaFin', { aforo: 30, horaFin: '12:00' }],
+      ['horaFin', { activo: true, horaFin: '12:00' }],
+      ['aforo, que ya no es un dato de la clase (038b)', { aforo: 30 }],
       ['entrenadorId que no es UUID', { entrenadorId: 'x' }],
       ['activo que no es booleano', { activo: 'no' }],
       ['el cuerpo vacío', {}],
@@ -353,34 +351,32 @@ describe('clases: API de la academia', () => {
       expect(await estadoDeA()).toEqual(antes);
     });
 
-    it('criterio 21: cambiar el aforo, el entrenador y el estado devuelve { clase } y registra un solo CLASE_ACTUALIZADA con antes y después de lo que cambió', async () => {
-      const respuesta = await editar(clase.id, { aforo: 45, entrenadorId: entrenador2.id, activo: false });
+    it('criterio 21: cambiar el entrenador y el estado devuelve { clase } y registra un solo CLASE_ACTUALIZADA con antes y después de lo que cambió', async () => {
+      const respuesta = await editar(clase.id, { entrenadorId: entrenador2.id, activo: false });
 
       expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
       expect(claseDe(respuesta)).toMatchObject({
         id: clase.id,
-        aforo: 45,
         activo: false,
         entrenador: { id: entrenador2.id, nombres: 'Nora', apellidos: 'Navarro', activo: true },
       });
       const auditoria = await leerAuditoriaDeAcademia(e.A.id, ACCION_CLASE_ACTUALIZADA);
       expect(auditoria).toHaveLength(1);
       expect(auditoria[0]).toMatchObject({ actor_id: e.adminA.id, entidad: 'clase', entidad_id: clase.id });
-      expect(auditoria[0]?.datos_antes).toEqual({ entrenadorId: e.entrenadorA.id, aforo: 30, activo: true });
-      expect(auditoria[0]?.datos_despues).toEqual({ entrenadorId: entrenador2.id, aforo: 45, activo: false });
+      expect(auditoria[0]?.datos_antes).toEqual({ entrenadorId: e.entrenadorA.id, activo: true });
+      expect(auditoria[0]?.datos_despues).toEqual({ entrenadorId: entrenador2.id, activo: false });
     });
 
     it('criterio 21: sin cambios responde 200 sin escribir ni auditar', async () => {
       const antes = await estadoDeA();
 
       const respuesta = await editar(clase.id, {
-        aforo: 30,
         activo: true,
         entrenadorId: e.entrenadorA.id.toUpperCase(),
       });
 
       expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
-      expect(claseDe(respuesta).aforo).toBe(30);
+      expect(claseDe(respuesta).activo).toBe(true);
       expect(await estadoDeA()).toEqual(antes);
     });
 
@@ -467,8 +463,8 @@ describe('clases: API de la academia', () => {
     });
 
     it('criterio 21: un id que no existe o no es UUID responde 404 con el mismo cuerpo', async () => {
-      const inexistente = await editar('00000000-0000-4000-8000-000000000000', { aforo: 40 });
-      const noUuid = await editar('abc', { aforo: 40 });
+      const inexistente = await editar('00000000-0000-4000-8000-000000000000', { activo: false });
+      const noUuid = await editar('abc', { activo: false });
 
       expect(inexistente.status).toBe(404);
       expect(noUuid.status).toBe(404);
@@ -514,7 +510,7 @@ describe('clases: API de la academia', () => {
   });
 
   describe('entrenador desactivado con clases (criterio 25)', () => {
-    it('criterio 25: desactivarlo responde 200 como hoy, sus clases siguen activas y la lista las muestra con entrenador.activo false; se puede cambiar solo el aforo o dar otro entrenador activo', async () => {
+    it('criterio 25: desactivarlo responde 200 como hoy, sus clases siguen activas y la lista las muestra con entrenador.activo false; se puede cambiar solo la vigencia o dar otro entrenador activo', async () => {
       const clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
         nivel: 'BASICO',
         dia_semana: 3,
@@ -528,9 +524,12 @@ describe('clases: API de la academia', () => {
       const mostrada = (lista.body as { clases: ClaseApi[] }).clases.find((c) => c.id === clase.id);
       expect(mostrada).toMatchObject({ activo: true, entrenador: { id: e.entrenadorA.id, activo: false } });
 
-      const soloAforo = await editar(clase.id, { aforo: 22 });
-      expect(soloAforo.status, JSON.stringify(soloAforo.body)).toBe(200);
-      expect(claseDe(soloAforo)).toMatchObject({ aforo: 22, entrenador: { id: e.entrenadorA.id, activo: false } });
+      const soloVigencia = await editar(clase.id, { vigenciaFin: '2027-12' });
+      expect(soloVigencia.status, JSON.stringify(soloVigencia.body)).toBe(200);
+      expect(claseDe(soloVigencia)).toMatchObject({
+        vigenciaFin: '2027-12',
+        entrenador: { id: e.entrenadorA.id, activo: false },
+      });
 
       const reasignada = await editar(clase.id, { entrenadorId: entrenador2.id });
       expect(reasignada.status, JSON.stringify(reasignada.body)).toBe(200);

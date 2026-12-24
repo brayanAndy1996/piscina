@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25; D-43 punto 9, aprobada por Bryan el 22/12/2026): en público ya no se envían horas distintas: el segundo envío usa las clases de siempre (el dato no es lo que se comprueba).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, crearUsuarioDePrueba, dniInventado } from '../../utilidades/usuarios';
 import {
@@ -307,7 +308,6 @@ describe('envío: DNI ya registrado (criterio 21)', () => {
       );
       const dos = await enviar(
         await cuerpoInscripcionMenor(e, {
-          clases: [e.lunes17, e.miercoles, e.viernes],
           sobre: {
             alumno: { dni: conApoderado.dni },
             apoderado: { nombres: 'Apoderado Reemplazado', parentesco: contratos.PARENTESCOS[0] },

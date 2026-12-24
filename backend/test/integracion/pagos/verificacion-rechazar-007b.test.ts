@@ -1,5 +1,7 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -335,7 +337,7 @@ describe('rechazar un comprobante de Yape o transferencia (criterios 49, 50 y 52
 
       expect(envio.status, envio.texto).toBe(201);
       expect([reintento.status, codigoDeRespuesta(reintento)], reintento.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(reintento)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDeRespuesta(reintento)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await ocupacionDeClase(e.A.id, e.lunes.id, mes, AHORA_007), 'nunca más que el aforo').toBe(20);
       expect(await estadoVisibleDe(ctx, cliente.token)).toBe('PAGO_RECHAZADO');
     });

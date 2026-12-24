@@ -38,6 +38,7 @@
 //    sentencias que fijan una contrasena (`sentenciaCrearRolApp` y `sentenciaCrearRol` del hook) la envian como verificador, nunca
 //    en claro: el texto no contiene la contrasena, ni escapada ni codificada como en la URL; con caracteres fuera de ASCII
 //    imprimible el paso falla nombrando la variable (DATABASE_URL_APP o DATABASE_URL) sin mostrar la contrasena.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -191,11 +192,16 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'clases|*|SELECT',
       'clases|*|INSERT',
       'clases|entrenador_id|UPDATE',
-      'clases|aforo|UPDATE',
       'clases|activo|UPDATE',
       'clases|actualizado_en|UPDATE',
       'clases|vigencia_inicio|UPDATE',
       'clases|vigencia_fin|UPDATE',
+      // Historia 038b, criterio 16: el cupo por hora (sin DELETE; `clases` pierde `aforo`).
+      'cupos_por_hora|*|SELECT',
+      'cupos_por_hora|*|INSERT',
+      'cupos_por_hora|cupo|UPDATE',
+      'cupos_por_hora|actualizado_por|UPDATE',
+      'cupos_por_hora|actualizado_en|UPDATE',
       // Historia 005, criterio 2: se suman los privilegios de las siete tablas de la inscripción (no se quita nada de lo anterior).
       // `apoderados` es la única tabla con DELETE. El rol no tiene UPDATE sobre `creado_en` de `apoderados` ni de `fichas_medicas` (P4).
       'alumnos|*|SELECT',

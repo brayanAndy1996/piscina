@@ -31,7 +31,7 @@ function servidor(correo: Manejador) {
         mes: '2026-11',
         hoy: '2026-11-20',
         planes: [],
-        clases: [],
+        horas: [],
         consentimientos: {
           version: VERSION_CONSENTIMIENTOS,
           textos: textosConsentimiento(NOMBRE, { menor: false }),

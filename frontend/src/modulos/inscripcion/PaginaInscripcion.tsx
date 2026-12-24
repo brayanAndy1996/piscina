@@ -1,11 +1,9 @@
 import {
-  type ClasePublica,
   cotizarInscripcionSchema,
   type Cotizacion,
   type DescuentoAplicado,
   enviarInscripcionSchema,
   type MesesInscripcion,
-  NOMBRE_DIA,
   type RespuestaInscripcionCreada,
   type TextosConsentimiento,
 } from '@aquagestion/contratos';
@@ -22,6 +20,8 @@ import { formatearDiaYMes, formatearMes, mesSiguiente, nombreDelMes } from '../.
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { mensajeDeDescuento } from '../descuentos/formato';
 import { useFotoElegida, useSubirFoto } from '../foto/hooks';
+import { horarioDe, quitarHoras, SIN_SELECCION } from '../horario/horario';
+import { horasSinCupo, mensajeDeHorasLlenas } from '../horario/mensajes';
 import { AVISO_DE_RECUPERACION, conSeleccionVigente, recuperarBorrador } from './borrador';
 import {
   CAMPOS_INICIALES,
@@ -40,14 +40,15 @@ import {
   validarPaso,
 } from './campos';
 import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
-import {
-  clasesSinCupoDe,
-  codigoDeSolicitudYaRegistrada,
-  cotizacionDeMontoCambio,
-  textosActualizadosDe,
-} from './errores';
+import { codigoDeSolicitudYaRegistrada, cotizacionDeMontoCambio, textosActualizadosDe } from './errores';
 import { IndicadorDeAvance } from './IndicadorDeAvance';
-import { useCotizar, useEnviarInscripcion, useFormularioInscripcion, useMesesInscripcion } from './hooks';
+import {
+  useCotizar,
+  useEnviarInscripcion,
+  useEsRecepcion,
+  useFormularioInscripcion,
+  useMesesInscripcion,
+} from './hooks';
 import { useBorrador } from './useBorrador';
 import { PasoApoderado } from './pasos/PasoApoderado';
 import { PasoDatos } from './pasos/PasoDatos';
@@ -60,7 +61,7 @@ import { mensajeDeError } from './pasos/comun';
 
 /**
  * `/a/{nombreCorto}/inscripcion`: el formulario público de inscripción (HU-01, HU-02; criterio 43 de 005), sin sesión, para el celular y
- * para la PC de recepción. Guía por pasos: datos personales, apoderado (solo si es menor), ficha médica (se puede saltar), nivel, plan y clases, la
+ * para la PC de recepción. Guía por pasos: datos personales, apoderado (solo si es menor), ficha médica (se puede saltar), nivel, plan, días y hora, la
  * foto opcional (que se sube aparte, después del 201) y el resumen con la cotización y los consentimientos. Si la academia está en la ventana
  * de renovación, el primer paso pregunta desde cuándo empieza la persona: este mes o el siguiente completo (010d, criterio 17). Es el mismo
  * formulario para el cliente y para la secretaria que inscribe desde «Nueva inscripción» (DR-3).
@@ -111,12 +112,16 @@ function textoDeErrorDeCarga(error: unknown): string {
     : mensajeGeneral(error);
 }
 
-/** Un nombre de ruta de campo de la API como ruta del formulario: sin los números de posición (`claseIds.2` es `claseIds`). */
+/**
+ * Un nombre de ruta de campo de la API como ruta del formulario: sin los números de posición, y todo lo del horario (`inscripcion.horario.0.horaInicio`)
+ * en `inscripcion.horario`.
+ */
 function rutaDeCampo(campo: string): string {
-  return campo
+  const ruta = campo
     .split('.')
     .filter((parte) => !/^[0-9]+$/.test(parte))
     .join('.');
+  return ruta.startsWith('inscripcion.horario') ? 'inscripcion.horario' : ruta;
 }
 
 interface DetalleDeError {
@@ -154,7 +159,7 @@ function Asistente({
   // El descuento del código aplicado (lo decide la API, la web solo lo muestra) y el motivo si la API no aceptó el último código (015, criterio 34).
   const [descuento, setDescuento] = useState<DescuentoAplicado | null>(null);
   const [errorCodigo, setErrorCodigo] = useState<string | null>(null);
-  const [llenas, setLlenas] = useState<ClasePublica[]>([]);
+  const permiteDistintas = useEsRecepcion(nombreCorto);
   const [aviso, setAviso] = useState<string | null>(recuperado ? AVISO_DE_RECUPERACION : null);
   const [error, setError] = useState<DetalleDeError | null>(null);
   // Tras un cambio de monto o de mes, enviar de nuevo pide una confirmación explícita (criterio 43).
@@ -174,11 +179,11 @@ function Asistente({
   const fechaNacimiento = useWatch({ control, name: 'alumno.fechaNacimiento' });
   const nivel = useWatch({ control, name: 'alumno.nivel' });
   const planId = useWatch({ control, name: 'inscripcion.planId' });
-  const claseIds = useWatch({ control, name: 'inscripcion.claseIds' });
+  const seleccion = useWatch({ control, name: 'inscripcion.seleccion' });
   const mesDelFormulario = useWatch({ control, name: 'inscripcion.mes' });
 
   // El mes de la inscripción: el único que ofrece la API, o el que la persona eligió entre dos. Sin elegir todavía, es `null` y la persona
-  // está en el paso del mes (010d, criterio 17). La oferta (planes, clases y cupos) es la de ese mes.
+  // está en el paso del mes (010d, criterio 17). La oferta (planes, horas y cupos) es la de ese mes.
   const mesesOfrecidos = meses.meses.map((ofrecido) => ofrecido.mes);
   const mesElegido: string | null = conElegirMes
     ? mesesOfrecidos.includes(mesDelFormulario)
@@ -195,7 +200,7 @@ function Asistente({
   };
   const borrador = useBorrador({ nombreCorto, form, paso: pasoActual, claveIdempotencia: claveDeEnvio });
 
-  // Con la oferta del mes ya cargada, lo que se restauró del borrador se revisa una sola vez: el plan que ya no se ofrece y las clases que
+  // Con la oferta del mes ya cargada, lo que se restauró del borrador se revisa una sola vez: el plan que ya no se ofrece y las horas que
   // ya no existen o no tienen cupo se descartan sin error (criterio 3.3).
   const porRevisar = useRef(recuperado !== null);
   useEffect(() => {
@@ -205,14 +210,14 @@ function Asistente({
     const vigentes = conSeleccionVigente(actuales, oferta);
     if (vigentes === actuales) return;
     setValue('inscripcion.planId', vigentes.inscripcion.planId);
-    setValue('inscripcion.claseIds', vigentes.inscripcion.claseIds);
+    setValue('inscripcion.seleccion', vigentes.inscripcion.seleccion);
   }, [oferta, getValues, setValue]);
 
   const menor = esMenor(fechaNacimiento, hoy);
   const pasos = pasosDeInscripcion(menor, conElegirMes);
   const indice = Math.max(0, pasos.indexOf(paso));
   const plan = oferta?.planes.find((candidato) => candidato.id === planId);
-  const elegidas = [...(oferta?.clases ?? []), ...llenas].filter((clase) => claseIds.includes(clase.id));
+  const horario = horarioDe(seleccion, permiteDistintas);
   const textosVigentes =
     textosNuevos && textosNuevos.menor === menor
       ? textosNuevos
@@ -253,9 +258,9 @@ function Asistente({
 
   // --- Errores de la selección: la persona vuelve a elegir con la oferta al día ---------------------------------------------------
 
-  const volverAElegir = (texto: string, opciones: { quitarPlan?: boolean; quitarClases?: boolean } = {}) => {
+  const volverAElegir = (texto: string, opciones: { quitarPlan?: boolean; quitarHorario?: boolean } = {}) => {
     if (opciones.quitarPlan) setValue('inscripcion.planId', '');
-    if (opciones.quitarClases || opciones.quitarPlan) setValue('inscripcion.claseIds', []);
+    if (opciones.quitarHorario || opciones.quitarPlan) setValue('inscripcion.seleccion', SIN_SELECCION);
     setPaso('plan');
     setCotizacion(null);
     setPideConfirmar(false);
@@ -265,11 +270,11 @@ function Asistente({
   };
 
   /**
-   * Ya no quedan clases este mes con las clases elegidas. Si todavía no abre la inscripción al mes siguiente, el aviso dice desde qué fecha
+   * Ya no quedan clases este mes con los días elegidos. Si todavía no abre la inscripción al mes siguiente, el aviso dice desde qué fecha
    * (DR-4); si ya está abierta, que se puede volver a elegir el mes. Sin el mes siguiente a la vista, el mensaje de la API.
    */
   const textoSinClasesEnElMes = (mensajeDeLaApi: string): string => {
-    const base = 'Ya no quedan clases este mes con las clases elegidas.';
+    const base = 'Ya no quedan clases este mes con los días elegidos.';
     if (meses.aperturaMesSiguiente) {
       const mesDeLaApertura = meses.aperturaMesSiguiente.slice(0, 7);
       return `${base} Las inscripciones para ${nombreDelMes(mesSiguiente(mesDeLaApertura))} se abren el ${formatearDiaYMes(meses.aperturaMesSiguiente)}.`;
@@ -283,14 +288,13 @@ function Asistente({
 
   /**
    * El mes cambió desde que la persona empezó (010d, criterio 17): se piden de nuevo los meses y la oferta, se descarta lo que dependía del
-   * mes (plan, clases y cotización) y se pide elegir otra vez. Con dos meses, la persona vuelve al paso del mes; con uno, al del plan.
+   * mes (plan, horario y cotización) y se pide elegir otra vez. Con dos meses, la persona vuelve al paso del mes; con uno, al del plan.
    */
   const reiniciarPorCambioDeMes = async () => {
     setValue('inscripcion.mes', '');
     setValue('inscripcion.planId', '');
-    setValue('inscripcion.claseIds', []);
+    setValue('inscripcion.seleccion', SIN_SELECCION);
     setCotizacion(null);
-    setLlenas([]);
     setPideConfirmar(false);
     setAviso(null);
     setError(null);
@@ -302,20 +306,19 @@ function Asistente({
     const variosMeses = (nuevos ?? meses).meses.length > 1;
     setPaso(variosMeses ? 'mes' : 'plan');
     setError({
-      texto: `Cambió el mes desde que empezaste la inscripción. ${variosMeses ? 'Elige otra vez desde cuándo quieres empezar.' : 'Elige otra vez el plan y las clases.'}`,
+      texto: `Cambió el mes desde que empezaste la inscripción. ${variosMeses ? 'Elige otra vez desde cuándo quieres empezar.' : 'Elige otra vez el plan y el horario.'}`,
       conConsulta: false,
     });
   };
 
-  /** Elegir el otro mes descarta lo que dependía del mes: el plan, las clases y la cotización (010d, criterio 17). */
+  /** Elegir el otro mes descarta lo que dependía del mes: el plan, el horario y la cotización (010d, criterio 17). */
   const elegirMes = (mes: string) => {
     if (mes === mesElegido) return;
     setValue('inscripcion.mes', mes, { shouldDirty: true });
     form.clearErrors('inscripcion.mes');
     setValue('inscripcion.planId', '');
-    setValue('inscripcion.claseIds', []);
+    setValue('inscripcion.seleccion', SIN_SELECCION);
     setCotizacion(null);
-    setLlenas([]);
     setPideConfirmar(false);
     setAviso(null);
     setError(null);
@@ -331,7 +334,6 @@ function Asistente({
     setCotizacion(null);
     setDescuento(null);
     setErrorCodigo(null);
-    setLlenas([]);
     setTextosNuevos(null);
     setPideConfirmar(false);
     setAviso(null);
@@ -346,7 +348,7 @@ function Asistente({
         volverAElegir(falla.message, { quitarPlan: true });
         return true;
       case 'SELECCION_NO_VALIDA':
-        volverAElegir(falla.message, { quitarClases: true });
+        volverAElegir(falla.message, { quitarHorario: true });
         return true;
       case 'SIN_CLASES_EN_EL_MES':
         volverAElegir(textoSinClasesEnElMes(falla.message));
@@ -355,24 +357,10 @@ function Asistente({
         void reiniciarPorCambioDeMes();
         return true;
       case 'SIN_CUPO': {
-        const ids = new Set(clasesSinCupoDe(falla.detalles));
-        const nuevasLlenas = [...(oferta?.clases ?? []), ...llenas].filter((clase) => ids.has(clase.id));
-        setLlenas((anteriores) => [
-          ...anteriores,
-          ...nuevasLlenas.filter((clase) => !anteriores.some((otra) => otra.id === clase.id)),
-        ]);
-        setValue(
-          'inscripcion.claseIds',
-          getValues('inscripcion.claseIds').filter((id) => !ids.has(id)),
-        );
-        const nombres = nuevasLlenas.map(
-          (clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`,
-        );
-        volverAElegir(
-          nombres.length > 0
-            ? `Se llenó: ${nombres.join(', ')}. Elige otra opción.`
-            : 'Alguna de las clases elegidas se llenó. Elige otra opción.',
-        );
+        // Se dice qué día y hora se llenaron, se quitan de lo elegido y se pide la oferta de nuevo (criterio 42).
+        const llenas = horasSinCupo(falla);
+        setValue('inscripcion.seleccion', quitarHoras(getValues('inscripcion.seleccion'), llenas));
+        volverAElegir(mensajeDeHorasLlenas(llenas));
         return true;
       }
       default:
@@ -395,7 +383,7 @@ function Asistente({
     const pedido = cotizarInscripcionSchema.safeParse({
       planId: campos.inscripcion.planId,
       nivel: campos.alumno.nivel,
-      claseIds: campos.inscripcion.claseIds,
+      horario: horarioDe(campos.inscripcion.seleccion, permiteDistintas),
       ...(mesElegido !== null ? { mes: mesElegido } : {}),
       ...(codigo ? { codigoDescuento: codigo } : {}),
     });
@@ -581,6 +569,7 @@ function Asistente({
         codigoDescuento: descuento?.codigo ?? null,
         version: textosVigentes.version,
         menor,
+        permiteDistintas,
       }),
     );
     if (!validado.success) {
@@ -612,7 +601,7 @@ function Asistente({
 
   const avanzar = () => {
     if (cotizar.isPending || enviar.isPending) return;
-    const errores = validarPaso(paso, getValues(), { hoy, plan, mesesOfrecidos });
+    const errores = validarPaso(paso, getValues(), { hoy, plan, mesesOfrecidos, permiteDistintas });
     if (Object.keys(errores).length > 0) {
       marcarErrores(errores);
       // El error del contacto de un menor es del grupo, no de un campo: el foco va a la casilla que lo resuelve.
@@ -759,7 +748,7 @@ function Asistente({
               {conElegirMes ? (
                 <p className="text-sm text-pizarra">Los planes y los cupos son de {formatearMes(oferta.mes)}.</p>
               ) : null}
-              <PasoPlan form={form} oferta={oferta} llenas={llenas} />
+              <PasoPlan form={form} oferta={oferta} horas={oferta.horas} permiteDistintas={permiteDistintas} />
             </div>
           ) : null}
           {paso === 'foto' ? (
@@ -774,7 +763,7 @@ function Asistente({
                 nombreCompleto={`${getValues('alumno.nombres').trim()} ${getValues('alumno.apellidos').trim()}`}
                 nivel={nivel}
                 plan={plan}
-                clases={elegidas}
+                horario={horario}
                 cotizacion={cotizacion}
                 descuento={descuento}
                 codigo={{

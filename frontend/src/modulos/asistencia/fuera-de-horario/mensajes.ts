@@ -27,7 +27,7 @@ const MENSAJE_GENERAL = 'No se pudo autorizar. Inténtalo de nuevo.';
 
 /** El texto del error del envío (criterio 32). Los códigos 409 de los pasos a a e no llegan aquí: se muestran como la tarjeta del escaneo. */
 export function mensajeDeAutorizacion(error: unknown): string {
-  if (esErrorDeApi(error, 409, 'SIN_CUPO')) return 'La clase ya no tiene cupo. Elige otra.';
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) return 'La piscina ya no tiene cupo a esta hora.';
   if (esErrorDeApi(error, 409, 'CLASE_NO_EN_CURSO')) return 'Esa clase ya no está en curso. Elige otra.';
   if (esErrorDeApi(error, 409, 'HORARIO_CERRADO')) return 'La piscina está cerrada en ese horario.';
   if (esErrorDeApi(error, 409, 'EN_SU_HORARIO'))

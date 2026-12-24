@@ -1,5 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cupos del formulario se leen en `horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cuposEnFormulario } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { obtenerBaseDatos, type TransaccionAcademiaPrueba } from '../../utilidades/modulos';
 import {
@@ -87,8 +89,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
     const vista = (respuesta: { body: Objeto | null }): Objeto => respuesta.body?.['solicitud'] as Objeto;
     const cuposDeLunes = async (): Promise<number | undefined> => {
       const lectura = await ctx.http.get(rutaPublica('academia-a', '/inscripcion'));
-      return (lectura.body?.['clases'] as { id: string; cuposRestantes: number }[]).find((c) => c.id === e.lunes.id)
-        ?.cuposRestantes;
+      return cuposEnFormulario(lectura, e.lunes.id);
     };
     async function cargarModulo(): Promise<ModuloMatriculas> {
       modulo = await cargarFuncionalidad005<ModuloMatriculas>('modulos/matriculas/index.ts', [

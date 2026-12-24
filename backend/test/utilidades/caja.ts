@@ -4,6 +4,7 @@
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): todo ingreso con `pago_id` crea, en la misma
 // transacción, su pago `CONFIRMADO` del mismo alumno, método, monto y concepto (`insertarFilaCaja`, `crearIngresoDePrueba` y `cobroImitado`), como exige la
 // base desde la 007. `sqlDeInsercion` se exporta como `sqlDeInsercionCaja`. No cambia lo que comprueban las pruebas que usan estas utilidades.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 // Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian»; D-43): el cierre declara el efectivo por denominación (`desglose`), el Yape, la
 // transferencia y quién recibió. `cuerpoCierre({ montoDeclarado })` arma el desglose de ese monto, y `filaCierreValida` y `cerrarCajaDePrueba` llenan las columnas nuevas.
 import { randomUUID } from 'node:crypto';
@@ -14,6 +15,7 @@ import pg from 'pg';
 import { expect } from 'vitest';
 import { Decimal } from '../../src/infraestructura/prisma';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
+import { diaYHoraDeClase } from './cupos-por-hora';
 import { type Contexto, ejecutarComo, type RolPruebas, urlAppPruebas, urlPropietarioPruebas } from './base-datos';
 import { escucharAplicacion } from './carreras';
 import { crearAlumnoSolo } from './inscripciones';
@@ -1373,7 +1375,7 @@ interface ModuloActor {
   ) => Promise<unknown>;
 }
 interface ModuloCupo {
-  bloquearClasesParaCupo: (tx: TransaccionAcademiaPrueba, claseIds: readonly string[]) => Promise<unknown[]>;
+  bloquearHorasParaCupo: (tx: TransaccionAcademiaPrueba, horas: readonly string[]) => Promise<unknown>;
 }
 
 /** Un `Decimal` desde un texto (nunca desde un `number`). */
@@ -1383,7 +1385,7 @@ export interface CobroImitado {
   academiaId: string;
   /** Quien cobra: su fila se bloquea como lo hace cada cobro de la 007 (`bloquearActorVigente`, primera sentencia). */
   actor: { id: string; versionToken?: number };
-  /** Si se indica, bloquea esa clase con `bloquearClasesParaCupo` antes de tocar la caja (el orden de la 007). */
+  /** Si se indica, bloquea esa clase con `bloquearHorasParaCupo` (038b: la hora de esa clase) antes de tocar la caja (el orden de la 007). */
   claseId?: string;
   ingreso: Omit<IngresoEnCajaPrueba, 'usuarioId' | 'ip'> & { usuarioId?: string; ip?: string | null };
   ahora: Date;
@@ -1394,7 +1396,7 @@ export interface CobroImitado {
 export type ResultadoDeCobro = { ok: true; movimiento: MovimientoRegistradoPrueba } | { ok: false; error: unknown };
 
 /**
- * Imita la transacción de un cobro de la 007: dentro de `conAcademia`, `bloquearActorVigente`, (si hay clase) `bloquearClasesParaCupo`,
+ * Imita la transacción de un cobro de la 007: dentro de `conAcademia`, `bloquearActorVigente`, (si hay clase) `bloquearHorasParaCupo`,
  * (si hay marca) una fila de auditoría y, al final, `registrarIngresoEnCaja`. Un error de la interfaz hace que `conAcademia` revierta
  * todo y se devuelve en `{ ok: false, error }`.
  */
@@ -1402,9 +1404,12 @@ export async function cobroImitado(baseDatos: BaseDatosPrueba, opciones: CobroIm
   const { bloquearActorVigente } = await cargarFuncionalidad006<ModuloActor>('modulos/autenticacion/index.ts', [
     'bloquearActorVigente',
   ]);
-  const { bloquearClasesParaCupo } = await cargarFuncionalidad006<ModuloCupo>('modulos/clases/index.ts', [
-    'bloquearClasesParaCupo',
-  ]);
+  // 038b: solo se carga si el cobro imitado bloquea un cupo; así las pruebas sin clase no dependen de la función nueva.
+  const bloquearCupo =
+    opciones.claseId === undefined
+      ? undefined
+      : (await cargarFuncionalidad006<ModuloCupo>('modulos/clases/index.ts', ['bloquearHorasParaCupo']))
+          .bloquearHorasParaCupo;
   const caja = await cargarModuloCaja();
   try {
     const movimiento = await baseDatos.conAcademia(opciones.academiaId, async (tx) => {
@@ -1413,7 +1418,7 @@ export async function cobroImitado(baseDatos: BaseDatosPrueba, opciones: CobroIm
         { id: opciones.actor.id, versionToken: opciones.actor.versionToken ?? 0 },
         { registro: { warn: () => undefined }, ip: null },
       );
-      if (opciones.claseId !== undefined) await bloquearClasesParaCupo(tx, [opciones.claseId]);
+      if (opciones.claseId !== undefined) await bloquearCupo?.(tx, [diaYHoraDeClase(opciones.claseId).horaInicio]);
       if (opciones.marca !== undefined) {
         await ejecutar(
           tx.cliente,

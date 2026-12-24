@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 27 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` y `conPrioridad` como día y hora (antes ids de clase).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -20,7 +22,7 @@ import { IP_RE, leerAlumnos } from '../../utilidades/inscripciones';
 
 // Criterio 19 (crítico, RN-22, DT-18): cada renovación escribe una sola entrada `RENOVACION_REGISTRADA` (entidad `matricula`, `entidadId` la matrícula, actor `USUARIO`, IP, `datosDespues: { mes, planId, claseIds, clasesTotales, total, metodo, conPrioridad }`), además de
 // `PAGO_REGISTRADO` en el efectivo (007a) y `PAGO_APROBADO` o `PAGO_RECHAZADO` al verificar (007b). Sin DNI, nombres ni datos médicos. Un 200 repetido o un rechazo no audita.
-// Lecturas estrictas elegidas: (1) `datosDespues` tiene exactamente esas siete claves; `total` es el texto con dos decimales (`120.00`), `claseIds` las clases elegidas y `conPrioridad` los ids de las clases en las que el alumno usó su prioridad (los mismos de la respuesta, criterio 11);
+// Lecturas estrictas elegidas: (1) `datosDespues` tiene exactamente esas siete claves; `total` es el texto con dos decimales (`120.00`), `horario` los días y horas elegidos (038b) y `conPrioridad` los días y horas en los que el alumno usó su prioridad (los mismos de la respuesta, criterio 11);
 // (2) el comprobante no escribe `PAGO_REGISTRADO` (como la 007b); (3) aprobar o rechazar no escribe otra `RENOVACION_REGISTRADA`; (4) «sin DNI ni nombres» se comprueba con el texto de toda la fila.
 
 const VIAS: Via[] = ['EFECTIVO', 'YAPE', 'TRANSFERENCIA'];
@@ -66,9 +68,9 @@ describe('la auditoría de la renovación (criterio 19)', () => {
       expect(fila?.ip).toMatch(IP_RE);
       const despues = fila?.datos_despues as Record<string, unknown>;
       expect(Object.keys(despues).sort()).toEqual([
-        'claseIds',
         'clasesTotales',
         'conPrioridad',
+        'horario',
         'mes',
         'metodo',
         'planId',
@@ -81,8 +83,8 @@ describe('la auditoría de la renovación (criterio 19)', () => {
         total: '120.00',
         metodo: via,
       });
-      expect([...(despues['claseIds'] as string[])].sort()).toEqual(clasesDeNoviembre());
-      expect([...(despues['conPrioridad'] as string[])].sort()).toEqual(clasesDeNoviembre());
+      expect(despues['horario']).toEqual(horarioOrdenado(clasesDeNoviembre()));
+      expect(despues['conPrioridad']).toEqual(horarioOrdenado(clasesDeNoviembre()));
       const registrados = await leerAuditoriaDeAcademia(esc.e.A.id, 'PAGO_REGISTRADO');
       if (via === 'EFECTIVO') {
         expect(registrados, 'el efectivo también audita el pago (007a)').toHaveLength(registradosAntes + 1);

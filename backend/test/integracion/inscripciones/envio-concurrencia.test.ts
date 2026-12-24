@@ -1,8 +1,11 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 26 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo se bloquea y se informa por hora (`detalles.horas`); el cambio de aforo con confirmación es ahora un PUT de cupos, y con la clase desactivada antes, el envío entra sin clase.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { vistaDe } from '../../utilidades/dia-y-hora';
+import { horarioDeClases, leerCupos, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
-import { actualizarFila, leerClase } from '../../utilidades/planes-clases';
+import { leerClase } from '../../utilidades/planes-clases';
 import { AHORA_PRUEBAS, cookieDeUsuario, dniInventado } from '../../utilidades/usuarios';
 import {
   type AppInscripciones,
@@ -31,20 +34,20 @@ import {
   sqlLlenarClase,
 } from '../../utilidades/inscripciones';
 
-// Criterio 18 (crítico, RN-11, RN-28; criterio 23 de 004): el último cupo, a la vez. Pruebas deterministas, sin depender de tiempos: la
-// prueba retiene la fila de la clase con su propia transacción, envía las peticiones sin esperarlas, comprueba con `pg_blocking_pids` que
+// Criterio 32 (038b, crítico; antes criterio 18 de la 005): el último cupo, a la vez. Pruebas deterministas, sin depender de tiempos: la
+// prueba retiene la fila de la hora con su propia transacción, envía las peticiones sin esperarlas, comprueba con `pg_blocking_pids` que
 // quedaron esperando y solo entonces libera.
-//   a) aforo 20 con 19 ocupados; dos envíos simultáneos de personas distintas: exactamente uno 201 y el otro 409 SIN_CUPO; ocupación 20;
-//   b) aforo 20 con 18 ocupados y diez envíos simultáneos: exactamente dos 201 y ocho 409; ocupación 20;
-//   c) una transacción de la prueba bloquea la clase y confirma una matrícula que llena el aforo; el envío, que quedó esperando, responde
+//   a) cupo 20 con 19 ocupados; dos envíos simultáneos de personas distintas: exactamente uno 201 y el otro 409 SIN_CUPO; ocupación 20;
+//   b) cupo 20 con 18 ocupados y diez envíos simultáneos: exactamente dos 201 y ocho 409; ocupación 20;
+//   c) una transacción de la prueba bloquea la hora y confirma una matrícula que la llena; el envío, que quedó esperando, responde
 //      409 después de la confirmación;
-//   d) dos envíos con las clases [c1, c2] y [c2, c1] a la vez terminan los dos, sin 40P01 ni 500;
-//   e) un envío por el último cupo y un PATCH que baja el aforo con confirmación, a la vez: nunca queda una ocupación mayor que el aforo
-//      resultante por una inscripción nueva (criterio 41: los inscritos se cuentan después del bloqueo de la clase).
+//   d) dos envíos con los días en orden cruzado a la vez terminan los dos, sin 40P01 ni 500;
+//   e) un envío por el último cupo y un PUT que baja el cupo de la hora con confirmación, a la vez: nunca queda una ocupación mayor que
+//      el cupo resultante por una inscripción nueva (criterio 19: los inscritos se cuentan después del bloqueo de la hora).
 // Criterio 22 (crítico, RN-03, D-28): el mismo DNI, a la vez: exactamente uno 201 y el otro 409 DNI_YA_REGISTRADO; un alumno, una
 // solicitud y una matrícula; lo mismo con un DNI de un cliente sin solicitud activa. Nunca 500 ni 40P01.
-// Criterio 42 (crítico, DR-5 de 004): un envío y la desactivación de la clase se ordenan por el bloqueo de la clase: o el envío entra
-// primero y la desactivación da 409 CLASE_CON_INSCRITOS, o la desactivación entra primero y el envío da SELECCION_NO_VALIDA.
+// Criterio 42 (crítico, DR-5 de 004) y 26: un envío y la desactivación de la clase se ordenan por el bloqueo de la hora: o el envío entra
+// primero y la desactivación da 409 CLASE_CON_INSCRITOS, o la desactivación entra primero y el envío entra sin clase (038b).
 
 describe('envío: concurrencia sobre el cupo y el DNI (criterios 18, 22 y 42)', () => {
   let ctx: AppInscripciones;
@@ -93,7 +96,7 @@ describe('envío: concurrencia sobre el cupo y el DNI (criterios 18, 22 y 42)', 
       expect(estados(resultados), JSON.stringify(resultados.map((r) => r.body))).toEqual([201, 409]);
       const rechazado = resultados.find((r) => r.status === 409);
       expect(rechazado && codigoDe(rechazado)).toBe('SIN_CUPO');
-      expect(rechazado && detallesDe(rechazado)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(rechazado && detallesDe(rechazado)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await ocupacion(e.lunes.id)).toBe(20);
       expect(await leerSolicitudes(e.A.id)).toHaveLength(1);
     });
@@ -209,64 +212,62 @@ describe('envío: concurrencia sobre el cupo y el DNI (criterios 18, 22 y 42)', 
     });
   });
 
-  describe('criterio 18 e: el último cupo frente a un cambio de aforo con confirmación (criterio 41)', () => {
+  describe('criterio 32 d: el último cupo frente a un cupo bajado con confirmación (criterio 19)', () => {
     async function prepararUltimoCupo() {
-      await actualizarFila('propietario', 'clases', e.A.id, e.lunes.id, { aforo: 25 });
+      await ponerCupo(e.A.id, '18:00', 25);
       await llenarClase(e.A.id, e.lunes.id, e.plan.id, 24);
       const [cuerpo] = await personas(1);
       return cuerpo as Objeto;
     }
-    const bajarAforo = () =>
-      ctx.http.patch(`/api/clases/${e.lunes.id}`, cookieAdmin, { aforo: 20, confirmarAforoMenor: true });
-    const auditoriaDelCambio = async () =>
-      (await leerAuditoriaDeAcademia(e.A.id, 'CLASE_ACTUALIZADA')).filter((fila) => fila.entidad_id === e.lunes.id);
+    const bajarCupo = () =>
+      ctx.http.put('/api/configuracion/cupos-por-hora', cookieAdmin, {
+        cupos: [{ horaInicio: '18:00', cupo: 20 }],
+        confirmarCupoMenor: true,
+      });
+    const auditoriaDelCambio = async () => await leerAuditoriaDeAcademia(e.A.id, 'CUPOS_POR_HORA_ACTUALIZADOS');
 
-    it('criterio 18 e: el cambio de aforo entra primero: el envío ya no tiene cupo (409 SIN_CUPO) y la ocupación se queda en 24, no pasa del aforo por una inscripción nueva', async () => {
+    it('criterio 32 d: el cambio de cupo entra primero: el envío ya no tiene cupo (409 SIN_CUPO) y la ocupación se queda en 24', async () => {
       const cuerpo = await prepararUltimoCupo();
 
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerClases([e.lunes.id], e.A.id),
-        enviar: [() => bajarAforo(), () => enviar(cuerpo)],
+        enviar: [() => bajarCupo(), () => enviar(cuerpo)],
         enOrden: true,
         liberar: 'COMMIT',
       });
 
       expect(todasEsperaron).toBe(true);
-      const [patch, envio] = resultados as [RespuestaApi, RespuestaApi];
-      expect(patch.status, patch.texto).toBe(200);
+      const [cambio, envio] = resultados as [RespuestaApi, RespuestaApi];
+      expect(cambio.status, cambio.texto).toBe(200);
       expect([envio.status, codigoDe(envio)], envio.texto).toEqual([409, 'SIN_CUPO']);
       expect(await ocupacion(e.lunes.id)).toBe(24);
-      expect((await leerClase(e.A.id, e.lunes.id))?.aforo).toBe(20);
+      expect((await leerCupos(e.A.id))['18:00']).toBe(20);
       const [auditoria] = await auditoriaDelCambio();
-      expect(auditoria?.datos_despues).toMatchObject({
-        aforo: 20,
-        inscritos: 24,
-        confirmacion: 'AFORO_MENOR_QUE_INSCRITOS',
+      expect(auditoria?.datos_despues).toEqual({
+        cupos: [{ horaInicio: '18:00', cupo: 20, inscritos: 24, confirmacion: 'CUPO_MENOR_QUE_INSCRITOS' }],
       });
     });
 
-    it('criterio 18 e: el envío entra primero: toma el último cupo (201) y el cambio de aforo cuenta 25 inscritos (los cuenta después del bloqueo)', async () => {
+    it('criterio 32 d: el envío entra primero: toma el último cupo (201) y el cambio cuenta 25 inscritos (los cuenta después del bloqueo)', async () => {
       const cuerpo = await prepararUltimoCupo();
 
       const { resultados, todasEsperaron } = await conRetencion({
         academiaId: e.A.id,
         retener: retenerClases([e.lunes.id], e.A.id),
-        enviar: [() => enviar(cuerpo), () => bajarAforo()],
+        enviar: [() => enviar(cuerpo), () => bajarCupo()],
         enOrden: true,
         liberar: 'COMMIT',
       });
 
       expect(todasEsperaron).toBe(true);
-      const [envio, patch] = resultados as [RespuestaApi, RespuestaApi];
+      const [envio, cambio] = resultados as [RespuestaApi, RespuestaApi];
       expect(envio.status, envio.texto).toBe(201);
-      expect(patch.status, patch.texto).toBe(200);
+      expect(cambio.status, cambio.texto).toBe(200);
       expect(await ocupacion(e.lunes.id)).toBe(25);
       const [auditoria] = await auditoriaDelCambio();
-      expect(auditoria?.datos_despues).toMatchObject({
-        aforo: 20,
-        inscritos: 25,
-        confirmacion: 'AFORO_MENOR_QUE_INSCRITOS',
+      expect(auditoria?.datos_despues).toEqual({
+        cupos: [{ horaInicio: '18:00', cupo: 20, inscritos: 25, confirmacion: 'CUPO_MENOR_QUE_INSCRITOS' }],
       });
     });
   });
@@ -378,7 +379,7 @@ describe('envío: concurrencia sobre el cupo y el DNI (criterios 18, 22 y 42)', 
       expect((await leerClase(e.A.id, e.lunes.id))?.activo).toBe(true);
     });
 
-    it('criterio 42: la desactivación entra primero: la clase queda inactiva (200) y el envío responde 409 SELECCION_NO_VALIDA, sin escribir', async () => {
+    it('criterio 42: la desactivación entra primero: la clase queda inactiva (200) y el envío entra (201) sin clase (criterio 26)', async () => {
       const [cuerpo] = await personas(1);
 
       const { resultados, todasEsperaron } = await conRetencion({
@@ -392,9 +393,11 @@ describe('envío: concurrencia sobre el cupo y el DNI (criterios 18, 22 y 42)', 
       expect(todasEsperaron).toBe(true);
       const [patch, envio] = resultados as [RespuestaApi, RespuestaApi];
       expect(patch.status, patch.texto).toBe(200);
-      expect([envio.status, codigoDe(envio)], envio.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+      expect(envio.status, envio.texto).toBe(201);
       expect((await leerClase(e.A.id, e.lunes.id))?.activo).toBe(false);
-      expect(await leerSolicitudes(e.A.id)).toEqual([]);
+      const [matricula] = await leerMatriculas(e.A.id);
+      const filas = await vistaDe(e.A.id, matricula?.id ?? '');
+      expect(filas.filter((fila) => fila.dia === 1).map((fila) => fila.clase_id)).toEqual([null]);
     });
   });
 });

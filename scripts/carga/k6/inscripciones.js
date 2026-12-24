@@ -1,6 +1,6 @@
 // Escenario `inscripciones` (spec 026, criterio 33): el día pico de inscripciones concentrado en `MINUTOS` minutos (unas 40 por hora, ×MULTIPLICADOR): el
 // 50 % con foto y el 60 % con comprobante, cada una desde su propia IP de origen (un usuario virtual por inscripción, con `K6_LOCAL_IPS`), más las
-// renovaciones de recepción de los alumnos sin mensualidad del mes. Nunca más inscritos que el aforo: lo comprueba la verificación posterior.
+// renovaciones de recepción de los alumnos sin mensualidad del mes. Nunca más inscritos que el cupo de la hora: lo comprueba la verificación posterior.
 //
 // Parámetros (variables de entorno de k6, que pone el lanzador): ESCENARIO, BASE_URL, MANIFIESTO, METAS, IMAGENES, CARPETA, MULTIPLICADOR, MINUTOS.
 import { sleep } from 'k6';

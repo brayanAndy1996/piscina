@@ -12,10 +12,9 @@ import {
 } from '@aquagestion/contratos';
 
 import { formatearMes, formatearMesCorto } from '../../lib/fechas';
-import { numeroODeTexto } from '../../lib/numeros';
 
 /**
- * Los campos del formulario de una clase. Los selectores guardan el valor de su opción y el aforo, el texto de la entrada. Los días son
+ * Los campos del formulario de una clase. Los selectores guardan el valor de su opción. Los días son
  * las casillas marcadas (spec 024): al crear, uno o más; al editar, el único día de la clase, que no se cambia.
  */
 export interface CamposClase {
@@ -23,7 +22,6 @@ export interface CamposClase {
   diasSemana: number[];
   horaInicio: string;
   entrenadorId: string;
-  aforo: string;
   activo: boolean;
   /** Los meses `AAAA-MM` de «Se dicta desde» y «Hasta» (031a); vacío: sin inicio o sin fin. */
   vigenciaInicio: string;
@@ -37,7 +35,6 @@ export const CAMPOS_CLASE: readonly CampoClase[] = [
   'diasSemana',
   'horaInicio',
   'entrenadorId',
-  'aforo',
   'activo',
   'vigenciaInicio',
   'vigenciaFin',
@@ -55,7 +52,6 @@ export function aCamposClase(clase: Clase | null): CamposClase {
       diasSemana: [],
       horaInicio: '',
       entrenadorId: '',
-      aforo: '',
       activo: true,
       vigenciaInicio: '',
       vigenciaFin: '',
@@ -66,7 +62,6 @@ export function aCamposClase(clase: Clase | null): CamposClase {
     diasSemana: [clase.diaSemana],
     horaInicio: clase.horaInicio,
     entrenadorId: clase.entrenador.id,
-    aforo: String(clase.aforo),
     activo: clase.activo,
     vigenciaInicio: clase.vigenciaInicio ?? '',
     vigenciaFin: clase.vigenciaFin ?? '',
@@ -78,12 +73,10 @@ function mesONulo(texto: string): string | null {
   return texto === '' ? null : texto;
 }
 
-/** Los campos que el formulario cambió frente a la clase con la que se llenó: el entrenador, el aforo, el estado (DR-4 de 004) y la vigencia (031a). */
+/** Los campos que el formulario cambió frente a la clase con la que se llenó: el entrenador, el estado (DR-4 de 004) y la vigencia (031a). */
 export function cambiosDeClase(campos: CamposClase, base: Clase): Record<string, unknown> {
   const cambios: Record<string, unknown> = {};
   if (campos.entrenadorId !== base.entrenador.id) cambios['entrenadorId'] = campos.entrenadorId;
-  const aforo = numeroODeTexto(campos.aforo);
-  if (aforo !== base.aforo) cambios['aforo'] = aforo;
   if (campos.activo !== base.activo) cambios['activo'] = campos.activo;
   const inicio = mesONulo(campos.vigenciaInicio);
   if (inicio !== base.vigenciaInicio) cambios['vigenciaInicio'] = inicio;
@@ -104,7 +97,6 @@ export function sonIgualesClases(a: Clase | null, b: Clase | null): boolean {
     a.nivel === b.nivel &&
     a.diaSemana === b.diaSemana &&
     a.horaInicio === b.horaInicio &&
-    a.aforo === b.aforo &&
     a.activo === b.activo &&
     a.vigenciaInicio === b.vigenciaInicio &&
     a.vigenciaFin === b.vigenciaFin &&
@@ -145,7 +137,6 @@ export function validarClasesNuevas(campos: CamposClase): ResultadoValidacion<Cr
     diasSemana: [...campos.diasSemana].sort((a, b) => a - b),
     horaInicio: campos.horaInicio,
     entrenadorId: campos.entrenadorId,
-    aforo: numeroODeTexto(campos.aforo),
     // Sin vigencia no se envía nada: la clase se dicta todos los meses, como siempre (criterio 3 de 031a).
     ...(campos.vigenciaInicio === '' ? {} : { vigenciaInicio: campos.vigenciaInicio }),
     ...(campos.vigenciaFin === '' ? {} : { vigenciaFin: campos.vigenciaFin }),

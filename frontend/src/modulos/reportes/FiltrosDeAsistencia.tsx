@@ -2,6 +2,7 @@ import {
   type AlcanceDeReporteDeAsistencia,
   type AlumnoEncontrado,
   BLOQUES,
+  DIAS_SEMANA,
   ESTADOS_CLASE_PARTICULAR,
   ESTADOS_MENSUALIDAD,
   NIVELES,
@@ -89,9 +90,11 @@ export function FiltrosDeAsistencia({
     if (estadoDelReporte !== undefined) setValue('estado', estadoDelReporte);
   }, [estadoDelReporte, setValue]);
 
-  // R4 ofrece todas las horas: también hay sesiones de horarios sin clase (038a, criterio 12). Los demás, las de las clases.
+  // R4 y R11 ofrecen todas las horas: también hay sesiones y gente en horas sin clase (038a, criterio 12). Los demás, las de las clases.
   const horasDeInicio: readonly string[] =
-    reporte === 'ASISTENCIA_GENERAL' ? BLOQUES : [...new Set(opciones.clases.map((clase) => clase.horaInicio))].sort();
+    reporte === 'ASISTENCIA_GENERAL' || reporte === 'OCUPACION_AFORO'
+      ? BLOQUES
+      : [...new Set(opciones.clases.map((clase) => clase.horaInicio))].sort();
 
   const ver = handleSubmit((campos) => {
     const resultado = consultaDeCampos(reporte, { ...campos, alumnoId: alumno?.id ?? '' }, hoy);
@@ -237,6 +240,17 @@ export function FiltrosDeAsistencia({
               {opciones.clases.map((clase) => (
                 <option key={clase.id} value={clase.id}>
                   {textoDeLaOpcionDeClase(clase, conEntrenadores)}
+                </option>
+              ))}
+            </CampoSelect>
+          ) : null}
+
+          {tiene('diaSemana') ? (
+            <CampoSelect etiqueta="Día" error={error('diaSemana')} {...campo('diaSemana')}>
+              <option value="">Todos los días</option>
+              {DIAS_SEMANA.map((dia) => (
+                <option key={dia} value={dia}>
+                  {NOMBRE_DIA[dia]}
                 </option>
               ))}
             </CampoSelect>

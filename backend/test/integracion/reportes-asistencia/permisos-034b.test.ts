@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 37; D-43 punto 9, aprobada por Bryan el 22/12/2026): R11 filtra por `diaSemana` y `horaInicio`; los filtros de clase, nivel y entrenador son 400.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -498,6 +499,13 @@ describe('R10, R11, R13 y R15: permisos, orden de las comprobaciones y parámetr
       'horaInicio=18',
       'horaInicio=18:00:00',
       'horaInicio=18:00&horaInicio=19:00',
+      'diaSemana=0',
+      'diaSemana=7',
+      'diaSemana=lunes',
+      'diaSemana=1&diaSemana=2',
+      'claseId=__A_CLASE__',
+      'nivel=BASICO',
+      'entrenadorId=__A_ENTRENADOR__',
       'entrenadorId=no-es-uuid',
       'entrenadorId=__A_ENTRENADOR__&entrenadorId=__A_ENTRENADOR__',
       'estado=AL_DIA',
@@ -562,10 +570,8 @@ describe('R10, R11, R13 y R15: permisos, orden de las comprobaciones y parámetr
         [R10, 'hasta=2027-11-11', 'hasta'],
         [R10, 'estado=BITCOIN', 'estado'],
         [R10, 'entrenadorId=no-es-uuid', 'entrenadorId'],
-        [R11, 'claseId=no-es-uuid', 'claseId'],
-        [R11, 'nivel=EXPERTO', 'nivel'],
+        [R11, 'diaSemana=7', 'diaSemana'],
         [R11, 'horaInicio=25:00', 'horaInicio'],
-        [R11, 'entrenadorId=no-es-uuid', 'entrenadorId'],
         [R11, 'mes=2026-11', 'mes'],
         [R13, 'desde=basura', 'desde'],
         [R13, 'hasta=2026-11-12', 'hasta'],
@@ -596,16 +602,7 @@ describe('R10, R11, R13 y R15: permisos, orden de las comprobaciones y parámetr
           '?entrenadorId=__A_ENTRENADOR__',
           '?desde=2026-11-01&hasta=2026-12-31&entrenadorId=__A_ENTRENADOR__&estado=PAGADA',
         ],
-        [R11]: [
-          '',
-          '?',
-          '?claseId=__A_CLASE__',
-          '?nivel=BASICO',
-          '?horaInicio=18:00',
-          '?horaInicio=19:00&nivel=INTERMEDIO',
-          '?entrenadorId=__A_ENTRENADOR__',
-          '?claseId=__A_CLASE__&nivel=BASICO&horaInicio=18:00&entrenadorId=__A_ENTRENADOR__',
-        ],
+        [R11]: ['', '?', '?diaSemana=1', '?horaInicio=18:00', '?diaSemana=1&horaInicio=18:00'],
         [R13]: [
           '',
           '?',

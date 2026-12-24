@@ -1,15 +1,14 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo). No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 31 y 43; D-43 punto 9, aprobada por Bryan el 22/12/2026): el lote ya no lleva `aforo` (antes, criterio 4 de 024: entero de 20 a 50); ahora se rechaza.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// Criterio 4 (crítico, RN-11, HU-17): `aforo` de `crearClasesLoteSchema` es un entero de 20 a 50 con los dos extremos incluidos, con el
-// mismo esquema que `crearClaseSchema`: 20 y 50 se aceptan; 19, 51, 0, -20, 20.5, "30", null y la falta del campo se rechazan con el
-// error en `aforo`. Criterio 7 b (crítico, D-23): el esquema es estricto, así que `academiaId` (de A o de B) y cualquier campo que no
-// sea del contrato se rechazan: la academia sale solo de la sesión. El esquema se carga con importación dinámica: antes de
-// implementarlo la prueba falla con un mensaje claro y no con un error de tipos. Los casos están escritos a mano, de forma
-// independiente de la implementación; se pide solo la forma pública del contrato (`safeParse` de zod).
+// Criterio 31 (crítico, 038b; reemplaza al criterio 4 de 024): el lote de clases ya no lleva `aforo`: el lote sin él es válido y con él se rechaza. Criterio 7 b (crítico, D-23): el esquema es
+// estricto, así que `academiaId` (de A o de B) y cualquier campo que no sea del contrato se rechazan: la academia sale solo de la sesión. El esquema se carga con importación dinámica:
+// antes de implementarlo la prueba falla con un mensaje claro y no con un error de tipos. Los casos están escritos a mano, de forma independiente de la implementación; se pide solo la
+// forma pública del contrato (`safeParse` de zod).
 
 interface Resultado {
   success: boolean;
@@ -39,9 +38,6 @@ async function cargar<T>(archivo: string, exportaciones: readonly string[]): Pro
   return modulo as T;
 }
 
-const camposConError = (resultado: Resultado): string[] =>
-  (resultado.error?.issues ?? []).map((problema) => problema.path.map(String).join('.'));
-
 const cargarLote = () => cargar<{ crearClasesLoteSchema: Esquema }>('clases.ts', ['crearClasesLoteSchema']);
 
 const LOTE_VALIDO = {
@@ -49,95 +45,30 @@ const LOTE_VALIDO = {
   diasSemana: [1, 3, 5],
   horaInicio: '19:00',
   entrenadorId: randomUUID(),
-  aforo: 30,
 };
 
-const AFOROS_INVALIDOS: [string, unknown][] = [
-  ['19', 19],
-  ['51', 51],
-  ['0', 0],
-  ['-20', -20],
-  ['20.5', 20.5],
-  ['100', 100],
-  ['"30" (un texto)', '30'],
-  ['"" (vacío)', ''],
-  ['null', null],
-  ['true', true],
-  ['NaN', Number.NaN],
-  ['Infinity', Number.POSITIVE_INFINITY],
-  ['una lista', [30]],
-];
-
-describe('criterio 4: el aforo en crearClasesLoteSchema', () => {
-  it('criterio 4 (control): el lote de ejemplo es válido', async () => {
+describe('criterio 31: el lote de clases sin aforo', () => {
+  it('criterio 31 (control): el lote de ejemplo, sin aforo, es válido con uno y con seis días', async () => {
     const { crearClasesLoteSchema } = await cargarLote();
 
-    const resultado = crearClasesLoteSchema.safeParse(LOTE_VALIDO);
-
-    expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
-  });
-
-  it('criterio 4: todos los enteros de 20 a 50 se aceptan, con los dos extremos incluidos', async () => {
-    const { crearClasesLoteSchema } = await cargarLote();
-
-    for (let aforo = 20; aforo <= 50; aforo++) {
-      const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, aforo });
-      expect(resultado.success, `aforo ${aforo}: ${JSON.stringify(resultado.error?.issues)}`).toBe(true);
+    for (const diasSemana of [[4], LOTE_VALIDO.diasSemana, [1, 2, 3, 4, 5, 6]]) {
+      const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, diasSemana });
+      expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
     }
   });
 
-  it('criterio 4: el aforo se acepta con uno y con seis días en el lote', async () => {
+  it.each([20, 30, 50, '30', null])('criterio 31: con aforo %j el lote se rechaza', async (aforo) => {
     const { crearClasesLoteSchema } = await cargarLote();
 
-    for (const diasSemana of [[4], [1, 2, 3, 4, 5, 6]]) {
-      for (const aforo of [20, 50]) {
-        const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, diasSemana, aforo });
-        expect(resultado.success, `${diasSemana.length} días, aforo ${aforo}`).toBe(true);
-      }
-    }
+    expect(crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, aforo }).success).toBe(false);
   });
 
-  it.each(AFOROS_INVALIDOS)('criterio 4: el aforo %s se rechaza, con el error en aforo', async (_nombre, aforo) => {
-    const { crearClasesLoteSchema } = await cargarLote();
-
-    const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, aforo });
-
-    expect(resultado.success).toBe(false);
-    expect(camposConError(resultado)).toContain('aforo');
-  });
-
-  it('criterio 4: sin aforo no se puede crear un lote, con el error en aforo', async () => {
-    const { crearClasesLoteSchema } = await cargarLote();
-    const sinAforo: Record<string, unknown> = { ...LOTE_VALIDO };
-    delete sinAforo['aforo'];
-
-    const resultado = crearClasesLoteSchema.safeParse(sinAforo);
-
-    expect(resultado.success).toBe(false);
-    expect(camposConError(resultado)).toContain('aforo');
-  });
-
-  it('criterio 4: el aforo inválido se rechaza aunque los demás campos del lote sean válidos, con seis días también', async () => {
-    const { crearClasesLoteSchema } = await cargarLote();
-
-    for (const diasSemana of [[1], [1, 2, 3, 4, 5, 6]]) {
-      const resultado = crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, diasSemana, aforo: 51 });
-
-      expect(resultado.success).toBe(false);
-      expect(camposConError(resultado)).toContain('aforo');
-    }
-  });
-
-  it('criterio 4: el mismo aforo se acepta y se rechaza igual que en crearClaseSchema (mismo esquema de aforo)', async () => {
-    const { crearClasesLoteSchema } = await cargarLote();
+  it('criterio 31: crearClaseSchema tampoco lleva aforo: sin él es válida y con él se rechaza', async () => {
     const { crearClaseSchema } = await cargar<{ crearClaseSchema: Esquema }>('clases.ts', ['crearClaseSchema']);
     const clase = { nivel: 'INTERMEDIO', diaSemana: 1, horaInicio: '19:00', entrenadorId: LOTE_VALIDO.entrenadorId };
 
-    for (const aforo of [19, 20, 35, 50, 51, 20.5, '30', null]) {
-      expect(crearClasesLoteSchema.safeParse({ ...LOTE_VALIDO, aforo }).success, `aforo ${String(aforo)}`).toBe(
-        crearClaseSchema.safeParse({ ...clase, aforo }).success,
-      );
-    }
+    expect(crearClaseSchema.safeParse(clase).success).toBe(true);
+    expect(crearClaseSchema.safeParse({ ...clase, aforo: 30 }).success).toBe(false);
   });
 });
 

@@ -19,7 +19,6 @@ const sesion = (cambios: Partial<SesionLeida> = {}): SesionLeida => ({
   diaSemana: 1,
   claseHoraInicio: '18:00',
   claseHoraFin: '19:00',
-  aforo: 20,
   horaInicio: '18:00',
   horaFin: '19:00',
   deRecuperacionDeCierre: false,
@@ -53,7 +52,7 @@ describe('porcentajes y promedios con un decimal (criterio 16, DT-7)', () => {
     expect(promedioDeTexto(0, 0)).toBe('0.0');
   });
 
-  it('un porcentaje de más de 100 se muestra tal cual (aforo cambiado, 14)', () => {
+  it('un porcentaje de más de 100 se muestra tal cual (cupo cambiado, 14)', () => {
     expect(porcentajeDeTexto(25, 20)).toBe('125.0');
   });
 
@@ -69,24 +68,35 @@ describe('R4: sesiones, por clase y totales (criterios 15 y 16)', () => {
     delete process.env['TZ'];
   });
 
-  it('el ejemplo de la spec: aforo 20 con dos sesiones de 15 y 9 asistentes da 75.0 % y 45.0 %, promedio 12.0 y 60.0 % de la clase (24 × 100 ÷ 40)', () => {
-    const resultado = armarAsistenciaGeneral([
-      sesion({ fecha: '2026-11-02', asistentes: 15, puntuales: 10, tardes: 5 }),
-      sesion({ fecha: '2026-11-09', asistentes: 9, puntuales: 9, faltas: 2 }),
-    ]);
+  it('el ejemplo de la spec: cupo 20 con dos lunes de 15 y 9 asistentes a las 18:00 da promedio 12.0 y 60.0 % (24 × 100 ÷ 40)', () => {
+    const resultado = armarAsistenciaGeneral(
+      [
+        sesion({ fecha: '2026-11-02', asistentes: 15, puntuales: 10, tardes: 5 }),
+        sesion({ fecha: '2026-11-09', asistentes: 9, puntuales: 9, faltas: 2 }),
+      ],
+      new Map([['18:00', 20]]),
+    );
 
-    expect(resultado.sesiones.map((s) => s.porcentajeOcupacion)).toEqual(['75.0', '45.0']);
     expect(resultado.porClase).toHaveLength(1);
     expect(resultado.porClase[0]).toMatchObject({
-      aforo: 20,
       sesiones: 2,
       asistentes: 24,
       puntuales: 19,
       tardes: 5,
       faltas: 2,
       promedioPorSesion: '12.0',
-      porcentajeOcupacion: '60.0',
     });
+    expect(resultado.porHora).toEqual([
+      {
+        diaSemana: 1,
+        horaInicio: '18:00',
+        fechas: 2,
+        cupo: 20,
+        asistentes: 24,
+        promedioPorFecha: '12.0',
+        porcentajeOcupacion: '60.0',
+      },
+    ]);
     expect(resultado.totales).toMatchObject({
       sesiones: 2,
       asistentes: 24,
@@ -95,43 +105,56 @@ describe('R4: sesiones, por clase y totales (criterios 15 y 16)', () => {
     });
   });
 
-  it('las clases van en el orden de la grilla (día, hora, nivel e id) y los totales suman todas las sesiones, con la suma de sus aforos', () => {
+  it('las clases van en el orden de la grilla (día, hora, nivel e id), los totales suman todas las sesiones y la ocupación mide solo las horas abiertas', () => {
     const lunes18 = '00000000-0000-4000-8000-000000000001';
     const lunes19 = '00000000-0000-4000-8000-000000000003';
     const miercoles = '00000000-0000-4000-8000-000000000002';
-    const resultado = armarAsistenciaGeneral([
-      sesion({ claseId: miercoles, diaSemana: 3, fecha: '2026-11-04', asistentes: 5, puntuales: 5, aforo: 20 }),
+    const sesiones = [
+      sesion({ claseId: miercoles, diaSemana: 3, fecha: '2026-11-04', asistentes: 5, puntuales: 5 }),
       sesion({
         claseId: lunes19,
         nivel: 'INTERMEDIO',
         claseHoraInicio: '19:00',
         horaInicio: '19:00',
-        aforo: 25,
         asistentes: 10,
         puntuales: 10,
       }),
-      sesion({ claseId: lunes18, asistentes: 4, puntuales: 4, aforo: 20 }),
-    ]);
+      sesion({ claseId: lunes18, asistentes: 4, puntuales: 4 }),
+    ];
+    // Las 19:00 están cerradas: su fila no tiene porcentaje y sus asistentes no entran en el total.
+    const resultado = armarAsistenciaGeneral(sesiones, new Map([['18:00', 20]]));
 
     expect(resultado.porClase.map((c) => c.clase.id)).toEqual([lunes18, lunes19, miercoles]);
+    expect(resultado.porHora?.map((hora) => [hora.diaSemana, hora.horaInicio, hora.porcentajeOcupacion])).toEqual([
+      [1, '18:00', '20.0'],
+      [1, '19:00', null],
+      [3, '18:00', '25.0'],
+    ]);
     expect(resultado.totales.asistentes).toBe(19);
-    expect(resultado.totales.porcentajeOcupacion).toBe(porcentajeDeTexto(19, 65));
+    expect(resultado.totales.porcentajeOcupacion).toBe(porcentajeDeTexto(9, 40));
     expect(resultado.totales.promedioPorSesion).toBe('6.3');
+    // Con un filtro de clase, nivel o entrenador no se mide la hora (criterio 36).
+    const filtrado = armarAsistenciaGeneral(sesiones, null);
+    expect(filtrado.porHora).toBeNull();
+    expect(filtrado.totales.porcentajeOcupacion).toBeNull();
   });
 
   it('una recuperación de cierre es una sesión con su tipo y sus horas; el otro horario y la recuperación agendada van aparte pero cuentan entre los asistentes', () => {
-    const resultado = armarAsistenciaGeneral([
-      sesion({
-        deRecuperacionDeCierre: true,
-        horaInicio: '10:00',
-        horaFin: '11:00',
-        asistentes: 1,
-        puntuales: 1,
-        recuperando: 1,
-        faltas: 1,
-      }),
-      sesion({ fecha: '2026-11-09', asistentes: 3, puntuales: 2, tardes: 1, deOtroHorario: 1, recuperando: 1 }),
-    ]);
+    const resultado = armarAsistenciaGeneral(
+      [
+        sesion({
+          deRecuperacionDeCierre: true,
+          horaInicio: '10:00',
+          horaFin: '11:00',
+          asistentes: 1,
+          puntuales: 1,
+          recuperando: 1,
+          faltas: 1,
+        }),
+        sesion({ fecha: '2026-11-09', asistentes: 3, puntuales: 2, tardes: 1, deOtroHorario: 1, recuperando: 1 }),
+      ],
+      null,
+    );
 
     expect(resultado.sesiones[0]).toMatchObject({ tipo: 'RECUPERACION_CIERRE', horaInicio: '10:00', horaFin: '11:00' });
     expect(resultado.sesiones[1]).toMatchObject({ tipo: 'NORMAL', deOtroHorario: 1, recuperando: 1 });
@@ -146,10 +169,11 @@ describe('R4: sesiones, por clase y totales (criterios 15 y 16)', () => {
   });
 
   it('sin sesiones todo está en cero y no hay clases', () => {
-    const resultado = armarAsistenciaGeneral([]);
+    const resultado = armarAsistenciaGeneral([], new Map());
 
     expect(resultado.sesiones).toEqual([]);
     expect(resultado.porClase).toEqual([]);
+    expect(resultado.porHora).toEqual([]);
     expect(resultado.totales).toEqual({
       sesiones: 0,
       asistentes: 0,
@@ -159,13 +183,16 @@ describe('R4: sesiones, por clase y totales (criterios 15 y 16)', () => {
       recuperando: 0,
       faltas: 0,
       promedioPorSesion: '0.0',
-      porcentajeOcupacion: '0.0',
+      porcentajeOcupacion: null,
     });
   });
 
   it('no depende de la zona del proceso (también con TZ=Asia/Tokyo): la fecha y las horas llegan ya en Lima y salen tal cual', () => {
     process.env['TZ'] = 'Asia/Tokyo';
-    const resultado = armarAsistenciaGeneral([sesion({ fecha: '2026-12-31', horaInicio: '19:00', horaFin: '20:00' })]);
+    const resultado = armarAsistenciaGeneral(
+      [sesion({ fecha: '2026-12-31', horaInicio: '19:00', horaFin: '20:00' })],
+      null,
+    );
 
     expect(resultado.sesiones[0]).toMatchObject({ fecha: '2026-12-31', horaInicio: '19:00', horaFin: '20:00' });
   });

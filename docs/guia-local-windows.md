@@ -554,8 +554,8 @@ npm run dev
 Para probarlo, con `npm run dev` encendido:
 
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y pulsa **Clases y horarios**.
-2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
-3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
+2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25` (hasta la 038b; desde ella, el formulario ya no pide aforo). El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
+3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25` (hasta la 038b). Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
 4. Pulsa **Marcar todo** en **Días**: se marcan los siete días y el botón dice **Crear 7 clases**. Pulsa **Quitar todo** y después **Cancelar**: no se crea nada.
 5. Pulsa en la grilla la clase Intermedio del **jueves** a las 09:00 y después **Editar clase**. Verás «Intermedio · Jueves de 09:00 a 10:00» y no hay casillas de **Días**. Quita la marca de **Clase activa** y pulsa **Guardar cambios**: esa clase aparece con la insignia **Inactiva**, y las del martes y del sábado siguen activas.
 
@@ -965,8 +965,8 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 La 038a es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se guarda el
 horario del alumno: ya no guarda la clase, sino el día, la hora y el nivel, y la clase con entrenador se busca al leer. Trae las
 horas de 06:00 a 21:00 y quita los domingos de los planes, las clases, las recuperaciones y las clases particulares.
-Tiene una migración nueva, `20261223120000_horario_de_matricula`. Todavía no cambia el cupo (sigue por clase) ni el formulario de
-inscripción: eso llega con la 038b y la 038c.
+Tiene una migración nueva, `20261223120000_horario_de_matricula`. En esta entrega todavía no cambiaba el cupo (seguía por clase) ni el
+formulario de inscripción: eso llegó con la 038b («Después de traer la historia 038b», más abajo) y con la 038c.
 
 Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
 
@@ -990,15 +990,73 @@ Para probarla, con `npm run dev` encendido:
 1. **Horas y días.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI `10000001`) y
    pulsa **Clases y horarios**. La grilla tiene seis días, de lunes a sábado, y bloques de 1 hora de 06:00 a 21:00. No hay domingo.
 2. **Una clase a las 06:00.** Pulsa **Nueva clase**, elige **Nivel** Básico, marca **Lunes**, elige el **Bloque** de 06:00 a 07:00,
-   un **Entrenador** (por ejemplo, «Fuentes Ibarra, Paula») y **Aforo (alumnos)** `25`, y pulsa **Crear clase**. Debe aparecer
+   un **Entrenador** (por ejemplo, «Fuentes Ibarra, Paula») y pulsa **Crear clase** (en esta entrega el formulario todavía pedía **Aforo (alumnos)** `25`; desde la 038b ya no lo pide). Debe aparecer
    «Clase creada: Básico, lunes de 06:00 a 07:00.», y la clase queda en su bloque de la grilla.
 3. **Veces por semana.** En **Planes**, el campo **Veces por semana** acepta de 1 a 6. Con 7, la web dice que debe ser de 1 a 6
    veces, y no guarda el plan.
 4. **Cierres por horas.** En **Días de cierre**, la **Hora de inicio** va de 06:00 a 20:00 y la **Hora de fin** de 07:00 a 21:00
    (ver «Probar los días de cierre»).
-5. **«Sin entrenador asignado».** Esta entrega todavía no permite crear desde la web un horario sin clase: las inscripciones siguen
-   eligiendo clases que ya existen. Por eso no hay un paso manual para verlo. Se probará de verdad con la 038b, cuando la
-   inscripción acepte un día y una hora aunque la clase todavía no exista, y la clase se una sola al crearse.
+5. **«Sin entrenador asignado».** En esta entrega todavía no se podía crear desde la web un horario sin clase. Desde la 038b sí:
+   ver «Después de traer la historia 038b».
+
+## Después de traer la historia 038b
+
+La 038b es la segunda entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se cuentan
+los lugares: el cupo ya no es de cada clase, sino de cada hora, de lunes a sábado, igual para todos los niveles y planes. El
+administrador lo escribe en **Configuración**, en la sección **Cupos por hora**. Las clases ya no tienen aforo, y el alumno
+elige un día y una hora al inscribirse, aunque la clase todavía no exista. Tiene una migración nueva,
+`20261223123500_cupos_por_hora`. El formulario nuevo, con «¿A quién inscribes?», llega en otra entrega (la 038c).
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla. Úsalo en
+  lugar de `npm run db:migrar`, que no corre la semilla.
+- `npm ci` es el paso de siempre después de un `git pull`. La 038b no trae paquetes nuevos ni variables nuevas en tu `.env`.
+- La migración borra la columna de aforo de las clases.
+- **Todas las horas nacen cerradas.** Una academia que no escribe sus cupos no recibe inscripciones, y la web lo avisa con
+  «Falta escribir los cupos por hora: nadie puede inscribirse.». `delfines` ya trae sus cupos, porque la semilla los escribe.
+  Una academia nueva, o la tuya de prueba, no: escribe sus cupos antes de probar la inscripción.
+
+Para probarla, con `npm run dev` encendido:
+
+1. **Escribir los cupos.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI
+   `10000001`) y abre **Configuración**. Baja hasta **Cupos por hora**: hay una fila por hora, de 06:00 a 21:00, con su
+   **Cupo** y sus **Inscritos**. Las horas de 08:00 a 19:00 tienen cupo `30`; las demás están vacías, y eso quiere decir
+   **Cerrada**. Escribe `40` en la hora de 07:00 a 08:00, pulsa **Guardar cupos** y debe aparecer «Cupos guardados.».
+2. **Cerrar una hora con inscritos.** Vacía la casilla de la hora de 08:00 a 09:00 (ahí tiene su lugar Camila, la alumna de
+   ejemplo) y pulsa **Guardar cupos**. Aparece el aviso **El cupo es menor que los inscritos**, con la hora, cuántos hay
+   inscritos y «la quieres cerrar», y el texto «Nadie pierde su lugar; no entrarán nuevos hasta que se libere cupo.». Pulsa
+   **Volver** para no cerrarla. Si confirmas con **Confirmar**, la hora se cierra, y quienes ya estaban inscritos siguen con su
+   lugar: solo se impide que entre alguien nuevo.
+3. **Sin cupos escritos.** Entra como administrador de `tiburones` (DNI `10000001`). Sus horas están cerradas, así que
+   **Configuración**, **Planes** y **Clases y horarios** muestran «Falta escribir los cupos por hora: nadie puede inscribirse.»,
+   con el enlace **Escribir los cupos**. La secretaria no ve la sección **Cupos por hora**: solo la ve el administrador.
+4. **La grilla.** En `delfines`, abre **Clases y horarios**. Cada bloque muestra cuántos de sus lugares están ocupados, como
+   «N de 30», y las horas cerradas dicen **Cerrada**. Los lunes, miércoles y viernes a las 08:00 aparece un grupo «Básico ·
+   Sin entrenador asignado», con el botón **Crear clase**: es el horario de Camila Huaman Torres (DNI `20000005`; no es la alumna de la recuperación de la 018, Camila Sofía Huamán Torres), una alumna de
+   ejemplo que ya está inscrita y no tiene entrenador.
+5. **Crear la clase que falta.** Pulsa **Crear clase** en ese grupo. El formulario sale con el nivel, el día y la hora ya
+   puestos, y ya no pide aforo. Elige el entrenador «Fuentes Ibarra, Paula» y pulsa **Crear clase**. El bloque ya muestra a la
+   entrenadora, y Camila se une sola a su clase, sin que se toque su matrícula.
+6. **El formulario público.** Abre **http://localhost:5173/a/delfines/inscripcion** y llena los datos como en «Probar la
+   inscripción pública». En **Plan y horario**, elige el **Nivel** y el plan **3 veces por semana**. Primero aparecen los días
+   del plan: hasta que eliges los tres, las horas dicen «Elige primero tus 3 días.». Después aparecen las horas, una sola para
+   todos los días, con sus cupos («30 cupos»). Una hora llena sale como **Llena**. En el formulario público no aparece
+   **Horas distintas por día**: esa casilla solo la ve la recepción.
+7. **Recepción.** Entra como secretaria (`10000002`) y abre **Nueva inscripción**. En **Plan y horario** aparece la casilla
+   **Horas distintas por día**, con la ayuda «Solo recepción: una hora para cada día.». Si la marcas, cada día tiene su hora.
+8. **Un plan sin horas abiertas (opcional).** Entra como administrador de `delfines`, vacía todas las casillas de **Cupos por
+   hora** y confirma el aviso. Abre el formulario público: cada plan dice «Este plan no tiene horarios abiertos por ahora.», con
+   el teléfono de la academia. Al terminar, vuelve a escribir `30` de 08:00 a 19:00, para dejar la semilla como estaba.
+
+Las pruebas automáticas de la 038b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -1185,28 +1243,25 @@ probarlos con los datos de ejemplo de `delfines`:
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
 6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: seis días, de lunes a sábado, por bloques de 1 hora, de
-   06:00 a 21:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+   06:00 a 21:00, y cada clase en su bloque, con su entrenador. (Hasta la 038b, cada clase mostraba su aforo; desde ella, cada bloque muestra «ocupados de cupo» o «Cerrada», ver «Después de traer la historia 038b».) En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
    Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
    18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
    **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
 7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Días** Lunes, **Bloque** 18:00 a 19:00,
-   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
+   **Entrenador** «Castro Vega, Mario». (Hasta la 038b, el formulario pedía **Aforo (alumnos)** `25`.) Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
    entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase: quita ese día o elige otro entrenador.», porque
    Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula»,
    y pulsa **Crear clase** otra vez: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se
    creó ninguna clase: quita ese día o cambia el nivel o la hora.».
 8. Crea una clase que sí cabe: **Nivel** Avanzado, **Días** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
-   Ibarra, Paula» y **Aforo (alumnos)** `20`. Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
+   Ibarra, Paula». Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
    19:00.».
 9. Crea varias clases a la vez: en **Nueva clase**, marca varios días en **Días** y pulsa el botón **Crear N clases** (N es el
-   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque, entrenador y aforo, o ninguna si un día
+   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque y entrenador, o ninguna si un día
    choca. Los pasos con datos de ejemplo están en «Después de traer la historia 024».
-10. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
-   (alumnos)** y pulsa **Guardar cambios**: aparece «El aforo debe ser de 20 a 50 alumnos.». Escribe `50`, guarda, y
-   aparece «Clase guardada.». El aforo acepta exactamente de 20 a 50.
-11. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
+10. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
-12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
+11. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
     **Martes**, **Miércoles**, **Jueves**, **Viernes** y **Sábado**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
@@ -1232,7 +1287,7 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
    **Clases y horarios**.
 2. Pulsa **Nueva clase** y crea una clase que empieza en enero: **Nivel** Intermedio, **Días** Martes, **Bloque** 19:00 a
-   20:00, **Entrenador** «Fuentes Ibarra, Paula» y **Aforo (alumnos)** `20`. En **Vigencia de la clase**, en **Se dicta
+   20:00, **Entrenador** «Fuentes Ibarra, Paula». En **Vigencia de la clase**, en **Se dicta
    desde**, elige enero de 2027: en Chrome o Edge el campo se escribe `mm/aaaa`, así que escribe `01/2027`. Deja **Hasta**
    vacío y pulsa **Crear clase**. Debe aparecer «Clase creada: Intermedio, martes de 19:00 a 20:00.». Si ya creaste esta
    clase antes, usa el jueves a la misma hora.
@@ -1243,10 +1298,11 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
    enero, como en «Probar la inscripción al mes siguiente». Desde la 031b hay otra forma, sin subir los días: abre enero en
    **Clases y horarios** (ver «Probar la inscripción anticipada»). Luego abre http://localhost:5173/a/delfines/inscripcion:
    - Elige **Este mes, desde hoy** (diciembre). En **Plan y horario**, elige el **Nivel** Intermedio y el plan
-     **2 veces por semana** (martes y jueves). La clase del martes de 19:00 **no** aparece: el paso dice «No hay clases con
-     cupo para este plan y nivel.».
+     **2 veces por semana** (martes y jueves). Hasta la 038b, la clase del martes de 19:00 **no** aparecía y el paso decía
+     «No hay clases con cupo para este plan y nivel.». Desde la 038b la oferta es por hora: el martes de 19:00 aparece con los
+     cupos de esa hora, tenga clase o no (ver «Después de traer la historia 038b»).
    - Vuelve al primer paso y elige **Enero completo, desde el 1**. Con el mismo nivel y plan, la clase del martes de 19:00
-     **sí** aparece, con **20 cupos**.
+     **sí** aparece, con **20 cupos** (hasta la 038b, el aforo de la clase; desde la 038b, el cupo de esa hora).
    - No envíes la inscripción: esta prueba es solo de la oferta.
 5. Acorta la vigencia de una clase con alumnos. En la grilla, busca una clase con **Ver alumnos (N)** y N mayor que 0: son
    los alumnos de este mes. En los datos de ejemplo es la **Básico** del **lunes a las 18:00**, con Castro Vega, Mario, si
@@ -1261,7 +1317,7 @@ Otras comprobaciones:
 
 - Las clases de ejemplo no tienen vigencia: la grilla no les pone ninguna marca, y se dictan todos los meses.
 - Dos clases del mismo nivel, o del mismo entrenador, en el mismo bloque chocan aunque sus meses no se crucen. Si el horario
-  sigue igual en enero, usa la misma clase y súbele el aforo; sus alumnos de diciembre conservan la prioridad. Para cambiar
+  sigue igual en enero, usa la misma clase y súbele el aforo (hasta la 038b; desde ella, el cupo de cada hora se escribe en **Configuración**, en **Cupos por hora**); sus alumnos de diciembre conservan la prioridad. Para cambiar
   de entrenador desde enero, edita la clase el 01/01.
 - Las pruebas automáticas de la 031a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
@@ -1294,7 +1350,7 @@ y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de eje
    31/12.». Sin la apertura y fuera de la ventana, el paso no aparece.
 6. Elige **Enero completo, desde el 1**, el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). Dice «Los
    planes y los cupos son de enero de 2027.». Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00),
-   aparece con **20 cupos**; si no, elige otra clase con cupo para enero.
+   aparece con sus cupos (hasta la 038b, **20 cupos**, el aforo de la clase; desde la 038b, los de su hora); si no, elige otra hora con cupo para enero.
 
 **Inscribir y cobrar**
 
@@ -1344,12 +1400,12 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    deja los dos vacíos. Un menor de edad sí debe tener contacto (ver «Después de traer la historia 037a»). Lo demás es
    opcional. Pulsa **Siguiente** en cada paso.
 3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Solo verás los planes vigentes de ese nivel, y
-   solo las clases con cupo. Elige un plan y una clase por cada día, tantas como indique el plan (en el de 3 veces por
-   semana, tres). Pulsa **Siguiente**: la página calcula el monto.
+   solo las horas con lugar. Elige un plan; después, los días del plan (tantos como indique el plan: en el de 3 veces por
+   semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
 4. En **Resumen y confirmación** revisa el monto, que dice «El precio ya incluye IGV.». Marca **Acepto el tratamiento de
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
-   qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
+   qué hora está reservado tu lugar (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
    Si la academia tiene datos de pago (en `delfines`, sí), también verás, arriba, **¿Dudas o ya pagaste? Escríbenos por WhatsApp** con el WhatsApp de la academia para comprobantes (`987000444`) y el botón **Escribir por WhatsApp al 987000444**, que abre WhatsApp en otra pestaña con un mensaje ya escrito. Después vienen **Paga con Yape o transferencia** (con el QR de Yape, desde la 037b, el número y la transferencia) y el monto. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
    Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
@@ -1376,7 +1432,7 @@ Otras comprobaciones:
 
 - Con el DNI `20000001`, que ya tiene una solicitud en `delfines`, el formulario responde «Este DNI ya tiene una inscripción
   o solicitud en esta academia», y ofrece consultar con el código y el DNI.
-- Si una clase se llena antes de que envíes, la página la quita de tu selección y dice «Se llenó: …». Elige otra opción.
+- Si una hora se llena antes de que envíes, la página la quita de tu selección y dice «Se llenó: …». Elige otra opción.
 - Con un código y un DNI que no corresponden, la consulta responde «No encontramos una solicitud con ese código y ese DNI.
   Revísalos e inténtalo de nuevo.». Es el mismo mensaje que si el código no existe.
 - **Límites.** Hay límites por conexión: 60 lecturas por minuto, 30 cotizaciones por minuto, 10 envíos por hora y 10
@@ -1422,7 +1478,7 @@ Fuera de la ventana y sin apertura del administrador, el formulario es el de sie
 
    Debajo dice «Puedes elegir diciembre hasta el 30/11.». Elige una y pulsa **Siguiente**.
 3. En **Plan y horario**, con diciembre elegido, aparece «Los planes y los cupos son de diciembre de 2026.». Solo se ofrecen
-   las clases con cupo libre para ese mes, que pueden ser menos que las de este mes.
+   las horas con lugar libre para ese mes, que pueden ser menos que las de este mes.
 4. Completa los datos como en "Probar la inscripción pública". En **Resumen y confirmación**, la fila **Mes** dice «Diciembre de
    2026, desde el 1/12» y el monto dice «Monto a pagar por diciembre de 2026».
 5. La página de confirmación dice «Tu inscripción es para: Diciembre de 2026, desde el 1/12.». Tu cupo queda reservado 24 horas,
@@ -1471,11 +1527,11 @@ la secretaria (`10000002`), de la tabla de "Entrar como usuario de una academia"
    código, nombre, DNI, teléfono, plan, días y horas, monto y fecha límite de la reserva. Cambia el filtro a **Vencidas**,
    **Canceladas** o **Todas** para ver las demás.
 5. Pulsa **Cancelar** en una solicitud. El botón solo aparece en las activas y en las vencidas. Escribe el motivo (de 3 a 200
-   caracteres) y confirma. La solicitud pasa a **Cancelada** y libera el cupo de sus clases. La persona no recibe ningún correo,
+   caracteres) y confirma. La solicitud pasa a **Cancelada** y libera su lugar. La persona no recibe ningún correo,
    y en su enlace de seguimiento verá "Cancelada". Su foto no se borra.
 6. En el menú del panel, **Nueva inscripción** abre en otra pestaña el formulario público de la academia, para inscribir a
    alguien en recepción.
-7. En **Clases y horarios**, cada clase muestra "inscritos / aforo". Esa grilla solo la ve el administrador.
+7. En **Clases y horarios**, cada bloque muestra «ocupados de cupo» o «Cerrada» (hasta la 038b, cada clase mostraba "inscritos / aforo"). Esa grilla solo la ve el administrador.
 8. Busca una solicitud: escribe en **Buscar por código, DNI o nombre** el código (`AQ-…`, con o sin el guion), el DNI completo o parte del nombre o de los apellidos, y pulsa **Buscar** (o Enter). No distingue mayúsculas ni tildes, y solo cuentan las cinco primeras palabras. La búsqueda se hace dentro del filtro que elijas: con **Activas** no aparecen las vencidas. **Quitar búsqueda** vuelve a mostrar la lista.
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. Ninguna escribe en
@@ -1860,8 +1916,8 @@ Con `npm run dev` encendido:
 
 **Renovar en efectivo**
 
-4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las clases en las que Valeria ya tiene su lugar aparecen con **Su horario**: en la ventana, ese lugar queda apartado para ella. Una clase con **Llena** no tiene lugar.
-5. Elige el plan y las clases. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
+4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las horas en las que Valeria ya tiene su lugar aparecen con **Su horario**: en la ventana, ese lugar queda apartado para ella. Una hora con **Llena** no tiene lugar.
+5. Elige el plan, los días y una hora. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
 6. Vuelve a abrir la sección: ya muestra la mensualidad de diciembre y, como no quedan meses por renovar, **Renovar** queda desactivado. Un doble clic no cobra dos veces: si la misma clave vuelve a llegar, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
 
 **Renovar con Yape o transferencia**
@@ -1885,9 +1941,9 @@ Con `npm run dev` encendido:
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Si Valeria Andrea Mendoza Salas (DNI `20000001`) aún no es alumna con su mensualidad del mes en curso, sigue el paso 1 de "Probar la renovación de la mensualidad".
 2. Abre su ficha y, en la sección **Mensualidad**, pulsa **Cambiar horario** en la mensualidad del mes en curso. Si ya tiene la renovación del mes siguiente (vigente o en verificación), aparece otra fila para ese mes, con su propio botón.
-3. En el diálogo **Cambiar horario** marca las clases nuevas y desmarca las que ya no quiere. Se pueden elegir las clases del plan de su mensualidad (del nivel del alumno, en los días y franjas del plan). Cada una muestra sus cupos, o **Llena**. Las clases que ya no están en el plan aparecen en **Ya no disponibles** y solo se pueden quitar.
+3. En el diálogo **Cambiar horario** elige los días nuevos (tantos como indique el plan) y una hora. Cada hora muestra sus cupos («N cupos»), o **Llena**. La hora que ya tiene aparece con **Su horario**. Si su horario actual tiene días u horas que el plan ya no permite, el diálogo lo dice y hay que elegir otros. (Hasta la 038b, el diálogo listaba las clases del plan con **Ya no disponibles**.)
 4. Escribe el **motivo** (de 3 a 200 caracteres; queda en la auditoría) y pulsa **Cambiar horario**. Aparece **Horario cambiado**, con el horario nuevo. Si con ese horario quedan menos clases de las que le faltan por usar en el mes, la pantalla lo avisa.
-5. Si una clase se llena mientras eliges, se marca **Sin cupo** y sale de la selección: elige otra. Si la mensualidad ya no se puede cambiar (por ejemplo, porque está cerrada o es de otro mes), el diálogo dice que «Esta mensualidad ya no se puede cambiar».
+5. Si una hora se llena mientras eliges, la página la quita de la selección y dice «Quitamos la hora porque ya no hay lugar: …. Elige otra.». Si la mensualidad ya no se puede cambiar (por ejemplo, porque está cerrada o es de otro mes), el diálogo dice que «Esta mensualidad ya no se puede cambiar».
 
 Las pruebas automáticas del cambio corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
@@ -2018,7 +2074,7 @@ Con `npm run dev` encendido:
 2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**.
 3. En **Alumnos y carnets**, en la fila de Valeria, abre **Acciones** y elige **Cambiar nivel**. Se abre el diálogo **Cambiar nivel**, con «Alumno: Valeria Andrea Mendoza Salas · Nivel actual: Básico».
 4. Elige **Nivel nuevo**: **Intermedio**. Escribe el **Motivo** (de 3 a 200 caracteres), por ejemplo «Aprobó la evaluación de nivel».
-5. Si su mensualidad es de un plan para Intermedio, aparece la casilla **Cambiar también sus clases de {mes}**, con las clases del nivel nuevo y sus cupos. Déjala desmarcada para cambiar solo el nivel, o márcala y elige una clase por día. Si el plan es de otro nivel, el diálogo dice que sus clases se cambian al renovar. Si tiene otra mensualidad, dice que su horario se cambia después con **Cambiar horario**.
+5. Si su mensualidad es de un plan para Intermedio, aparece la casilla **Cambiar también sus clases de {mes}**, con los días y las horas del nivel nuevo y sus cupos. Déjala desmarcada para cambiar solo el nivel, o márcala y elige los días y una hora. Si el plan es de otro nivel, el diálogo dice que sus clases se cambian al renovar. Si tiene otra mensualidad, dice que su horario se cambia después con **Cambiar horario**.
 6. Pulsa **Cambiar nivel**. Aparece **Nivel cambiado**: «Se cambió el nivel de Valeria Andrea Mendoza Salas: de Básico a Intermedio.». Si cambiaste clases, muestra el horario nuevo; si no, dice que sus clases no cambiaron y que sigue marcando asistencia en ellas hasta que cambies su horario o renueve con clases del nivel nuevo.
 7. Cierra el diálogo. En la ficha de Valeria, **Nivel** dice **Intermedio**.
 
@@ -2027,7 +2083,7 @@ Con `npm run dev` encendido:
 - Con la cuenta del entrenador (`10000003`) no aparece **Cambiar nivel**, y la API responde 403 `SIN_PERMISO` si lo pide.
 - Un alumno inactivo no cambia de nivel: el diálogo dice «El alumno está inactivo: no se le puede cambiar el nivel.».
 - Si otra persona cambió el nivel mientras tienes el diálogo abierto, dice «El nivel del alumno cambió mientras tanto. Actualizamos su ficha: cierra esta ventana y vuelve a elegir con el nivel de ahora.». Lo que elegiste no se guarda.
-- Si una clase que elegiste se llena antes de guardar, se marca **Sin cupo** y sale de la selección: elige otra y vuelve a guardar.
+- Si una hora que elegiste se llena antes de guardar, la página la quita y dice «Quitamos la hora porque ya no hay lugar: …. Elige otra.»: elige otra y vuelve a guardar.
 - Si el alumno no tiene una mensualidad cuyo horario se pueda cambiar, el diálogo dice «No tiene una mensualidad cuyo horario se pueda cambiar: solo cambia el nivel.».
 - Si el alumno tiene una recomendación pendiente de un entrenador, el diálogo lo avisa. Cambiar el nivel no la resuelve: si la apruebas después, la web dice que el nivel ya cambió (ver «Probar las evaluaciones»).
 
@@ -2420,7 +2476,7 @@ npm run dev
 
 **7. Errores que puedes provocar.** La web los muestra junto al campo que falla:
 
-- **Clase** sin cupo, si envías la clase de la lista aunque diga «sin cupos»: «Esa clase ya no tiene cupos para ese día. Elige otra.» La web no bloquea el envío: la API decide, y la lista se vuelve a pedir.
+- **Hora** sin cupo, si envías la clase de la lista aunque diga «sin cupos»: «La hora de esa clase ya no tiene cupo ese día. Elige otra hora.» La web no bloquea el envío: la API decide, y la lista se vuelve a pedir.
 - **Fecha** en la que Camila ya tiene otra recuperación: «El alumno ya tiene otra recuperación agendada ese día, de 18:00 a 19:00. Elige otro día.» Para verlo, intenta agendar en la fecha de la recuperación de ejemplo.
 - **Fecha** de hoy, con una clase que ya empezó: «Esa clase ya empezó o ya pasó. Elige otra fecha u otra clase.»
 - **Cancelar** una recuperación cuya clase ya empezó: «La clase de esta recuperación ya empezó y no se puede cancelar. Actualizamos la página.» Si ya asistió, el mensaje es «El alumno ya asistió a esta recuperación y no se puede cancelar. Actualizamos la página.»
@@ -2512,7 +2568,7 @@ npm run dev
 
 - **Otro nivel:** un lunes entre las 19:00 y las 19:59, la clase de **Intermedio** de Mario Castro Vega sale con la insignia **Otro nivel**. Al elegirla aparece el aviso «Esta clase es de nivel Intermedio y el alumno es de nivel Básico. Se recomienda que asista a una clase de su mismo nivel.». No bloquea: la autorización se registra igual, y la tarjeta verde dice «Clase de otro nivel.».
 - **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy tiene su clase de … a …. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.».
-- **Sin cupo:** una clase llena sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La clase ya no tiene cupo. Elige otra.» y la lista se vuelve a pedir.
+- **Sin cupo:** una clase sin lugares ese día sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La piscina ya no tiene cupo a esta hora.» y la lista se vuelve a pedir.
 - **Sin clases en curso:** «No hay clases en curso en este momento.», con solo el botón **Cerrar**.
 - **Falta la clase o el motivo:** «Elige una clase.» o «Escribe el motivo (de 3 a 200 caracteres).». No se envía nada.
 - **La clase ya no está en curso:** «Esa clase ya no está en curso. Elige otra.», y la lista se vuelve a pedir.

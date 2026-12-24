@@ -48,6 +48,8 @@ export interface CamposDeFiltros {
   nivel: string;
   /** R4 y R11: la hora de inicio de las clases `HH:MM`; vacío, todas. */
   horaInicio: string;
+  /** R11: el día de `1` (lunes) a `6` (sábado); vacío, todos. */
+  diaSemana: string;
   /** R5: el alumno elegido con el buscador (su id, nunca su DNI). */
   alumnoId: string;
   /** R7: el mes `AAAA-MM`; vacío, el mes de hoy. */
@@ -68,6 +70,7 @@ export const CAMPOS_VACIOS: CamposDeFiltros = {
   claseId: '',
   nivel: '',
   horaInicio: '',
+  diaSemana: '',
   alumnoId: '',
   mes: '',
 };
@@ -87,7 +90,7 @@ export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (
   ASISTENCIA_ALUMNO: ['alumnoId', 'desde', 'hasta'],
   MENSUALIDADES: ['mes', 'estado', 'planId', 'nivel', 'claseId'],
   CLASES_PARTICULARES: ['desde', 'hasta', 'entrenadorId', 'estado'],
-  OCUPACION_AFORO: ['claseId', 'nivel', 'horaInicio', 'entrenadorId'],
+  OCUPACION_AFORO: ['diaSemana', 'horaInicio'],
   EXCEPCIONES: ['desde', 'hasta', 'tipo'],
   CIERRES_RECUPERACIONES: ['desde', 'hasta'],
 };
@@ -158,7 +161,10 @@ export function consultaDeCampos(
   if (!resultado.success) {
     return { ok: false, errores: mensajesPorCampo(resultado.error) };
   }
-  const datos: Record<string, string | undefined> = { ...resultado.data };
+  // El esquema puede devolver números (el día de R11): la dirección lleva texto.
+  const datos: Record<string, string | undefined> = Object.fromEntries(
+    Object.entries(resultado.data).map(([nombre, valor]) => [nombre, valor === undefined ? undefined : String(valor)]),
+  );
   if (CATALOGO[reporte].unMes === true) {
     // R7: un solo mes; sin él, el de hoy. Uno posterior al de hoy lo rechaza la API; aquí se dice antes de pedir.
     const mes = datos['mes'];

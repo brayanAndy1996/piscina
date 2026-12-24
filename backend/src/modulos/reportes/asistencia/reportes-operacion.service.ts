@@ -17,9 +17,8 @@ import { RELOJ, type Reloj } from '../../../infraestructura/reloj';
 import { leerAsistenciasEnOtroHorario } from '../../asistencia';
 import { leerAjustesDeMontoAuditados, leerAutorizacionesDeOtroHorario } from '../../auditoria';
 import { leerCierresDelRango, leerClasesAfectadasParaReporte } from '../../cierres';
-import { leerClasesVigentesDelMes } from '../../clases';
 import { leerClasesDelRango } from '../../clases-particulares';
-import { leerMatriculasAjustadas, leerMatriculasQueOcupan, contarOcupacion } from '../../matriculas';
+import { leerMatriculasAjustadas, leerOcupacionDeLaSemana } from '../../matriculas';
 import { mesDeTexto } from '../../mensualidades';
 import { aClaseRecuperable, leerAgendadasDelRango, leerHabilitacionesDelRango } from '../../recuperables';
 import type {
@@ -30,12 +29,11 @@ import type {
 } from '../acceso-asistencia';
 import {
   armarExcepciones,
-  armarOcupacionDeAforo,
+  armarOcupacionPorHora,
   cifrasDeClasesParticulares,
   clasesParticularesPorEntrenador,
   type ExcepcionConId,
   filaDeClaseParticular,
-  type PersonasDeLaClase,
   totalesDeCierres,
 } from '../dominio/operacion';
 import { reporteDemasiadoGrande } from '../errores';
@@ -49,8 +47,8 @@ const LIMITE_DE_LECTURA = TOPE_DE_FILAS_DE_REPORTE + 1;
 
 /**
  * Los reportes de operación R10, R11, R13 y R15 (spec 034b). Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (criterio 13), sin bloqueos de filas y sin
- * auditoría, con el «ahora» de la lectura tomado dentro de la transacción. Las cifras salen de las lecturas de cada módulo dueño de la tabla (DT-21): la lista de la 016, la ocupación de la
- * 005 y las clases del dashboard, las habilitaciones y agendadas de la 018, las asistencias en otro horario de la 020, la auditoría de los ajustes de monto y los cierres de la 017. Se
+ * auditoría, con el «ahora» de la lectura tomado dentro de la transacción. Las cifras salen de las lecturas de cada módulo dueño de la tabla (DT-21): la lista de la 016, la ocupación por
+ * hora (la del dashboard), las habilitaciones y agendadas de la 018, las asistencias en otro horario de la 020, la auditoría de los ajustes de monto y los cierres de la 017. Se
  * arman con `Decimal` en el dominio y cada respuesta se valida con su esquema estricto antes de salir. Pasadas 5 000 filas de detalle responde 422 (criterio 13).
  */
 @Injectable()
@@ -106,9 +104,8 @@ export class ReportesDeOperacionService {
   }
 
   /**
-   * R11 (criterios 25 y 26): las clases vigentes en M (las del dashboard), con `contarOcupacion` (la misma cuenta del dashboard y de `GET /api/clases/ocupacion`) y las personas detrás de
-   * esa cuenta (`leerMatriculasQueOcupan`, con su mismo fragmento SQL) para separar los pagados de los reservados; lo que sobra son los extras. Las matrículas de M+1 y los lugares
-   * apartados para los titulares no cuentan.
+   * R11 (criterios 25 y 26; 038b, criterio 37): la ocupación por día y hora del mes de hoy, con la misma lectura del dashboard y de `GET /api/clases/ocupacion` (`leerOcupacionDeLaSemana`): pagados,
+   * reservados y extras. Las matrículas de M+1 y los lugares apartados para los titulares no cuentan. Los filtros son de día y hora.
    */
   leerOcupacionDeAforo(academiaId: string, consulta: ConsultaResueltaDeOcupacionDeAforo): Promise<LecturaDeAsistencia> {
     const { filtros } = consulta;
@@ -117,32 +114,17 @@ export class ReportesDeOperacionService {
       async (tx) => {
         const ahora = this.reloj.ahora();
         const mes = hoyEnLima(ahora).slice(0, 7);
-        const mesEnCurso = mesDeTexto(mes);
-        const clases = await leerClasesVigentesDelMes(tx, mesEnCurso, filtros);
-        if (clases.length > TOPE_DE_FILAS_DE_REPORTE) throw reporteDemasiadoGrande();
-        const ids = clases.map((clase) => clase.id);
-        const ocupacion = await contarOcupacion(tx, ids, mesEnCurso, ahora);
-        const personas = new Map<string, PersonasDeLaClase>();
-        for (const fila of await leerMatriculasQueOcupan(tx, ids, mesEnCurso, ahora)) {
-          const antes = personas.get(fila.claseId) ?? { pagados: 0, reservados: 0 };
-          personas.set(
-            fila.claseId,
-            fila.reservada
-              ? { pagados: antes.pagados, reservados: antes.reservados + 1 }
-              : { pagados: antes.pagados + 1, reservados: antes.reservados },
-          );
-        }
-        const etiquetas = await leerEtiquetasDeAsistencia(tx, filtros);
+        const horas = await leerOcupacionDeLaSemana(tx, mesDeTexto(mes), ahora);
         const respuesta = respuestaOcupacionDeAforoSchema.parse({
           reporte: 'OCUPACION_AFORO',
           desde: mes,
           hasta: mes,
           generadoEn: ahora.toISOString(),
           alcance: consulta.alcance,
-          filtros: filtrosDeAsistenciaParaLaRespuesta(filtros, etiquetas),
-          ...armarOcupacionDeAforo(clases, ocupacion, personas),
+          filtros: Object.keys(filtros).length === 0 ? null : filtros,
+          ...armarOcupacionPorHora(horas, filtros),
         });
-        return { reporte: 'OCUPACION_AFORO' as const, respuesta, etiquetas };
+        return { reporte: 'OCUPACION_AFORO' as const, respuesta, etiquetas: {} };
       },
       OPCIONES_DE_LECTURA,
     );

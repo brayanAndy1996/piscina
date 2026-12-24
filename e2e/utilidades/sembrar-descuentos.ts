@@ -1,15 +1,17 @@
 // spec: 015-codigos-descuento (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
 import { randomBytes } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 
 // Sembrador de la E2E de los códigos de descuento (historia 015, criterio 37). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la
 // de desarrollo) y no depende de la semilla: una academia propia con nombre único por corrida, un administrador, una secretaria (ambos con clave inicial
 // igual al DNI y cambio obligatorio), un entrenador, un plan semanal de S/ 400.00 al mes (1 vez por semana, 4 clases) y una clase de nivel básico cada día
-// de la semana, de 18:00 a 19:00 y con aforo de 20. El plan de S/ 400.00 con 4 clases hace que cada clase valga S/ 100.00: el monto de una inscripción a
+// de la semana, de 18:00 a 19:00 y con cupo 20 en esa hora. El plan de S/ 400.00 con 4 clases hace que cada clase valga S/ 100.00: el monto de una inscripción a
 // mitad de mes es un múltiplo entero de 100 y un 10 % se calcula sin redondeo. Cada escritura corre con `app.academia_id` de la academia, y lo que se lee de
 // vuelta filtra siempre por `academia_id` (en la CI el dueño de la base es superusuario y no pasa por la seguridad a nivel de fila).
 
@@ -89,6 +91,7 @@ export async function sembrarDescuentos(): Promise<DatosDeLosDescuentos> {
     await usuario(secretaria, 'SECRETARIA', hashes.secretaria);
     const entrenadorId = await usuario(entrenador, 'ENTRENADOR', hashes.entrenador);
 
+    await sembrarCupos(tx, academiaId, ['18:00']);
     const nombre = 'Plan E2E semanal';
     const creado = await tx.query<{ id: string }>(
       `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
@@ -98,8 +101,8 @@ export async function sembrarDescuentos(): Promise<DatosDeLosDescuentos> {
     );
     for (let dia = 1; dia <= 6; dia += 1) {
       await tx.query(
-        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-         VALUES ($1::uuid, 'BASICO', $2, '18:00'::time, '19:00'::time, $3::uuid, 20)`,
+        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+         VALUES ($1::uuid, 'BASICO', $2, '18:00'::time, '19:00'::time, $3::uuid)`,
         [academiaId, dia, entrenadorId],
       );
     }

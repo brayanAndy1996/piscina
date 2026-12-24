@@ -78,30 +78,32 @@ export function abrirCajaDeHoy(cookie, academia) {
 }
 
 /**
- * Elige el plan y las clases de una oferta de renovación: un plan al azar que se pueda armar con cupo (una clase por día, cada una con lugar libre).
- * @returns {{ plan: object, claseIds: string[] } | null}
+ * Elige el plan y el horario de una oferta de renovación o de un formulario: un plan al azar que se pueda armar con cupo, con sus días a una misma hora
+ * con lugar (el formulario público solo admite una hora).
+ * @returns {{ plan: object, horario: { diaSemana: number, horaInicio: string }[] } | null}
  */
-export function elegirPlanYClases(oferta) {
+export function elegirPlanYHorario(oferta) {
   const planes = (oferta.planes || []).slice();
   // Se prueban los planes en orden al azar hasta encontrar uno con cupo.
   while (planes.length > 0) {
     const plan = planes.splice(Math.floor(Math.random() * planes.length), 1)[0];
-    const porDia = {};
-    for (const clase of oferta.clases || []) {
-      if (clase.cuposRestantes <= 0) continue;
-      if (plan.diasPermitidos.indexOf(clase.diaSemana) < 0) continue;
-      if (plan.franjasPermitidas.indexOf(clase.horaInicio) < 0) continue;
-      (porDia[clase.diaSemana] = porDia[clase.diaSemana] || []).push(clase);
+    const diasPorHora = {};
+    for (const hora of oferta.horas || []) {
+      if (hora.cuposRestantes <= 0) continue;
+      if (plan.diasPermitidos.indexOf(hora.diaSemana) < 0) continue;
+      if (plan.franjasPermitidas.indexOf(hora.horaInicio) < 0) continue;
+      (diasPorHora[hora.horaInicio] = diasPorHora[hora.horaInicio] || []).push(hora.diaSemana);
     }
-    const dias = Object.keys(porDia);
-    if (dias.length < plan.vecesPorSemana) continue;
-    const elegidos = [];
-    const usados = dias.slice();
-    while (elegidos.length < plan.vecesPorSemana) {
-      const dia = usados.splice(Math.floor(Math.random() * usados.length), 1)[0];
-      elegidos.push(alAzar(porDia[dia]).id);
+    const horas = Object.keys(diasPorHora).filter((h) => diasPorHora[h].length >= plan.vecesPorSemana);
+    if (horas.length === 0) continue;
+    const horaInicio = alAzar(horas);
+    const dias = diasPorHora[horaInicio].slice();
+    const horario = [];
+    while (horario.length < plan.vecesPorSemana) {
+      const diaSemana = dias.splice(Math.floor(Math.random() * dias.length), 1)[0];
+      horario.push({ diaSemana, horaInicio });
     }
-    return { plan, claseIds: elegidos };
+    return { plan, horario };
   }
   return null;
 }
@@ -132,15 +134,15 @@ export function renovar(contexto) {
     renovacionesSinCupo.add(1, etiquetas);
     return;
   }
-  const eleccion = elegirPlanYClases(oferta);
+  const eleccion = elegirPlanYHorario(oferta);
   if (!eleccion) {
     renovacionesSinCupo.add(1, etiquetas);
     return;
   }
-  const { plan, claseIds } = eleccion;
+  const { plan, horario } = eleccion;
   const cotizacion = llamar('POST', `/api/alumnos/${alumno.id}/renovacion/cotizacion`, {
     cookie,
-    json: { mes: mesPedido, planId: plan.id, claseIds },
+    json: { mes: mesPedido, planId: plan.id, horario },
     tipo: 'lectura',
     academia,
     endpoint: 'cotizacion-renovacion',
@@ -152,7 +154,7 @@ export function renovar(contexto) {
 
   if (contexto.medio === 'efectivo') {
     const clave = uuid();
-    const datos = { claveIdempotencia: clave, mes: mesPedido, planId: plan.id, claseIds, montoMostrado: monto };
+    const datos = { claveIdempotencia: clave, mes: mesPedido, planId: plan.id, horario, montoMostrado: monto };
     // La caja puede cerrarse o el cupo agotarse mientras otros cobran: esos rechazos de negocio (409) no son errores del arnés.
     const respuesta = llamar('POST', `/api/alumnos/${alumno.id}/renovacion/efectivo`, {
       cookie,
@@ -194,7 +196,7 @@ export function renovar(contexto) {
     claveIdempotencia: uuid(),
     mes: mesPedido,
     planId: plan.id,
-    claseIds,
+    horario,
     metodo,
     numeroOperacion: numeroDeOperacion(),
     monto,

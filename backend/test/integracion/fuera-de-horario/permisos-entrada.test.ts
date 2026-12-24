@@ -1,6 +1,8 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` (antes `claseIds`).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { type AppCarnet, cambiarAlumno, crearAppCarnet, fijarQr } from '../../utilidades/escenario-carnet';
 import { sembrarAlumno } from '../../utilidades/escenario-cierre';
 import {
@@ -499,7 +501,7 @@ describe('permisos, entrada y aislamiento de la autorización fuera de horario (
   });
 
   describe('los errores no filtran datos (criterio 17)', () => {
-    it('SIN_CUPO dice solo qué clase no tiene cupo: detalles es { claseIds: [C] } y no aparece ningún inscrito, ni su nombre ni su DNI', async () => {
+    it('SIN_CUPO dice solo qué día y hora no tienen cupo: detalles es { horas } y no aparece ningún inscrito, ni su nombre ni su DNI', async () => {
       const inscrito = await crearAlumno020(ctx, esc, {
         claseIds: [C()],
         nombres: 'Zulema',
@@ -511,7 +513,7 @@ describe('permisos, entrada y aislamiento de la autorización fuera de horario (
       const respuesta = await autorizar(ctx, cookies.secretaria, alumno, C());
 
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)).toEqual({ claseIds: [C()] });
+      expect(detallesDe(respuesta)).toEqual({ horas: horarioDeClases([C()]) });
       for (const dato of ['Zulema', 'Quispe', inscrito.dni, inscrito.alumnoId, inscrito.token]) {
         expect(respuesta.texto).not.toContain(dato);
       }

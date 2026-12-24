@@ -146,8 +146,6 @@ describe('IndicadorDeAvance solo (criterio 130)', () => {
 
 const NOMBRE = 'Academia de Natación Los Delfines';
 const P2 = 'a1111111-1111-4111-8111-111111111111';
-const C_LUN = 'c1111111-1111-4111-8111-111111111111';
-const C_MIE = 'c3333333-3333-4333-8333-333333333333';
 
 const PLAN = {
   id: P2,
@@ -166,9 +164,9 @@ const OFERTA = {
   mes: '2026-11',
   hoy: '2026-11-20',
   planes: [PLAN],
-  clases: [
-    { id: C_LUN, nivel: 'BASICO', diaSemana: 1, horaInicio: '17:00', horaFin: '18:00', cuposRestantes: 5 },
-    { id: C_MIE, nivel: 'BASICO', diaSemana: 3, horaInicio: '17:00', horaFin: '18:00', cuposRestantes: 5 },
+  horas: [
+    { diaSemana: 1, horaInicio: '17:00', cuposRestantes: 5 },
+    { diaSemana: 3, horaInicio: '17:00', cuposRestantes: 5 },
   ],
   consentimientos: {
     version: VERSION_CONSENTIMIENTOS,

@@ -27,7 +27,7 @@ import { formatearFechaCalendario, formatearMes, mesActualEnLima, mesAnterior } 
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
-import { conClase, textoDeClase, textoDeHorario } from './campos';
+import { textoDeClase, textoDeHorario } from './campos';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD, textoDeClasesUsadas } from './etiquetas';
 import { useListadoMensualidades } from './hooks';
 
@@ -86,7 +86,8 @@ function opcionesDelCatalogo(filas: readonly FilaDelListadoMensualidades[]) {
   for (const fila of filas) {
     planes.set(fila.mensualidad.plan.id, fila.mensualidad.plan.nombre);
     // Una fila sin clase (038a) no es una clase por la que filtrar.
-    for (const clase of conClase(fila.mensualidad.clases)) {
+    for (const clase of fila.mensualidad.clases) {
+      if (clase.id === null) continue;
       const actual = clases.get(clase.id) ?? {
         texto: textoDeHorario(clase),
         dia: clase.diaSemana,

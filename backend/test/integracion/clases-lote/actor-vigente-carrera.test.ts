@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `aforo` de la clase (criterios 16 y 31): el lote ya no lo lleva ni lo audita. No cambia ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -55,7 +56,7 @@ describe('criterio 6: el administrador sigue vigente dentro de la transacción d
     x = await crearUsuarioDePrueba({ academiaId: e.A.id, rol: 'ADMIN', clave: CLAVE_COMUN });
     cookieX = cookieDeUsuario(x, AHORA_PRUEBAS);
     // Filas previas en A y en B: "ninguna fila cambia" tiene que poder verse.
-    await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 2, hora_inicio: '16:00', aforo: 30 });
+    await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 2, hora_inicio: '16:00' });
     await crearPlanDePrueba(e.B.id, { nombre: 'Plan de B' });
   });
   afterAll(async () => {

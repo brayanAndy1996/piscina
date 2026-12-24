@@ -1,9 +1,11 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 36; D-43 punto 9, aprobada por Bryan el 22/12/2026): R4 pierde el aforo y el porcentaje de sesiones y clases, suma `porHora` (null con filtro de clase, nivel o entrenador y en SUS_CLASES) y el porcentaje total sale de las horas abiertas.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
+import { ponerCupoSiHayTabla } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
 import { enLima, type Objeto } from './caja';
 import { leerAsistencias } from './escenario-asistencia';
@@ -109,14 +111,23 @@ export function exigirRutasDe034a(app: NestExpressApplication): void {
 }
 
 export const CLAVES_DE_CABECERA_034 = ['alcance', 'desde', 'filtros', 'generadoEn', 'hasta', 'reporte'];
-export const CLAVES_R4 = [...CLAVES_DE_CABECERA_034, 'porClase', 'sesiones', 'totales'].sort();
+export const CLAVES_R4 = [...CLAVES_DE_CABECERA_034, 'porClase', 'porHora', 'sesiones', 'totales'].sort();
+/** 038b (criterio 36): el bloque por día y hora de R4. */
+export const CLAVES_DE_POR_HORA = [
+  'asistentes',
+  'cupo',
+  'diaSemana',
+  'fechas',
+  'horaInicio',
+  'porcentajeOcupacion',
+  'promedioPorFecha',
+];
 export const CLAVES_R5 = [...CLAVES_DE_CABECERA_034, 'alumno', 'meses', 'totales'].sort();
 export const CLAVES_R7 = [...CLAVES_DE_CABECERA_034, 'alumnos', 'totales'].sort();
 export const CLAVES_OPCIONES_034 = ['clases', 'entrenadores', 'planes', 'reportes'];
 export const CLAVES_DE_CLASE_034 = ['diaSemana', 'horaFin', 'horaInicio', 'id', 'nivel'];
 export const CLAVES_DE_PERSONA_034 = ['apellidos', 'nombres'];
 export const CLAVES_DE_SESION = [
-  'aforo',
   'asistentes',
   'clase',
   'deOtroHorario',
@@ -125,20 +136,17 @@ export const CLAVES_DE_SESION = [
   'fecha',
   'horaFin',
   'horaInicio',
-  'porcentajeOcupacion',
   'puntuales',
   'recuperando',
   'tardes',
   'tipo',
 ];
 export const CLAVES_DE_POR_CLASE = [
-  'aforo',
   'asistentes',
   'clase',
   'deOtroHorario',
   'entrenador',
   'faltas',
-  'porcentajeOcupacion',
   'promedioPorSesion',
   'puntuales',
   'recuperando',
@@ -202,7 +210,6 @@ export interface ClaseModelo {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
   entrenadorId: string;
   entrenador: PersonaModelo;
 }
@@ -252,6 +259,8 @@ export interface Academia034 {
   /** Solo las faltas sin cubrir. */
   faltas: EventoDeFalta[];
   recuperacionesDeCierre: RecuperacionDeCierre[];
+  /** 038b: el cupo de cada hora con sesiones (`null` = cerrada). */
+  cupos: Record<string, number | null>;
   /** Todo lo que identifica a la academia: no debe aparecer en ninguna respuesta de la otra. */
   huellas: string[];
   /** Los textos que ninguna respuesta puede llevar (datos personales, motivos, tokens). */
@@ -464,7 +473,7 @@ const claveDeMes = (m: MesDeCierre): string => `${m.anio}-${String(m.mes).padSta
 
 function claseModelo(
   clave: string,
-  c: { id: string; nivel: string; dia_semana: number; hora_inicio: string; hora_fin: string; aforo: number },
+  c: { id: string; nivel: string; dia_semana: number; hora_inicio: string; hora_fin: string },
   entrenadorId: string,
   entrenador: PersonaModelo,
 ): ClaseModelo {
@@ -475,7 +484,6 @@ function claseModelo(
     diaSemana: c.dia_semana,
     horaInicio: c.hora_inicio.slice(0, 5),
     horaFin: c.hora_fin.slice(0, 5),
-    aforo: c.aforo,
     entrenadorId,
     entrenador,
   };
@@ -515,13 +523,13 @@ async function alumnoDe(
 /**
  * Siembra A y B de modo que cada cifra de B sea distinta de cero y de la de A (criterio 5). «Hoy» es el 11/11/2026.
  *
- * A: c1 (lunes 18:00, BASICO, aforo 20, E1 Mario Castro), c2 (miércoles 18:00, BASICO, aforo 20, E1) y c3 (lunes 19:00, INTERMEDIO, aforo 25, E2 Teodoro Ugarte). Ocho alumnos con sus matrículas de octubre y noviembre.
+ * A: c1 (lunes 18:00, BASICO, cupo 20, E1 Mario Castro), c2 (miércoles 18:00, BASICO, cupo 20, E1) y c3 (lunes 19:00, INTERMEDIO, cupo 25, E2 Teodoro Ugarte). Ocho alumnos con sus matrículas de octubre y noviembre.
  *   - c1: 26/10 (AL1 puntual); 02/11 (AL1 puntual, AL2 tarde, AL4 en otro horario, falta de AL3); 09/11 (AL1 puntual, AL2 cubre su falta con un registro posterior, falta de AL3).
- *   - c4 (martes 18:00, BASICO, aforo 20, E1): 07/11, recuperación del cierre del 03/11, de 10:00 a 11:00 (AL1 puntual, falta de AL3).
+ *   - c4 (martes 18:00, BASICO, cupo 20, E1): 07/11, recuperación del cierre del 03/11, de 10:00 a 11:00 (AL1 puntual, falta de AL3).
  *   - c2: 21/10 (falta de AL1); 28/10 (AL1 puntual, AL2 tarde); 04/11 (AL1 puntual, AL4 tarde, AL8 recuperando de una agendada).
  *   - c3: 02/11 (AL5 puntual, AL6 puntual, AL7 tarde); 09/11 (falta de AL5).
  *   - una clase particular realizada de AL1 el 05/11 (no entra en R4 ni en R5).
- * B: b1 (lunes 18:00, BASICO, aforo 20, Bernardo Zavaleta Ponce) con cinco alumnos: 26/10 (BL1 puntual); 02/11 (BL1 puntual, BL2 tarde, BL3 en otro horario, falta de BL4); 09/11 (BL1 puntual, BL2 con su falta
+ * B: b1 (lunes 18:00, BASICO, cupo 20, Bernardo Zavaleta Ponce) con cinco alumnos: 26/10 (BL1 puntual); 02/11 (BL1 puntual, BL2 tarde, BL3 en otro horario, falta de BL4); 09/11 (BL1 puntual, BL2 con su falta
  *   cubierta por un registro posterior, BL5 en otro horario: así B tiene 2 asistencias de otro horario y A solo 1). b2 (miércoles 18:00): 07/11 recuperación del cierre del 04/11 (BL1 puntual).
  */
 export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
@@ -533,8 +541,12 @@ export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
     nivel: 'INTERMEDIO',
     dia_semana: 1,
     hora_inicio: '19:00',
-    aforo: 25,
   });
+  // 038b: los cupos con los que R4 mide la ocupación por hora. Las 10:00 (la recuperación del cierre) quedan cerradas.
+  const CUPOS_A = { '10:00': null, '18:00': 20, '19:00': 25 };
+  const CUPOS_B = { '10:00': null, '18:00': 20 };
+  for (const [hora, cupo] of Object.entries(CUPOS_A)) await ponerCupoSiHayTabla(e.A.id, hora, cupo);
+  for (const [hora, cupo] of Object.entries(CUPOS_B)) await ponerCupoSiHayTabla(e.B.id, hora, cupo);
   const E1: PersonaModelo = { nombres: e.entrenadorA.nombres, apellidos: e.entrenadorA.apellidos };
   const E2: PersonaModelo = { nombres: 'Teodoro', apellidos: 'Ugarte Salas' };
   const A: Academia034 = {
@@ -550,6 +562,7 @@ export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
     eventos: [],
     faltas: [],
     recuperacionesDeCierre: [],
+    cupos: CUPOS_A,
     huellas: [e.A.id],
     secretos: [],
   };
@@ -692,6 +705,7 @@ export async function sembrar034(e: EscenarioPagos): Promise<Sembrado034> {
     eventos: [],
     faltas: [],
     recuperacionesDeCierre: [],
+    cupos: CUPOS_B,
     huellas: [e.B.id],
     secretos: [],
   };
@@ -838,7 +852,6 @@ export function sesionesEsperadas(m: Academia034, f: FiltroDeR4): SesionEsperada
     (f.visibles === undefined || f.visibles.includes(clase.clave)) &&
     (f.claseId === undefined || clase.id === f.claseId) &&
     (f.nivel === undefined || clase.nivel === f.nivel) &&
-    (f.horaInicio === undefined || clase.horaInicio === f.horaInicio) &&
     (f.entrenadorId === undefined || clase.entrenadorId === f.entrenadorId);
   const sesiones = new Map<string, SesionEsperada>();
   const sesionDe = (clase: ClaseModelo, fecha: string): SesionEsperada => {
@@ -880,7 +893,10 @@ export function sesionesEsperadas(m: Academia034, f: FiltroDeR4): SesionEsperada
     if (!pasa(clase) || falta.fecha < f.desde || falta.fecha > f.hasta) continue;
     sesionDe(clase, falta.fecha).faltas += 1;
   }
-  return [...sesiones.values()].sort(
+  // El filtro por hora es el de la hora de la sesión, no el de la clase de origen (038b, criterio 36): una recuperación de cierre
+  // cuenta en la hora a la que se movió.
+  const delFiltro = [...sesiones.values()].filter((s) => f.horaInicio === undefined || s.horaInicio === f.horaInicio);
+  return delFiltro.sort(
     (x, y) =>
       x.fecha.localeCompare(y.fecha) ||
       x.horaInicio.localeCompare(y.horaInicio) ||
@@ -905,14 +921,12 @@ export function sesionDeJson(s: SesionEsperada) {
     horaInicio: s.horaInicio,
     horaFin: s.horaFin,
     entrenador: s.clase.entrenador,
-    aforo: s.clase.aforo,
     asistentes: s.asistentes,
     puntuales: s.puntuales,
     tardes: s.tardes,
     deOtroHorario: s.deOtroHorario,
     recuperando: s.recuperando,
     faltas: s.faltas,
-    porcentajeOcupacion: porcentajeTexto(s.asistentes, s.clase.aforo),
   };
 }
 
@@ -925,7 +939,6 @@ export interface PorClaseEsperado {
   deOtroHorario: number;
   recuperando: number;
   faltas: number;
-  sumaDeAforos: number;
 }
 
 export function porClaseEsperado(sesiones: readonly SesionEsperada[]): PorClaseEsperado[] {
@@ -942,7 +955,6 @@ export function porClaseEsperado(sesiones: readonly SesionEsperada[]): PorClaseE
         deOtroHorario: 0,
         recuperando: 0,
         faltas: 0,
-        sumaDeAforos: 0,
       };
       porClase.set(s.clase.clave, fila);
     }
@@ -953,7 +965,6 @@ export function porClaseEsperado(sesiones: readonly SesionEsperada[]): PorClaseE
     fila.deOtroHorario += s.deOtroHorario;
     fila.recuperando += s.recuperando;
     fila.faltas += s.faltas;
-    fila.sumaDeAforos += s.clase.aforo;
   }
   return [...porClase.values()].sort(
     (x, y) =>
@@ -968,7 +979,6 @@ export function porClaseDeJson(f: PorClaseEsperado) {
   return {
     clase: claseDeJson(f.clase),
     entrenador: f.clase.entrenador,
-    aforo: f.clase.aforo,
     sesiones: f.sesiones,
     asistentes: f.asistentes,
     puntuales: f.puntuales,
@@ -977,15 +987,58 @@ export function porClaseDeJson(f: PorClaseEsperado) {
     recuperando: f.recuperando,
     faltas: f.faltas,
     promedioPorSesion: promedioTexto(f.asistentes, f.sesiones),
-    porcentajeOcupacion: porcentajeTexto(f.asistentes, f.sumaDeAforos),
   };
 }
 
-export function totalesDeR4(sesiones: readonly SesionEsperada[]) {
+export interface PorHoraEsperado {
+  diaSemana: number;
+  horaInicio: string;
+  fechas: number;
+  cupo: number | null;
+  asistentes: number;
+  promedioPorFecha: string;
+  porcentajeOcupacion: string | null;
+}
+
+/** El bloque `porHora` (038b, criterio 36): por día y hora con sesiones, cuántos días hubo y sus asistentes contra el cupo de ahora. */
+export function porHoraEsperado(
+  sesiones: readonly SesionEsperada[],
+  cupos: Readonly<Record<string, number | null>>,
+): PorHoraEsperado[] {
+  const horas = new Map<string, { diaSemana: number; horaInicio: string; fechas: Set<string>; asistentes: number }>();
+  for (const s of sesiones) {
+    const diaSemana = ((new Date(`${s.fecha}T00:00:00.000Z`).getUTCDay() + 6) % 7) + 1;
+    const clave = `${diaSemana}@${s.horaInicio}`;
+    const fila = horas.get(clave) ?? { diaSemana, horaInicio: s.horaInicio, fechas: new Set<string>(), asistentes: 0 };
+    fila.fechas.add(s.fecha);
+    fila.asistentes += s.asistentes;
+    horas.set(clave, fila);
+  }
+  return [...horas.values()]
+    .sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio))
+    .map((f) => {
+      const cupo = cupos[f.horaInicio] ?? null;
+      return {
+        diaSemana: f.diaSemana,
+        horaInicio: f.horaInicio,
+        fechas: f.fechas.size,
+        cupo,
+        asistentes: f.asistentes,
+        promedioPorFecha: promedioTexto(f.asistentes, f.fechas.size),
+        porcentajeOcupacion: cupo === null ? null : porcentajeTexto(f.asistentes, cupo * f.fechas.size),
+      };
+    });
+}
+
+/** `porHora` es `null` (y el porcentaje total también) cuando mediría una parte contra el cupo de todos. */
+export function totalesDeR4(sesiones: readonly SesionEsperada[], porHora: readonly PorHoraEsperado[] | null) {
   const suma = (campo: 'asistentes' | 'puntuales' | 'tardes' | 'deOtroHorario' | 'recuperando' | 'faltas') =>
     sesiones.reduce((total, s) => total + s[campo], 0);
   const asistentes = suma('asistentes');
-  const aforos = sesiones.reduce((total, s) => total + s.clase.aforo, 0);
+  // La suma de las horas abiertas: sus asistentes contra cupo × días.
+  const abiertas = (porHora ?? []).filter((h) => h.cupo !== null);
+  const lugares = abiertas.reduce((total, h) => total + (h.cupo as number) * h.fechas, 0);
+  const enAbiertas = abiertas.reduce((total, h) => total + h.asistentes, 0);
   return {
     sesiones: sesiones.length,
     asistentes,
@@ -995,7 +1048,7 @@ export function totalesDeR4(sesiones: readonly SesionEsperada[]) {
     recuperando: suma('recuperando'),
     faltas: suma('faltas'),
     promedioPorSesion: promedioTexto(asistentes, sesiones.length),
-    porcentajeOcupacion: porcentajeTexto(asistentes, aforos),
+    porcentajeOcupacion: lugares === 0 ? null : porcentajeTexto(enAbiertas, lugares),
   };
 }
 
@@ -1024,8 +1077,14 @@ export function comprobarR4(
   const porClase = cuerpo['porClase'] as Objeto[];
   for (const fila of porClase) expect(clavesDe(fila), `${contexto}: claves de porClase`).toEqual(CLAVES_DE_POR_CLASE);
   expect(porClase, `${contexto}: porClase`).toEqual(porClaseEsperado(sesiones).map(porClaseDeJson));
+  const parcial =
+    alcance === 'SUS_CLASES' || f.claseId !== undefined || f.nivel !== undefined || f.entrenadorId !== undefined;
+  const porHora = parcial ? null : porHoraEsperado(sesiones, m.cupos);
+  for (const fila of (cuerpo['porHora'] ?? []) as Objeto[])
+    expect(clavesDe(fila), `${contexto}: claves de porHora`).toEqual(CLAVES_DE_POR_HORA);
+  expect(cuerpo['porHora'], `${contexto}: porHora`).toEqual(porHora);
   expect(clavesDe(cuerpo['totales']), `${contexto}: claves de totales`).toEqual(CLAVES_DE_TOTALES_R4);
-  expect(cuerpo['totales'], `${contexto}: totales`).toEqual(totalesDeR4(sesiones));
+  expect(cuerpo['totales'], `${contexto}: totales`).toEqual(totalesDeR4(sesiones, porHora));
 }
 
 /** R4 de un rango sin nada (o con un filtro que no coincide con ninguna clase): todo en cero, sin sesiones ni clases. */
@@ -1038,7 +1097,9 @@ export function comprobarR4EnCero(cuerpo: Objeto | null, contexto: string): void
   for (const clave of ['sesiones', 'asistentes', 'puntuales', 'tardes', 'deOtroHorario', 'recuperando', 'faltas'])
     expect(t[clave], `${contexto}: totales.${clave}`).toBe(0);
   expect(Number(t['promedioPorSesion']), `${contexto}: totales.promedioPorSesion`).toBe(0);
-  expect(Number(t['porcentajeOcupacion']), `${contexto}: totales.porcentajeOcupacion`).toBe(0);
+  // Sin sesiones no hay horas con las que medir: `porHora` vacío (o `null` con un filtro) y sin porcentaje.
+  expect([null, []], `${contexto}: porHora`).toContainEqual(c['porHora']);
+  expect(t['porcentajeOcupacion'], `${contexto}: totales.porcentajeOcupacion`).toBeNull();
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1558,13 +1619,30 @@ function esNegrita(hoja: ExcelJS.Worksheet, fila: FilaLeida): boolean {
   return negrita;
 }
 
-/** El Excel de R4 coincide con su JSON: «Por clase» (con su fila «Total») y «Sesiones», sin filas de más ni de menos. */
+/** El Excel de R4 coincide con su JSON: «Por clase» (con su fila «Total»), «Sesiones» y, si hay `porHora`, «Por hora». */
 export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void {
-  comprobarHojas(libro, HOJAS_034A[R4]);
+  comprobarHojas(libro, json['porHora'] === null ? HOJAS_034A[R4] : [...HOJAS_034A[R4], 'Por hora']);
   sinFormulas(libro);
+  if (json['porHora'] !== null) {
+    const horas = json['porHora'] as Objeto[];
+    const filasDeHoras = filasDe(hojaDe(libro, 'Por hora')).filter(
+      (f) => numerosDe(f).length >= 2 && !esFilaDeTotal(f),
+    );
+    expect(filasDeHoras, 'Por hora: una fila por día y hora').toHaveLength(horas.length);
+    for (const [i, hora] of horas.entries()) {
+      const leida = filasDeHoras[i] as FilaLeida;
+      const contexto = `Por hora, fila ${i + 1}`;
+      const cifras = [Number(hora['fechas']), Number(hora['asistentes'])];
+      if (hora['cupo'] !== null) cifras.push(Number(hora['cupo']));
+      expect(contieneNumeros(numerosDe(leida), cifras).falta, `${contexto}: cifras`).toEqual([]);
+      expect(porcentajeDeLaFila(leida), `${contexto}: el porcentaje`).toBe(
+        hora['porcentajeOcupacion'] === null ? undefined : Number(hora['porcentajeOcupacion']),
+      );
+    }
+  }
   const sesiones = json['sesiones'] as Objeto[];
   const hojaDeSesiones = hojaDe(libro, 'Sesiones');
-  const filas = filasDe(hojaDeSesiones).filter((f) => numerosDe(f).length >= 7 && !esFilaDeTotal(f));
+  const filas = filasDe(hojaDeSesiones).filter((f) => numerosDe(f).length >= 6 && !esFilaDeTotal(f));
   expect(filas, 'Sesiones: una fila por sesión, sin filas de más ni de menos').toHaveLength(sesiones.length);
   for (const [i, sesion] of sesiones.entries()) {
     const fila = filas[i] as FilaLeida;
@@ -1573,7 +1651,6 @@ export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void 
     const entrenador = sesion['entrenador'] as Objeto;
     expect(
       contieneNumeros(numerosDe(fila), [
-        Number(sesion['aforo']),
         Number(sesion['asistentes']),
         Number(sesion['puntuales']),
         Number(sesion['tardes']),
@@ -1583,9 +1660,6 @@ export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void 
       ]).falta,
       `${contexto}: cifras que faltan en la fila`,
     ).toEqual([]);
-    expect(porcentajeDeLaFila(fila), `${contexto}: el porcentaje, con el formato 0.0"%"`).toBe(
-      Number(sesion['porcentajeOcupacion']),
-    );
     expect(fechasDeLaFila(fila), `${contexto}: la fecha de la sesión`).toContain(String(sesion['fecha']));
     filaConTodo(
       fila,
@@ -1613,7 +1687,6 @@ export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void 
     const entrenador = fila['entrenador'] as Objeto;
     expect(
       contieneNumeros(numerosDe(leida), [
-        Number(fila['aforo']),
         Number(fila['sesiones']),
         Number(fila['asistentes']),
         Number(fila['puntuales']),
@@ -1626,9 +1699,6 @@ export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void 
     ).toEqual([]);
     expect(numerosYTextosNumericos(leida), `${contexto}: el promedio por sesión`).toContain(
       Number(fila['promedioPorSesion']),
-    );
-    expect(porcentajeDeLaFila(leida), `${contexto}: el porcentaje, con el formato 0.0"%"`).toBe(
-      Number(fila['porcentajeOcupacion']),
     );
     filaConTodo(leida, [String(entrenador['nombres']), String(entrenador['apellidos'])], contexto);
   }
@@ -1647,8 +1717,8 @@ export function comprobarExcelDeR4(libro: ExcelJS.Workbook, json: Objeto): void 
     ]).falta,
     'el total de Por clase',
   ).toEqual([]);
-  expect(porcentajeDeLaFila(total as FilaLeida), 'el porcentaje del total').toBe(
-    Number(totales['porcentajeOcupacion']),
+  expect(porcentajeDeLaFila(total as FilaLeida), 'el porcentaje del total, con el formato 0.0"%"').toBe(
+    totales['porcentajeOcupacion'] === null ? undefined : Number(totales['porcentajeOcupacion']),
   );
   expect(esNegrita(hojaDeClases, total as FilaLeida), 'la fila «Total» va en negrita').toBe(true);
 }

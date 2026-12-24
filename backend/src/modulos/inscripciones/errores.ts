@@ -25,9 +25,14 @@ export function planNoDisponible(): ErrorNegocio {
 }
 
 export function seleccionNoValida(errores: readonly ErrorDeSeleccion[]): ErrorNegocio {
-  return new ErrorNegocio(409, 'SELECCION_NO_VALIDA', 'Las clases elegidas no son válidas para el plan y el nivel.', {
-    errores,
-  });
+  return new ErrorNegocio(
+    409,
+    'SELECCION_NO_VALIDA',
+    'Los días y horas elegidos no son válidos para el plan y el nivel.',
+    {
+      errores,
+    },
+  );
 }
 
 export function sinClasesEnElMes(): ErrorNegocio {
@@ -36,12 +41,6 @@ export function sinClasesEnElMes(): ErrorNegocio {
     'SIN_CLASES_EN_EL_MES',
     'Ya no quedan clases este mes con las clases elegidas. Vuelve el primer día del mes siguiente.',
   );
-}
-
-export function sinCupo(clasesSinCupo: readonly string[]): ErrorNegocio {
-  return new ErrorNegocio(409, 'SIN_CUPO', 'Alguna de las clases elegidas se llenó. Elige otra opción.', {
-    clasesSinCupo,
-  });
 }
 
 export function mesCambio(mes: string): ErrorNegocio {

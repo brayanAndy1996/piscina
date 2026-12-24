@@ -1,14 +1,10 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27 y «Pruebas protegidas que cambian»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): las ofertas traen `horas` (renovación) y `horasDelPlan` (cambio de horario), sin mirar las clases, y un horario sin clase vigente ya no se rechaza: queda «sin entrenador». Reemplaza el criterio 7 de la 031a.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { vistaDe } from '../../utilidades/dia-y-hora';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
-import {
-  cambiarHorario,
-  clasesDeLaMatricula,
-  instantaneaDeHorario,
-  leerHorario,
-  lecturaDe,
-} from '../../utilidades/escenario-horario';
+import { cambiarHorario, leerHorario, lecturaDe } from '../../utilidades/escenario-horario';
 import {
   cotizacionDelMes,
   type EscenarioMesSiguiente,
@@ -18,31 +14,20 @@ import {
   abrirCajaPara,
   crearAlumnoVencido,
   DICIEMBRE,
-  instantaneaDeRenovacion,
   matriculaDelMes,
   pedirOferta,
   registrarRenovacion,
-  resumen,
   sembrarTitulares,
   type Via,
 } from '../../utilidades/escenario-renovacion';
 import { cotizacionEsperada } from '../../utilidades/inscripciones';
 import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
-import {
-  crearClaseConVigencia,
-  crearPlanDeVigencia,
-  erroresDe,
-  MENSAJE_CLASE_NO_DISPONIBLE,
-  MES_ENE_2027,
-  T27_DIC,
-} from '../../utilidades/vigencia-clases';
+import { crearClaseConVigencia, crearPlanDeVigencia, MES_ENE_2027, T27_DIC } from '../../utilidades/vigencia-clases';
 
-// Criterio 7 (crítico, HU-12, HU-03, RN-08, D-40): la oferta de la renovación (`GET /api/alumnos/{id}/renovacion`, 010a) y `clasesDelPlan` del cambio de horario (`GET /api/alumnos/{id}/horario`, 010c) solo traen clases vigentes en el mes destino o en el de la
-// matrícula. El registro de la renovación (efectivo y comprobante) y `POST /api/matriculas/{id}/horario` con una clase no vigente en ese mes responden 409 `SELECCION_NO_VALIDA` en su posición, sin escribir, sin auditar y sin dejar archivo.
-// Lecturas elegidas: (1) con `RELOJ` fijo el 27/12/2026 (ventana abierta, N = 5): M es diciembre y M+1, enero; v (jueves 08:00, vigencia de 2027-01 a 2027-03), d (jueves 09:00, fin 2026-12) y una clase sin vigencia (jueves 11:00), todas BASICO y aforo 30; el plan es de una clase
-// por semana (S/ 40.00); (2) la renovación es de un alumno `ALUMNO_VENCIDO` (sin prioridad), en efectivo (con la caja de hoy) y con Yape (con `fechaOperacion` el 27/12, el primer día de la ventana), con el total correcto de la cotización para que el rechazo sea el de la selección; (3) «en su posición»:
-// el error de selección trae el campo que termina en `claseIds.0` (la clase pedida es la primera) y el mensaje de una clase no disponible; (4) el cambio de horario se prueba con titulares sembrados (matrícula de diciembre y de enero con la clase sin vigencia), con la secretaria; (5) cada rechazo se compara con una
-// instantánea de todo lo que no puede cambiar (las dos academias, la caja, la auditoría y los archivos); (6) los controles (la clase vigente entra) fijan que los rechazos son por la vigencia y no por otra regla.
+// Criterio 27 (crítico, HU-12, HU-03, RN-08) sobre el escenario de la vigencia: `horas` de la oferta de la renovación (`GET /api/alumnos/{id}/renovacion`, 010a) y `horasDelPlan` del cambio de horario (`GET /api/alumnos/{id}/horario`, 010c) son las horas
+// abiertas en los días y franjas del plan, vigentes o no sus clases. El registro de la renovación (efectivo y comprobante) y `POST /api/matriculas/{id}/horario` con la hora de una clase no vigente en ese mes entran y quedan sin clase.
+// Lecturas elegidas: (1) con `RELOJ` fijo el 27/12/2026 (ventana abierta, N = 5): M es diciembre y M+1, enero; v (jueves 08:00, vigencia de 2027-01 a 2027-03), d (jueves 09:00, fin 2026-12) y una clase sin vigencia (jueves 11:00), todas BASICO; el plan es de una clase
+// por semana (S/ 40.00); (2) la renovación es de un alumno `ALUMNO_VENCIDO` (sin prioridad), en efectivo (con la caja de hoy) y con Yape; (3) el cambio de horario se prueba con titulares sembrados, con la secretaria.
 
 const ENERO = '2027-01';
 const DICIEMBRE_TEXTO = '2026-12';
@@ -67,23 +52,25 @@ describe('la renovación y el cambio de horario con la vigencia de las clases (c
     v = await crearClaseConVigencia(esc.e.A.id, {
       dia: 4,
       hora: '08:00',
-      aforo: 30,
       inicio: '2027-01-01',
       fin: '2027-03-31',
     });
-    d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', aforo: 30, fin: '2026-12-31' });
-    sinVigencia = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '11:00', aforo: 30 });
+    d = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '09:00', fin: '2026-12-31' });
+    sinVigencia = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '11:00' });
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();
   });
 
   const A = () => esc.e.A.id;
-  const idsDeLaOferta = async (alumnoId: string, mes: string): Promise<string[]> => {
+  type Hora = { diaSemana: number; horaInicio: string };
+  const clavesDelJueves = (horas: readonly Hora[]) => horas.filter((h) => h.diaSemana === 4).map((h) => h.horaInicio);
+  const horasDeLaOferta = async (alumnoId: string, mes: string): Promise<string[]> => {
     const respuesta = await pedirOferta(ctx, cookies.secretaria, alumnoId, mes);
     expect(respuesta.status, respuesta.texto).toBe(200);
-    return ((respuesta.body?.['clases'] ?? []) as { id: string }[]).map((clase) => clase.id);
+    return clavesDelJueves((respuesta.body?.['horas'] ?? []) as Hora[]);
   };
+  const clasesUnidas = async (matriculaId: string) => (await vistaDe(A(), matriculaId)).map((f) => f.clase_id);
   /** El total de la cotización de la renovación: enero desde el día 1, diciembre desde «ahora» (27/12). */
   const totalDe = (clase: ClaseDePrueba, mes: string): string =>
     mes === ENERO ? cotizacionDelMes(plan, [clase], mes).monto : cotizacionEsperada(plan, [clase], T27_DIC).monto;
@@ -93,65 +80,58 @@ describe('la renovación y el cambio de horario con la vigencia de las clases (c
       fechaOperacion: '2026-12-27',
       seleccion: { mes, planId: plan.id, claseIds: [clase.id] },
     });
-  const campoDeLaPosicion = (respuesta: { body: Record<string, unknown> | null }) =>
-    erroresDe(respuesta).map((error) => ({
-      campo: error.campo.split('.').slice(-2).join('.'),
-      mensaje: error.mensaje,
-    }));
-
   describe('la oferta de la renovación (010a)', () => {
-    it('criterio 7: la oferta de enero trae v y la clase sin vigencia, y no d; la de diciembre trae d y no v', async () => {
-      const alumno = await crearAlumnoVencido(ctx, esc);
+    it.each([ENERO, DICIEMBRE_TEXTO])(
+      'criterio 27: la oferta de %s trae las horas de las tres clases, estén vigentes o no, y ninguna clase',
+      async (mes) => {
+        const alumno = await crearAlumnoVencido(ctx, esc);
 
-      const enero = await idsDeLaOferta(alumno.alumnoId, ENERO);
-      const diciembre = await idsDeLaOferta(alumno.alumnoId, DICIEMBRE_TEXTO);
+        const horas = await horasDeLaOferta(alumno.alumnoId, mes);
 
-      expect(enero).toContain(v.id);
-      expect(enero).toContain(sinVigencia.id);
-      expect(enero).not.toContain(d.id);
-      expect(diciembre).toContain(d.id);
-      expect(diciembre).toContain(sinVigencia.id);
-      expect(diciembre).not.toContain(v.id);
-    });
+        expect(horas).toEqual(expect.arrayContaining(['08:00', '09:00', '11:00']));
+        const respuesta = await pedirOferta(ctx, cookies.secretaria, alumno.alumnoId, mes);
+        expect(Object.keys(respuesta.body ?? {})).not.toContain('clases');
+      },
+    );
   });
 
   describe('el registro de la renovación (010a)', () => {
     it.each(['EFECTIVO', 'YAPE'] as const)(
-      'criterio 7: %s para enero con d (que termina en diciembre) responde 409 SELECCION_NO_VALIDA en claseIds.0, sin escribir, sin auditar y sin dejar archivo',
+      'criterio 27: %s para enero a la hora de d (que termina en diciembre) se registra (201) sin clase',
       async (via) => {
         const alumno = await crearAlumnoVencido(ctx, esc);
-        const antes = await instantaneaDeRenovacion(ctx, esc);
 
         const { respuesta } = await renovar(via, alumno.alumnoId, d, ENERO);
 
-        expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-        expect(campoDeLaPosicion(respuesta)).toEqual([{ campo: 'claseIds.0', mensaje: MENSAJE_CLASE_NO_DISPONIBLE }]);
-        expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
+        expect(respuesta.status, respuesta.texto).toBe(201);
+        const matricula = await matriculaDelMes(A(), alumno.alumnoId, MES_ENE_2027);
+        expect(await clasesUnidas(matricula.id)).toEqual([null]);
       },
     );
 
     it.each(['EFECTIVO', 'YAPE'] as const)(
-      'criterio 7: %s para diciembre con v (que empieza en enero) responde 409 SELECCION_NO_VALIDA en claseIds.0, sin escribir, sin auditar y sin dejar archivo',
+      'criterio 27: %s para diciembre a la hora de v (que empieza en enero) se registra (201) sin clase',
       async (via) => {
         const alumno = await crearAlumnoVencido(ctx, esc);
-        const antes = await instantaneaDeRenovacion(ctx, esc);
 
         const { respuesta } = await renovar(via, alumno.alumnoId, v, DICIEMBRE_TEXTO);
 
-        expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-        expect(campoDeLaPosicion(respuesta)).toEqual([{ campo: 'claseIds.0', mensaje: MENSAJE_CLASE_NO_DISPONIBLE }]);
-        expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
+        expect(respuesta.status, respuesta.texto).toBe(201);
+        const matricula = await matriculaDelMes(A(), alumno.alumnoId, DICIEMBRE);
+        expect(await clasesUnidas(matricula.id)).toEqual([null]);
       },
     );
 
     it.each(['EFECTIVO', 'YAPE'] as const)(
-      'criterio 7 (control): %s para enero con v (vigente en enero) se registra: 201',
+      'criterio 27 (control): %s para enero a la hora de v (vigente en enero) se registra (201) y queda unido a v',
       async (via) => {
         const alumno = await crearAlumnoVencido(ctx, esc);
 
         const { respuesta } = await renovar(via, alumno.alumnoId, v, ENERO);
 
         expect(respuesta.status, respuesta.texto).toBe(201);
+        const matricula = await matriculaDelMes(A(), alumno.alumnoId, MES_ENE_2027);
+        expect(await clasesUnidas(matricula.id)).toEqual([v.id]);
       },
     );
   });
@@ -162,59 +142,44 @@ describe('la renovación y el cambio de horario con la vigencia de las clases (c
       const [alumnoId] = await sembrarTitulares(A(), plan.id, 1, { claseIds: [sinVigencia.id], mes });
       return { alumnoId: alumnoId as string, matricula: await matriculaDelMes(A(), alumnoId as string, mes) };
     }
-    const estado = () => instantaneaDeHorario(esc);
 
-    it('criterio 7: `clasesDelPlan` de la matrícula de enero trae v y no d; la de la matrícula de diciembre trae d y no v', async () => {
+    it('criterio 27: `horasDelPlan` de las matrículas de diciembre y de enero traen las horas de las tres clases', async () => {
       const dic = await titularDe(DICIEMBRE);
       const ene = await titularDe(MES_ENE_2027);
 
-      const deDic = lecturaDe(await leerHorario(ctx, cookies.secretaria, dic.alumnoId)).matriculas.find(
-        (m) => m.mes === DICIEMBRE_TEXTO,
-      );
-      const deEne = lecturaDe(await leerHorario(ctx, cookies.secretaria, ene.alumnoId)).matriculas.find(
-        (m) => m.mes === ENERO,
-      );
-
-      expect(deDic, 'la lectura debe traer la matrícula de diciembre').toBeDefined();
-      expect(deEne, 'la lectura debe traer la matrícula de enero').toBeDefined();
-      const idsDic = (deDic?.clasesDelPlan ?? []).map((clase) => clase.id);
-      const idsEne = (deEne?.clasesDelPlan ?? []).map((clase) => clase.id);
-      expect(idsDic).toContain(d.id);
-      expect(idsDic).not.toContain(v.id);
-      expect(idsEne).toContain(v.id);
-      expect(idsEne).not.toContain(d.id);
+      for (const [titular, mes] of [
+        [dic, DICIEMBRE_TEXTO],
+        [ene, ENERO],
+      ] as const) {
+        const matricula = lecturaDe(await leerHorario(ctx, cookies.secretaria, titular.alumnoId)).matriculas.find(
+          (m) => m.mes === mes,
+        );
+        expect(matricula, `la lectura debe traer la matrícula de ${mes}`).toBeDefined();
+        expect(clavesDelJueves(matricula?.horasDelPlan ?? [])).toEqual(
+          expect.arrayContaining(['08:00', '09:00', '11:00']),
+        );
+      }
     });
 
-    it('criterio 7: llevar la matrícula de enero a d responde 409 SELECCION_NO_VALIDA en claseIds.0, sin escribir ni auditar', async () => {
-      const ene = await titularDe(MES_ENE_2027);
-      const antes = await estado();
+    it.each([
+      ['la matrícula de enero a la hora de d', MES_ENE_2027, () => d],
+      ['la matrícula de diciembre a la hora de v', DICIEMBRE, () => v],
+    ])('criterio 27: llevar %s cambia el horario (200) y queda sin clase', async (_nombre, mes, clase) => {
+      const titular = await titularDe(mes);
 
-      const respuesta = await cambiarHorario(ctx, cookies.secretaria, ene.matricula.id, [d.id]);
+      const respuesta = await cambiarHorario(ctx, cookies.secretaria, titular.matricula.id, [clase().id]);
 
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(campoDeLaPosicion(respuesta)).toEqual([{ campo: 'claseIds.0', mensaje: MENSAJE_CLASE_NO_DISPONIBLE }]);
-      expect(await estado()).toBe(antes);
-      expect(await clasesDeLaMatricula(A(), ene.matricula.id)).toEqual([sinVigencia.id]);
+      expect(respuesta.status, respuesta.texto).toBe(200);
+      expect(await clasesUnidas(titular.matricula.id)).toEqual([null]);
     });
 
-    it('criterio 7: llevar la matrícula de diciembre a v responde 409 SELECCION_NO_VALIDA en claseIds.0, sin escribir ni auditar', async () => {
-      const dic = await titularDe(DICIEMBRE);
-      const antes = await estado();
-
-      const respuesta = await cambiarHorario(ctx, cookies.secretaria, dic.matricula.id, [v.id]);
-
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(campoDeLaPosicion(respuesta)).toEqual([{ campo: 'claseIds.0', mensaje: MENSAJE_CLASE_NO_DISPONIBLE }]);
-      expect(await estado()).toBe(antes);
-    });
-
-    it('criterio 7 (control): llevar la matrícula de enero a v (vigente en enero) cambia el horario: 200', async () => {
+    it('criterio 27 (control): llevar la matrícula de enero a la hora de v cambia el horario (200) y queda unida a v', async () => {
       const ene = await titularDe(MES_ENE_2027);
 
       const respuesta = await cambiarHorario(ctx, cookies.secretaria, ene.matricula.id, [v.id]);
 
       expect(respuesta.status, respuesta.texto).toBe(200);
-      expect(await clasesDeLaMatricula(A(), ene.matricula.id)).toEqual([v.id]);
+      expect(await clasesUnidas(ene.matricula.id)).toEqual([v.id]);
     });
   });
 });

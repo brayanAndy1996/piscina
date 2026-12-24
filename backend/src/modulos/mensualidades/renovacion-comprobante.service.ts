@@ -54,7 +54,7 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
  *    2000 píxeles y sin metadatos. Se guarda con `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg` **antes** de la transacción (un
  *    archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
  * 4. La transacción de escritura (`registrarRenovacion`): bloquea en el orden de la regla, decide otra vez con lo ya confirmado y escribe la matrícula
- *    `RESERVADA` sin vencimiento, sus clases, el pago `PENDIENTE_VERIFICACION` y la auditoría. No toca la caja ni el estado del alumno.
+ *    `RESERVADA` sin vencimiento, su horario, el pago `PENDIENTE_VERIFICACION` y la auditoría. No toca la caja ni el estado del alumno.
  * 5. Si la transacción rechazó (o ya existía: 200), se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el
  *    pago por su id (criterios 61 y 64 de 005) y se decide con lo que se ve. Un comprobante guardado nunca se borra después (es evidencia).
  */
@@ -93,7 +93,7 @@ export class RenovacionComprobanteService {
       alumnoIdPedido,
       mes: datos.mes,
       planId: datos.planId,
-      claseIds: datos.claseIds,
+      horario: datos.horario,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },
       ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
     };

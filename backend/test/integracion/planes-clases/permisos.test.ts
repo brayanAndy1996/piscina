@@ -2,6 +2,7 @@
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): la fila `REABRIR_CAJA` de la matriz pasa a ser `AJUSTAR_CAJA` (mismo número de filas, 28). No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { MATRIZ_PERMISOS, puede } from '@aquagestion/contratos';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -107,7 +108,7 @@ describe('criterio 5: permisos de planes y clases', () => {
       nombre: 'PATCH /api/clases/{id}',
       metodo: 'patch',
       ruta: () => `/api/clases/${clase.id}`,
-      cuerpo: () => ({ aforo: 40 }),
+      cuerpo: () => ({ activo: false }),
       exito: 200,
       escribe: true,
     },

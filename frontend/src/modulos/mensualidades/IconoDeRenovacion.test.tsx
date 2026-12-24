@@ -22,12 +22,12 @@ const RUTA_COMPROBANTE = `PUT /api/alumnos/${ID_ALUMNO}/renovacion/comprobante`;
 // 26/11/2026 10:00 en Lima: la ventana de renovación ya está abierta.
 const AHORA = new Date('2026-11-26T15:00:00.000Z');
 
-const HORARIO = { horaFin: '19:00', nivel: 'BASICO' } as const;
 const CLASES_DEL_MES = [
   { id: C_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_MIE, diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' },
   { id: C_VIE, diaSemana: 5, horaInicio: '18:00', horaFin: '19:00' },
 ];
+const HORARIO_DEL_MES = [1, 3, 5].map((diaSemana) => ({ diaSemana, horaInicio: '18:00' }));
 
 function plan(id: string, nombre: string, veces: number, porMes: number, precio: string) {
   return {
@@ -56,10 +56,10 @@ const OFERTA = {
   ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
   mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_DEL_MES },
   planes: [plan(PLAN2, 'Plan 2 veces', 2, 8, '90.00'), plan(PLAN3, 'Plan 3 veces', 3, 12, '120.00')],
-  clases: [
-    { id: C_LUN, ...HORARIO, diaSemana: 1, horaInicio: '18:00', cuposRestantes: 1, conPrioridad: true },
-    { id: C_MIE, ...HORARIO, diaSemana: 3, horaInicio: '18:00', cuposRestantes: 3, conPrioridad: true },
-    { id: C_VIE, ...HORARIO, diaSemana: 5, horaInicio: '18:00', cuposRestantes: 12, conPrioridad: true },
+  horas: [
+    { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 1, conPrioridad: true },
+    { diaSemana: 3, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true },
+    { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 12, conPrioridad: true },
   ],
 };
 
@@ -106,7 +106,7 @@ function respuesta(extra: { renovacion?: Record<string, unknown>; pago?: Record<
       fechaFin: '2026-12-31',
       clasesTotales: 12,
       total: '120.00',
-      conPrioridad: [C_LUN, C_MIE, C_VIE],
+      conPrioridad: HORARIO_DEL_MES,
       ...extra.renovacion,
     },
     pago: pago(extra.pago),

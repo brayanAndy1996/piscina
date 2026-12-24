@@ -1,6 +1,8 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario trae `horas` en vez de `clases`, los cupos son por día y hora y un cuerpo con `claseIds` responde 400.
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { CLAVE_EN_BASE, fijarConfiguracion, fijarFilaConfiguracion } from '../../utilidades/configuracion';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -23,15 +25,15 @@ import {
   AHORA_005,
 } from '../../utilidades/inscripciones';
 import { actualizarFila, crearPlanDePrueba } from '../../utilidades/planes-clases';
-import { actualizarUsuario, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
+import { fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 
 // Criterios 5, 6 y 7 (críticos, D-22, D-23, D-27, HU-02, RN-11):
 //   5. GET /api/a/{nombreCorto} responde 200 con { nombreCorto, nombre, telefono } (el valor efectivo de la configuración o null, sin
 //      caché), sin id, estado ni motivo, con Cache-Control: no-store y los mismos 404 y 403 de los criterios 58 a 60 de 001.
 //   6. GET /api/a/{nombreCorto}/inscripcion responde RespuestaFormularioInscripcion: academia { nombre, telefono }, mes (AAAA-MM), hoy
-//      (AAAA-MM-DD), planes activos y VIGENTES hoy, clases activas con cupos restantes mayores que 0 (sin entrenador, aforo ni
-//      ocupación) y los consentimientos con su versión vigente.
-//   7. Un planId, claseId o token de B en las rutas públicas de A se comporta como uno que no existe (el mismo cuerpo), sin leer ni
+//      (AAAA-MM-DD), planes activos y VIGENTES hoy, `horas` (038b, criterio 24: por cada día y hora abierta, los cupos de una
+//      inscripción nueva, también con 0; sin clases, entrenador ni ocupación) y los consentimientos con su versión vigente.
+//   7. Un planId, una hora o un token de B en las rutas públicas de A se comporta como uno que no existe (el mismo cuerpo), sin leer ni
 //      escribir nada de B; un academiaId en el cuerpo es 400 y en la consulta o una cabecera no cambia de academia.
 
 const ES_ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,10 +150,15 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
   });
 
   const leer = (nombreCorto = 'academia-a') => ctx.http.get(rutaPublica(nombreCorto, '/inscripcion'));
-  const listaDe = (respuesta: { body: Objeto | null }, clave: 'planes' | 'clases'): Objeto[] =>
+  const listaDe = (respuesta: { body: Objeto | null }, clave: 'planes' | 'horas'): Objeto[] =>
     (respuesta.body?.[clave] ?? []) as Objeto[];
+  /** Los cupos restantes del día y la hora en la respuesta (`undefined` si no está). */
+  const cuposEn = (respuesta: { body: Objeto | null }, diaSemana: number, horaInicio: string): unknown =>
+    listaDe(respuesta, 'horas').find((h) => h['diaSemana'] === diaSemana && h['horaInicio'] === horaInicio)?.[
+      'cuposRestantes'
+    ];
 
-  it('criterio 6: responde 200 con academia, mes, hoy, planes, clases y consentimientos, y Cache-Control: no-store', async () => {
+  it('criterio 6: responde 200 con academia, mes, hoy, planes, horas y consentimientos, y Cache-Control: no-store', async () => {
     await fijarConfiguracion(e.A.id, { telefono: '+51 987 654 321' });
 
     const respuesta = await leer();
@@ -160,8 +167,8 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     expect(respuesta.cacheControl).toBe('no-store');
     expect(Object.keys(respuesta.body ?? {}).sort()).toEqual([
       'academia',
-      'clases',
       'consentimientos',
+      'horas',
       'hoy',
       'mes',
       'planes',
@@ -237,60 +244,60 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     expect(ids).toHaveLength(3);
   });
 
-  it('criterio 6: cada clase trae solo id, nivel, diaSemana, horaInicio, horaFin y cuposRestantes; sin entrenador, aforo ni ocupación', async () => {
+  it('criterio 24: `horas` trae cada día (lunes a sábado) de cada hora abierta con su cupo, y nada de clases ni entrenadores', async () => {
     const respuesta = await leer();
 
-    const clase = listaDe(respuesta, 'clases').find((c) => c['id'] === e.lunes.id);
-    expect(clase).toEqual({
-      id: e.lunes.id,
-      nivel: 'BASICO',
-      diaSemana: 1,
-      horaInicio: '18:00',
-      horaFin: '19:00',
-      cuposRestantes: 20,
-    });
-    for (const fila of listaDe(respuesta, 'clases')) {
-      expect(Object.keys(fila).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaFin', 'horaInicio', 'id', 'nivel']);
+    const horas = listaDe(respuesta, 'horas');
+    const claves = horas.map((h) => `${String(h['diaSemana'])}@${String(h['horaInicio'])}`).sort();
+    const esperadas = [1, 2, 3, 4, 5, 6].flatMap((dia) => ['08:00', '17:00', '18:00'].map((hora) => `${dia}@${hora}`));
+    expect(claves).toEqual(esperadas.sort());
+    for (const hora of horas) {
+      expect(Object.keys(hora).sort()).toEqual(['cuposRestantes', 'diaSemana', 'horaInicio']);
+      expect(hora['cuposRestantes']).toBe(20);
     }
     expect(respuesta.texto).not.toContain(e.entrenadorA.id);
     expect(respuesta.texto).not.toContain(e.entrenadorA.dni);
-    expect(JSON.stringify(respuesta.body?.['clases'])).not.toMatch(/aforo|ocupacion|entrenador/i);
+    expect(respuesta.texto).not.toContain(e.lunes.id);
+    expect(JSON.stringify(respuesta.body?.['horas'])).not.toMatch(/aforo|ocupacion|entrenador|clase/i);
   });
 
-  it('criterio 6: ofrece todas las clases activas de A (también la de un entrenador desactivado, DR-6 de 004) y ninguna de B', async () => {
-    await actualizarUsuario(e.A.id, e.entrenadorA.id, { estado: 'INACTIVO' });
+  it('criterio 24: las horas no dependen de las clases (sin ninguna activa son las mismas) ni de las de B', async () => {
+    const conClases = listaDe(await leer(), 'horas');
+    for (const clase of [e.lunes, e.miercoles, e.viernes, e.lunes17, e.martes, e.lunes08, e.intermedioLunes]) {
+      await actualizarFila('propietario', 'clases', e.A.id, clase.id, { activo: false });
+    }
+    await ponerCupo(e.B.id, '07:00', 9);
+
+    const sinClases = await leer();
+
+    expect(listaDe(sinClases, 'horas')).toEqual(conClases);
+    expect(cuposEn(sinClases, 1, '07:00'), 'la hora abierta en B no aparece en A').toBeUndefined();
+    expect(sinClases.texto).not.toContain(e.B.id);
+  });
+
+  it('criterio 24: una hora cerrada (sin cupo escrito o en blanco) no aparece; una abierta sin clases sí', async () => {
+    await ponerCupo(e.A.id, '08:00', null);
+    await ponerCupo(e.A.id, '07:00', 3);
 
     const respuesta = await leer();
 
-    const ids = listaDe(respuesta, 'clases').map((c) => c['id']);
-    for (const clase of [e.lunes, e.miercoles, e.viernes, e.lunes17, e.martes, e.lunes08, e.intermedioLunes]) {
-      expect(ids, `${clase.dia_semana} ${clase.hora_inicio}`).toContain(clase.id);
-    }
-    for (const deB of [e.lunesB, e.miercolesB, e.viernesB]) expect(ids).not.toContain(deB.id);
-    expect(respuesta.texto).not.toContain(e.B.id);
+    expect(cuposEn(respuesta, 1, '08:00')).toBeUndefined();
+    expect(cuposEn(respuesta, 1, '07:00')).toBe(3);
+    expect(cuposEn(respuesta, 1, '12:00')).toBeUndefined();
   });
 
-  it('criterio 6: una clase inactiva no aparece', async () => {
-    await actualizarFila('propietario', 'clases', e.A.id, e.martes.id, { activo: false });
-
-    expect(listaDe(await leer(), 'clases').map((c) => c['id'])).not.toContain(e.martes.id);
-  });
-
-  it('criterio 6: los cupos restantes son el aforo menos la ocupación del mes en curso; una clase llena no aparece', async () => {
+  it('criterio 24: los cupos restantes son el cupo de la hora menos la ocupación de ese día en el mes; un día lleno sale con 0', async () => {
     await llenarClase(e.A.id, e.lunes.id, e.plan.id, 5);
     await llenarClase(e.A.id, e.miercoles.id, e.plan.id, 19);
     await llenarClase(e.A.id, e.viernes.id, e.plan.id, 20);
 
-    const clases = listaDe(await leer(), 'clases');
+    const respuesta = await leer();
 
-    const cupos = (id: string) => clases.find((c) => c['id'] === id)?.['cuposRestantes'];
-    expect(cupos(e.lunes.id)).toBe(15);
-    expect(cupos(e.miercoles.id)).toBe(1);
-    expect(
-      clases.map((c) => c['id']),
-      'la clase llena no se ofrece',
-    ).not.toContain(e.viernes.id);
-    expect(cupos(e.lunes17.id), 'una clase sin inscritos tiene todos sus cupos').toBe(20);
+    expect(cuposEn(respuesta, 1, '18:00')).toBe(15);
+    expect(cuposEn(respuesta, 3, '18:00')).toBe(1);
+    expect(cuposEn(respuesta, 5, '18:00'), 'el viernes a las 18:00 está lleno').toBe(0);
+    expect(cuposEn(respuesta, 2, '18:00'), 'un día sin inscritos tiene todo el cupo de la hora').toBe(20);
+    expect(cuposEn(respuesta, 1, '17:00')).toBe(20);
   });
 
   it('criterio 6: ocupan cupo las matrículas VIGENTES, las RESERVADAS sin vencimiento y las RESERVADAS con vencimiento futuro; las vencidas, canceladas y de otro mes no', async () => {
@@ -305,21 +312,18 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
     await sembrarSolicitud(e.A.id, { planId: e.plan.id, claseIds: [e.lunes.id], estado: 'CANCELADA' });
     await sembrarSolicitud(e.A.id, { planId: e.plan.id, claseIds: [e.lunes.id], estado: 'VENCIDA' });
 
-    const clase = listaDe(await leer(), 'clases').find((c) => c['id'] === e.lunes.id);
-
-    expect(clase?.['cuposRestantes']).toBe(20 - (2 + 3 + 4));
+    expect(cuposEn(await leer(), 1, '18:00')).toBe(20 - (2 + 3 + 4));
   });
 
-  it('criterio 6: con el aforo por debajo de la ocupación (DR-5 de 004: aforo bajado con confirmación), la clase tiene 0 cupos y no aparece', async () => {
+  it('criterio 19: con el cupo de la hora por debajo de la ocupación, ese día sale con 0 (nunca negativo)', async () => {
     await llenarClase(e.A.id, e.lunes.id, e.plan.id, 21);
 
-    expect(listaDe(await leer(), 'clases').map((c) => c['id'])).not.toContain(e.lunes.id);
+    expect(cuposEn(await leer(), 1, '18:00')).toBe(0);
   });
 
   it('criterio 6: un cliente con solicitud sembrada ocupa cupo mientras la reserva vive y lo libera al vencer, sin ninguna tarea programada', async () => {
     await sembrarSolicitud(e.A.id, { planId: e.plan.id, claseIds: [e.lunes.id], estado: 'PENDIENTE_PAGO' });
-    const cupos = async () =>
-      listaDe(await leer(), 'clases').find((c) => c['id'] === e.lunes.id)?.['cuposRestantes'] as number | undefined;
+    const cupos = async () => cuposEn(await leer(), 1, '18:00');
 
     expect(await cupos()).toBe(19);
 
@@ -413,40 +417,40 @@ describe('ids, tokens y academiaId de otra academia en las rutas públicas (crit
     expect(deB.texto).toBe(inexistente.texto);
   });
 
-  it('criterio 7: la cotización con claseIds de B (o mezcladas con las de A) responde lo mismo que con claseIds que no existen (409 SELECCION_NO_VALIDA)', async () => {
-    const inexistentes = await cotizar(cuerpoCotizacion(e, { claseIds: [e.lunes.id, e.miercoles.id, INEXISTENTE] }));
-    const mezcladas = await cotizar(cuerpoCotizacion(e, { claseIds: [e.lunes.id, e.miercoles.id, e.viernesB.id] }));
-    const todasDeB = await cotizar(cuerpoCotizacion(e, { claseIds: [e.lunesB.id, e.miercolesB.id, e.viernesB.id] }));
+  it('criterio 23: la cotización y el envío con claseIds (de A o de B) responden 400 y no escriben nada en A ni en B', async () => {
+    const antes = await estado();
+    const deB = [e.lunesB.id, e.miercolesB.id, e.viernesB.id];
+    const sinHorario = { ...cuerpoCotizacion(e), horario: undefined, claseIds: deB };
 
-    expect(inexistentes.status).toBe(409);
-    expect(codigoDe(inexistentes)).toBe('SELECCION_NO_VALIDA');
-    expect(mezcladas.texto, 'una clase de B se ve como una que no existe').toBe(inexistentes.texto);
-    expect(codigoDe(todasDeB)).toBe('SELECCION_NO_VALIDA');
-    for (const respuesta of [inexistentes, mezcladas, todasDeB]) {
+    const cotizacion = await cotizar(sinHorario);
+    const envio = await enviar(
+      await cuerpoInscripcion(e, { sobre: { inscripcion: { horario: undefined, claseIds: deB } } }),
+    );
+
+    for (const respuesta of [cotizacion, envio]) {
+      expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
       expect(respuesta.texto).not.toContain(e.lunesB.id);
-      expect(respuesta.texto).not.toContain(e.B.id);
     }
+    expect(await estado()).toEqual(antes);
   });
 
-  it('criterio 7: el envío con el planId o los claseIds de B responde lo mismo que con ids que no existen, y no escribe nada en A ni en B', async () => {
+  it('criterio 7: el envío con el planId de B responde lo mismo que con uno que no existe, y una hora abierta solo en B está cerrada en A; no se escribe nada', async () => {
+    await ponerCupo(e.B.id, '19:00', 20);
     const antes = await estado();
     const conPlanDeB = await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { planId: e.planB.id } } }));
     const conPlanInexistente = await enviar(
       await cuerpoInscripcion(e, { sobre: { inscripcion: { planId: INEXISTENTE } } }),
     );
-    const conClasesDeB = await enviar(
+    const horaDeB = [1, 3, 5].map((diaSemana) => ({ diaSemana, horaInicio: '19:00' }));
+    const conHoraDeB = await enviar(
       await cuerpoInscripcion(e, {
-        sobre: { inscripcion: { claseIds: [e.lunesB.id, e.miercolesB.id, e.viernesB.id] } },
+        clases: horaDeB.map((h) => ({ id: '', dia_semana: h.diaSemana, hora_inicio: h.horaInicio })),
       }),
-    );
-    const conClasesInexistentes = await enviar(
-      await cuerpoInscripcion(e, { sobre: { inscripcion: { claseIds: [INEXISTENTE, e.miercoles.id, e.viernes.id] } } }),
     );
 
     expect([conPlanDeB.status, codigoDe(conPlanDeB)]).toEqual([409, 'PLAN_NO_DISPONIBLE']);
     expect(conPlanDeB.texto).toBe(conPlanInexistente.texto);
-    expect([conClasesDeB.status, codigoDe(conClasesDeB)]).toEqual([409, 'SELECCION_NO_VALIDA']);
-    expect([conClasesInexistentes.status, codigoDe(conClasesInexistentes)]).toEqual([409, 'SELECCION_NO_VALIDA']);
+    expect([conHoraDeB.status, codigoDe(conHoraDeB)], conHoraDeB.texto).toEqual([409, 'SIN_CUPO']);
     expect(await estado(), 'nada se escribió, ni se auditó').toEqual(antes);
   });
 

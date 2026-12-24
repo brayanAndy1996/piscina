@@ -1,4 +1,5 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cuerpo del cambio de nivel lleva `horario` (un `claseIds` es 400).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -318,6 +319,7 @@ describe('el cambio de nivel directo (criterios 2.2 y 2.9)', () => {
 
   describe('el cuerpo (cambiarNivelSchema, estricto): 400 SOLICITUD_INVALIDA sin escribir ni auditar', () => {
     const MATRICULA_APARTE = '00000000-0000-4000-8000-0000000000aa';
+    const LUNES_18 = { diaSemana: 1, horaInicio: '18:00' };
     const CASOS: [string, () => Record<string, unknown>][] = [
       ['un nivel igual a nivelActual', () => ({ nivelActual: 'BASICO', nivel: 'BASICO' })],
       ['un nivel que no existe', () => ({ nivel: 'EXPERTO' })],
@@ -334,37 +336,32 @@ describe('el cambio de nivel directo (criterios 2.2 y 2.9)', () => {
       ['un academiaId', () => ({ academiaId: '00000000-0000-4000-8000-00000000000b' })],
       ['un alumnoId', () => ({ alumnoId: '00000000-0000-4000-8000-00000000000a' })],
       ['un estado', () => ({ estado: 'INACTIVO' })],
-      ['un horario sin matriculaId', () => ({ horario: { claseIds: ['00000000-0000-4000-8000-0000000000c1'] } })],
-      ['un horario sin claseIds', () => ({ horario: { matriculaId: MATRICULA_APARTE } })],
+      ['un horario sin matriculaId', () => ({ horario: { horario: [LUNES_18] } })],
+      ['un horario sin horario', () => ({ horario: { matriculaId: MATRICULA_APARTE } })],
       [
         'un horario con una matriculaId que no es UUID',
-        () => ({ horario: { matriculaId: 'no-es-uuid', claseIds: [] } }),
+        () => ({ horario: { matriculaId: 'no-es-uuid', horario: [] } }),
       ],
-      ['un horario con claseIds vacío', () => ({ horario: { matriculaId: MATRICULA_APARTE, claseIds: [] } })],
+      ['un horario con horario vacío', () => ({ horario: { matriculaId: MATRICULA_APARTE, horario: [] } })],
       [
-        'un horario con una clase repetida',
+        'un horario con dos horas el mismo día',
         () => ({
-          horario: {
-            matriculaId: MATRICULA_APARTE,
-            claseIds: ['00000000-0000-4000-8000-0000000000c1', '00000000-0000-4000-8000-0000000000c1'],
-          },
+          horario: { matriculaId: MATRICULA_APARTE, horario: [LUNES_18, { diaSemana: 1, horaInicio: '17:00' }] },
+        }),
+      ],
+      [
+        'un horario con claseIds',
+        () => ({
+          horario: { matriculaId: MATRICULA_APARTE, claseIds: ['00000000-0000-4000-8000-0000000000c1'] },
         }),
       ],
       [
         'un horario con un campo de más',
-        () => ({
-          horario: {
-            matriculaId: MATRICULA_APARTE,
-            claseIds: ['00000000-0000-4000-8000-0000000000c1'],
-            motivo: 'otro',
-          },
-        }),
+        () => ({ horario: { matriculaId: MATRICULA_APARTE, horario: [LUNES_18], motivo: 'otro' } }),
       ],
       [
         'un horario que es una lista (varias matrículas en un pedido)',
-        () => ({
-          horario: [{ matriculaId: MATRICULA_APARTE, claseIds: ['00000000-0000-4000-8000-0000000000c1'] }],
-        }),
+        () => ({ horario: [{ matriculaId: MATRICULA_APARTE, horario: [LUNES_18] }] }),
       ],
     ];
 

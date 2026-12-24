@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -84,13 +85,11 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
       nivel: 'AVANZADO',
       dia_semana: 5,
       hora_inicio: '19:00',
-      aforo: 20,
     });
     claseDeB = await crearClaseDePrueba(esc.e.B.id, enB.id, {
       nivel: 'AVANZADO',
       dia_semana: 2,
       hora_inicio: '18:00',
-      aforo: 20,
     });
     alumnoDeA = await crearAlumnoDe012(esc, { claseIds: [claseDeA.id], nombres: 'Alma', apellidos: 'DeAcademiaAZq' });
     alumnoDeB = await crearAlumnoDe012(esc, {

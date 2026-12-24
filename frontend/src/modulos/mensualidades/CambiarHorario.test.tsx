@@ -5,9 +5,10 @@ import { error, llamadas, type Manejador, mostrar, sesionDe, simularApi, simular
 import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
 
 // Spec 010c, criterio 42: «Cambiar horario» en la sección «Mensualidad» de `/panel/alumnos/{id}`: una fila por cada matrícula que devuelve
-// `GET /api/alumnos/{id}/horario` (M y M+1), solo con `MODIFICAR_HORARIO_ALUMNO`; elige entre las `clasesDelPlan` con sus cupos (la cantidad sale del
-// plan), pide el motivo, envía `POST /api/matriculas/{id}/horario` y avisa si las ocurrencias que quedan son menos que las clases restantes; los 409
-// `SIN_CUPO` (marca las clases), `MATRICULA_NO_MODIFICABLE` y `SELECCION_NO_VALIDA` y el 403 tienen su texto. La API se simula: la web no calcula cupos.
+// `GET /api/alumnos/{id}/horario` (M y M+1), solo con `MODIFICAR_HORARIO_ALUMNO`; parte del horario actual y elige los días y la hora entre las
+// `horasDelPlan` con sus cupos (la cantidad de días sale del plan; 038b, criterios 27 y 42), pide el motivo, envía
+// `POST /api/matriculas/{id}/horario` y avisa si las ocurrencias que quedan son menos que las clases restantes; los 409
+// `SIN_CUPO` (dice qué día y hora se llenaron), `MATRICULA_NO_MODIFICABLE` y `SELECCION_NO_VALIDA` y el 403 tienen su texto. La API se simula: la web no calcula cupos.
 
 const RUTA_HORARIO = `GET /api/alumnos/${ID_ALUMNO}/horario`;
 const RUTA_OFERTA = `GET /api/alumnos/${ID_ALUMNO}/renovacion`;
@@ -20,8 +21,6 @@ const PLAN2 = 'b2222222-2222-4222-8222-222222222222';
 const C_LUN = 'c1111111-1111-4111-8111-111111111111';
 const C_MIE = 'c2222222-2222-4222-8222-222222222222';
 const C_VIE = 'c3333333-3333-4333-8333-333333333333';
-const C_MAR = 'c4444444-4444-4444-8444-444444444444';
-const C_MIE_19 = 'c5555555-5555-4555-8555-555555555555';
 const AHORA = new Date('2026-11-26T15:00:00.000Z');
 
 const CLASES_ACTUALES = [
@@ -29,26 +28,20 @@ const CLASES_ACTUALES = [
   { id: C_MIE, diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' },
 ];
 
-function claseDelPlan(id: string, dia: number, hora: string, cupos: number) {
+function horaDelPlan(dia: number, hora: string, cupos: number) {
   const fin = `${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-  return {
-    id,
-    nivel: 'BASICO',
-    diaSemana: dia,
-    horaInicio: hora,
-    horaFin: fin,
-    cuposRestantes: cupos,
-    conPrioridad: false,
-  };
+  return { diaSemana: dia, horaInicio: hora, horaFin: fin, cuposRestantes: cupos, conPrioridad: false };
 }
 
-const CLASES_DEL_PLAN = [
-  claseDelPlan(C_LUN, 1, '18:00', 2),
-  claseDelPlan(C_MAR, 2, '18:00', 5),
-  claseDelPlan(C_MIE, 3, '18:00', 1),
-  claseDelPlan(C_MIE_19, 3, '19:00', 0),
-  claseDelPlan(C_VIE, 5, '18:00', 12),
+const HORAS_DEL_PLAN = [
+  horaDelPlan(1, '18:00', 2),
+  horaDelPlan(2, '18:00', 5),
+  horaDelPlan(3, '18:00', 1),
+  horaDelPlan(3, '19:00', 0),
+  horaDelPlan(5, '18:00', 12),
 ];
+
+const horarioDe = (...dias: number[]) => dias.map((diaSemana) => ({ diaSemana, horaInicio: '18:00' }));
 
 function matricula(
   id: string,
@@ -70,7 +63,7 @@ function matricula(
     clases: CLASES_ACTUALES,
     clasesTotales: 8,
     clasesUsadas: 2,
-    clasesDelPlan: CLASES_DEL_PLAN,
+    horasDelPlan: HORAS_DEL_PLAN,
     ...extra,
   };
 }
@@ -112,7 +105,7 @@ function oferta() {
     ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
     mensualidadActual: { mes: '2026-11', plan: { id: PLAN2, nombre: 'Plan 2 veces' }, clases: CLASES_ACTUALES },
     planes: [],
-    clases: [],
+    horas: [],
   };
 }
 
@@ -169,8 +162,15 @@ async function abrirDialogo(mes = 'noviembre de 2026') {
   return { usuario, dialogo };
 }
 
-const casilla = (dialogo: HTMLElement, dia: string, hora: string) =>
-  within(within(dialogo).getByRole('group', { name: dia })).getByRole('checkbox', { name: new RegExp(`^${hora}`) });
+const dia = (dialogo: HTMLElement, nombre: string) => within(dialogo).getByRole('checkbox', { name: nombre });
+const hora = (dialogo: HTMLElement, inicio: string) =>
+  within(dialogo).getByRole('radio', { name: new RegExp(`^${inicio}`) });
+
+/** Cambia el miércoles por el viernes. */
+async function miercolesPorViernes(usuario: ReturnType<typeof userEvent.setup>, dialogo: HTMLElement) {
+  await usuario.click(dia(dialogo, 'Miércoles'));
+  await usuario.click(dia(dialogo, 'Viernes'));
+}
 
 describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)(
@@ -218,21 +218,26 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     expect(within(region).getByText('Mes en curso: noviembre de 2026')).toBeInTheDocument();
   });
 
-  it('el diálogo muestra los cupos que da la API, marca «Su horario», bloquea la clase llena y la cantidad sale del plan', async () => {
+  it('el diálogo parte del horario actual, muestra los cupos de la hora, marca «Llena» y la cantidad de días sale del plan', async () => {
     servidor();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
-    const { dialogo } = await abrirDialogo();
+    const { usuario, dialogo } = await abrirDialogo();
     expect(within(dialogo).getByText('Elegiste 2 de 2.')).toBeInTheDocument();
-    expect(within(dialogo).getByText(/elige 2 clases, una por día/)).toBeInTheDocument();
-    expect(casilla(dialogo, 'Lunes', '18:00')).toBeChecked();
-    expect(within(within(dialogo).getByRole('group', { name: 'Lunes' })).getByText('2 cupos')).toBeInTheDocument();
-    expect(within(within(dialogo).getByRole('group', { name: 'Miércoles' })).getByText('1 cupo')).toBeInTheDocument();
-    expect(within(within(dialogo).getByRole('group', { name: 'Martes' })).getByText('5 cupos')).toBeInTheDocument();
-    expect(casilla(dialogo, 'Miércoles', '19:00')).toBeDisabled();
-    expect(within(within(dialogo).getByRole('group', { name: 'Miércoles' })).getByText('Llena')).toBeInTheDocument();
-    // Con las dos elegidas, los otros días no se pueden marcar hasta quitar una.
-    expect(casilla(dialogo, 'Martes', '18:00')).toBeDisabled();
-    expect(casilla(dialogo, 'Viernes', '18:00')).toBeDisabled();
+    expect(within(dialogo).getByRole('group', { name: 'Días (elige 2)' })).toBeInTheDocument();
+    expect(dia(dialogo, 'Lunes')).toBeChecked();
+    expect(dia(dialogo, 'Miércoles')).toBeChecked();
+    // Con los dos elegidos, los otros días no se pueden marcar hasta quitar uno.
+    expect(dia(dialogo, 'Martes')).toBeDisabled();
+    expect(dia(dialogo, 'Viernes')).toBeDisabled();
+    expect(hora(dialogo, '18:00')).toBeChecked();
+    // Sus propios días y hora no piden lugar.
+    expect(hora(dialogo, '18:00')).toHaveAccessibleName(/Su horario/);
+    expect(hora(dialogo, '19:00')).toBeDisabled();
+    expect(hora(dialogo, '19:00')).toHaveAccessibleName(/Llena/);
+    // Cambiar miércoles por viernes: el menor cupo de los días que entran (viernes, 12).
+    await miercolesPorViernes(usuario, dialogo);
+    expect(hora(dialogo, '18:00')).toBeChecked();
+    expect(hora(dialogo, '18:00')).toHaveAccessibleName(/12 cupos/);
   });
 
   it('el botón del mes siguiente abre el diálogo de esa matrícula y envía a su id', async () => {
@@ -242,12 +247,11 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo('diciembre de 2026');
     expect(within(dialogo).getByText(/Mensualidad de/)).toHaveTextContent('diciembre de 2026');
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambió de turno');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     await screen.findByRole('dialog', { name: 'Horario cambiado' });
-    expect(llamadas(api, RUTA_CAMBIO_DIC)).toEqual([{ claseIds: [C_LUN, C_VIE], motivo: 'Cambió de turno' }]);
+    expect(llamadas(api, RUTA_CAMBIO_DIC)).toEqual([{ horario: horarioDe(1, 5), motivo: 'Cambió de turno' }]);
     expect(llamadas(api, RUTA_CAMBIO_NOV)).toHaveLength(0);
   });
 
@@ -255,8 +259,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     const api = servidor();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     const enviar = within(dialogo).getByRole('button', { name: 'Cambiar horario' });
     await usuario.click(enviar);
     expect(await within(dialogo).findByText(/motivo/i, { selector: 'p' })).toBeInTheDocument();
@@ -269,33 +272,32 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     expect(llamadas(api, RUTA_CAMBIO_NOV)).toHaveLength(0);
   });
 
-  it('con las mismas clases que ya tiene no deja enviar', async () => {
+  it('con los mismos días y hora que ya tiene no deja enviar', async () => {
     servidor();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { dialogo } = await abrirDialogo();
     expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
-    expect(within(dialogo).getByText('Elige otras clases para cambiar el horario.')).toBeInTheDocument();
+    expect(within(dialogo).getByText('Elige otros días u otra hora para cambiar el horario.')).toBeInTheDocument();
   });
 
-  it('con una clase menos elegida no deja enviar hasta completar las que pide el plan', async () => {
+  it('con un día menos no deja enviar hasta completar los que pide el plan', async () => {
     servidor();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
+    await usuario.click(dia(dialogo, 'Miércoles'));
     expect(within(dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
     expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
   });
 
-  it('envía las clases y el motivo, vuelve a pedir la lectura y la ficha y muestra el resultado sin aviso si alcanzan las ocurrencias', async () => {
+  it('envía el horario y el motivo, vuelve a pedir la lectura y la ficha y muestra el resultado sin aviso si alcanzan las ocurrencias', async () => {
     const api = servidor('SECRETARIA', { [RUTA_CAMBIO_NOV]: () => ({ estado: 200, cuerpo: respuestaCambio() }) });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), '  Trabaja los miércoles  ');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     const resultado = await screen.findByRole('dialog', { name: 'Horario cambiado' });
-    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ claseIds: [C_LUN, C_VIE], motivo: 'Trabaja los miércoles' }]);
+    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ horario: horarioDe(1, 5), motivo: 'Trabaja los miércoles' }]);
     expect(
       within(resultado).getByText('Se cambió el horario de la mensualidad de noviembre de 2026.'),
     ).toBeInTheDocument();
@@ -312,8 +314,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     const resultado = await screen.findByRole('dialog', { name: 'Horario cambiado' });
@@ -330,8 +331,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     const resultado = await screen.findByRole('dialog', { name: 'Horario cambiado' });
@@ -352,8 +352,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     await usuario.dblClick(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     expect(await within(dialogo).findByRole('button', { name: 'Guardando…' })).toBeDisabled();
@@ -362,36 +361,36 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     expect(llamadas(api, RUTA_CAMBIO_NOV)).toHaveLength(1);
   });
 
-  it('SIN_CUPO marca las clases de detalles.claseIds, las quita de lo elegido y deja volver a elegir', async () => {
+  it('SIN_CUPO dice qué día y hora se llenaron, quita la hora y deja volver a elegir', async () => {
     let intento = 0;
     const api = servidor('SECRETARIA', {
       [RUTA_CAMBIO_NOV]: () => {
         intento += 1;
         return intento === 1
-          ? error('SIN_CUPO', 409, { claseIds: [C_VIE] })
+          ? error('SIN_CUPO', 409, { horas: [{ diaSemana: 5, horaInicio: '18:00' }] })
           : { estado: 200, cuerpo: respuestaCambio() };
       },
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
-    expect(await within(dialogo).findByText(/se llenó mientras elegías/)).toBeInTheDocument();
-    const viernes = within(dialogo).getByRole('group', { name: 'Viernes' });
-    expect(within(viernes).getByText('Sin cupo')).toBeInTheDocument();
-    expect(casilla(dialogo, 'Viernes', '18:00')).not.toBeChecked();
-    expect(within(dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
+    expect(await within(dialogo).findByText('Se llenó: Viernes 18:00 a 19:00. Elige otra opción.')).toBeInTheDocument();
+    expect(hora(dialogo, '18:00')).not.toBeChecked();
+    expect(hora(dialogo, '18:00')).toHaveAccessibleName(/Sin cupo/);
+    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
     // La lectura se vuelve a pedir para ver los cupos nuevos.
     await waitFor(() => expect(llamadas(api, RUTA_HORARIO).length).toBeGreaterThan(1));
-    // Elige otra clase y el segundo intento entra.
-    await usuario.click(casilla(dialogo, 'Martes', '18:00'));
+    // Elige otro día y el segundo intento entra.
+    await usuario.click(dia(dialogo, 'Viernes'));
+    await usuario.click(dia(dialogo, 'Martes'));
+    await usuario.click(hora(dialogo, '18:00'));
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     await screen.findByRole('dialog', { name: 'Horario cambiado' });
     expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([
-      { claseIds: [C_LUN, C_VIE], motivo: 'Cambio de turno' },
-      { claseIds: [C_LUN, C_MAR], motivo: 'Cambio de turno' },
+      { horario: horarioDe(1, 5), motivo: 'Cambio de turno' },
+      { horario: horarioDe(1, 2), motivo: 'Cambio de turno' },
     ]);
   });
 
@@ -409,8 +408,7 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     expect(await within(dialogo).findByText(/Esta mensualidad ya no se puede cambiar/)).toBeInTheDocument();
@@ -427,33 +425,53 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('una clase actual que ya no está en las clases del plan se ve como «Ya no disponible», se puede quitar y no vuelve a marcarse', async () => {
-    const sinMiercoles = CLASES_DEL_PLAN.filter((clase) => clase.id !== C_MIE);
+  it('lo que ya es su horario se puede conservar aunque la hora esté llena o cerrada', async () => {
     const api = servidor('SECRETARIA', {
       [RUTA_HORARIO]: () => ({
         estado: 200,
-        cuerpo: horario([matricula(MATRICULA_NOV, '2026-11', 'VIGENTE', { clasesDelPlan: sinMiercoles })]),
+        // El lunes a las 18:00 ya no sale entre las horas abiertas.
+        cuerpo: horario([matricula(MATRICULA_NOV, '2026-11', 'VIGENTE', { horasDelPlan: HORAS_DEL_PLAN.slice(1) })]),
       }),
       [RUTA_CAMBIO_NOV]: () => ({ estado: 200, cuerpo: respuestaCambio() }),
     });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    const grupo = within(dialogo).getByRole('group', { name: 'Clases que ya no están disponibles' });
-    const antigua = within(grupo).getByRole('checkbox', { name: /Miércoles 18:00 a 19:00/ });
-    expect(within(grupo).getByText('Ya no disponible')).toBeInTheDocument();
-    expect(antigua).toBeChecked();
-    expect(within(dialogo).getByText('Elegiste 2 de 2.')).toBeInTheDocument();
-    // Con las dos elegidas no deja marcar otra; al quitar la que ya no existe, sí.
-    expect(casilla(dialogo, 'Viernes', '18:00')).toBeDisabled();
-    await usuario.click(antigua);
-    expect(antigua).not.toBeChecked();
-    expect(antigua).toBeDisabled();
-    expect(within(dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
-    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Se cerró la clase');
+    expect(hora(dialogo, '18:00')).toBeChecked();
+    await miercolesPorViernes(usuario, dialogo);
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Se cerró la hora');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
     await screen.findByRole('dialog', { name: 'Horario cambiado' });
-    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ claseIds: [C_LUN, C_VIE], motivo: 'Se cerró la clase' }]);
+    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ horario: horarioDe(1, 5), motivo: 'Se cerró la hora' }]);
+  });
+
+  it('un horario actual con horas distintas empieza en «Horas distintas por día»; si el plan ya no lo permite, lo dice', async () => {
+    servidor('SECRETARIA', {
+      [RUTA_HORARIO]: () => ({
+        estado: 200,
+        cuerpo: horario([
+          matricula(MATRICULA_NOV, '2026-11', 'VIGENTE', {
+            clases: [CLASES_ACTUALES[0], { id: null, diaSemana: 3, horaInicio: '19:00', horaFin: '20:00' }],
+          }),
+          matricula(MATRICULA_DIC, '2026-12', 'VIGENTE', {
+            clases: [CLASES_ACTUALES[0], { id: null, diaSemana: 6, horaInicio: '07:00', horaFin: '08:00' }],
+          }),
+        ]),
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    expect(within(dialogo).getByRole('checkbox', { name: /Horas distintas por día/ })).toBeChecked();
+    const miercoles = within(dialogo).getByRole('group', { name: 'Hora del miércoles' });
+    expect(within(miercoles).getByRole('radio', { name: /^19:00/ })).toBeChecked();
+    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Volver' }));
+
+    const otro = await abrirDialogo('diciembre de 2026');
+    expect(within(otro.dialogo).getByText(/este plan ya no permite/)).toBeInTheDocument();
+    expect(within(otro.dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
+    expect(within(otro.dialogo).getByText(/Horario actual:/)).toHaveTextContent(
+      'Sábado 07:00 a 08:00 (sin entrenador asignado)',
+    );
   });
 
   it('si la oferta de renovación falla, el cambio de horario sigue a la vista', async () => {
@@ -471,12 +489,11 @@ describe('/panel/alumnos/{id}: «Cambiar horario» (criterio 42)', () => {
     servidor('SECRETARIA', { [RUTA_CAMBIO_NOV]: () => respuesta });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
-    await usuario.click(casilla(dialogo, 'Miércoles', '18:00'));
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
+    await miercolesPorViernes(usuario, dialogo);
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambio de turno');
     const enviar = within(dialogo).getByRole('button', { name: 'Cambiar horario' });
     await usuario.click(enviar);
-    expect(await within(dialogo).findByText(/no sirven para este plan y nivel/)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/no sirven para este plan/)).toBeInTheDocument();
     // Se puede volver a intentar.
     expect(enviar).toBeEnabled();
     respuesta = error('NO_AUTORIZADO', 403);
@@ -492,40 +509,3 @@ function mostrar_(rol: 'ADMIN' | 'SECRETARIA') {
   servidor(rol);
   mostrar(`/panel/alumnos/${ID_ALUMNO}`);
 }
-
-describe('horarios sin entrenador en «Cambiar horario» (038a, criterio 12)', () => {
-  const SIN_CLASE = { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' };
-  const conHorarioSinClase = () =>
-    horario([
-      matricula(MATRICULA_NOV, '2026-11', 'VIGENTE', {
-        clases: [CLASES_ACTUALES[0], SIN_CLASE],
-        clasesDelPlan: [...CLASES_DEL_PLAN, { ...claseDelPlan(C_MAR, 2, '07:00', 0), id: null }],
-      }),
-    ]);
-
-  it('lo muestra aparte, dice que se pierde al guardar, no lo deja elegir y no lo manda en claseIds', async () => {
-    const api = servidor('SECRETARIA', {
-      [RUTA_HORARIO]: () => ({ estado: 200, cuerpo: conHorarioSinClase() }),
-      [RUTA_CAMBIO_NOV]: () => ({ estado: 200, cuerpo: respuestaCambio() }),
-    });
-    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
-    expect(await screen.findByText('· Sin entrenador asignado')).toBeInTheDocument();
-    const { usuario, dialogo } = await abrirDialogo();
-    const aviso = within(dialogo).getByRole('group', { name: 'Sin entrenador asignado' });
-    expect(aviso).toHaveTextContent('Martes 07:00 a 08:00');
-    expect(aviso).toHaveTextContent('queda solo con las clases que marques');
-    expect(within(dialogo).getByText(/Horario actual:/)).toHaveTextContent(
-      'Martes 07:00 a 08:00 (sin entrenador asignado)',
-    );
-    expect(within(dialogo).queryByText('Ya no disponibles')).not.toBeInTheDocument();
-    expect(within(dialogo).queryByRole('checkbox', { name: /^07:00/ })).not.toBeInTheDocument();
-    expect(within(dialogo).getByText('Elegiste 1 de 2.')).toBeInTheDocument();
-    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
-
-    await usuario.click(casilla(dialogo, 'Viernes', '18:00'));
-    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Sin clase a esa hora');
-    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
-    await screen.findByRole('dialog', { name: 'Horario cambiado' });
-    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([{ claseIds: [C_LUN, C_VIE], motivo: 'Sin clase a esa hora' }]);
-  });
-});

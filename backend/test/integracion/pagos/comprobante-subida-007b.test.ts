@@ -1,6 +1,8 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cuposEnFormulario, horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -57,7 +59,7 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 // `PAGO_COMPROBANTE_REGISTRADO` (actor `PUBLICO`, `datosDespues: { matriculaId, metodo, monto, numeroOperacionNormalizado, fechaOperacion }`, sin DNI ni token). La persona sigue en `CLIENTE`.
 // Criterio 41 (crítico, D-05, RN-28, RN-11): se sube con estado visible `PENDIENTE_PAGO` (reserva vigente) o `PAGO_RECHAZADO`. Responde 409, sin escribir: `SOLICITUD_NO_EDITABLE` (`VENCIDA` o `CANCELADA`,
 // también en el instante del vencimiento y después del fin del mes), `PAGO_EN_VERIFICACION` y `SOLICITUD_YA_PAGADA`. Con `PAGO_RECHAZADO`, la matrícula vuelve de `CANCELADA` a `RESERVADA` con `reserva_vence_en`
-// nula solo si todas sus clases tienen cupo; si no, 409 `SIN_CUPO` con `detalles.clasesSinCupo`. Es la única transición de una matrícula desde `CANCELADA`, y solo con un último pago `RECHAZADO`.
+// nula solo si todas sus clases tienen cupo; si no, 409 `SIN_CUPO` con `detalles.horas`. Es la única transición de una matrícula desde `CANCELADA`, y solo con un último pago `RECHAZADO`.
 // Criterio 42 (crítico, idempotencia de `CLAUDE.md`): una subida con la `claveIdempotencia` de un pago ya creado para la misma solicitud, con los mismos datos, responde 200 con la vista actual, sin otro pago ni
 // auditoría, y borra el archivo nuevo; con otra solicitud u otros datos, 409 `CLAVE_YA_USADA`. Dos subidas simultáneas con la misma clave dejan un pago.
 // Criterio 44 (crítico, RN-28, DR-12 de 005): una matrícula con un comprobante en revisión ocupa su cupo sin límite de tiempo dentro de su mes, también después de las 24 horas y en el último segundo del mes.
@@ -101,11 +103,10 @@ describe('subida del comprobante: el caso correcto, los estados y la idempotenci
   });
 
   const snapshot = () => instantaneaConArchivos(ctx, e);
-  /** Los cupos restantes de la clase del lunes que ofrece el formulario público (el aforo menos la ocupación del mes en curso). */
+  /** Los cupos restantes de la clase del lunes que ofrece el formulario público (el cupo de la hora menos la ocupación del mes en curso). */
   const cuposDelLunes = async (): Promise<number | undefined> => {
     const lectura = await ctx.http.get(rutaPublica('academia-a', '/inscripcion'));
-    const clases = (lectura.body?.['clases'] ?? []) as { id: string; cuposRestantes: number }[];
-    return clases.find((c) => c.id === e.lunes.id)?.cuposRestantes;
+    return cuposEnFormulario(lectura, e.lunes.id);
   };
   const subir = (cliente: { token: string }, datos: Record<string, unknown> = {}, extra = {}) =>
     comprobanteDe(ctx, cliente, datos, extra);
@@ -395,7 +396,7 @@ describe('subida del comprobante: el caso correcto, los estados y la idempotenci
       const respuesta = await subir(cliente);
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([e.lunes.id]);
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.lunes.id]));
       expect(await snapshot()).toBe(antes);
       expect(await estadoVisibleDe(ctx, cliente.token)).toBe('PAGO_RECHAZADO');
       expect((await leerMatriculas(e.A.id)).find((m) => m.id === cliente.matriculaId)?.estado).toBe('CANCELADA');
@@ -408,7 +409,7 @@ describe('subida del comprobante: el caso correcto, los estados y la idempotenci
       const respuesta = await subir(cliente);
 
       expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([e.miercoles.id]);
+      expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([e.miercoles.id]));
       expect((await leerMatriculas(e.A.id)).find((m) => m.id === cliente.matriculaId)?.estado).toBe('CANCELADA');
     });
 

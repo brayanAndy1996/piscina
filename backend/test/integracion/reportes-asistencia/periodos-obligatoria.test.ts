@@ -134,7 +134,6 @@ describe.each(ZONAS)('los bordes de Lima con el proceso en TZ=%s (criterio 12)',
       nivel: 'AVANZADO',
       dia_semana: 4,
       hora_inicio: '19:00',
-      aforo: 20,
     });
     claseId = clase.id;
     const quien = await sembrarAlumno(
@@ -298,6 +297,7 @@ describe('el periodo sin datos (criterio 13)', () => {
       hasta: '2026-09-30',
       sesiones: [],
       porClase: [],
+      porHora: [],
       totales: {
         sesiones: 0,
         asistentes: 0,
@@ -307,7 +307,7 @@ describe('el periodo sin datos (criterio 13)', () => {
         recuperando: 0,
         faltas: 0,
         promedioPorSesion: '0.0',
-        porcentajeOcupacion: '0.0',
+        porcentajeOcupacion: null,
       },
     });
     expect(textoDelLibro(await leerExcel(excel.cuerpo))).toContain('Sin datos en el periodo');
@@ -376,13 +376,25 @@ describe('los filtros de R4 se combinan con «y» (criterio 18)', () => {
   };
   const c1 = (): string => (s.A.clases['c1'] as { id: string }).id;
 
-  it('horaInicio deja todas las clases que empiezan a esa hora (las 18:00 son c1, c2 y c4; las 19:00, c3)', async () => {
-    comprobarR4(await r4('horaInicio=18:00'), s.A, { ...rango, horaInicio: '18:00' }, 'TODO', 'las 18:00');
+  // 038b (criterio 36): la hora del filtro es la de la sesión; la recuperación de cierre de c4 (clase de las 18:00) es de 10:00 a 11:00.
+  it('horaInicio deja las sesiones de esa hora (las 18:00 sin la recuperación de c4, que sale a las 10:00; las 19:00, c3)', async () => {
     comprobarR4(await r4('horaInicio=19:00'), s.A, { ...rango, horaInicio: '19:00' }, 'TODO', 'las 19:00');
-    const cuerpo = await r4('horaInicio=18:00');
-    expect(new Set((cuerpo['porClase'] as Objeto[]).map((f) => (f['clase'] as Objeto)['id']))).toEqual(
-      new Set([c1(), (s.A.clases['c2'] as { id: string }).id, (s.A.clases['c4'] as { id: string }).id]),
-    );
+    const todo = await r4('');
+    const deHora = (cuerpo: Objeto, clave: 'sesiones' | 'porHora', hora: string) =>
+      (cuerpo[clave] as Objeto[]).filter((fila) => fila['horaInicio'] === hora);
+    for (const hora of ['10:00', '18:00']) {
+      const cuerpo = await r4(`horaInicio=${hora}`);
+      expect(cuerpo['sesiones'], hora).toEqual(deHora(todo, 'sesiones', hora));
+      expect(cuerpo['porHora'], hora).toEqual(deHora(todo, 'porHora', hora));
+      expect((cuerpo['sesiones'] as Objeto[]).length, hora).toBeGreaterThan(0);
+      expect(new Set((cuerpo['porClase'] as Objeto[]).map((f) => (f['clase'] as Objeto)['id'])), hora).toEqual(
+        new Set((cuerpo['sesiones'] as Objeto[]).map((f) => (f['clase'] as Objeto)['id'])),
+      );
+    }
+    const c4 = (s.A.clases['c4'] as { id: string }).id;
+    const clasesDe = async (hora: string) =>
+      ((await r4(`horaInicio=${hora}`))['sesiones'] as Objeto[]).map((f) => (f['clase'] as Objeto)['id']);
+    expect(await clasesDe('10:00')).toContain(c4);
     expect((await r4('horaInicio=20:00'))['sesiones']).toEqual([]);
   });
 

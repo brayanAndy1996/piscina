@@ -1,12 +1,12 @@
 import {
-  type ClaseDelDashboard,
+  DIAS_SEMANA,
   type DiaSemana,
   type IngresosPorMetodo,
   NOMBRE_DIA,
-  NOMBRE_NIVEL,
+  type OcupacionDeHora,
   type RespuestaDashboard,
 } from '@aquagestion/contratos';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
@@ -14,13 +14,21 @@ import {
   BarraDeProgreso,
   Cargando,
   ESTILO_BOTON,
+  estiloSegmento,
   Insignia,
   MontoAnimado,
   retrasoEscalonado,
 } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
 import { formatearSoles } from '../../lib/dinero';
-import { capitalizar, formatearFechaHora, formatearHora, formatearMes, nombreDelMes } from '../../lib/fechas';
+import {
+  capitalizar,
+  diaDeLaSemanaEnLima,
+  formatearFechaHora,
+  formatearHora,
+  formatearMes,
+  nombreDelMes,
+} from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -28,7 +36,7 @@ import { useDashboard } from './hooks';
 
 /**
  * La sección «Indicadores de la academia» del inicio del administrador (spec 032, criterios 16 y 19): ingresos de hoy y del mes, alumnos
- * activos, pagos por verificar, alumnos por vencer y ocupación por clase. Todas las cifras las calcula la API; la web solo las muestra y
+ * activos, pagos por verificar, alumnos por vencer y ocupación por hora (038b, criterio 35). Todas las cifras las calcula la API; la web solo las muestra y
  * los montos se escriben con `formatearSoles`, sin pasar por coma flotante. Se piden una vez al entrar y con «Actualizar» (DT-6).
  */
 export function IndicadoresDeLaAcademia() {
@@ -99,7 +107,7 @@ function Bloques({ datos }: { datos: RespuestaDashboard }) {
       <BloqueAlumnosActivos datos={datos} indice={2} />
       <BloquePagosPorVerificar datos={datos} indice={3} />
       <BloqueAlumnosPorVencer datos={datos} indice={4} />
-      <BloqueOcupacion clases={datos.ocupacion.clases} indice={5} />
+      <BloqueOcupacion horas={datos.ocupacion.horas} indice={5} />
     </div>
   );
 }
@@ -247,67 +255,87 @@ function BloquePagosPorVerificar({ datos, indice }: { datos: RespuestaDashboard;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Ocupación por clase
+// Ocupación por hora
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Las clases agrupadas por día de la semana, en orden de día y de hora. */
-function clasesPorDia(clases: readonly ClaseDelDashboard[]): [DiaSemana, ClaseDelDashboard[]][] {
-  const grupos = new Map<DiaSemana, ClaseDelDashboard[]>();
-  for (const clase of clases) grupos.set(clase.diaSemana, [...(grupos.get(clase.diaSemana) ?? []), clase]);
-  return [...grupos.entries()]
-    .sort(([a], [b]) => a - b)
-    .map(([dia, delDia]): [DiaSemana, ClaseDelDashboard[]] => [
-      dia,
-      [...delDia].sort((a, b) => a.horaInicio.localeCompare(b.horaInicio)),
-    ]);
-}
-
-function FilaDeClase({ clase }: { clase: ClaseDelDashboard }) {
-  const porcentaje = clase.aforo > 0 ? (clase.ocupados / clase.aforo) * 100 : 0;
-  const llena = clase.libres === 0;
+function FilaDeHora({ hora }: { hora: OcupacionDeHora }) {
+  const { cupo, ocupados } = hora;
+  const llena = cupo !== null && hora.libres === 0;
   return (
-    <li className="space-y-1.5 py-3">
+    <li className="space-y-1 py-2">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <Link
-          to={`/panel/alumnos?clase=${encodeURIComponent(clase.id)}`}
-          className="inline-flex min-h-11 min-w-0 items-center break-words rounded-control font-semibold text-noche underline-offset-2 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
+          to={`/panel/alumnos?dia=${hora.diaSemana}&hora=${encodeURIComponent(hora.horaInicio)}`}
+          className="inline-flex min-h-11 min-w-0 items-center rounded-control font-semibold tabular-nums text-noche underline underline-offset-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
         >
-          {NOMBRE_NIVEL[clase.nivel]} · {clase.horaInicio} a {clase.horaFin}
+          {hora.horaInicio} a {hora.horaFin}
+          <span className="sr-only">: ver los alumnos del {NOMBRE_DIA[hora.diaSemana].toLowerCase()}</span>
         </Link>
         {llena ? <Insignia color="ambar">Llena</Insignia> : null}
       </div>
-      <p className="break-words text-sm text-pizarra">
-        Entrenador: {clase.entrenador.nombres} {clase.entrenador.apellidos}
-      </p>
-      <BarraDeProgreso
-        etiqueta="Ocupados"
-        texto={`${clase.ocupados} de ${clase.aforo}`}
-        porcentaje={porcentaje}
-        color={llena ? 'atencion' : 'aqua'}
-      />
+      {cupo === null ? (
+        <p className="text-sm tabular-nums text-pizarra">
+          Cerrada · {ocupados} {ocupados === 1 ? 'ocupado' : 'ocupados'}
+        </p>
+      ) : (
+        <BarraDeProgreso
+          etiqueta="Ocupados"
+          texto={`${ocupados} de ${cupo}`}
+          porcentaje={cupo > 0 ? (ocupados / cupo) * 100 : 0}
+          color={llena ? 'atencion' : 'aqua'}
+        />
+      )}
     </li>
   );
 }
 
-function BloqueOcupacion({ clases, indice }: { clases: readonly ClaseDelDashboard[]; indice: number }) {
+/** Un día a la vez en el celular, con su selector; en la PC, todos los días (RNF-01). Es el mismo marcado: el CSS oculta los otros. */
+function BloqueOcupacion({ horas, indice }: { horas: readonly OcupacionDeHora[]; indice: number }) {
+  const dias = DIAS_SEMANA.filter((dia) => horas.some((hora) => hora.diaSemana === dia));
+  const [elegido, setElegido] = useState<DiaSemana | null>(null);
+  const hoy = diaDeLaSemanaEnLima();
+  const diaMovil = dias.find((dia) => dia === elegido) ?? dias.find((dia) => dia === hoy) ?? dias[0];
   return (
-    <Bloque titulo="Ocupación por clase" indice={indice} ancho>
-      {clases.length === 0 ? (
-        <p className="text-pizarra">No hay clases vigentes este mes.</p>
+    <Bloque titulo="Ocupación por hora" indice={indice} ancho>
+      {dias.length === 0 ? (
+        <p className="text-pizarra">No hay horas abiertas ni alumnos este mes.</p>
       ) : (
-        <div className="grid gap-x-8 gap-y-4 lg:grid-cols-2">
-          {clasesPorDia(clases).map(([dia, delDia]) => (
-            <div key={dia} className="min-w-0">
-              <h4 className="text-etiqueta font-semibold text-pizarra">{NOMBRE_DIA[dia]}</h4>
-              <ul className="divide-y divide-separador">
-                {delDia.map((clase) => (
-                  <FilaDeClase key={clase.id} clase={clase} />
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <>
+          <div
+            role="group"
+            aria-label="Día de la ocupación"
+            className="hundido grid grid-cols-3 gap-1.5 p-1.5 md:hidden"
+          >
+            {dias.map((dia) => (
+              <button
+                key={dia}
+                type="button"
+                onClick={() => setElegido(dia)}
+                aria-pressed={dia === diaMovil}
+                className={estiloSegmento(dia === diaMovil, true)}
+              >
+                {NOMBRE_DIA[dia]}
+              </button>
+            ))}
+          </div>
+          <div className="grid gap-x-8 gap-y-4 md:grid-cols-2 lg:grid-cols-3">
+            {dias.map((dia) => (
+              <div key={dia} className={`min-w-0 ${dia === diaMovil ? '' : 'hidden md:block'}`}>
+                <h4 className="text-etiqueta font-semibold text-pizarra">{NOMBRE_DIA[dia]}</h4>
+                <ul aria-label={`Horas del ${NOMBRE_DIA[dia].toLowerCase()}`} className="divide-y divide-separador">
+                  {horas
+                    .filter((hora) => hora.diaSemana === dia)
+                    .sort((a, b) => a.horaInicio.localeCompare(b.horaInicio))
+                    .map((hora) => (
+                      <FilaDeHora key={hora.horaInicio} hora={hora} />
+                    ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </>
       )}
+      <Enlace ruta="/panel/configuracion#cupos-por-hora" texto="Cambiar los cupos" />
     </Bloque>
   );
 }

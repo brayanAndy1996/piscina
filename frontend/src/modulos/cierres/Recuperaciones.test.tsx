@@ -277,6 +277,15 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
       ).toBeInTheDocument();
     });
 
+    it('SIN_CUPO dice que a esa hora no caben todos los alumnos (038b, criterio 30)', async () => {
+      const { dialogo } = await conError(error('SIN_CUPO', 409, { horas: [{ diaSemana: 1, horaInicio: '11:00' }] }));
+      expect(
+        await within(dialogo).findByText(
+          'A esa hora no hay cupo ese día para todos los alumnos de la clase. Elige otra fecha u hora.',
+        ),
+      ).toBeInTheDocument();
+    });
+
     it('MOTIVO_OBLIGATORIO se dice junto al motivo', async () => {
       const { dialogo } = await conError(error('MOTIVO_OBLIGATORIO', 409), true);
       expect(

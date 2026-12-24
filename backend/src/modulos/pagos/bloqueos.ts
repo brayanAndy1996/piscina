@@ -3,13 +3,13 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { ConceptoIngreso } from '../caja/movimientos';
 import { bloquearDnis } from '../inscripciones/bloqueo-dni';
-import { leerClaseIdsParaElCupo } from '../matriculas';
+import { type DiaYHoraDelHorario, leerDiasYHorasDeMatriculas } from '../matriculas';
 
 /**
  * Las filas que toma todo cobro y toda verificación de un pago, en el orden de bloqueos de la regla «Orden de bloqueos con la caja» de la 006
  * y del criterio 19 de la 007 (spec 007, DT-16): después de `bloquearActorVigente` (que va primero, en quien llama), el bloqueo consultivo
  * del DNI (el mismo del envío de la 005 y de la creación de personal), `alumnos`, `solicitudes_inscripcion`, `matriculas` y `pagos`, todas con
- * `FOR UPDATE`. Las clases (`bloquearClasesParaCupo`) y, al final, la caja los toma quien llama, si mueve cupo o dinero. Sin Nest.
+ * `FOR UPDATE`. Las horas (`bloquearHorasParaCupo`) y, al final, la caja los toma quien llama, si mueve cupo o dinero. Sin Nest.
  *
  * El pago de una clase particular (spec 016, criterio 26, DT-18) no tiene cuenta que crear, solicitud ni matrícula: `bloquearFilasDeLaClase` toma `alumnos` → `clases_particulares`
  * → `pagos` de la clase (el mismo orden que el cobro de la clase) y no toma el bloqueo consultivo del DNI.
@@ -71,8 +71,8 @@ export interface FilasDelCobro {
   readonly solicitud: SolicitudBloqueada;
   readonly matricula: MatriculaBloqueada;
   readonly pagos: readonly PagoBloqueado[];
-  /** Las clases de la matrícula, sin bloquear: quien mueve cupo las pasa a `bloquearClasesParaCupo` en una sola llamada. */
-  readonly claseIds: readonly string[];
+  /** Los días y horas de la matrícula, sin bloquear: quien mueve cupo pasa sus horas a `bloquearHorasParaCupo` en una sola llamada. */
+  readonly horario: readonly DiaYHoraDelHorario[];
 }
 
 /** Las filas de la aprobación y el rechazo (007b): como `FilasDelCobro`, pero la solicitud puede no existir (la renovación de la 010). */
@@ -175,7 +175,7 @@ export async function leerDatosDelPago(tx: TransaccionAcademia, pagoId: string):
 /**
  * Bloquea, en el orden de la regla, las filas de la solicitud `solicitudId` (que ya existe en la academia, con el alumno `alumnoId` y su `dni`
  * leídos con `leerDniDeLaSolicitud`). Devuelve `null` si algo no coincide (la solicitud o su matrícula no existen: quien llama responde 404).
- * No bloquea las clases ni la caja.
+ * No bloquea las horas ni la caja.
  */
 export async function bloquearFilasDelCobro(
   tx: TransaccionAcademia,
@@ -193,7 +193,7 @@ export async function bloquearFilasDelCobro(
 /**
  * La variante por pago de `bloquearFilasDelCobro` (007b: aprobación y rechazo), con lo que devolvió `leerDatosDelPago`: el mismo orden
  * (consultivo del DNI → alumno → solicitud, si hay → matrícula → pagos). Devuelve `null` si algo no coincide o el pago no está entre los de su
- * matrícula (quien llama responde 404). No bloquea las clases ni la caja.
+ * matrícula (quien llama responde 404). No bloquea las horas ni la caja.
  */
 export async function bloquearFilasDelPago(
   tx: TransaccionAcademia,
@@ -214,7 +214,7 @@ export async function bloquearFilasDelPago(
 /**
  * Las cinco filas del cobro y de la verificación, en el orden de la regla: consultivo del DNI → alumno → solicitud (si hay) → matrícula →
  * pagos. La matrícula se busca por su id (el pago) o por su solicitud (el cobro). `null` si algo no coincide: el DNI (solo de un `CLIENTE`), la
- * solicitud o la matrícula. No bloquea las clases ni la caja.
+ * solicitud o la matrícula. No bloquea las horas ni la caja.
  */
 async function bloquearFilas(
   tx: TransaccionAcademia,
@@ -283,7 +283,7 @@ async function bloquearFilas(
      WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matricula.id}::uuid
      ORDER BY (estado = 'RECHAZADO'::estado_pago), registrado_en DESC, id DESC
        FOR UPDATE`;
-  const claseIds = await leerClaseIdsParaElCupo(tx, [matricula.id]);
+  const horario = await leerDiasYHorasDeMatriculas(tx, [matricula.id]);
   return {
     alumno: {
       id: alumno.id,
@@ -321,7 +321,7 @@ async function bloquearFilas(
       monto: pago.monto,
       claveIdempotencia: pago.clave_idempotencia,
     })),
-    claseIds,
+    horario,
   };
 }
 

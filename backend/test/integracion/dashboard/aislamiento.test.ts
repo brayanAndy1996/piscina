@@ -1,4 +1,5 @@
 // spec: 032-dashboard (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 35; D-43 punto 9, aprobada por Bryan el 22/12/2026): la ocupación del dashboard es por día y hora, sin clases ni entrenadores.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import {
@@ -55,8 +56,8 @@ describe('el dashboard de cada academia solo trae lo suyo (criterio 4)', () => {
       d.esperado.pagosPorVerificar.cantidad,
       d.esperado.pagosPorVerificar.monto,
       d.esperado.pagosPorVerificar.masAntiguoEn,
-      d.esperado.ocupacion.clases.length,
-      Math.max(...d.esperado.ocupacion.clases.map((clase) => clase.ocupados)),
+      d.esperado.ocupacion.horas.length,
+      Math.max(...d.esperado.ocupacion.horas.map((hora) => hora.ocupados)),
     ];
     const deA = cifras(A);
     const deB = cifras(B);
@@ -67,14 +68,14 @@ describe('el dashboard de cada academia solo trae lo suyo (criterio 4)', () => {
     });
   });
 
-  it('criterio 4: el administrador de A recibe exactamente las cifras de A, con la lista de clases de A en el orden de la grilla', async () => {
+  it('criterio 4: el administrador de A recibe exactamente las cifras de A, con las horas de A por día y hora', async () => {
     const respuesta = await ctx.http.get(RUTA_DASHBOARD, cookies.admin);
 
     expect(respuesta.status, respuesta.texto).toBe(200);
     expect(normalizarFechas(respuesta.body)).toEqual(sembrado.A.esperado);
   });
 
-  it('criterio 4: el administrador de B recibe exactamente las cifras de B, con la lista de clases de B', async () => {
+  it('criterio 4: el administrador de B recibe exactamente las cifras de B, con las horas de B', async () => {
     const respuesta = await ctx.http.get(RUTA_DASHBOARD, cookies.adminB);
 
     expect(respuesta.status, respuesta.texto).toBe(200);
@@ -89,29 +90,14 @@ describe('el dashboard de cada academia solo trae lo suyo (criterio 4)', () => {
     expect(segundo.body).toEqual(primero.body);
   });
 
-  it('criterio 4: la lista de clases de A no tiene ninguna clase de B y su entrenador es de A, y al revés', async () => {
+  it('criterio 4: las horas de A no traen nada de B (una hora abierta solo en una academia no sale en la otra), y al revés', async () => {
     const deA = await ctx.http.get(RUTA_DASHBOARD, cookies.admin);
     const deB = await ctx.http.get(RUTA_DASHBOARD, cookies.adminB);
 
-    const clases = (respuesta: typeof deA) =>
-      (
-        (respuesta.body?.['ocupacion'] as { clases: { id: string; entrenador: { nombres: string } }[] }).clases ?? []
-      ).map((clase) => clase);
-    const idsDeA = [e.lunes, e.miercoles, e.viernes, e.lunes17, e.martes, e.lunes08, e.intermedioLunes].map(
-      (c) => c.id,
-    );
-    const idsDeB = [e.lunesB, e.miercolesB, e.viernesB].map((c) => c.id);
-    expect(clases(deA).map((clase) => clase.id)).toHaveLength(idsDeA.length);
-    for (const clase of clases(deA)) {
-      expect(idsDeA, `la clase ${clase.id} de la respuesta de A no es de A`).toContain(clase.id);
-      expect(clase.entrenador.nombres).not.toBe('Bernardo');
-    }
-    for (const clase of clases(deB)) {
-      expect(idsDeB, `la clase ${clase.id} de la respuesta de B no es de B`).toContain(clase.id);
-      expect(clase.entrenador.nombres).toBe('Bernardo');
-    }
-    for (const id of idsDeB) expect(deA.texto).not.toContain(id);
-    for (const id of idsDeA) expect(deB.texto).not.toContain(id);
+    const horas = (respuesta: typeof deA) =>
+      new Set((respuesta.body?.['ocupacion'] as { horas: { horaInicio: string }[] }).horas.map((h) => h.horaInicio));
+    expect([...horas(deA)].sort()).toEqual(['08:00', '17:00', '18:00']);
+    expect([...horas(deB)]).toEqual(['18:00']);
   });
 
   it('criterio 4: ninguna respuesta contiene un identificador, un nombre o un DNI de la otra academia', async () => {
@@ -146,9 +132,14 @@ describe('el dashboard de cada academia solo trae lo suyo (criterio 4)', () => {
     expect(antes.status, antes.texto).toBe(200);
     expect(despues.status, despues.texto).toBe(200);
     expect(despues.body).toEqual(antes.body);
+    // 038b, criterio 35: la ocupación es por hora. La clase nueva de B abre las 10:00 en B (cerrada en A): sale en B y no en A.
+    const horas = (respuesta: typeof antes) =>
+      (respuesta.body?.['ocupacion'] as { horas: { horaInicio: string }[] }).horas.map((h) => h.horaInicio);
+    expect(horas(despues)).not.toContain('10:00');
     expect(despues.texto).not.toContain(agregado.claseNueva);
     // Control: lo agregado sí se nota en B (si no, la prueba no probaría nada).
     expect(deBDespues.body).not.toEqual(deBAntes.body);
-    expect(deBDespues.texto).toContain(agregado.claseNueva);
+    expect(horas(deBAntes)).not.toContain('10:00');
+    expect(horas(deBDespues)).toContain('10:00');
   });
 });

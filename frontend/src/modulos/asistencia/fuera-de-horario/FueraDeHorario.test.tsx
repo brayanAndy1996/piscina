@@ -405,7 +405,7 @@ describe('el envío (criterio 32)', () => {
   });
 
   it.each([
-    ['SIN_CUPO', 'La clase ya no tiene cupo. Elige otra.'],
+    ['SIN_CUPO', 'La piscina ya no tiene cupo a esta hora.'],
     ['CLASE_NO_EN_CURSO', 'Esa clase ya no está en curso. Elige otra.'],
   ])('%s avisa, vuelve a pedir la lista y quita la clase elegida', async (codigo, mensaje) => {
     const api = servidor({ [RUTA_AUTORIZAR]: () => error(codigo, 409, { claseIds: [CLASE_A] }) });

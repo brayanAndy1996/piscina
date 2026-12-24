@@ -1,13 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type { AsignarRecuperacion, RespuestaRecuperacion } from '@aquagestion/contratos';
+import type { AsignarRecuperacion, Cierre, RespuestaRecuperacion } from '@aquagestion/contratos';
+import { sinCupoEnHoras } from '../../comun/errores';
 import { PinoLogger } from 'nestjs-pino';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import { diaIsoEnLima } from '../asistencia/dominio/ventana';
+import { bloquearHorasParaCupo } from '../clases';
 import { buscarChoque } from '../clases-particulares/disponibilidad';
 import { entrenadorOcupado } from '../clases-particulares/errores';
+import { contarOcupacionDeLaHoraElDia } from '../matriculas';
 import { bloquearCierresExclusivo } from './bloqueo';
 import {
   horaFinDeLaRecuperacion,
@@ -51,7 +55,7 @@ const DURACION_DE_LA_RECUPERACION = 60;
 /**
  * La recuperación de las clases de un cierre (spec 017b, criterios 25, 26 y 28; HU-41, DR-7 a DR-9, RN-22). La academia sale siempre de la sesión. `PUT` idempotente por contenido. Toma, en este
  * orden (DT-16): `bloquearActorVigente` con el entrenador de la clase como objetivo (`usuarios`, DT-44 de 016: la 016 bloquea esa misma fila al crear sus clases) → el consultivo exclusivo de los
- * cierres → «ahora» (`RELOJ`, después de bloquear) → las decisiones → la escritura → la auditoría. Un rechazo no escribe ni audita; un 200 sin cambios, tampoco.
+ * cierres → las horas de cupo de destino y, si cambia, la anterior (`bloquearHorasParaCupo`, 038b) → «ahora» (`RELOJ`, después de bloquear) → las decisiones → la escritura → la auditoría. Un rechazo no escribe ni audita; un 200 sin cambios, tampoco.
  */
 @Injectable()
 export class RecuperacionesService {
@@ -108,10 +112,12 @@ export class RecuperacionesService {
     if (clase === null) throw noEncontrado();
     if (clase.entrenadorId !== entrenadorPrevio) throw new ReintentarTransaccion();
 
-    // 4. «Ahora», después de bloquear: toda decisión usa este instante.
+    // 4. La recuperación guardada (la estabiliza el consultivo exclusivo) y, después, las horas que tocan: la de destino y, si cambia, la anterior (038b, criterios 20, 30 y 33). «Ahora» se lee
+    //    después de todos los bloqueos: toda decisión usa este instante.
+    const actual = await leerRecuperacion(tx, cierre.id, clase.id);
+    const cupos = await bloquearHorasParaCupo(tx, [datos.horaInicio, ...(actual === null ? [] : [actual.horaInicio])]);
     const ahora = this.reloj.ahora();
     if (cierre.estado === 'ANULADO') throw cierreAnulado();
-    const actual = await leerRecuperacion(tx, cierre.id, clase.id);
     if (actual !== null && ventanaYaEmpezo(actual.fecha, actual.horaInicio, ahora)) throw recuperacionYaEmpezo();
     // Lo mismo que ya hay guardado: 200 sin escribir ni auditar.
     if (actual !== null && actual.fecha === datos.fecha && actual.horaInicio === datos.horaInicio) {
@@ -151,6 +157,7 @@ export class RecuperacionesService {
     if (choque !== null) throw entrenadorOcupado(choque);
     const conClase = await leerAlumnosConClaseEseDia(tx, cierre, clase.id, datos.fecha, ahora);
     if (conClase.length > 0) throw alumnosConClaseEseDia(conClase);
+    await this.exigirCupo(tx, cierre, clase.id, datos, cupos.get(datos.horaInicio) ?? 0, actual?.id ?? null, ahora);
 
     // 5. La escritura y su auditoría.
     if (actual === null) {
@@ -181,5 +188,28 @@ export class RecuperacionesService {
     const guardada = await leerRecuperacion(tx, cierre.id, clase.id);
     if (guardada === null) throw new Error('La recuperación no existe después de escribirla.');
     return { recuperacion: recuperacionParaLaApi(guardada) };
+  }
+
+  /**
+   * Los afectados de la clase deben caber en la hora de destino ese día (criterios 30 y 30 b, P-1, RN-33): la ocupación del día con esta recuperación puesta en el destino (y sin donde estaba), más las
+   * reservas de prioridad si el día es del mes siguiente, no puede pasar del cupo. Quiénes son los afectados y que cada uno cuente una vez lo decide `contarOcupacionDeLaHoraElDia`, en una sola lectura y
+   * con la hora ya bloqueada. Si no, 409 `SIN_CUPO` con el día y la hora, sin escribir nada.
+   */
+  private async exigirCupo(
+    tx: TransaccionAcademia,
+    cierre: Cierre,
+    claseId: string,
+    destino: { fecha: string; horaInicio: string },
+    cupo: number,
+    recuperacionActualId: string | null,
+    ahora: Date,
+  ): Promise<void> {
+    const ocupacion = await contarOcupacionDeLaHoraElDia(tx, destino.horaInicio, destino.fecha, ahora, {
+      excluirRecuperacionId: recuperacionActualId,
+      simulada: { cierreId: cierre.id, claseId, fecha: destino.fecha, horaInicio: destino.horaInicio },
+    });
+    if (ocupacion > cupo) {
+      throw sinCupoEnHoras([{ diaSemana: diaIsoEnLima(destino.fecha), horaInicio: destino.horaInicio }]);
+    }
   }
 }

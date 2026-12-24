@@ -1,10 +1,12 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): las reservas de prioridad son por día y hora: el formulario trae `horas` (con 0 si no queda lugar) y `SIN_CUPO` informa `detalles.horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { instantaneaDeAperturas, sembrarApertura, T01_ENE, T05_DIC } from '../../utilidades/aperturas-inscripcion';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
-  clasesDelFormulario,
+  horasDelFormulario,
   cuerpoParaMes,
   cuposDe,
   enviarPublico,
@@ -74,7 +76,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
   const ENERO = { anio: 2027, mes: 1 } as const;
 
   describe('el ejemplo de la spec: c con 18 titulares de diciembre, el 05/12', () => {
-    it('criterio 18: K1 y K2 se inscriben a c para enero (201 y 201); K3 recibe 409 SIN_CUPO con `detalles.clasesSinCupo` [c], sin escribir, auditar ni enviar correo', async () => {
+    it('criterio 18: K1 y K2 se inscriben a c para enero (201 y 201); K3 recibe 409 SIN_CUPO con `detalles.horas` [c], sin escribir, auditar ni enviar correo', async () => {
       await abrirEnero();
       await sembrarTitulares(A(), esc.planUnDia.id, 18, { claseIds: [esc.c.id], mes: DICIEMBRE });
 
@@ -86,7 +88,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
       expect(k1.status, k1.texto).toBe(201);
       expect(k2.status, k2.texto).toBe(201);
       expect([k3.status, codigoDe(k3)], k3.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(k3)['clasesSinCupo']).toEqual([esc.c.id]);
+      expect(detallesDe(k3)['horas']).toEqual(horarioDeClases([esc.c.id]));
       expect(await estado()).toEqual(antes);
       expect(await ocupacion(ENERO)).toBe(2);
     });
@@ -101,8 +103,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
       const diciembre = await pedirFormulario(ctx, '?mes=2026-12');
 
       expect([k1.status, k2.status], `${k1.texto} ${k2.texto}`).toEqual([201, 201]);
-      expect(cuposDe(enero, esc.c.id)).toBeUndefined();
-      expect(clasesDelFormulario(enero).some((clase) => clase.id === esc.c.id)).toBe(false);
+      expect(cuposDe(enero, esc.c.id)).toBe(0);
       expect(cuposDe(diciembre, esc.c.id)).toBe(2);
     });
 
@@ -164,14 +165,14 @@ describe('D-06 desde la apertura (criterio 18)', () => {
   });
 
   describe('sin la apertura, todo sigue como en la 010d', () => {
-    it('criterio 18: el 05/12 sin apertura, enero no se ofrece (`?mes=2027-01` sin planes ni clases) y el envío responde 409 MES_CAMBIO sin escribir', async () => {
+    it('criterio 18: el 05/12 sin apertura, enero no se ofrece (`?mes=2027-01` sin planes ni horas) y el envío responde 409 MES_CAMBIO sin escribir', async () => {
       await sembrarTitulares(A(), esc.planUnDia.id, 18, { claseIds: [esc.c.id], mes: DICIEMBRE });
       const antes = await estado();
 
       const formulario = await pedirFormulario(ctx, '?mes=2027-01');
       const envio = await inscribirAC();
 
-      expect(clasesDelFormulario(formulario)).toEqual([]);
+      expect(horasDelFormulario(formulario)).toEqual([]);
       expect([envio.status, codigoDe(envio)], envio.texto).toEqual([409, 'MES_CAMBIO']);
       expect(await estado()).toEqual(antes);
       expect((await leerSolicitudes(A())).length).toBe(0);
@@ -201,7 +202,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
       const formulario = await pedirFormulario(ctx, '?mes=2027-01');
       const envio = await inscribirAC();
 
-      expect(cuposDe(formulario, esc.c.id)).toBeUndefined();
+      expect(cuposDe(formulario, esc.c.id)).toBe(0);
       expect([envio.status, codigoDe(envio)], envio.texto).toEqual([409, 'SIN_CUPO']);
     });
 

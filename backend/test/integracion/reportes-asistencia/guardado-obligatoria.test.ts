@@ -1,7 +1,9 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 36): la ocupación se mide con el cupo de la hora.
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima, type Objeto } from '../../utilidades/caja';
 import { insertarConfiguracion } from '../../utilidades/datos';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import { type AppReportes, crearAppReportes } from '../../utilidades/reportes';
 import {
@@ -19,7 +21,7 @@ import {
   type Sembrado034,
 } from '../../utilidades/reportes-034';
 
-// Spec 034, criterios 14 y 18 (pruebas obligatorias no protegidas, contra PostgreSQL real): lo guardado manda (cambiar la tolerancia de tardanza no cambia un reporte de días pasados; el aforo es el de
+// Spec 034, criterios 14 y 18 (pruebas obligatorias no protegidas, contra PostgreSQL real): lo guardado manda (cambiar la tolerancia de tardanza no cambia un reporte de días pasados; el cupo es el de
 // ahora y cambia el porcentaje de las sesiones pasadas) y la sesión de hoy sale con lo registrado hasta ese instante, sin faltas hasta que la tarea las registre.
 
 const RANGO = { desde: '2026-10-01', hasta: '2026-11-11' };
@@ -35,7 +37,6 @@ describe('lo guardado manda (criterio 14)', () => {
   let e: EscenarioPagos;
   let s: Sembrado034;
   let cookies: ReturnType<typeof cookiesDePagos>;
-  const c1 = (): ClaseModelo => s.A.clases['c1'] as ClaseModelo;
 
   beforeAll(async () => {
     ctx = await crearAppReportes({ ahora: AHORA_034 });
@@ -47,12 +48,7 @@ describe('lo guardado manda (criterio 14)', () => {
     ctx.reloj.fijar(AHORA_034);
   });
   afterEach(async () => {
-    await ejecutarComo(
-      'propietario',
-      'UPDATE clases SET aforo = $3::smallint WHERE academia_id = $1::uuid AND id = $2::uuid',
-      [e.A.id, c1().id, c1().aforo],
-      { academiaId: e.A.id },
-    );
+    await ponerCupo(e.A.id, '18:00', s.A.cupos['18:00'] ?? null);
   });
   afterAll(async () => {
     await ctx?.http.cerrar();
@@ -98,30 +94,25 @@ describe('lo guardado manda (criterio 14)', () => {
     );
   });
 
-  it('el aforo es el de ahora: cambiar el aforo de c1 cambia el porcentaje de sus sesiones pasadas y de su fila, y no las cifras guardadas', async () => {
+  it('el cupo es el de ahora: cambiar el cupo de las 18:00 cambia el porcentaje por hora de las sesiones pasadas, y no las cifras guardadas', async () => {
     const antes = await leerR4();
 
-    await ejecutarComo(
-      'propietario',
-      'UPDATE clases SET aforo = 40 WHERE academia_id = $1::uuid AND id = $2::uuid',
-      [e.A.id, c1().id],
-      { academiaId: e.A.id },
-    );
+    await ponerCupo(e.A.id, '18:00', 40);
     const despues = await leerR4();
 
-    const con40: Academia034 = { ...s.A, clases: { ...s.A.clases, c1: { ...c1(), aforo: 40 } } };
-    comprobarR4(despues, con40, RANGO, 'TODO', 'R4 con el aforo de c1 cambiado');
-    const deC1 = (cuerpo: Objeto) =>
-      (cuerpo['sesiones'] as Objeto[]).filter((sesion) => (sesion['clase'] as Objeto)['id'] === c1().id);
-    expect(deC1(antes).length).toBeGreaterThan(0);
-    for (const [i, sesion] of deC1(despues).entries()) {
-      const previa = deC1(antes)[i] as Objeto;
-      expect(sesion['aforo']).toBe(40);
-      expect(sesion['asistentes'], 'las asistencias guardadas no cambian').toBe(previa['asistentes']);
-      expect(Number(sesion['porcentajeOcupacion']), 'el porcentaje se calcula con el aforo de ahora').toBeLessThan(
+    const con40: Academia034 = { ...s.A, cupos: { ...s.A.cupos, '18:00': 40 } };
+    comprobarR4(despues, con40, RANGO, 'TODO', 'R4 con el cupo de las 18:00 cambiado');
+    const de18 = (cuerpo: Objeto) => (cuerpo['porHora'] as Objeto[]).filter((fila) => fila['horaInicio'] === '18:00');
+    expect(de18(antes).length).toBeGreaterThan(0);
+    for (const [i, fila] of de18(despues).entries()) {
+      const previa = de18(antes)[i] as Objeto;
+      expect(fila['cupo']).toBe(40);
+      expect(fila['asistentes'], 'las asistencias guardadas no cambian').toBe(previa['asistentes']);
+      expect(Number(fila['porcentajeOcupacion']), 'el porcentaje se calcula con el cupo de ahora').toBeLessThan(
         Number(previa['porcentajeOcupacion']),
       );
     }
+    expect(despues['sesiones']).toEqual(antes['sesiones']);
     expect((despues['totales'] as Objeto)['asistentes']).toBe((antes['totales'] as Objeto)['asistentes']);
   });
 });
@@ -180,8 +171,19 @@ describe('la sesión de hoy en curso (criterio 18)', () => {
       puntuales: 1,
       tardes: 0,
       faltas: 0,
-      porcentajeOcupacion: '5.0',
     });
+    // 038b (criterio 36): la ocupación es de la hora.
+    expect(durante.body?.['porHora']).toEqual([
+      {
+        diaSemana: 3,
+        horaInicio: '18:00',
+        fechas: 1,
+        cupo: 20,
+        asistentes: 1,
+        promedioPorFecha: '1.0',
+        porcentajeOcupacion: '5.0',
+      },
+    ]);
     const registros = ((r5.body?.['meses'] as Objeto[])[0] as Objeto)['registros'] as Objeto[];
     expect(registros.map((r) => r['fecha'])).toContain('2026-11-11');
 

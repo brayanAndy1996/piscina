@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 32 y 33; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cobro ya no bloquea la clase, así que con la clase retenida solo espera la tarea de faltas (se quita la opción `cambio` de la utilidad).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, conAlumnoRetenido, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { cuerpoCobro, rutaCobro, sembrarCobrable } from '../../utilidades/escenario-pagos';
@@ -184,7 +185,7 @@ describe('la tarea de faltas y las demás operaciones del alumno (criterio 27)',
     );
 
     it.each(['tarea-primero', 'cobro-primero'] as const)(
-      'criterio 27: la tarea y el cobro de otro alumno de la misma clase (que toma la clase con FOR UPDATE) a la vez, con la clase retenida (%s): el cobro responde 201, la falta se registra y no hay 40P01',
+      'criterio 27: la tarea y el cobro de otro alumno de la misma clase (038b: toma la hora y ya no la clase) a la vez, con la clase retenida (%s): el cobro responde 201, la falta se registra y no hay 40P01',
       async (orden) => {
         const alumno = await crearAlumnoDeAsistencia(ctx, esc);
         await asegurarCajaDelDia(esc, LUNES);
@@ -199,7 +200,6 @@ describe('la tarea de faltas y las demás operaciones del alumno (criterio 27)',
         const { resultados } = await conClaseRetenida({
           academiaId: A(),
           claseId: esc.e.lunes.id,
-          cambio: { tipo: 'bloquear' },
           liberar: 'ROLLBACK',
           enviar: orden === 'tarea-primero' ? [tarea, cobro] : [cobro, tarea],
         });

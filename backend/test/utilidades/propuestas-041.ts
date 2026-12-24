@@ -510,7 +510,6 @@ export async function sembrarEscenario041(ctx: AppCarnet): Promise<Escenario041>
     nivel: 'AVANZADO',
     dia_semana: 1,
     hora_inicio: '18:00',
-    aforo: 20,
   });
   const alumno = async (
     clave: AlumnoDe041,

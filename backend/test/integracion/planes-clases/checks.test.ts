@@ -1,5 +1,6 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): de lunes a sábado (1 a 6 veces por semana y días) y bloques de 06:00 a 20:00 (antes 1 a 7 y 08:00 a 19:00). No se quitó ninguna otra comprobación.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AcademiaDePrueba, crearAcademiaDePrueba } from '../../utilidades/academias';
 import { limpiarBase } from '../../utilidades/base-datos';
@@ -19,7 +20,7 @@ import {
 } from '../../utilidades/planes-clases';
 
 // Criterio 4 (crítico, RN-09, RN-11, RN-25): las invariantes se exigen también con CHECK, para un INSERT o UPDATE directo, como app y
-// como dueño de las tablas; todas fallan con 23514: clases.aforo fuera de 20 a 50; planes.precio menor o igual que 0;
+// como dueño de las tablas; todas fallan con 23514: planes.precio menor o igual que 0;
 // planes.clases_por_mes menor que 1; planes.veces_por_semana fuera de 1 a 6; dias_permitidos vacío, con un valor fuera de 1 a 6 o con
 // menos días que veces_por_semana; franjas_permitidas vacía o con una hora que no sea un bloque; niveles_aplicables vacío;
 // vigencia_fin anterior a vigencia_inicio; clases.dia_semana fuera de 1 a 6; clases.hora_inicio que no sea un bloque (minutos o
@@ -184,11 +185,6 @@ describe('criterio 4: CHECK de clases (INSERT)', () => {
   });
 
   const INVALIDOS: [string, Record<string, unknown>][] = [
-    ['aforo 19', { aforo: 19 }],
-    ['aforo 51', { aforo: 51 }],
-    ['aforo 0', { aforo: 0 }],
-    ['aforo negativo', { aforo: -20 }],
-    ['aforo 100', { aforo: 100 }],
     ['dia_semana 0', { dia_semana: 0 }],
     ['dia_semana 7 (domingo)', { dia_semana: 7 }],
     ['dia_semana 8', { dia_semana: 8 }],
@@ -213,13 +209,6 @@ describe('criterio 4: CHECK de clases (INSERT)', () => {
       await expect(insertarClase(rol, A.id, entrenadorId, columnas)).rejects.toMatchObject({ code: '23514' });
 
       expect(await leerClases(A.id)).toEqual([]);
-    });
-
-    it('criterio 4 (control): el aforo de 20 y de 50 se aceptan', async () => {
-      await insertarClase(rol, A.id, entrenadorId, { aforo: 20, dia_semana: 1 });
-      await insertarClase(rol, A.id, entrenadorId, { aforo: 50, dia_semana: 2 });
-
-      expect((await leerClases(A.id)).map((fila) => fila.aforo).sort()).toEqual([20, 50]);
     });
 
     it('criterio 4 (control): los seis días y los quince bloques (la clase de las 20:00 termina a las 21:00) se aceptan', async () => {
@@ -248,29 +237,7 @@ describe('criterio 4: CHECK de clases (UPDATE)', () => {
     await limpiarBase();
     A = await crearAcademiaDePrueba();
     const entrenador = await crearEntrenadorDePrueba(A.id);
-    claseId = (await crearClaseDePrueba(A.id, entrenador.id, { hora_inicio: '10:00', aforo: 30 })).id;
-  });
-
-  describe.each(ROLES)('como %s', (rol) => {
-    it.each([
-      ['aforo 19', { aforo: 19 }],
-      ['aforo 51', { aforo: 51 }],
-      ['aforo 0', { aforo: 0 }],
-      ['aforo negativo', { aforo: -30 }],
-    ])('criterio 4: %s falla con 23514 y la clase no cambia', async (_nombre, cambios) => {
-      const antes = await leerClase(A.id, claseId);
-
-      await expect(actualizarFila(rol, 'clases', A.id, claseId, cambios)).rejects.toMatchObject({ code: '23514' });
-
-      expect(await leerClase(A.id, claseId)).toEqual(antes);
-    });
-
-    it('criterio 4 (control): el aforo de 20 y de 50 se acepta al editar', async () => {
-      expect(await actualizarFila(rol, 'clases', A.id, claseId, { aforo: 20 })).toBe(1);
-      expect((await leerClase(A.id, claseId))?.aforo).toBe(20);
-      expect(await actualizarFila(rol, 'clases', A.id, claseId, { aforo: 50 })).toBe(1);
-      expect((await leerClase(A.id, claseId))?.aforo).toBe(50);
-    });
+    claseId = (await crearClaseDePrueba(A.id, entrenador.id, { hora_inicio: '10:00' })).id;
   });
 
   // El nivel, el día y la hora no se pueden cambiar con el rol de la app (criterio 2), pero el dueño sí podría escribirlos mal.

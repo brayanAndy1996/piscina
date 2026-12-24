@@ -26,12 +26,13 @@ import {
   filaPagoValida,
   insertarPago,
 } from '../../utilidades/pagos';
-import { crearClaseDePrueba } from '../../utilidades/planes-clases';
+import { diaYHoraDeClase, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { llenarClase, sembrarSolicitud } from '../../utilidades/inscripciones';
 import { cookieDeUsuario, crearUsuarioDePrueba, type UsuarioDePrueba } from '../../utilidades/usuarios';
 
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 35 y 38): la ocupación es por día y hora.
 // Criterios 7 a 15 de la 032 (pruebas de integración obligatorias, sin protección): las cifras del dashboard contra PostgreSQL real y comparadas con las pantallas de las que salen (el resumen del día, el listado de mensualidades
-// y la grilla de ocupación de clases). El instante base es el viernes 27/11/2026 a las 10:00 de Lima (`diasPorVencer` = 5: «por vencer» empieza el 26/11); los demás instantes los fija cada prueba.
+// y la ocupación de la semana). El instante base es el viernes 27/11/2026 a las 10:00 de Lima (`diasPorVencer` = 5: «por vencer» empieza el 26/11); los demás instantes los fija cada prueba.
 
 const VIERNES = INSTANTES.viernes27;
 const HOY = '2026-11-27';
@@ -571,22 +572,34 @@ describe('alumnos por vencer (criterio 13)', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Criterio 14: ocupación por clase, comparada con la grilla de clases
+// Criterio 14 (038b, criterios 35 y 38): ocupación por hora, comparada con la de la semana de las clases
 // ---------------------------------------------------------------------------------------------------------------------
 
-describe('ocupación por clase (criterio 14)', () => {
-  it('a) una clase sin nadie sale con 0 ocupados y libres igual al aforo; f) sin clases vigentes la lista está vacía', async () => {
-    const dashboard = await dashboardEn(VIERNES);
+describe('ocupación por hora (criterio 14; 038b)', () => {
+  const lunes = () => diaYHoraDeClase(e.lunes.id);
+  const delLunes = (dashboard: RespuestaDashboard) =>
+    dashboard.ocupacion.horas.find(
+      (fila) => fila.diaSemana === lunes().diaSemana && fila.horaInicio === lunes().horaInicio,
+    );
 
-    expect(dashboard.ocupacion.clases).toHaveLength(7);
-    for (const clase of dashboard.ocupacion.clases) {
-      expect(clase).toMatchObject({ aforo: 20, ocupados: 0, libres: 20 });
-    }
-
-    await ejecutarComo('propietario', 'UPDATE clases SET activo = false WHERE academia_id = $1::uuid', [e.A.id], {
+  // Solo la hora de la clase del lunes queda abierta, con cupo 20.
+  beforeEach(async () => {
+    await ejecutarComo('propietario', 'UPDATE cupos_por_hora SET cupo = NULL WHERE academia_id = $1::uuid', [e.A.id], {
       academiaId: e.A.id,
     });
-    expect((await dashboardEn(VIERNES)).ocupacion.clases).toEqual([]);
+    await ponerCupo(e.A.id, lunes().horaInicio, 20);
+  });
+
+  it('a) una hora abierta sale los seis días con 0 ocupados y libres igual al cupo; f) sin horas abiertas ni gente la lista está vacía', async () => {
+    const dashboard = await dashboardEn(VIERNES);
+
+    expect(dashboard.ocupacion.horas.map((fila) => fila.diaSemana)).toEqual([1, 2, 3, 4, 5, 6]);
+    for (const fila of dashboard.ocupacion.horas) {
+      expect(fila).toMatchObject({ horaInicio: lunes().horaInicio, cupo: 20, ocupados: 0, libres: 20 });
+    }
+
+    await ponerCupo(e.A.id, lunes().horaInicio, null);
+    expect((await dashboardEn(VIERNES)).ocupacion.horas).toEqual([]);
   });
 
   it('b) cuentan las matrículas de noviembre VIGENTES y las RESERVADAS en verificación o con la reserva sin vencer; no las CANCELADAS, las reservas vencidas ni las de diciembre', async () => {
@@ -621,8 +634,7 @@ describe('ocupación por clase (criterio 14)', () => {
 
     const dashboard = await dashboardEn(VIERNES);
 
-    const lunes = dashboard.ocupacion.clases.find((clase) => clase.id === e.lunes.id);
-    expect(lunes).toMatchObject({ ocupados: 3, libres: 17 });
+    expect(delLunes(dashboard)).toMatchObject({ ocupados: 3, libres: 17 });
   });
 
   it('c) una recuperación agendada de un día posterior de noviembre suma; una de un día pasado no', async () => {
@@ -653,79 +665,64 @@ describe('ocupación por clase (criterio 14)', () => {
 
     const dashboard = await dashboardEn(VIERNES);
 
-    expect(dashboard.ocupacion.clases.find((clase) => clase.id === e.lunes.id)).toMatchObject({
-      ocupados: 1,
-      libres: 19,
-    });
+    expect(delLunes(dashboard)).toMatchObject({ ocupados: 1, libres: 19 });
   });
 
-  it('d) una clase inactiva, una con vigencia desde diciembre y una con vigencia hasta octubre no salen', async () => {
-    const inactiva = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-      dia_semana: 4,
-      hora_inicio: '18:00',
-      activo: false,
+  it('d) la ocupación es de la hora, no de la clase: una hora cerrada sale solo donde tiene gente, con cupo null, aunque su clase esté inactiva', async () => {
+    await sembrarAlumno(
+      { e },
+      { estado: 'ALUMNO_ACTIVO', claseIds: [e.lunes.id], matriculas: [{ mes: NOVIEMBRE, estado: 'VIGENTE' }] },
+    );
+    await ejecutarComo('propietario', 'UPDATE clases SET activo = false WHERE academia_id = $1::uuid', [e.A.id], {
+      academiaId: e.A.id,
     });
-    const desdeDiciembre = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 4, hora_inicio: '17:00' });
-    const hastaOctubre = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, { dia_semana: 4, hora_inicio: '19:00' });
-    await ejecutarComo(
-      'propietario',
-      `UPDATE clases SET vigencia_inicio = DATE '2026-12-01' WHERE academia_id = $1::uuid AND id = $2::uuid`,
-      [e.A.id, desdeDiciembre.id],
-      { academiaId: e.A.id },
-    );
-    await ejecutarComo(
-      'propietario',
-      `UPDATE clases SET vigencia_fin = DATE '2026-10-31' WHERE academia_id = $1::uuid AND id = $2::uuid`,
-      [e.A.id, hastaOctubre.id],
-      { academiaId: e.A.id },
-    );
+    await ponerCupo(e.A.id, lunes().horaInicio, null);
 
     const dashboard = await dashboardEn(VIERNES);
 
-    const ids = dashboard.ocupacion.clases.map((clase) => clase.id);
-    expect(ids).toHaveLength(7);
-    for (const fuera of [inactiva.id, desdeDiciembre.id, hastaOctubre.id]) expect(ids).not.toContain(fuera);
-  });
-
-  it('e) libres es igual a cuposRestantes de GET /api/clases/ocupacion para cada clase; con la ocupación por encima del aforo, libres es 0 y ocupados se muestra tal cual', async () => {
-    const pequena = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-      dia_semana: 4,
-      hora_inicio: '18:00',
-      aforo: 20,
-    });
-    await llenarClase(e.A.id, pequena.id, e.plan.id, 22, { ahora: VIERNES });
-    await llenarClase(e.A.id, e.lunes.id, e.plan.id, 20, { ahora: VIERNES });
-
-    const dashboard = await dashboardEn(VIERNES);
-    const grilla = await pedir(VIERNES, e.adminA, '/api/clases/ocupacion');
-
-    expect(grilla.status, grilla.texto).toBe(200);
-    const cupos = new Map(
-      (grilla.body as { ocupacion: { claseId: string; cuposRestantes: number }[] }).ocupacion.map((fila) => [
-        fila.claseId,
-        fila.cuposRestantes,
-      ]),
-    );
-    for (const clase of dashboard.ocupacion.clases) expect(clase.libres, clase.id).toBe(cupos.get(clase.id));
-    expect(dashboard.ocupacion.clases.find((clase) => clase.id === pequena.id)).toMatchObject({
-      aforo: 20,
-      ocupados: 22,
-      libres: 0,
-    });
-  });
-
-  it('las clases salen ordenadas por día, hora de inicio y nivel', async () => {
-    const dashboard = await dashboardEn(VIERNES);
-
-    expect(dashboard.ocupacion.clases.map((clase) => [clase.diaSemana, clase.horaInicio, clase.nivel])).toEqual([
-      [1, '08:00', 'BASICO'],
-      [1, '17:00', 'BASICO'],
-      [1, '18:00', 'BASICO'],
-      [1, '18:00', 'INTERMEDIO'],
-      [2, '18:00', 'BASICO'],
-      [3, '18:00', 'BASICO'],
-      [5, '18:00', 'BASICO'],
+    expect(dashboard.ocupacion.horas).toEqual([
+      {
+        diaSemana: lunes().diaSemana,
+        horaInicio: lunes().horaInicio,
+        horaFin: expect.any(String) as string,
+        cupo: null,
+        ocupados: 1,
+        libres: 0,
+      },
     ]);
+  });
+
+  it('e) libres es igual al de GET /api/clases/ocupacion en cada día y hora; con la ocupación por encima del cupo, libres es 0 y ocupados se muestra tal cual', async () => {
+    await llenarClase(e.A.id, e.lunes.id, e.plan.id, 22, { ahora: VIERNES });
+
+    const dashboard = await dashboardEn(VIERNES);
+    const semana = await pedir(VIERNES, e.adminA, '/api/clases/ocupacion');
+
+    expect(semana.status, semana.texto).toBe(200);
+    expect(dashboard.ocupacion.horas).toEqual(
+      (semana.body as { horas: Record<string, unknown>[] }).horas.map(
+        ({ diaSemana, horaInicio, horaFin, cupo, ocupados, libres }) => ({
+          diaSemana,
+          horaInicio,
+          horaFin,
+          cupo,
+          ocupados,
+          libres,
+        }),
+      ),
+    );
+    expect(delLunes(dashboard)).toMatchObject({ cupo: 20, ocupados: 22, libres: 0 });
+  });
+
+  it('las horas salen ordenadas por día y hora de inicio', async () => {
+    await ponerCupo(e.A.id, '06:00', 5);
+    await ponerCupo(e.A.id, '20:00', 5);
+
+    const dashboard = await dashboardEn(VIERNES);
+
+    const claves = dashboard.ocupacion.horas.map((fila) => `${fila.diaSemana} ${fila.horaInicio}`);
+    expect(claves).toHaveLength(18);
+    expect(claves).toEqual([...claves].sort());
   });
 });
 
@@ -748,7 +745,7 @@ describe('respuesta completa (criterio 15)', () => {
       ingresos: { dia: montos('0.00', '0.00', '0.00'), mes: montos('0.00', '0.00', '0.00') },
       alumnos: { activos: 0, porVencer: 0, porVencerDesde: '2026-11-26' },
       pagosPorVerificar: { cantidad: 0, monto: '0.00', masAntiguoEn: null },
-      ocupacion: { clases: [] },
+      ocupacion: { horas: [] },
     });
   });
 });
