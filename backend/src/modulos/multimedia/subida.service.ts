@@ -19,21 +19,21 @@ import {
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { type MesDelEntrenador, leerAlumnoDelEntrenador } from '../alumnos';
+import { type MesDelEntrenador, leerAlumnoVisible } from '../alumnos';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { exigirAudiencia } from './acceso';
 import { ArchivosEnDosPasos, type ClavesDeLaFoto } from './archivos-en-dos-pasos';
 import { hayLugarEnElMes } from './dominio/limite';
 import { subidaVencida } from './dominio/limpieza';
-import type { AudienciaConAcceso, AudienciaDeMultimedia } from './dominio/visibilidad';
+import { type AudienciaConAcceso, type AudienciaDeMultimedia, estadoAlSubir } from './dominio/visibilidad';
 import { alumnoInactivo, claveYaUsada, limiteDeMultimedia, sinConsentimientoDeImagen, subidaEnCurso } from './errores';
 import {
   bloquearAlumno,
   contarDelMes,
   leerAlumnoDelAdministrador,
   leerConsentimientoVigente,
-  leerFotoVisible,
+  leerFotoConfirmada,
 } from './lectura';
 import { aMultimedia, type FilaPublicaDeMultimedia } from './respuestas';
 
@@ -80,11 +80,11 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
  *    `INSERT` `SUBIENDO` con el mes de M (DT-10). El orden de bloqueos es el de DT-8 (el mismo de 010c, 013, el borrado y la revocación).
  * 4. **Archivos**: la foto y la miniatura, una tras otra. Si falla, la fila pasa a `DESCARTADA`, se borra lo que se haya guardado y la respuesta es 500 `ERROR_INTERNO`.
  * 5. **Confirmación** (transacción 2): el mismo orden, otra vez; si algo ya no se cumple (401, 404, 409) la propia transacción deja la fila `DESCARTADA` y, después del `COMMIT`, se
- *    borran los dos archivos. Si no, `UPDATE … SET estado = 'VISIBLE'`.
- * 6. Un error que no decidió la transacción 2 (no se sabe si se confirmó): se relee el estado con `FOR SHARE` y espera máxima. `VISIBLE`: 201. `SUBIENDO`: se descarta y se borran los
- *    archivos (500). Si la relectura falla, no se borra nada (500) y la tarea de limpieza decide después.
+ *    borran los dos archivos. Si no, la del entrenador pasa a `PENDIENTE` y la del administrador a `VISIBLE`, resuelta por él (041b, criterio 39).
+ * 6. Un error que no decidió la transacción 2 (no se sabe si se confirmó): se relee el estado con `FOR SHARE` y espera máxima. `PENDIENTE` o `VISIBLE`: 201. `SUBIENDO`: se descarta y
+ *    se borran los archivos (500). Si la relectura falla, no se borra nada (500) y la tarea de limpieza decide después.
  *
- * Una foto nunca se sirve mientras no está `VISIBLE`. La subida no se audita (DR-4): la fila guarda quién y cuándo.
+ * Una foto nunca se sirve mientras está `SUBIENDO`. La subida no se audita (DR-4): la fila guarda quién y cuándo.
  */
 @Injectable()
 export class SubidaService {
@@ -192,7 +192,7 @@ export class SubidaService {
     if (bloqueando) await bloquearAlumno(tx, alumnoIdPedido);
     // «Ahora» y M, después de los bloqueos.
     const mes = anioYMesEnLima(this.reloj.ahora());
-    const alumno = await this.alumnoParaSubir(tx, audiencia, actor.id, alumnoIdPedido, mes);
+    const alumno = await this.alumnoParaSubir(tx, audiencia, alumnoIdPedido);
     const repetida = await this.decidirLaClave(tx, actor.id, clave, alumno.id);
     if (repetida !== null) return { tipo: 'REPETIDA', foto: repetida };
     if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
@@ -202,16 +202,14 @@ export class SubidaService {
     return { tipo: 'SEGUIR', alumnoId: alumno.id, mes };
   }
 
-  /** El alumno de la dirección para esta sesión: del entrenador (404 si no es suyo, con `INACTIVO` incluido) o de la academia que no es `CLIENTE` (administrador). */
+  /** El alumno de la dirección para esta sesión: visible para el entrenador (404 si no, con `INACTIVO` incluido) o de la academia que no es `CLIENTE` (administrador). */
   private async alumnoParaSubir(
     tx: TransaccionAcademia,
     audiencia: AudienciaConAcceso,
-    actorId: string,
     alumnoIdPedido: string,
-    mes: MesDelEntrenador,
   ): Promise<{ id: string; estado: string }> {
     if (audiencia === 'ENTRENADOR') {
-      const alumno = await leerAlumnoDelEntrenador(tx, actorId, alumnoIdPedido, mes);
+      const alumno = await leerAlumnoVisible(tx, alumnoIdPedido);
       return { id: alumno.id, estado: 'ACTIVO' };
     }
     const alumno = await leerAlumnoDelAdministrador(tx, alumnoIdPedido);
@@ -219,8 +217,8 @@ export class SubidaService {
   }
 
   /**
-   * La clave de idempotencia del actor (criterio 13): sin fila, `null`; con una `VISIBLE` del mismo alumno, esa foto (200); con otro alumno o una `ELIMINADA` (DT-9), 409
-   * `CLAVE_YA_USADA`; con una `SUBIENDO`, 409 `SUBIDA_EN_CURSO`. Las `DESCARTADA` no cuentan (el índice único parcial las deja fuera).
+   * La clave de idempotencia del actor (criterio 13 de la 014 y 39 de la 041b): sin fila, `null`; con una `PENDIENTE` o `VISIBLE` del mismo alumno, esa foto (200); con otro alumno,
+   * una `RECHAZADA` o una `ELIMINADA` (DT-9), 409 `CLAVE_YA_USADA`; con una `SUBIENDO`, 409 `SUBIDA_EN_CURSO`. Las `DESCARTADA` no cuentan (el índice único parcial las deja fuera).
    */
   private async decidirLaClave(
     tx: TransaccionAcademia,
@@ -236,8 +234,8 @@ export class SubidaService {
     if (fila === undefined) return null;
     if (fila.alumno_id !== alumnoId) throw claveYaUsada();
     if (fila.estado === 'SUBIENDO') throw subidaEnCurso();
-    if (fila.estado !== 'VISIBLE') throw claveYaUsada();
-    const foto = await leerFotoVisible(tx, fila.id);
+    if (fila.estado !== 'PENDIENTE' && fila.estado !== 'VISIBLE') throw claveYaUsada();
+    const foto = await leerFotoConfirmada(tx, fila.id);
     if (foto === null) throw claveYaUsada();
     return foto;
   }
@@ -280,9 +278,9 @@ export class SubidaService {
   }
 
   /**
-   * La transacción 2 (criterio 14): vuelve a comprobar actor, alumno y consentimiento con el mismo orden de bloqueos y pasa la fila a `VISIBLE` con un `UPDATE … WHERE estado =
-   * 'SUBIENDO'`. Si una comprobación falla (401, 404, 409), la propia transacción deja la fila `DESCARTADA` y se confirma: el error se lanza después, con el `COMMIT` hecho (si se
-   * lanzara dentro, el `ROLLBACK` dejaría la fila `SUBIENDO`). «Suyo» se decide con el M de ahora (DT-10); el mes de la foto es el de la reserva. No vuelve a mirar el límite del mes:
+   * La transacción 2 (criterio 14): vuelve a comprobar actor, alumno y consentimiento con el mismo orden de bloqueos y pasa la fila a `PENDIENTE` (entrenador) o `VISIBLE`
+   * (administrador, como quien resuelve) con un `UPDATE … WHERE estado = 'SUBIENDO'`. Si una comprobación falla (401, 404, 409), la propia transacción deja la fila `DESCARTADA` y se confirma: el error se lanza después, con el `COMMIT` hecho (si se
+   * lanzara dentro, el `ROLLBACK` dejaría la fila `SUBIENDO`). El mes de la foto es el de la reserva (DT-10). No vuelve a mirar el límite del mes:
    * la fila ya cuenta en él.
    */
   private async confirmar(
@@ -301,21 +299,27 @@ export class SubidaService {
         );
         await bloquearAlumno(tx, reserva.alumnoId);
         const ahora = this.reloj.ahora();
-        const alumno = await this.alumnoParaSubir(tx, audiencia, actor.id, alumnoIdPedido, anioYMesEnLima(ahora));
+        const alumno = await this.alumnoParaSubir(tx, audiencia, alumnoIdPedido);
         if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
         const consentimiento = await leerConsentimientoVigente(tx, alumno.id);
         if (consentimiento === null || !consentimiento.aceptado) throw sinConsentimientoDeImagen();
+        const estado = estadoAlSubir(audiencia);
+        // La del administrador nace aprobada por él; la del entrenador, sin resolver.
+        const resueltaPor = estado === 'VISIBLE' ? actor.id : null;
+        const resueltaEn = estado === 'VISIBLE' ? ahora : null;
         const actualizadas = await tx.cliente.$queryRaw<{ id: string }[]>`
-          UPDATE multimedia SET estado = 'VISIBLE', actualizado_en = ${ahora}::timestamptz
+          UPDATE multimedia
+             SET estado = ${estado}::estado_multimedia, resuelta_por = ${resueltaPor}::uuid, resuelta_en = ${resueltaEn}::timestamptz,
+                 actualizado_en = ${ahora}::timestamptz
            WHERE academia_id = ${tx.academiaId}::uuid AND id = ${reserva.id}::uuid AND estado = 'SUBIENDO'
           RETURNING id::text AS id`;
         if (actualizadas.length === 0) {
           // La tarea de limpieza la descartó (una subida de más de 15 minutos): no hay fila que mostrar y los archivos hay que borrarlos.
           return { tipo: 'RECHAZADA' as const, error: new Error('La subida venció antes de confirmarse.') };
         }
-        const visible = await leerFotoVisible(tx, reserva.id);
-        if (visible === null) throw new Error('La foto confirmada no se encuentra en su propia transacción.');
-        return { tipo: 'CONFIRMADA' as const, foto: visible };
+        const confirmada = await leerFotoConfirmada(tx, reserva.id);
+        if (confirmada === null) throw new Error('La foto confirmada no se encuentra en su propia transacción.');
+        return { tipo: 'CONFIRMADA' as const, foto: confirmada };
       } catch (error) {
         if (!(error instanceof ErrorNegocio)) throw error;
         // Una decisión de negocio (401, 404 o 409): la fila queda `DESCARTADA` en esta misma transacción.
@@ -329,7 +333,8 @@ export class SubidaService {
   }
 
   /**
-   * La confirmación terminó con un error que no decidió ella (criterio 14). Se relee el estado: `VISIBLE` (la base confirmó): 201 con la foto y los archivos se conservan;
+   * La confirmación terminó con un error que no decidió ella (criterio 14). Se relee el estado: `PENDIENTE` o `VISIBLE` (la base confirmó): 201 con la foto y los archivos se
+   * conservan;
    * `SUBIENDO` (no se confirmó): se descarta, se borran los dos archivos y se relanza el error original (500); si la relectura falla o la espera se agota, no se borra nada y
    * se relanza el original: la tarea de limpieza decide después.
    */
@@ -339,8 +344,8 @@ export class SubidaService {
     errorOriginal: unknown,
   ): Promise<ResultadoDeLaSubida> {
     const estado = await this.archivos.releerEstado(actor.academiaId, reserva.id, errorOriginal);
-    if (estado === 'VISIBLE') {
-      const foto = await this.leerFotoConfirmada(actor.academiaId, reserva.id);
+    if (estado === 'PENDIENTE' || estado === 'VISIBLE') {
+      const foto = await this.releerFotoConfirmada(actor.academiaId, reserva.id);
       if (foto !== null) {
         this.registro.info({ academiaId: actor.academiaId }, 'Foto guardada');
         return { multimedia: aMultimedia(foto), creada: true };
@@ -355,10 +360,10 @@ export class SubidaService {
     throw errorOriginal;
   }
 
-  /** La foto ya `VISIBLE` tras una confirmación incierta; `null` si no se puede leer (la subida responde 500 y la foto queda visible igual). */
-  private async leerFotoConfirmada(academiaId: string, id: string): Promise<FilaPublicaDeMultimedia | null> {
+  /** La foto ya confirmada tras una confirmación incierta; `null` si no se puede leer (la subida responde 500 y la foto queda como está). */
+  private async releerFotoConfirmada(academiaId: string, id: string): Promise<FilaPublicaDeMultimedia | null> {
     try {
-      return await this.baseDatos.conAcademia(academiaId, (tx) => leerFotoVisible(tx, id));
+      return await this.baseDatos.conAcademia(academiaId, (tx) => leerFotoConfirmada(tx, id));
     } catch {
       return null;
     }
