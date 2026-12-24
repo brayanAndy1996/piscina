@@ -56,10 +56,19 @@ export function estadoVisible(datos: DatosDelEstado, ahora: Date): EstadoSolicit
  * La solicitud `s` con su cobro `c` y la matrícula `m` del primer mes de ese cobro: una fila por solicitud (una solicitud tiene como mucho un cobro, y un
  * cobro una matrícula por mes). El estado, el plazo y el horario que se muestran son los del primer mes (039b): todos los meses de un cobro sin pagar
  * comparten estado y vencimiento, y el dinero sale de `c`. Se une después de `solicitudes_inscripcion s` y antes de `unirUltimoPago`.
+ *
+ * `LATERAL … OFFSET 0` busca el cobro y la matrícula por su llave, solicitud por solicitud. Sin estadísticas (justo después de cargar o restaurar la
+ * base), PostgreSQL elegía cruzar las tablas enteras: con 1 000 solicitudes la lista tardaba 49 segundos.
  */
 export const unirCobroDeSolicitud: Fragmento = sql`
-  JOIN cobros c ON c.academia_id = s.academia_id AND c.solicitud_id = s.id
-  JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id AND m.anio = c.anio AND m.mes = c.mes`;
+  CROSS JOIN LATERAL (
+    SELECT co.* FROM cobros co WHERE co.academia_id = s.academia_id AND co.solicitud_id = s.id OFFSET 0
+  ) c
+  CROSS JOIN LATERAL (
+    SELECT ma.* FROM matriculas ma
+     WHERE ma.academia_id = c.academia_id AND ma.cobro_id = c.id AND ma.anio = c.anio AND ma.mes = c.mes
+    OFFSET 0
+  ) m`;
 
 /**
  * El pago del cobro de la matrícula `m` del que depende lo que se muestra, como un `LEFT JOIN LATERAL` con el alias `up`, más si hay un pago pendiente
