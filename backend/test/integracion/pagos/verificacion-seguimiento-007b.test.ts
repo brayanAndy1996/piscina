@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -39,7 +40,6 @@ const CLAVES_EN_VERIFICACION = [
   'clasesTotales',
   'codigo',
   'creadaEn',
-  'esProporcional',
   'estado',
   'fotoCargada',
   'mes',
@@ -53,7 +53,6 @@ const CLAVES_PAGO_RECHAZADO = [
   'clasesTotales',
   'codigo',
   'creadaEn',
-  'esProporcional',
   'estado',
   'fotoCargada',
   'mes',
@@ -68,7 +67,6 @@ const CLAVES_CONFIRMADA = [
   'clasesTotales',
   'codigo',
   'creadaEn',
-  'esProporcional',
   'estado',
   'mes',
   'monto',
@@ -143,7 +141,6 @@ describe('seguimiento de una solicitud con un comprobante en revisión, rechazad
         mes: '2026-11',
         clasesTotales: 5,
         monto: '42.00',
-        esProporcional: true,
         fotoCargada: false,
         pago: { metodo: 'YAPE', monto: '42.00', fechaOperacion: '2026-11-10', enviadoEn: T_PAGO.toISOString() },
       });
@@ -331,7 +328,7 @@ describe('seguimiento de una solicitud con un comprobante en revisión, rechazad
 
       expect(vista(respuesta)['estado']).toBe('VENCIDA');
       expect(Object.keys(vista(respuesta)).sort()).toEqual(
-        ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'esProporcional', 'estado', 'mes', 'monto', 'plan'].sort(),
+        ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'mes', 'monto', 'plan'].sort(),
       );
       expect(respuesta.texto).not.toContain('Valeria');
       expect(respuesta.texto).not.toContain('rechazo');

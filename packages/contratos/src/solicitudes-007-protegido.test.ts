@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -51,7 +52,6 @@ const base = (): Record<string, unknown> => ({
   mes: '2026-11',
   clasesTotales: 5,
   monto: '42.00',
-  esProporcional: true,
   nombres: 'Valeria',
 });
 const confirmada = (cambios: Record<string, unknown> = {}) => ({
