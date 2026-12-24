@@ -781,7 +781,7 @@ Para probarlo, con `npm run dev` encendido:
    botón **Eliminar**. Pide confirmar con «¿Eliminar el plan Plan de prueba? Solo se elimina un plan que nunca tuvo alumnos. No se
    puede deshacer.», y al confirmar la página dice «Plan «Plan de prueba» eliminado.». Un plan que ya tuvo alumnos responde
    «Este plan tiene o tuvo alumnos: no se puede eliminar. Desactívalo para que no se ofrezca más.», y ofrece **Desactivar** si
-   está activo. Si un código de descuento lo usa, responde «Quita este plan del código de descuento antes de eliminarlo.».
+   está activo.
 6. **Descargar mis fotos.** Entra como Valeria (DNI `20000001`) y abre **Mis fotos**, después de «Probar las fotos». Abre una foto
    y pulsa **Descargar**: el navegador la guarda como `foto-AAAA-MM-DD-HHMM.jpg`, con la fecha y la hora de Lima. Con al menos una
    foto, **Descargar todas (n)** arma `mis-fotos.zip` en el navegador: muestra «Preparando 1 de n…», puedes pulsar **Cancelar**, y
@@ -1085,6 +1085,44 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 10. **La API.** Abre http://localhost:5173/api/a/delfines/inscripcion en el navegador: cada plan trae `vigenciaInicio` y `meses` (los meses en que se puede elegir hoy). Con `?mes=2027-01`, la lista de planes es la misma, y `horas` sale vacío si ese mes no es de inscripción.
 
 Las pruebas automáticas de la 038c corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 039a
+
+La 039a es la primera entrega de la 039 (cobro: precio fijo, varios meses y meses futuros, D-43). Cambia el cobro: el precio del plan es el mismo todo el mes, aunque la inscripción sea a mitad de mes. Quien se inscribe paga el mes completo y recibe todas las clases del plan. No hay códigos de descuento: la secretaria o el administrador ajustan el monto a mano, con un motivo, también al renovar. Tiene una migración nueva, `20261224060000_precio_fijo`, que **borra** la tabla de códigos de descuento y sus columnas en las matrículas. Las entregas 039b y 039c traen sus propias migraciones.
+
+Esa migración **se detiene si la base de desarrollo o la de pruebas tiene matrículas**, porque no convierte ningún dato. Por eso hay que recrear las dos bases. **Se pierden los datos de desarrollo y de pruebas**: las academias, los usuarios, las inscripciones y los cobros que hayas creado. El código del proyecto no cambia.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose down -v
+docker compose up -d
+docker compose ps
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `docker compose down -v` borra el volumen donde PostgreSQL guarda las dos bases, la de desarrollo y la de pruebas, porque el contenedor es uno solo. `docker compose up -d` lo vuelve a encender vacío. Antes de seguir, `docker compose ps` debe decir `(healthy)`; si dice `starting`, espera unos segundos y repite el comando.
+- `npm run db:preparar` crea el rol y las dos bases, aplica las migraciones (también `20261224060000_precio_fijo`) y corre la semilla. Úsalo en lugar de `npm run db:migrar`, que no corre la semilla.
+
+**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta. El mensaje dice «Falló el paso: Migrando la base de desarrollo» (o «Migrando la base de pruebas») y, en el error de PostgreSQL, «Recrea la base de desarrollo: hay matrículas y la migración del precio fijo no las convierte». Prisma ya anotó la migración como fallida en la base. Recrear las dos bases lo arregla, porque borra esa anotación: usa los tres comandos de `docker compose` de arriba y después `npm run db:preparar`. Más detalles en «La migración `20261224060000_precio_fijo` se detiene», en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **El precio es el del plan, sin importar el día.** Abre **http://localhost:5173/a/delfines/inscripcion**, responde **A mí (soy mayor de edad)**, llena los datos y elige un plan y su horario. En **Resumen y confirmación**, el cuadro **Monto a pagar** muestra el precio completo del plan y dice «El precio ya incluye IGV.». Si en ese mes quedan menos fechas de tu horario que clases del plan, el texto dice «Pagas el mes completo y recibes las N clases del plan.», cuántas fechas quedan y «consulta con la academia cómo recuperar las demás».
+2. **Sin códigos de descuento.** En el resumen no hay campo **Código de descuento**. En el menú del panel no aparece **Códigos de descuento**, y la dirección **/panel/descuentos** responde «Página no encontrada».
+3. **Ajustar el monto.** Entra como la secretaria (`10000002`) y haz el ajuste de la sección anterior, «Ajustar el monto (la secretaria y el administrador)». Debe aparecer el botón, el monto nuevo y el motivo.
+4. **Renovar con otro monto.** Entra como el administrador (`10000001`) o la secretaria, abre en **Alumnos y carnets** un alumno que tenga un mes por renovar (ver «Probar la renovación de la mensualidad») y pulsa **Renovar**. Elige **Mes a renovar**, el plan y el horario. Debajo de la cotización, pulsa **Cambiar el monto**, escribe el **Monto a cobrar (S/)** y el **Motivo del cambio**, de 3 a 200 caracteres. El cuadro dice «Precio S/ … · Rebaja S/ … · Total S/ …» y el botón **Cobrar** muestra el total nuevo. Con **No cambiar el monto** vuelve el precio del plan. En efectivo, el ingreso entra a tu caja de hoy; con Yape o transferencia, el pago queda por verificar con el monto ajustado.
+5. **Un doble clic no cobra dos veces.** Si la misma renovación llega dos veces con la misma clave, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
+6. **El reporte de ajustes.** Entra como el administrador, abre **Reportes**, en el grupo **Dinero** elige **Ajustes de monto** y pulsa **Ver reporte** con un rango que incluya hoy. Debe aparecer el cobro de ejemplo de `delfines` con la renovación de «Rebaja de ejemplo por hermanos» (S/ 100.00) y los ajustes que hiciste y cobraste. Arriba salen los cobros con ajuste, el monto calculado, las rebajas, los recargos y el monto cobrado. El filtro **Quién ajustó** deja solo a una persona. Con **Descargar Excel**, el archivo trae las hojas «Por persona» y «Ajustes».
+7. **La secretaria no ve ese reporte.** Entra como la secretaria: en **Reportes** no aparecen **Ajustes de monto** ni **Excepciones del administrador**, y la API responde 403 si pide directamente R9 o R13.
+8. **Las excepciones.** Como administrador, en **Reportes**, grupo **Asistencia y operación**, elige **Excepciones del administrador**. Cada ajuste hecho aparece como «Ajustes de monto», con la fecha, quién lo hizo y el motivo, también si es de una renovación y aunque no se haya cobrado.
+9. **El ticket.** Imprime el ticket de un cobro ajustado (ver "Probar el cobro en efectivo, el ajuste y el ticket"): muestra el total cobrado y no tiene líneas de descuento.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -1486,7 +1524,7 @@ Fuera de la ventana y sin apertura del administrador, el formulario solo ofrece 
 **Recorrer la inscripción**
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion**, responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y, en **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana**. Como el plan tiene dos meses, aparece **Mes** con dos opciones, y ninguna viene marcada.
-2. Las opciones son **Diciembre, desde hoy** (empiezas hoy y pagas las clases que quedan del mes) y **Enero completo** (empiezas el 1 con el mes entero). Debajo de la segunda dice «Puedes elegir enero hasta el 31/12.». Elige una y pulsa **Siguiente**.
+2. Las opciones son **Diciembre, desde hoy** (empiezas hoy y pagas el mes completo, con todas las clases del plan) y **Enero completo** (empiezas el 1 con el mes entero). Debajo de la segunda dice «Puedes elegir enero hasta el 31/12.». Elige una y pulsa **Siguiente**.
 3. Con el mes elegido, las horas son las de ese mes: solo aparecen las que tienen lugar libre para una inscripción nueva, y pueden ser menos que las de este mes.
 4. Completa los datos como en "Probar la inscripción pública". En **Resumen y confirmación**, la fila **Mes** dice «Diciembre de
    2026, desde el 1/12» y el monto dice «Monto a pagar por diciembre de 2026».
@@ -1717,16 +1755,18 @@ El cobro en efectivo (historia 007a) lo hacen el administrador y la secretaria d
 
 Si ya pasó el último día del mes en Lima, la reserva de ejemplo está vencida: la tarjeta dice **Vencida** y no se puede cobrar. Para probar el cobro, inscribe a otra persona (ver "Inscribir desde recepción", más abajo) o empieza de cero.
 
-### Ajustar el monto (solo el administrador)
+### Ajustar el monto (la secretaria y el administrador)
 
-1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar el monto**.
-2. En el diálogo **Ajustar el monto de la solicitud**, escribe el **Nuevo monto (S/)**, un número entero de soles de 1 a 99999, y el **Motivo del ajuste**, de 3 a 200 caracteres. Pulsa **Guardar ajuste**. La tarjeta muestra el nuevo total y la línea **Ajuste**, con el motivo.
+Desde la 039a, la secretaria y el administrador ajustan el monto de una solicitud pendiente de pago. El ajuste no toca la caja, así que no hace falta tener la tuya abierta. Con `npm run dev` encendido, entra como la secretaria (`10000002`) o como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**.
+
+1. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar el monto**.
+2. En el diálogo **Ajustar el monto de la solicitud**, escribe el **Nuevo monto (S/)**, un número entero de soles de 1 a 99999, y el **Motivo del ajuste**, de 3 a 200 caracteres. Pulsa **Guardar ajuste**. Aparece «Monto de la solicitud AQ-… ajustado a S/ 35.00.», y la tarjeta muestra el total nuevo y la línea **Ajuste**, con «Monto ajustado (calculado: S/ …). Motivo: …».
 
 Otras comprobaciones:
 
-- La secretaria no ve **Ajustar el monto**, y la API responde 403 si le pide el ajuste directamente.
+- El entrenador y el alumno no ven **Ajustar el monto**, y la API responde 403 si lo piden directamente.
 - Un monto con céntimos (por ejemplo, `35.50`), cero o más de 99999 no se acepta: el diálogo lo dice junto al campo.
-- Una solicitud ya cobrada, vencida, cancelada o con un comprobante en revisión no se ajusta: no aparece el botón, y la API responde 409 `SOLICITUD_NO_AJUSTABLE`.
+- Solo se ajusta una solicitud **Pendiente de pago**. Con un comprobante en revisión, ya cobrada, vencida o cancelada, el botón no aparece y la API responde 409 `SOLICITUD_NO_AJUSTABLE`. Con un pago rechazado, la web tampoco muestra el botón.
 - Si la secretaria tiene abierto el diálogo **Cobrar en efectivo** cuando cambias el monto, al cobrar aparece «El monto cambió desde que lo viste: ahora es S/ …». Debe revisarlo y volver a cobrar: nunca se cobra un monto que no vio.
 
 ### Inscribir desde recepción
@@ -2150,92 +2190,6 @@ El administrador sube el logo de su academia en **Configuración**, en la secci�
 - Las pruebas automáticas del logo corren con `npm test` (necesita PostgreSQL). El E2E (`npm run e2e`) crea sus propios datos.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
-
-## Probar los códigos de descuento
-
-La historia 015 agrega los códigos de descuento (HU-10). El administrador los crea en **/panel/descuentos**; el cliente los
-aplica al inscribirse, y recepción los aplica o los quita antes de cobrar. Para traer los cambios y preparar la base, en
-PowerShell, dentro de la carpeta del proyecto:
-
-```powershell
-git pull
-npm ci
-docker compose up -d
-npm run db:preparar
-npm run dev
-```
-
-- La 015 tiene una migración nueva, `20261130180000_descuentos`, que crea la tabla `descuentos` y las tres columnas del
-  descuento aplicado en `matriculas`. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas,
-  y después corre la semilla.
-- Hace falta `npm ci` porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas,
-  así que `npm run env:completar` no hace falta.
-- `npm run db:semilla` corre solo la semilla, si la necesitas. Los dos códigos de ejemplo se agregan solo si faltan: no se
-  duplican ni se pisa lo que hayas editado.
-
-**Los códigos de ejemplo** de la academia `delfines` son inventados:
-
-- **BIENVENIDA10**: 10 %, vigente del 1/1/2026 al 31/12/2027, con 100 usos, uno por alumno y todos los planes.
-- **VERANO20**: S/ 20 de descuento fijo, del 1/1/2027 al 31/3/2027, con 50 usos y solo el plan «3 veces por semana».
-  Hasta el 31/12/2026 aparece como **Programado**, y si lo aplicas, el formulario responde «Ese código está fuera de su
-  fecha de vigencia.».
-
-La academia `tiburones` no tiene códigos.
-
-**1. El administrador crea un código.** Entra como el administrador (DNI `10000001`) en
-**http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel,
-pulsa **Códigos de descuento** y después **Nuevo código**. Escribe, por ejemplo, `verano-10` en **Código** (la ayuda dice
-«Se guardará como VERANO10.»), elige **Tipo de descuento** «Porcentaje (%)» y escribe 10 en **Porcentaje**. Pon las
-fechas en **Vale desde** y **Vale hasta**, escribe 50 en **Usos máximos** y pulsa **Crear código**. Aparece «Código
-«VERANO10» creado.», y la fila dice **Vigente**, **10 %**, **Todos los planes** y **0 de 50 usados**. Si ya hay un código
-con ese texto, el formulario lo dice junto al campo; también cuentan los desactivados.
-
-**2. El cliente aplica el código en el formulario.** Sin sesión, abre **http://localhost:5173/a/delfines/inscripcion** y
-llena los pasos como en "Probar la inscripción pública". En el último paso, **Resumen y confirmación**, la sección
-**¿Tienes un código de descuento?** tiene el campo **Código de descuento**. Escribe `BIENVENIDA10` (o el que creaste) y
-pulsa **Aplicar**. Aparece «Código BIENVENIDA10 aplicado.», y el cuadro **Descuento aplicado** muestra **Precio**,
-**Descuento BIENVENIDA10 (10 %)** con su monto en negativo, y **Total**. El cuadro **Monto a pagar** muestra el total con
-descuento. **Quitar** lo quita. Un código que no existe responde «Ese código no existe. Revisa que esté bien escrito.», y
-el total no cambia.
-
-Acepta los dos consentimientos y pulsa **Enviar inscripción**. Aparece **Tu solicitud quedó registrada**, con el código
-**AQ-…** y «Paga S/ … en recepción», por el total con descuento. Apunta el código.
-
-**3. Recepción aplica o quita el código, y cobra.** Entra como la secretaria (DNI `10000002`). En **Caja**, abre tu caja
-de hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
-cliente aplicó un código, la tarjeta muestra **Descuento aplicado** con el monto descontado y el total.
-
-- **Aplicar un código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
-  Escribe el código en **Código de descuento** y confirma con **Aplicar código**. Si ya había uno, lo reemplaza.
-- **Quitar el código**, en la misma tarjeta, aparece cuando hay un código: lo quita al confirmar con **Quitar código**. El
-  total vuelve al de la inscripción sin descuento, y el uso del código se libera.
-- Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** con sus líneas. Pulsa **Cobrar S/ …** con ese
-  total: aparece «Cobro registrado», con el número de ticket. Pulsa **Imprimir ticket**: el ticket muestra **Precio**,
-  **Descuento BIENVENIDA10 (10 %)** y **Total**.
-
-**4. El administrador ve el uso.** Vuelve a **Códigos de descuento** como el administrador. Antes del cobro, la fila de
-`BIENVENIDA10` dice **1 de 100 usados**, **0 usos con pago confirmado** y **descontado: S/ 0.00**: la inscripción reserva
-el uso, pero no cuenta como pagada hasta el cobro. Después del cobro, dice **1 uso con pago confirmado** y
-**descontado: S/ …**, con lo que descontó.
-
-**Otros casos**
-
-- En la fila de un código, **Desactivar** lo deja **Inactivo** y ya no se puede aplicar; **Reactivar** lo vuelve a
-  activar. Un código no se borra. Cambiar su valor o sus fechas no toca lo que ya se aplicó: cada inscripción guarda el
-  tipo y el valor que tenía cuando se aplicó.
-- En la renovación de una mensualidad (**Alumnos y carnets**, sección **Mensualidad**, botón **Renovar**), el diálogo tiene
-  el campo **Código de descuento (opcional)**, que funciona igual (ver "Probar la renovación de la mensualidad").
-- Si el administrador ya cambió el monto de una solicitud, el código se aplica sobre el monto ajustado.
-- Un código no se aplica desde el enlace de seguimiento de la persona, y una solicitud ya pagada no se cambia.
-- La secretaria aplica y quita códigos, pero no ve la lista de códigos ni la puede cambiar.
-- Las pruebas automáticas de los códigos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E
-  (`npm run e2e`) corre `e2e/pruebas/descuentos.spec.ts`, que siembra sus datos por SQL y no usa los códigos de la semilla.
-- Si las pruebas de integración fallan justo después del `git pull`, reconstruye los contratos con
-  `npm run build -w @aquagestion/contratos`. `npm test` lo hace antes de correr; `npx vitest` no.
-
-Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la
-pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que
-ves, avísalo.
 
 ## Probar las clases particulares
 
@@ -2909,6 +2863,22 @@ Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desa
 Causa: desde la 038a los planes, las clases, las clases particulares y las recuperaciones de cierre no aceptan domingo, y cada falta es única por alumno, fecha y hora. La migración no convierte ni borra esos datos en silencio, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla.
 
 Solución: recrea la base de desarrollo con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero) (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`), en PowerShell, dentro de la carpeta del proyecto. **Se pierden los datos de desarrollo**; el código del proyecto no cambia.
+
+### La migración `20261224060000_precio_fijo` se detiene
+
+Síntoma: `npm run db:preparar` se detiene en «Migrando la base de desarrollo» (o en «Migrando la base de pruebas») y el mensaje dice «Recrea la base de desarrollo: hay matrículas y la migración del precio fijo no las convierte».
+
+Causa: desde la 039a el precio del plan es fijo y los códigos de descuento se quitan. La migración borra la tabla `descuentos` y sus columnas en `matriculas`, y no convierte ningún dato, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla, porque Prisma ya anotó la migración como fallida.
+
+Solución: recrea las dos bases con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero), en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+docker compose down -v
+docker compose up -d
+npm run db:preparar
+```
+
+**Se pierden los datos de desarrollo y de pruebas**; el código del proyecto no cambia.
 
 ### `npm ci` falla con sharp, o la API no arranca con «Could not load the "sharp" module»
 

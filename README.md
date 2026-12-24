@@ -127,8 +127,8 @@ Trae:
 - **Formulario público** en `/a/{nombreCorto}/inscripcion`, sin sesión, para el celular y para la PC de recepción. Pasos:
   datos personales, ficha médica, apoderado (solo si la persona es menor de 18 años), plan y horario, y resumen con los
   consentimientos. Desde la 037a, el apoderado va antes de la ficha, y la ficha médica es opcional (ver la 037a más abajo). Desde la 038c, la primera pregunta es «¿A quién inscribes?» (ver la 038c).
-  Hasta la 038b se ofrecían solo las clases con cupo del nivel elegido, una por día; desde la 038b, las horas con cupo, y desde la 038c, todos los planes (ver esas historias). El monto es proporcional si entra a
-  mitad de mes, con IGV incluido y redondeado hacia arriba al sol entero.
+  Hasta la 038b se ofrecían solo las clases con cupo del nivel elegido, una por día; desde la 038b, las horas con cupo, y desde la 038c, todos los planes (ver esas historias). El monto es el precio del plan por el mes, con IGV incluido y redondeado hacia arriba al sol entero,
+  sea cual sea el día en que se inscribe (hasta la 039a, entrar a mitad de mes costaba proporcional).
 - **Reserva del cupo:** al enviar, la solicitud reserva su lugar con un código (`AQ-` y seis caracteres) y un enlace de
   seguimiento. La reserva vence a las 24 horas o al fin del mes en Lima, lo que ocurra primero. Ninguna clase pasa de su
   cupo (de la clase hasta la 038b; de la hora desde ella), aunque dos personas tomen el último lugar a la vez.
@@ -253,7 +253,7 @@ La historia 006 (la 006a y la 006b) está en [`specs/006-caja/`](specs/006-caja/
 - **Cobro en efectivo** en `/panel/solicitudes`, con el botón **Cobrar en efectivo**, para el administrador y la secretaria. Exige tu caja abierta (la de quien cobra): sin ella, la web dice «Abre tu caja antes de cobrar» y la API responde 409 `SIN_CAJA_ABIERTA`. El cobro confirma el pago, registra su ingreso en la caja (suma al efectivo esperado), deja al alumno como `ALUMNO_ACTIVO` con su cuenta y la matrícula `VIGENTE`, todo en una sola transacción. Un doble clic no cobra dos veces.
 - **Cuenta del alumno:** su usuario y su contraseña inicial son su DNI, y el sistema le pide cambiar la contraseña al entrar. Si el DNI ya es de alguien del personal de la academia, el cobro responde 409 `DNI_DEL_PERSONAL` y no escribe nada.
 - **Total a cobrar:** sale de lo guardado en la matrícula, redondeado hacia arriba al sol entero una sola vez. Si el monto cambió mientras la persona cobra, la API responde 409 `MONTO_CAMBIO` y la web muestra el total nuevo.
-- **Ajuste del monto** (solo el administrador, con **Ajustar el monto**): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
+- **Ajuste del monto** (la secretaria y el administrador, con **Ajustar el monto**; hasta la 039a, solo el administrador): un monto entero de soles y un motivo. Solo se ajusta antes de cobrar, y queda en la auditoría de la academia.
 - **Ticket interno** en `/panel/pagos/{id}/ticket`, para imprimir en papel de 80 mm o A4: número correlativo por academia, sin DNI y con la leyenda «Comprobante interno de pago. No es un comprobante electrónico SUNAT».
 - **Seguimiento:** la solicitud confirmada aparece como **Pago confirmado**, con el método, la fecha, el número de ticket y el enlace para ingresar con el DNI. En el panel, el filtro **Confirmadas** la lista.
 - **Recepción sin los límites por conexión:** las peticiones con la sesión de la secretaria o del administrador no cuentan en los límites por conexión de la inscripción ni en el de cinco reservas sin pagar. Cada solicitud que inscribe recepción queda registrada con el usuario que la inscribió.
@@ -334,11 +334,11 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 - **La mensualidad del alumno** (`/panel/alumnos/{id}`, sección **Mensualidad**, para el administrador y la secretaria): el estado del alumno, la mensualidad del mes en curso con su plan y sus clases, y **Renovación**, con los meses que se pueden renovar. Si no hay ninguno, dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.».
 - **La ventana de prioridad.** En los últimos días del mes (5 por defecto; la configuración de la academia la cambia de 1 a 15), la sección dice, por ejemplo, «La renovación del mes siguiente está abierta del 26/11/2026 al 30/11/2026: el lugar de cada alumno vigente queda apartado para él hasta el día 1.». Quien tiene su mensualidad del mes en curso pagada conserva su lugar en sus clases para el mes siguiente, y el diálogo marca esas clases con **Su horario**. Si una clase no tiene lugar, dice **Llena**.
-- **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto proporcional. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en tu caja abierta, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja abierta, dice «Abre tu caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
+- **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto del mes: el precio del plan (hasta la 039a, era proporcional). Desde la 039a, **Cambiar el monto** pone otro monto con su motivo, para quien puede ajustar. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en tu caja abierta, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja abierta, dice «Abre tu caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
 - **La bandeja** (**Pagos por verificar**): la renovación aparece como «Renovación de diciembre de 2026», sin código de solicitud. Al aprobarla, queda vigente y su ingreso entra a la caja de quien la aprueba; al rechazarla, queda cancelada, se libera el cupo y se puede registrar otra renovación del mismo mes. En los dos casos, el alumno recibe un correo, y su apoderado también si es menor de edad, sin credenciales.
 - **Reglas de la renovación:** el cupo nunca se pasa (hasta la 038b, el aforo de la clase), aunque dos personas tomen el último lugar a la vez. Un número de operación no se repite, aunque se escriba con espacios, ceros o mayúsculas distintas. Un alumno inactivo no renueva, y un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo.
 - **Migración:** `20261126140000_renovaciones`, un `CHECK` que impide que una renovación lleve vencimiento de reserva. No hay dependencias ni variables nuevas.
-- **Lo que todavía no trae:** el listado de estados y el cierre de mes (010b), el cambio de horario (010c), la inscripción pública al mes siguiente (010d) y los ajustes de monto (015). La deuda de la 010a (menores de la revisión y la prueba intermitente) está en `specs/backlog.md`.
+- **Lo que todavía no trae:** el listado de estados y el cierre de mes (010b), el cambio de horario (010c), la inscripción pública al mes siguiente (010d) y el ajuste de monto al renovar (039a). La deuda de la 010a (menores de la revisión y la prueba intermitente) está en `specs/backlog.md`.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, entra como la secretaria, abre un alumno en **Alumnos y carnets** y baja a **Mensualidad**. El paso a paso está en la guía, en «Probar la renovación de la mensualidad».
 
 **010b · Estados de la mensualidad y cierre de mes** está unida a `main` (PR #21, 27/11/2026). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas abiertas), la revisión y la suite completa (18530 pasan y 0 fallan). Trae:
@@ -414,18 +414,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 - **Lo que todavía no trae:** los videos (014b), que van en su propia carpeta junto con el hosting. Las fotos no se borran solas por antigüedad (DR-8). La deuda de la 014 está en `specs/backlog.md`, en la nota de la 014: el tiempo límite de las escrituras del almacén (F-4) y la memoria con subidas en paralelo (F-2), para la 014b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las fotos» en la guía: la secretaria `10000002` registra la autorización de Valeria (`20000001`), el entrenador `10000003` sube una foto y Valeria la ve en **Mis fotos**. Todavía no está probada en la PC de Windows de Bryan.
 
-**015 · Códigos de descuento** está implementada (30/11/2026) y unida a `main` (PR #29). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
-
-- **Códigos del administrador** (`/panel/descuentos`, solo para el administrador): un texto de 4 a 20 letras y números (`verano-10` se guarda como `VERANO10`), un porcentaje entero de 1 a 99 % o un monto fijo en soles, las fechas de vigencia, los usos máximos, un límite opcional por alumno y los planes a los que aplica. Un código no se borra: se desactiva y se reactiva. La lista muestra su estado (**Vigente**, **Programado**, **Vencido**, **Agotado** o **Inactivo**), sus usos y lo que descontó.
-- **Al inscribirse:** el formulario público tiene el campo **Código de descuento** en el resumen, con **Aplicar** y **Quitar**. La persona ve el precio, el descuento y el total, y paga ese total en recepción.
-- **En recepción:** en una solicitud sin pagar, **Aplicar un código** y **Quitar el código**. El cobro en efectivo y el comprobante usan el total con descuento, el ticket muestra las líneas, y la renovación de la mensualidad acepta un código.
-- **Cálculo:** el descuento se aplica sobre el monto proporcional (o el ajustado), sin redondear, y el total se redondea hacia arriba al sol entero una sola vez; nunca baja de S/ 1. Todos los totales salen de un mismo cálculo.
-- **Usos:** un uso cuenta desde que se aplica, mientras la inscripción guarda su lugar, y cuando ya está pagada. Deja de contar si la reserva vence, se cancela o el pago se rechaza. Lo aplicado no cambia aunque el código se edite después.
-- **Motivos:** un código que no sirve dice por qué: no existe, está fuera de fecha, no aplica al plan, ya no tiene usos o el alumno ya lo usó el máximo de veces.
-- **Auditoría:** la creación y la edición de un código, y la aplicación o la quita en cada matrícula.
-- **Una migración:** `20261130180000_descuentos`, con la tabla `descuentos`, sus restricciones, la seguridad a nivel de fila y las columnas del descuento en `matriculas`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas. La semilla de `delfines` trae dos códigos de ejemplo: `BIENVENIDA10` y `VERANO20`.
-- **Lo que todavía no trae:** los códigos en clases particulares (no los llevan: DR-7 de 015, confirmado en la 016) y en el enlace de seguimiento; el reporte R9 y el filtro por código (Fase 3); el desglose del IGV del descuento, con la facturación SUNAT (D-09); y la beca completa de S/ 0, que queda para otra historia. La deuda de la 015 está en `specs/backlog.md`, en la nota de la 015.
-- **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar los códigos de descuento» en la guía. Todavía no está probada en la PC de Windows de Bryan.
+**015 · Códigos de descuento** (hasta la 039a): la 039a los quitó. Desde entonces, la rebaja es un ajuste del monto a mano (ver la 039a).
 
 **016a · Clases particulares: generar, autorizar y cobrar** está implementada (01/12/2026) y unida a `main` (PR #30). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas) y la revisión. Trae:
 
@@ -526,7 +515,7 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **021e · Administración, configuración y retiro del puente** está construida, en PR (pendiente de unirse a `main`; la 021 se marca ✅ al unirlo). Trae:
 
-- **Administración y configuración:** las pantallas de administración (usuarios, restablecer contraseña, configuración, planes, clases, códigos de descuento, días de cierre, cambios de nivel y pagos a entrenadores) y el ticket en pantalla usan los tokens y componentes de la 021a. Lo que hace cada una no cambia: la API, los permisos, las validaciones y los mensajes son los mismos, y el ticket impreso sale igual.
+- **Administración y configuración:** las pantallas de administración (usuarios, restablecer contraseña, configuración, planes, clases, códigos de descuento (hasta la 039a), días de cierre, cambios de nivel y pagos a entrenadores) y el ticket en pantalla usan los tokens y componentes de la 021a. Lo que hace cada una no cambia: la API, los permisos, las validaciones y los mensajes son los mismos, y el ticket impreso sale igual.
 - **Textos que cambian:** los botones de foto dicen «Elegir imagen», «Elegir fotos» y «Abrir la cámara», en lugar del texto del navegador. Los botones de los días de cierre dicen «Ver las clases afectadas» y «Ver el detalle», y el de los cambios de nivel dice «Ver la ficha» (sus nombres accesibles no cambian).
 - **Botón de peligro y mes terminado:** el botón de peligro tiene su propio borde, y la tarjeta de un pago de un mes terminado lleva el borde de atención.
 - **Retiro del puente:** `estilos.css` ya no tiene los tonos `sky-*` ni `slate-*`. La prueba `frontend/src/sin-paleta-por-defecto.test.ts` impide colores, sombras y radios sueltos en el código, con una sola excepción, documentada en la propia prueba.
@@ -723,20 +712,19 @@ adversarial (sin fallas), la revisión y las pruebas. Trae:
 **033a · Reportes de dinero (primera entrega)** está unida a `main` (PR #70). Pasó las pruebas protegidas, una ronda del
 ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
 
-- **Pantalla Reportes** (`/panel/reportes`): ingresos y egresos (R1), cobros con filtros por plan, persona, método y código
-  (R2) y cierres de caja (R3), con rangos de hasta 12 meses.
+- **Pantalla Reportes** (`/panel/reportes`): ingresos y egresos (R1), ingresos diarios (R2) y cierres de caja (R3), con filtros por persona, método y plan (el filtro por código se quitó con la 039a) y rangos de hasta 12 meses.
 - **Descarga en Excel y PDF:** los archivos se arman en memoria, nunca se guardan, y llevan el encabezado con los filtros.
   Un periodo sin movimientos dice «Sin datos en el periodo».
 - **Permisos:** el administrador ve todo; la secretaria, solo su caja; el entrenador, el alumno y el Superadmin, nada. Sin
   migraciones; paquete nuevo `exceljs`.
-- **Lo que todavía no trae:** pagos pendientes y rechazados, descuentos y pagos a entrenadores (033b). La deuda está en la
+- **Lo que todavía no trae:** pagos pendientes y rechazados, uso de descuentos (R9, que la 039a cambia por ajustes de monto) y pagos a entrenadores (033b). La deuda está en la
   nota de la 033a en `specs/backlog.md`.
 - **Cómo verlo en tu PC:** la guía de uso lo explica en «Reportes».
 
 **033b · Reportes de dinero (segunda entrega)** está unida a `main` (PR #71). Pasó las pruebas protegidas, una ronda del
 ataque adversarial (sin fallas críticas ni altas), la revisión y las pruebas. Trae:
 
-- **Tres reportes más en Reportes:** pagos por Yape y transferencia (R8), uso de descuentos (R9) y pagos a entrenadores
+- **Tres reportes más en Reportes:** pagos por Yape y transferencia (R8), ajustes de monto (R9; hasta la 039a, uso de descuentos) y pagos a entrenadores
   por meses (R14), con descarga en Excel y PDF.
 - **Permisos:** la secretaria ve R8 con todos los pendientes y solo los rechazados por ella; R9 y R14 son solo del
   administrador. Sin migraciones ni paquetes nuevos.
@@ -778,13 +766,13 @@ salvo tres de volumen de la 033 que responden 500 en el entorno de la nube (la d
 
 - **Ingreso:** en la página de ingreso de la academia, el botón **Inscripción** para quien todavía no es alumno.
 - **Inscripción:** el paso de datos se llama **Datos personales del alumno**, y el resumen explica el descuento por hermanos con el teléfono de la academia. El tipo de sangre es opcional. Para un menor, el apoderado va antes de la ficha y el contacto de emergencia es obligatorio; la casilla **Es el apoderado** usa sus datos. **Saltar este paso** vacía la ficha.
-- **Planes:** `DELETE /api/planes/{id}` elimina un plan que nunca tuvo alumnos. Si lo tuvo, responde 409 y la web ofrece desactivarlo; si un código de descuento lo usa, responde 409 y pide quitarlo del código. La base lo garantiza con la llave `RESTRICT` de las matrículas.
+- **Planes:** `DELETE /api/planes/{id}` elimina un plan que nunca tuvo alumnos. Si lo tuvo, responde 409 y la web ofrece desactivarlo. La base lo garantiza con la llave `RESTRICT` de las matrículas.
 - **Fotos:** en **Mis fotos**, **Descargar** baja una foto, y **Descargar todas** baja un ZIP armado en el navegador. El servidor no cambia.
 - **Confirmación y seguimiento (037b):** el WhatsApp va arriba; después, el Yape (con su QR) y la cuenta bancaria, y luego el monto, la reserva, el código y el enlace. Los datos de pago solo salen mientras la solicitud espera el pago.
 - **WhatsApp (037b):** un solo bloque, «¿Dudas o ya pagaste? Escríbenos por WhatsApp», con el número para comprobantes o, si no hay, el teléfono de la academia cuando es un celular. Con un fijo, solo dice que llame a la academia.
 - **QR de Yape (037b):** el administrador lo sube, lo cambia y lo quita en **Configuración**. Quien paga lo ve y lo guarda en su confirmación y en su seguimiento, con el token de su solicitud, y recepción lo muestra con **Mostrar QR de Yape** al cobrar con Yape. Cada cambio queda auditado con la huella SHA-256 del archivo.
 - **Tres migraciones:** `20261222120000_ficha_medica_opcional` y `20261222120100_eliminar_planes` (037a), y `20261222120200_qr_yape` (037b). Hace falta `npm ci` (hay un paquete nuevo, `fflate`, y el esquema de Prisma cambió) y `npm run db:preparar`, que aplica las tres y pone el QR de ejemplo de `delfines` (ver la guía). Sin variables nuevas.
-- **Lo que todavía no trae:** un código de descuento que se crea a la vez que se elimina uno de sus planes puede quedar con un id sin plan hasta la 039 (F1 de la ronda 1 de la 037a; ver la nota de la 037 en `specs/backlog.md`). El sistema no lee el QR que se sube: si la imagen no es de Yape, solo se nota en la vista previa. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado.
+- **Lo que todavía no trae:** el sistema no lee el QR que se sube: si la imagen no es de Yape, solo se nota en la vista previa. Un administrador puede cambiar el QR por el de otra cuenta; queda auditado.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 037a» y «Después de traer la historia 037b» en la guía local.
 
 **040 · Cierre de caja por método y por denominación** está unida a `main` (PR #75).
@@ -868,6 +856,18 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** las fotos con aprobación (041b). La deuda de la 041a está en `specs/backlog.md`: la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041a» en la guía local.
 
+**039a · Cobro: precio fijo, sin códigos y descuento manual** está en revisión, sin PR todavía. Ataque adversarial: pendiente. Es la primera de las tres entregas de la 039 (D-43, puntos 10, 11 y 13). Trae:
+
+- **Precio fijo:** el precio del plan por el mes, sea cual sea el día de la inscripción. Quien se inscribe a mitad de mes paga el mes completo y recibe todas las clases del plan; si quedan menos fechas de su horario en ese mes, el cuadro lo dice. El cálculo es `totalDelCobro`, una función pura con `Decimal`. Después de crear la matrícula, el total sale de lo guardado.
+- **Sin códigos de descuento:** se quitan las rutas `/api/descuentos`, la pantalla, el permiso `CREAR_CODIGOS_DESCUENTO` y los campos de código del formulario, de recepción, de la renovación y de los reportes. Las rutas que ya no existen responden 404, y un `codigoDescuento` en el cuerpo responde 400.
+- **Ajuste del monto a mano:** la secretaria y el administrador cambian el monto de una solicitud pendiente de pago con **Ajustar el monto**, con un motivo. Al renovar, **Cambiar el monto** pone el monto y el motivo, y la pantalla muestra «Precio S/ … · Rebaja S/ … · Total S/ …». Quién ajustó y cuándo queda en la matrícula, y cada ajuste, en la auditoría. Repetir una renovación con la misma clave no duplica nada.
+- **Reportes:** R9 «Ajustes de monto», solo para el administrador: los cobros ajustados que ya están pagados, con sus rebajas, recargos y quién los hizo. R1 suma los mismos totales en su bloque `ajustes`. R13 lista cada ajuste, también los de las renovaciones, y ahora tiene su propio permiso, `EXCEPCIONES_ADMINISTRADOR`, que solo tiene el administrador.
+- **Una migración:** `20261224060000_precio_fijo`. Borra la tabla `descuentos` y sus columnas en `matriculas`, y agrega quién ajustó y cuándo. **Se detiene si hay matrículas:** hay que recrear la base de desarrollo y la de pruebas (ver la guía). Las bases de una versión anterior todavía tienen los privilegios de los códigos; `PRIVILEGIOS_POR_RETIRAR`, en `scripts/lib/rol-app.mjs`, los acepta solo antes de migrar. Hace falta `npm ci`, porque el esquema de Prisma cambió. Sin variables nuevas.
+- **Deuda de la 037 cerrada:** F1 y F2 eran de los códigos de descuento, y la 039a los quita.
+- **Datos de ejemplo:** la semilla no crea códigos. Trae una renovación con rebaja de ejemplo (S/ 100, «Rebaja de ejemplo por hermanos») cobrada en la caja de la administradora de ejemplo.
+- **Lo que todavía no trae:** los cobros de varios meses y los meses futuros (039b y 039c). Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 039a» en la guía local.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -936,7 +936,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 | `npm run db:crear`                                                      | Crea solo el rol `aquagestion_app` y las bases que falten (lo usa `db:preparar`).                                 |
 | `npm run db:migrar`, `npm run db:migrar:pruebas`                        | Aplica las migraciones pendientes a la base de desarrollo o a la de pruebas.                                      |
 | `npm run db:migracion`                                                  | Crea una migración nueva a partir de un cambio en el esquema de Prisma.                                           |
-| `npm run db:semilla`                                                    | Crea las academias de ejemplo, el superadmin de desarrollo, los usuarios de ejemplo, el teléfono de ejemplo de `delfines`, sus planes, clases y clientes con solicitud (con un ajuste de monto de ejemplo), su caja cerrada de ejemplo y su ajuste de caja, un Yape pendiente de verificación y los datos de pago de ejemplo, si no existen.              |
+| `npm run db:semilla`                                                    | Crea las academias de ejemplo, el superadmin de desarrollo, los usuarios de ejemplo, el teléfono de ejemplo de `delfines`, sus planes, clases y clientes con solicitud (con un ajuste de monto de ejemplo y una renovación con rebaja de ejemplo), su caja cerrada de ejemplo y su ajuste de caja, un Yape pendiente de verificación y los datos de pago de ejemplo, si no existen.              |
 | `npm run env:completar`                                                 | Agrega a `.env` las variables de `.env.example` que falten, sin cambiar las que ya tienes.                        |
 | `npm run plataforma:superadmin`                                         | Crea el superadmin de la plataforma o le restablece la clave, con `SUPERADMIN_CORREO`, `SUPERADMIN_NOMBRE` y `SUPERADMIN_CLAVE`. |
 | `npm run verificar:pruebas-protegidas`, `npm run verificar:sin-secretos` | Verificaciones del método y de seguridad del repositorio.                                                         |
@@ -981,6 +981,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
   están en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **Diseño y pantallas (021):** los tokens y la guía de estilo están en `frontend/src/estilos.css`, y los componentes propios en `frontend/src/componentes/`. Cada pantalla se migra con los pasos de «Cómo se migra una pantalla» en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **IP del cliente y límites (027):** con `PROXIES_DE_CONFIANZA` vacía (el valor de la PC), la API cuenta con la dirección de la conexión. Con un proxy de la lista, cuenta con la IP real del visitante, que sale de `X-Forwarded-For`. El ingreso a una academia tiene dos límites por conexión (60 peticiones y 10 fallos por minuto), y los contadores viven en la memoria de cada instancia. Las reglas están en [`docs/arquitectura.md`](docs/arquitectura.md) y la guía del servidor, en [`docs/guia-despliegue-proxy.md`](docs/guia-despliegue-proxy.md).
+- **Precio y cobro (039a):** `totalDelCobro` (`backend/src/modulos/matriculas/dominio/cobro.ts`) es el único cálculo del total, con `Decimal`: el precio del plan por el mes, redondeado hacia arriba al sol entero una sola vez, o el monto ajustado. Después de crear la matrícula, el total sale de lo guardado. No hay códigos de descuento: el monto se cambia a mano, con motivo, y queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
@@ -1052,10 +1053,10 @@ Las librerías de negocio se agregan con la historia que las usa.
 El producto mínimo viable (MVP) incluye las Fases 1 y 2 (D-13).
 
 1. **Operación básica:** usuarios y roles, planes, clases y cupo por hora (desde la 038b; antes, aforo por clase), inscripción con seguimiento de la solicitud, pagos con
-   verificación, carnet QR, asistencia (puntual, tarde, falta), caja, mensualidades, cobro proporcional y panel del
+   verificación, carnet QR, asistencia (puntual, tarde, falta), caja, mensualidades, precio fijo del mes y panel del
    apoderado con su asistencia.
 2. **Gestión académica:** panel del entrenador, rendimiento y nivel por estilo en el panel del apoderado,
-   multimedia, clases particulares, descuentos, recuperaciones, días de cierre, pagos a entrenadores y asistencia
+   multimedia, clases particulares, ajustes de monto a mano (en lugar de los códigos de descuento, desde la 039a), recuperaciones, días de cierre, pagos a entrenadores y asistencia
    fuera de horario.
 3. **Inteligencia del negocio:** reportes exportables, dashboard, asistencia de profesores y auditoría avanzada.
 4. **Extras:** PWA, QR dinámico y certificados.
