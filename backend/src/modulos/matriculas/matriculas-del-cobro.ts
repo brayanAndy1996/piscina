@@ -29,7 +29,8 @@ export async function insertarMatriculasDelCobro(
   tx: TransaccionAcademia,
   datos: MatriculasDelCobro,
 ): Promise<string[]> {
-  const ids = datos.meses.map(() => randomUUID());
+  // Los ids van en orden creciente con los meses: con el mismo `creado_en`, ordenar por id es ordenar por mes.
+  const ids = datos.meses.map(() => randomUUID()).sort();
   const inicios = datos.meses.map((mes, i) => (i === 0 ? datos.inicioDelPrimero : primerDiaDelMes(mes)));
   const filas = await tx.cliente.$executeRaw`
     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, estado, reserva_vence_en,

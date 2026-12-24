@@ -54,6 +54,30 @@ function esMayorQueElMaximoCotizado(texto: string): boolean {
   return entero !== '100000' || /[1-9]/.test(decimales);
 }
 
+/** El tope de lo que se puede escribir como total de una racha de doce meses: doce veces el de un mes. */
+export const MONTO_DE_RACHA_MAXIMO = '1200000.00';
+const PATRON_MONTO_DE_RACHA = /^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/;
+
+/**
+ * Lo que el cliente vio o declara al pagar una racha (spec 039, criterio 29): las mismas reglas de forma que `montoCotizadoSchema`, con el tope de doce meses. Con un solo mes el tope sigue siendo el de
+ * `montoCotizadoSchema` (`respetaElTopeDeUnMes`); con dos o más, la API responde 409 `SELECCION_NO_VALIDA` si el total pasa de S/ 99 999. Sin `Number`: se comprueba sobre el texto.
+ */
+export const montoDeRachaSchema = z
+  .string('El monto debe ser un texto, por ejemplo "120.00".')
+  .regex(PATRON_MONTO_DE_RACHA, 'El monto debe tener hasta dos decimales, por ejemplo "120.00".')
+  .refine((texto) => /[1-9]/.test(texto), { message: 'El monto debe ser mayor que 0.' })
+  .refine((texto) => !esMayorQue(texto, MONTO_DE_RACHA_MAXIMO), { message: 'El monto es demasiado alto.' });
+
+/** ¿El monto de texto `a` es mayor que `b`? En céntimos enteros, sin `Number`. */
+function esMayorQue(a: string, b: string): boolean {
+  return centimosDe(a) > centimosDe(b);
+}
+
+/** Con un solo mes, el monto no pasa del tope de un mes cotizado (`montoCotizadoSchema`); con dos o más no se mira aquí. */
+export function respetaElTopeDeUnMes(meses: number, monto: string): boolean {
+  return meses >= 2 || !esMayorQue(monto, MONTO_COTIZADO_MAXIMO);
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Caja (spec 006, criterios 11, 27 y 39; PP3)
 // ---------------------------------------------------------------------------------------------------------------------

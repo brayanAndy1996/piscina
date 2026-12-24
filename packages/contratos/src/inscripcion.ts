@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { montoCotizadoSchema } from './dinero';
+import { montoDeRachaSchema, respetaElTopeDeUnMes } from './dinero';
 import {
   diaSemanaSchema,
   esBisiesto,
@@ -240,13 +240,18 @@ const apoderadoSchema = z.strictObject({
 });
 
 /** Lo elegido: el plan, el horario (día y hora) y lo que vio el cliente en la cotización (el primer mes, cuántos meses y el monto, criterio 19; 039, criterio 29). */
-const inscripcionSchema = z.strictObject({
-  planId: z.uuid('El plan no es válido.'),
-  horario: horarioElegidoSchema,
-  mes: mesSchema,
-  meses: cantidadDeMesesSchema,
-  montoMostrado: montoCotizadoSchema,
-});
+const inscripcionSchema = z
+  .strictObject({
+    planId: z.uuid('El plan no es válido.'),
+    horario: horarioElegidoSchema,
+    mes: mesSchema,
+    meses: cantidadDeMesesSchema,
+    montoMostrado: montoDeRachaSchema,
+  })
+  .refine((datos) => respetaElTopeDeUnMes(datos.meses, datos.montoMostrado), {
+    path: ['montoMostrado'],
+    message: 'El monto debe ser como máximo 100000.00.',
+  });
 
 const consentimientosSchema = z.strictObject({
   version: versionConsentimientosSchema,

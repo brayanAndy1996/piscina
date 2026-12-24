@@ -7,7 +7,7 @@ import {
   horarioElegidoSchema,
   nivelNatacionSchema,
 } from './horario';
-import { montoCotizadoSchema, montoSchema } from './dinero';
+import { montoDeRachaSchema, montoSchema, respetaElTopeDeUnMes } from './dinero';
 import { cantidadDeMesesSchema, cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
 import { ajustarMontoSchema, metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
 import { periodoSchema } from './periodo';
@@ -111,32 +111,42 @@ export const respuestaCotizacionRenovacionSchema = z.strictObject({
 export type RespuestaCotizacionRenovacion = z.infer<typeof respuestaCotizacionRenovacionSchema>;
 
 /** `POST /api/alumnos/{id}/renovacion/efectivo` (criterio 6): la clave del intento y el total que la web mostró a quien cobra. */
-export const renovarEnEfectivoSchema = z.strictObject({
-  claveIdempotencia: z.uuid('La clave del cobro no es válida.'),
-  mes: mesSchema,
-  meses: cantidadDeMesesSchema,
-  planId: z.uuid('El plan no es válido.'),
-  horario: horarioElegidoSchema,
-  montoMostrado: montoCotizadoSchema,
-  /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `montoMostrado` es el monto ajustado. */
-  ajuste: ajustarMontoSchema.optional(),
-});
+export const renovarEnEfectivoSchema = z
+  .strictObject({
+    claveIdempotencia: z.uuid('La clave del cobro no es válida.'),
+    mes: mesSchema,
+    meses: cantidadDeMesesSchema,
+    planId: z.uuid('El plan no es válido.'),
+    horario: horarioElegidoSchema,
+    montoMostrado: montoDeRachaSchema,
+    /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `montoMostrado` es el monto ajustado. */
+    ajuste: ajustarMontoSchema.optional(),
+  })
+  .refine((datos) => respetaElTopeDeUnMes(datos.meses, datos.montoMostrado), {
+    path: ['montoMostrado'],
+    message: 'El monto debe ser como máximo 100000.00.',
+  });
 export type RenovarEnEfectivo = z.infer<typeof renovarEnEfectivoSchema>;
 
 /** Los datos de `X-Renovacion-Datos` (criterio 7): los de `datosComprobanteSchema` de la 007b y los de la renovación. */
-export const datosRenovacionComprobanteSchema = z.strictObject({
-  claveIdempotencia: z.uuid('La clave del comprobante no es válida.'),
-  mes: mesSchema,
-  meses: cantidadDeMesesSchema,
-  planId: z.uuid('El plan no es válido.'),
-  horario: horarioElegidoSchema,
-  metodo: metodoConComprobanteSchema,
-  numeroOperacion: numeroOperacionSchema,
-  monto: montoSchema,
-  fechaOperacion: fechaSchema,
-  /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `monto` es el monto ajustado. */
-  ajuste: ajustarMontoSchema.optional(),
-});
+export const datosRenovacionComprobanteSchema = z
+  .strictObject({
+    claveIdempotencia: z.uuid('La clave del comprobante no es válida.'),
+    mes: mesSchema,
+    meses: cantidadDeMesesSchema,
+    planId: z.uuid('El plan no es válido.'),
+    horario: horarioElegidoSchema,
+    metodo: metodoConComprobanteSchema,
+    numeroOperacion: numeroOperacionSchema,
+    monto: montoDeRachaSchema,
+    fechaOperacion: fechaSchema,
+    /** El ajuste del total, opcional (039, criterio 10): pide `AJUSTAR_MONTO_COBRO`; con él, `monto` es el monto ajustado. */
+    ajuste: ajustarMontoSchema.optional(),
+  })
+  .refine((datos) => datos.meses >= 2 || montoSchema.safeParse(datos.monto).success, {
+    path: ['monto'],
+    message: 'El monto debe tener como máximo 99999.99.',
+  });
 export type DatosRenovacionComprobante = z.infer<typeof datosRenovacionComprobanteSchema>;
 
 /** La renovación registrada (criterio 11). Sin DNI, token, datos médicos, apoderado ni clave del archivo. */

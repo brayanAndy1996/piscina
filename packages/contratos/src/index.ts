@@ -150,6 +150,8 @@ export {
   MONTO_MAXIMO,
   montoConSignoSchema,
   montoCotizadoSchema,
+  MONTO_DE_RACHA_MAXIMO,
+  montoDeRachaSchema,
   montoDeclaradoSchema,
   montoDeLecturaSchema,
   montoEnEfectivoSchema,
