@@ -36,10 +36,10 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 037 y la 034b
 - [x] T17 · backend · Dashboard, R4, R11, ocupación de la semana y lista por hora, con Excel y PDF; semilla y carga (criterios 35 a
   39, 43)
 - [x] T18 · frontend · «Cupos por hora», grilla de clases, dashboard, reportes y lista (criterios 35 a 41)
-- [ ] T19 · frontend · Paso del plan con días y hora; «Renovar», «Cambiar horario» y «Cambiar nivel» (criterio 42). backend · Corrida
+- [x] T19 · frontend · Paso del plan con días y hora; «Renovar», «Cambiar horario» y «Cambiar nivel» (criterio 42). backend · Corrida
   de carga de la 026 con cupos por hora
-- [ ] Ataque adversarial de la 038b (máximo 3 rondas), revisor y tester a la vez
-- [ ] documentador · Criterio 43 y cierre
+- [x] Ataque adversarial de la 038b (máximo 3 rondas), revisor y tester a la vez
+- [x] documentador · Criterio 43 y cierre
 
 ## 038c · Formulario
 

@@ -86,3 +86,7 @@ Atacó solo la corrección de la ronda 2.
 
 Resistió: un modelo de referencia contra 6 estados al azar (1494 comparaciones, sin diferencias), 6 rondas de 14 peticiones a la vez y
 asignar y renovar a la vez (0 deadlocks), los bordes del 31/12 y del 01/01, el aislamiento y el rendimiento con 400 alumnos.
+
+**Comprobación de la corrección (23/12/2026):** el orquestador repitió los ataques de las tres rondas contra lo corregido. La carrera de
+R3-F1 y el caso de R3-F2 responden `SIN_CUPO`; 14 peticiones a la vez en 6 rondas, 0 deadlocks; y el modelo de referencia, 1494
+comparaciones sin diferencias.
