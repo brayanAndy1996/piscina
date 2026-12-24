@@ -856,7 +856,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** las fotos con aprobación (041b). La deuda de la 041a está en `specs/backlog.md`: la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041a» en la guía local.
 
-**039a · Cobro: precio fijo, sin códigos y descuento manual** está en revisión (PR #82). Ataque adversarial: una ronda, sin fallas críticas ni altas. Es la primera de las tres entregas de la 039 (D-43, puntos 10, 11 y 13). Trae:
+**039a · Cobro: precio fijo, sin códigos y descuento manual** está unida a `main` (PR #82). Ataque adversarial: una ronda, sin fallas críticas ni altas. Es la primera de las tres entregas de la 039 (D-43, puntos 10, 11 y 13). Trae:
 
 - **Precio fijo:** el precio del plan por el mes, sea cual sea el día de la inscripción. Quien se inscribe a mitad de mes paga el mes completo y recibe todas las clases del plan; si quedan menos fechas de su horario en ese mes, el cuadro lo dice. El cálculo es `totalDelCobro`, una función pura con `Decimal`. Después de crear la matrícula, el total sale de lo guardado.
 - **Sin códigos de descuento:** se quitan las rutas `/api/descuentos`, la pantalla, el permiso `CREAR_CODIGOS_DESCUENTO` y los campos de código del formulario, de recepción, de la renovación y de los reportes. Las rutas que ya no existen responden 404, y un `codigoDescuento` en el cuerpo responde 400.
