@@ -83,7 +83,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
    recuperables (018a) si usó 1. Ninguna regla de la 018 cambia: se habilitan desde el día 1 del mes siguiente. _(prueba
    obligatoria)_ (P11, HU-35)
 4. **[a] Inscripción y renovación.** Cotizar, enviar, renovar en efectivo y renovar con comprobante usan `totalDelCobro` y el
-   mismo resultado queda en la matrícula. `montoMostrado` (o `monto`) distinto del total responde como hoy: `MONTO_CAMBIO` o
+   mismo resultado queda en la matrícula (`monto_calculado`). Después, el total sale siempre de lo guardado, no se vuelve a
+   calcular con el precio. `montoMostrado` (o `monto`) distinto del total responde como hoy: `MONTO_CAMBIO` o
    `MONTO_DISTINTO` con el total vigente, sin escribir. `esProporcional` desaparece de la cotización, del seguimiento y de la
    auditoría; `clasesRestantes` queda solo como dato informativo. Los mensajes, los límites y el orden de los demás errores no
    cambian. _(crítico)_ (HU-34, RN-27)
@@ -113,8 +114,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
 10. **[a] Ajustar al renovar.** `renovacion/efectivo` y `X-Renovacion-Datos` aceptan `ajuste: { montoAjustado, motivo }`, opcional,
     con las mismas reglas del criterio 9. El total es el ajuste y es lo que se compara con `montoMostrado` o `monto`. Con S/ 210
     y un ajuste de 180: en efectivo entran S/ 180 a la caja; con Yape, el pago pendiente es de S/ 180. Un rol sin
-    `AJUSTAR_MONTO_COBRO` recibiría 403 aunque pueda cobrar. Sin motivo, 400. La auditoría `RENOVACION_REGISTRADA` lleva
-    `montoCalculado` y `total`, y además se escribe `MATRICULA_MONTO_AJUSTADO` con el motivo, el monto calculado y el ajustado.
+    `AJUSTAR_MONTO_COBRO` recibiría 403 aunque pueda cobrar. Sin motivo, 400. Toda auditoría `RENOVACION_REGISTRADA`, con ajuste o
+    sin él, lleva `montoCalculado` y `total`, y además se escribe `MATRICULA_MONTO_AJUSTADO` con el motivo, el monto calculado y el ajustado.
     _(crítico)_ (D-43 punto 13)
 11. **[a] Idempotencia del ajuste.** Repetir una renovación con la misma clave y los mismos datos responde 200 con
     `repetida: true`, un solo pago, un solo movimiento y una sola auditoría de ajuste. Con la misma clave y otro monto ajustado,
@@ -122,8 +123,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
 12. **[a] R9 «Ajustes de monto».** `GET /api/reportes/ajustes-de-monto?desde&hasta&ajustadoPorId` (y `/xlsx`, `/pdf`) lista los
     cobros con ajuste cuyo pago está confirmado, por la fecha de la caja en que entraron, su hora y su número: `fecha`,
     `alumno`, `plan`, `mes`, `concepto`, `metodo`, `montoCalculado`, `montoCobrado`, `diferencia` (cobrado − calculado, con signo),
-    `motivo` y `ajustadoPor`. `porPersona` suma por quien ajustó; `totales` trae `cantidad`, `montoCalculado`, `rebajas`,
-    `recargos` y `montoCobrado`. Ejemplo: 210 → 180 y 100 → 130: rebajas 30, recargos 30, cobrado 310. Un ajuste sin pago
+    `motivo` y `ajustadoPor`. La lista se llama `cobros`; `porPersona` suma lo mismo que `totales` por quien ajustó; `totales` trae `cantidad`, `montoCalculado`, `rebajas`,
+    `recargos` y `montoCobrado`. Ejemplo: 210 → 180 y 100 → 130: rebajas 30, recargos 30, cobrado 310. El Excel lleva las hojas «Por persona» y «Ajustes». Un ajuste sin pago
     confirmado no sale. Reemplaza a `descuentos` (404). Solo con alcance `TODO` (administrador), como hoy. _(crítico el acceso y
     el aislamiento; prueba obligatoria lo demás)_ (D-43 punto 13; 033, criterios 1 a 14)
 13. **[a] R1, opciones y R13.** R1 cambia el bloque `descuentos` por `ajustes`, con los `totales` del criterio 12, y pierde el
