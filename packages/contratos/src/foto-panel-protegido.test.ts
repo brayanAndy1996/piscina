@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 // Actualizada por la 007 (spec 007-pagos, criterio 29 y «Pruebas protegidas anteriores que amplía la 007a»): el elemento de ejemplo suma
 // `ajuste: null` y `pago: null`, y la lista de claves obligatorias suma `ajuste` y `pago`. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
@@ -99,7 +100,7 @@ const elemento = (cambios: Record<string, unknown> = {}): Record<string, unknown
   menorDeEdad: false,
   plan: { id: randomUUID(), nombre: 'Plan 3 por semana' },
   clases: [{ id: randomUUID(), nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
   clasesTotales: 12,
   monto: '120.00',
   ajuste: null,
@@ -157,7 +158,7 @@ describe('solicitudPanelSchema (criterio 38, PB11)', () => {
     'menorDeEdad',
     'plan',
     'clases',
-    'mes',
+    'periodo',
     'clasesTotales',
     'monto',
     'ajuste',
@@ -175,7 +176,8 @@ describe('solicitudPanelSchema (criterio 38, PB11)', () => {
     ['menorDeEdad que no es booleano', { menorDeEdad: 'no' }],
     ['un monto con coma', { monto: '120,00' }],
     ['un monto sin decimales', { monto: '120' }],
-    ['un mes mal escrito', { mes: '11-2026' }],
+    ['un periodo mal escrito', { periodo: { desde: '11-2026', hasta: '11-2026', cantidad: 1 } }],
+    ['un `mes` suelto', { mes: '2026-11' }],
     ['clasesTotales negativas', { clasesTotales: -1 }],
     ['clasesTotales decimales', { clasesTotales: 1.5 }],
     ['un plan con claves de más', { plan: { id: randomUUID(), nombre: 'x', precio: '1.00' } }],

@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -49,7 +50,7 @@ const base = (): Record<string, unknown> => ({
   creadaEn: '2026-11-11T15:00:00.000Z',
   plan: { nombre: 'Plan 3 por semana' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
   clasesTotales: 5,
   monto: '42.00',
   nombres: 'Valeria',
@@ -265,7 +266,7 @@ describe('solicitudPanelSchema con ajuste y pago (criterio 29)', () => {
     menorDeEdad: false,
     plan: { id: randomUUID(), nombre: 'Plan 3 por semana' },
     clases: [{ id: randomUUID(), nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-    mes: '2026-11',
+    periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
     clasesTotales: 5,
     monto: '42.00',
     ajuste: null,

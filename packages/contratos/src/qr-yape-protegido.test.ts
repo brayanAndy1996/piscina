@@ -1,4 +1,5 @@
 // spec: 037-ajustes-inscripcion-y-panel (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 import { describe, expect, it } from 'vitest';
 
@@ -46,7 +47,7 @@ describe('criterios 6.1 y 6.7: contratos del QR de Yape', () => {
         nombres: 'Lucía',
         plan: { nombre: 'Plan 3 veces' },
         clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-        mes: '2026-11',
+        periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
         clasesTotales: 5,
         monto: '42.00',
         reservaVenceEn: '2026-11-12T15:00:00.000Z',

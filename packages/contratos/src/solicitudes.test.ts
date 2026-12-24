@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { describe, expect, it } from 'vitest';
 import {
   ALFABETO_CROCKFORD,
@@ -18,7 +19,7 @@ const vista = {
   nombres: 'Valeria',
   plan: { nombre: 'Plan 3 por semana' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
   clasesTotales: 9,
   monto: '90.00',
   fotoCargada: false,
