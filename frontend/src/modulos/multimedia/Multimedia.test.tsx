@@ -491,9 +491,32 @@ describe('«Borrar» una foto (criterio 28; DR-4)', () => {
     expect(llamadas(api, rutaBorrarFoto(ID_FOTO_1))).toHaveLength(0);
   });
 
-  it('un 404 (otra persona ya la borró) se trata como hecho: dice que ya no estaba', async () => {
-    conFotos({ [rutaBorrarFoto(ID_FOTO_1)]: () => error('NO_ENCONTRADO', 404) });
+  it('para el entrenador, un 404 dice que no se pudo: la foto ya no está o la subió otra persona, y vuelve a pedir la lista', async () => {
+    const api = conFotos({ [rutaBorrarFoto(ID_FOTO_1)]: () => error('NO_ENCONTRADO', 404) });
     mostrar(`/panel/mis-alumnos/${ID_ALUMNO}`);
+    const seccion = await seccionFotos();
+    const persona = usuario();
+    await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 20/11/2026' }));
+    const antes = llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length;
+    await persona.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Borrar la foto' }));
+    expect(
+      await within(seccion).findByText(
+        'No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(seccion).queryByText('Se borró la foto.')).not.toBeInTheDocument();
+    await waitFor(() => expect(llamadas(api, RUTA_FOTOS_DEL_ALUMNO).length).toBeGreaterThan(antes));
+  });
+
+  it('para el administrador, un 404 (otra persona ya la borró) se trata como hecho: dice que ya no estaba', async () => {
+    servidor('ADMIN', {
+      [RUTA_FOTOS_DEL_ALUMNO]: () => ({ estado: 200, cuerpo: fotosDelAlumno() }),
+      [RUTA_CONSENTIMIENTO]: () => ({ estado: 200, cuerpo: consentimiento() }),
+      [`GET /api/alumnos/${ID_ALUMNO}/ficha`]: () => error('NO_ENCONTRADO', 404),
+      [rutaBorrarFoto(ID_FOTO_1)]: () => error('NO_ENCONTRADO', 404),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const seccion = await seccionFotos();
     const persona = usuario();
     await persona.click(await within(seccion).findByRole('button', { name: 'Borrar la foto del 20/11/2026' }));

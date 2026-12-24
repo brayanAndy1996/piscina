@@ -124,6 +124,12 @@ export function GrupoDeFotos({
           </button>
         ) : null}
       </div>
+      {/* El avance del lote se anuncia: el texto del botón desactivado no lo lee nadie. La región está siempre para que el cambio se oiga. */}
+      {varias ? (
+        <p role="status" className="sr-only">
+          {avance}
+        </p>
+      ) : null}
     </article>
   );
 }

@@ -59,7 +59,7 @@ function textoDeLaCantidad(n: number, quedaPendiente: boolean): string {
  * «Subir fotos» (spec 014a, criterio 28; HU-22, RNF-01): elige una o varias fotos JPG o PNG del celular o de la cámara, achica en el navegador las que
  * pasan de 5 MB o de 4 000 píxeles (DT-11) y las sube de a una, cada una con su propia `X-Clave-Idempotencia`, que se reutiliza al reintentar (un corte de
  * red no duplica la foto). Un error de una foto no frena a las demás; uno que vale para todo el lote (el límite del mes, la falta de autorización, que el
- * alumno ya no es suyo) corta el lote y lo dice. Al terminar vuelve a pedir la lista.
+ * alumno ya no está activo) corta el lote y lo dice. Al terminar vuelve a pedir la lista.
  */
 export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar, quedaPendiente = false }: Propiedades) {
   const idEntrada = useId();

@@ -12,6 +12,9 @@ import {
   mensajeDeLasFotos,
   textoDeSubidasDelMes,
   textoSinConsentimiento,
+  TEXTO_FOTO_BORRADA,
+  TEXTO_FOTO_YA_NO_ESTABA,
+  TEXTO_NO_SE_PUDO_BORRAR_AJENA,
   TEXTO_SIN_FOTOS_DEL_ALUMNO,
 } from './mensajes';
 import { puedeBorrarFoto, subeConAprobacion, subeFotos } from './permisos';
@@ -34,7 +37,8 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
   useAlPerderSesion(consulta.error);
   const [abierta, setAbierta] = useState<FotoDeGaleria | null>(null);
   const [porBorrar, setPorBorrar] = useState<FotoDeGaleria | null>(null);
-  const [hecho, setHecho] = useState<string | null>(null);
+  // Lo que pasó con el último borrado; `fallo` si no se pudo, que no se muestra como un éxito.
+  const [hecho, setHecho] = useState<{ texto: string; fallo: boolean } | null>(null);
   const datos = consulta.data;
   const rol = usuario.rol;
   const puedeSubir = subeFotos(rol);
@@ -64,9 +68,10 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
       {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
         <Alerta>No pudimos actualizar las fotos. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
-      {hecho ? (
+      {hecho?.fallo ? <Aviso>{hecho.texto}</Aviso> : null}
+      {hecho && !hecho.fallo ? (
         <p role="status" className="rounded-control border border-exito/30 bg-exito-fondo p-3 text-exito">
-          {hecho}
+          {hecho.texto}
         </p>
       ) : null}
 
@@ -119,7 +124,9 @@ export function SeccionFotos({ alumnoId }: { alumnoId: string }) {
           alCerrar={() => setPorBorrar(null)}
           alBorrar={(yaNoEstaba) => {
             setPorBorrar(null);
-            setHecho(yaNoEstaba ? 'Esa foto ya no estaba. Actualizamos la lista.' : 'Se borró la foto.');
+            if (!yaNoEstaba) setHecho({ texto: TEXTO_FOTO_BORRADA, fallo: false });
+            else if (subeConAprobacion(rol)) setHecho({ texto: TEXTO_NO_SE_PUDO_BORRAR_AJENA, fallo: true });
+            else setHecho({ texto: TEXTO_FOTO_YA_NO_ESTABA, fallo: false });
           }}
         />
       ) : null}

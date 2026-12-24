@@ -164,6 +164,28 @@ describe('«Aprobaciones»: fotos (041b, criterio 48)', () => {
     await waitFor(() => expect(llamadas(api, RUTA_BANDEJA).length).toBeGreaterThan(1));
   });
 
+  it('«Aprobar las 2» anuncia el avance a quien usa un lector de pantalla', async () => {
+    const quedan = [foto(1), foto(2)];
+    const esperas: (() => void)[] = [];
+    const lenta = (n: number) => () =>
+      new Promise<{ estado: number; cuerpo: unknown }>((resolver) => {
+        esperas.push(() => resolver(resuelta(quedan, n, 'VISIBLE')()));
+      });
+    servidor(quedan, { [aprobar(1)]: lenta(1), [aprobar(2)]: lenta(2) });
+    mostrar('/panel/aprobaciones');
+    const tarjeta = await grupo('Fotos de Mario Rojas Díaz');
+    const anuncio = within(tarjeta).getByRole('status');
+    expect(anuncio).toBeEmptyDOMElement();
+    await usuario().click(within(tarjeta).getByRole('button', { name: 'Aprobar las 2' }));
+    await waitFor(() => expect(anuncio).toHaveTextContent('Aprobando 1 de 2…'));
+    await waitFor(() => expect(esperas).toHaveLength(1));
+    esperas[0]!();
+    await waitFor(() => expect(anuncio).toHaveTextContent('Aprobando 2 de 2…'));
+    await waitFor(() => expect(esperas).toHaveLength(2));
+    esperas[1]!();
+    expect(await screen.findByText('Aprobaste 2 fotos de Mario Rojas Díaz. La familia ya las ve.')).toBeInTheDocument();
+  });
+
   it('rechazar pide el motivo, avisa que la foto se borra y lo envía', async () => {
     const quedan = [foto(1)];
     const api = servidor(quedan, { [rechazar(1)]: resuelta(quedan, 1, 'RECHAZADA') });

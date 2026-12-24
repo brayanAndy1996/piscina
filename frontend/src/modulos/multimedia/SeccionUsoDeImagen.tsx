@@ -3,11 +3,9 @@ import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
-import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useConsentimientoImagen, useFotosDelAlumno, useRegistrarConsentimientoImagen } from './hooks';
 import { mensajeDeConsentimiento, mensajeDeLaConsulta } from './mensajes';
-import { veFotosDeTodos } from './permisos';
 
 const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
@@ -99,12 +97,10 @@ function DialogoUsoDeImagen({ alumnoId, nombre, aceptado, esMenor, fotos, alCerr
  */
 export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nombre: string }) {
   const id = useId();
-  const usuario = useUsuario();
   const consulta = useConsentimientoImagen(alumnoId);
   useAlPerderSesion(consulta.error);
-  // Cuántas fotos se borrarían lo sabe quien las ve todas (el administrador y la secretaria, también las pendientes).
-  const cuentaFotos = veFotosDeTodos(usuario.rol);
-  const fotos = useFotosDelAlumno(alumnoId, cuentaFotos);
+  // Para avisar cuántas fotos se borrarían: quien registra (administrador o secretaria) las ve todas, también las pendientes.
+  const fotos = useFotosDelAlumno(alumnoId);
   const [dialogo, setDialogo] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
   const datos = consulta.data;
@@ -134,7 +130,7 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
 
   const { vigente, esMenor } = datos;
   const autorizado = vigente?.aceptado === true;
-  const cantidad = cuentaFotos && fotos.data ? fotos.data.multimedia.length : null;
+  const cantidad = fotos.data ? fotos.data.multimedia.length : null;
 
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>

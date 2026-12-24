@@ -11,6 +11,11 @@ export const TEXTO_SIN_FOTOS_DEL_ALUMNO = 'Todavía no hay fotos de este alumno.
 export const TEXTO_FOTOS_PENDIENTES =
   'Las fotos que subas quedan pendientes: la familia las verá cuando recepción las apruebe.';
 export const TEXTO_FOTO_RECHAZADA = 'La foto se borró.';
+export const TEXTO_FOTO_BORRADA = 'Se borró la foto.';
+export const TEXTO_FOTO_YA_NO_ESTABA = 'Esa foto ya no estaba. Actualizamos la lista.';
+/** El 404 al borrar de un entrenador: la API no distingue una foto que ya no está de una que subió otra persona (041b, criterio 44). */
+export const TEXTO_NO_SE_PUDO_BORRAR_AJENA =
+  'No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.';
 export const TEXTO_AUTORIZAR_EN_RECEPCION =
   'Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.';
 export const TEXTO_FOTO_NO_CARGA = 'No se pudo cargar la foto.';
