@@ -112,7 +112,7 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
  *    archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
  * 5. La transacción bloquea, en el orden de la regla de bloqueos, el consultivo del DNI → alumno → solicitud → cobro → matrículas → pagos (y siempre las
  *    horas de todos sus meses, criterio 60), decide otra vez con lo ya confirmado (clave, estado, monto, número de operación, cupo) y escribe el
- *    pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja: el ingreso entra al aprobar.
+ *    pago `PENDIENTE_VERIFICACION`, las matrículas del cobro `RESERVADA` sin vencimiento y la auditoría. No toca la caja: el ingreso entra al aprobar.
  * 6. Si la transacción rechazó, se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el pago por su
  *    id (criterios 61 y 64 de 005) y se decide con lo que se ve. Un comprobante guardado nunca se borra después (es evidencia).
  */

@@ -7,7 +7,7 @@ import { Decimal } from '../../../infraestructura/prisma';
  * Cálculo del cobro (spec 039, criterios 1, 2 y 4; D-43 punto 10, D-03, RN-25, HU-34): funciones puras, sin base de datos ni Nest, exactas y en America/Lima. Nunca `number`
  * con coma flotante: los montos son `Decimal`. El precio del plan es el total de un mes, se empiece el día que se empiece: no hay cobro proporcional ni códigos de descuento. Los
  * precios ya incluyen IGV (D-03): ningún cálculo les suma ni les resta nada. El total se redondea hacia arriba al sol entero UNA sola vez, al final. `totalDelCobro` es el único
- * cálculo del total: cotizar, inscribir y renovar lo llaman con el precio del plan, y todo lo demás, con lo guardado en la matrícula (`totalGuardado`).
+ * cálculo del total: cotizar, inscribir y renovar lo llaman con el precio del plan, y todo lo demás, con lo guardado en el cobro (`totalGuardado`).
  */
 
 /** Lo máximo de un pago adelantado (RN-25, 039) y del monto ajustado. */
@@ -41,7 +41,7 @@ export function totalDelCobro({ precioPlan, meses, montoAjustado = null }: Datos
 }
 
 /**
- * El total de lo que ya está guardado en la matrícula (039, criterio 4): el monto ajustado o, si no hay, el calculado. No vuelve a mirar el precio del plan. `monto_calculado`
+ * El total de lo que ya está guardado en el cobro (039, criterio 4): el monto ajustado o, si no hay, el calculado. No vuelve a mirar el precio del plan. `monto_calculado`
  * ya es el total de sus meses, así que es «el precio» de un solo mes.
  */
 export function totalGuardado(matricula: {

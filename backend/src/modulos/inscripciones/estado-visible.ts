@@ -20,7 +20,7 @@ export interface DatosDelEstado {
  * El estado visible de una solicitud (spec 005, PB2, ampliado por la 007): una sola regla para el seguimiento, la foto, la lista, la
  * cancelación y el cobro. En este orden:
  * 1. la fila `VENCIDA`, `CANCELADA` o `CONFIRMADA` es lo que dice;
- * 2. con un pago `PENDIENTE_VERIFICACION` en la matrícula, `EN_VERIFICACION`;
+ * 2. con un pago `PENDIENTE_VERIFICACION` en el cobro, `EN_VERIFICACION`;
  * 3. con la matrícula `CANCELADA` y su último pago `RECHAZADO`: `PAGO_RECHAZADO` mientras el mes de «hoy» (Lima) no sea posterior al de la
  *    matrícula (la de M+1 también, 010d, DT-9) y `VENCIDA` después;
  * 4. con la matrícula `CANCELADA`, `CANCELADA`;

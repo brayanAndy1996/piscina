@@ -230,7 +230,7 @@ export class PlanesService {
    * transacción: el actor vigente (primera sentencia), el plan con `FOR UPDATE` (404), sus matrículas de cualquier estado, el borrado y la
    * auditoría `PLAN_ELIMINADO`. El `FOR UPDATE` choca con el bloqueo que la llave foránea toma al
    * insertar una matrícula: una inscripción que llegó antes se ve aquí al soltarse (409) y una que llega después falla por la llave, que
-   * `matriculas` mantiene `RESTRICT`.
+   * `cobros` y `matriculas` mantienen `RESTRICT`.
    */
   async eliminar(sesion: SesionVerificada, id: string, ip: string | null): Promise<void> {
     const actor = actorDeSesion(sesion);

@@ -31,12 +31,12 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 - [x] T14 · test-writer · Protegidas nuevas en rojo con el cobro de tres meses: confirmar, rechazar, volver a pagar, vencer, cancelar,
   carreras, asistencia, cierre de mes, lecturas y cuadre (criterios 19 a 26)
 - [x] T15 · tester · Confirma el rojo
-- [ ] T16 · backend · Migración 2, `schema.prisma`, privilegios, contratos con `periodo` (criterios 15 a 18)
-- [ ] T17 · backend · Escrituras y pagos: inscripción, renovación, bloqueos, confirmación, verificación, cupo tras un rechazo, ajuste y
+- [x] T16 · backend · Migración 2, `schema.prisma`, privilegios, contratos con `periodo` (criterios 15 a 18)
+- [x] T17 · backend · Escrituras y pagos: inscripción, renovación, bloqueos, confirmación, verificación, cupo tras un rechazo, ajuste y
   cancelación (criterios 18 a 23, 27)
-- [ ] T18 · backend · Faltas, marcado, cierre de mes, carnet, panel de solicitudes, seguimiento, límite por conexión, ticket, caja y
+- [x] T18 · backend · Faltas, marcado, cierre de mes, carnet, panel de solicitudes, seguimiento, límite por conexión, ticket, caja y
   reportes; semilla y carga (criterios 24 a 27)
-- [ ] T19 · frontend · `periodo` en cotización, seguimiento, solicitudes, pagos, ticket, renovación y reportes (criterios 18, 26)
+- [x] T19 · frontend · `periodo` en cotización, seguimiento, solicitudes, pagos, ticket, renovación y reportes (criterios 18, 26)
 - [ ] Ataque adversarial de la 039b (máximo 3 rondas); revisor y tester a la vez
 - [ ] documentador · Criterio 27 y cierre
 

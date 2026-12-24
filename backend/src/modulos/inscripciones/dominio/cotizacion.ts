@@ -6,7 +6,7 @@ import { type ClaseElegida, clasesRestantes, diasDelMes, totalDelCobro } from '.
 
 /**
  * La cotización de una inscripción (spec 005, criterios 9 y 11, y spec 039, criterios 2 y 4; HU-34, RN-25, D-03, D-43 punto 10): pura y calculada con "ahora" en America/Lima.
- * Es lo que ve el cliente y lo que se guarda en la matrícula: el envío la vuelve a calcular y compara (criterio 19). El precio del plan es el total de un mes, cualquier día, y la
+ * Es lo que ve el cliente y lo que se guarda en el cobro: el envío la vuelve a calcular y compara (criterio 19). El precio del plan es el total de un mes, cualquier día, y la
  * matrícula nace con todas las clases del plan; `clasesRestantes` es informativo, salvo que no quede ninguna (`SIN_CLASES_EN_EL_MES`, lo decide quien cotiza).
  */
 

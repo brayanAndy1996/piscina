@@ -116,7 +116,7 @@ type Actor = ReturnType<typeof actorDeSesion>;
  * 3. La imagen, fuera de toda transacción: firma, `sharp`, lados y megapíxeles (400 `IMAGEN_NO_VALIDA`), recodificada como JPEG de como mucho 2000 píxeles y sin metadatos. Se guarda con
  *    `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg` **antes** de la transacción (un archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
  * 4. La transacción: `bloquearActorVigente` → consultivo del DNI → `alumnos` → `solicitudes_inscripcion` → `cobros` → `matriculas` → `pagos` → las horas de todos los meses del cobro. «Ahora» se lee después de bloquear las horas. Decide otra vez la clave, el estado, el monto, el número de operación, tras un rechazo el cupo
- *    y el DNI del personal; y escribe el pago `PENDIENTE_VERIFICACION`, la matrícula `RESERVADA` sin vencimiento y la auditoría. No toca la caja (el ingreso entra al aprobar, D-04).
+ *    y el DNI del personal; y escribe el pago `PENDIENTE_VERIFICACION`, las matrículas del cobro `RESERVADA` sin vencimiento y la auditoría. No toca la caja (el ingreso entra al aprobar, D-04).
  * 5. Si la transacción rechazó (o ya existía: 200), se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el pago por su id y se decide con lo que
  *    se ve. Un comprobante guardado y referenciado nunca se borra (es evidencia). Sin correos ni otros efectos.
  */
