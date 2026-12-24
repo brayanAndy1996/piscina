@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía de noviembre paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -36,7 +37,7 @@ import { abrirRetenedor, conLimite, esperarEspera, observar } from '../../utilid
 // para la siguiente operación, sin reiniciar.
 // Lecturas estrictas elegidas: (1) los bordes se prueban con un alumno `ALUMNO_VENCIDO` sin matrícula de noviembre (así `mesesPermitidos` es exactamente M, o M y M+1 dentro de la ventana, en orden cronológico) y con el comprobante de Yape (no depende de la
 // caja, que el efectivo exige abierta de hoy); (2) «con su monto proporcional» del 1/12 a las 00:00:00.000 es S/ 120.00 porque desde ese instante quedan las 13 ocurrencias de diciembre (tope 12, DR-3); (3) el 25/11 a las 23:59:59.999 la renovación de
-// noviembre (M) se permite y sus clases restantes son las del viernes 27 y el lunes 30 (S/ 20.00); (4) con la mensualidad de diciembre registrada, `MENSUALIDAD_YA_REGISTRADA` gana a todo lo que sigue en el orden del criterio 8 (también al plan y a las
+// noviembre (M) se permite y sus clases restantes son las del viernes 27 y el lunes 30 (y paga el precio entero, S/ 120.00); (4) con la mensualidad de diciembre registrada, `MENSUALIDAD_YA_REGISTRADA` gana a todo lo que sigue en el orden del criterio 8 (también al plan y a las
 // clases); (5) «ahora» se lee después de tomar los bloqueos: una petición que espera el bloqueo del alumno decide con el reloj de cuando lo obtiene, no con el de cuando llegó.
 
 const ZONA_ORIGINAL = process.env['TZ'];
@@ -113,7 +114,7 @@ const CASOS: CasoDeVentana[] = [
       'noviembre el 25/11 a las 23:59:59.999: se permite (renovación tardía de M, clases del viernes 27 y el lunes 30)',
     instante: INSTANTES.ultimoAntesDeLaVentana,
     mes: MES_NOVIEMBRE,
-    total: '20.00',
+    total: '120.00',
     mesesPermitidos: [MES_NOVIEMBRE],
     fechaInicio: '2026-11-25',
     fechaFin: '2026-11-30',
@@ -213,7 +214,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           clasesTotales: 12,
           total: '120.00',
         });
-        expect(await matriculaDelMes(esc.e.A.id, alumno.alumnoId, DICIEMBRE)).toMatchObject({ es_proporcional: false });
+        expect(await matriculaDelMes(esc.e.A.id, alumno.alumnoId, DICIEMBRE)).toMatchObject({
+          clases_totales: 12,
+          monto_calculado: '120.00',
+        });
       });
     });
 
@@ -352,7 +356,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
             (
               await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, {
                 seleccion: { mes: MES_NOVIEMBRE },
-                total: '20.00',
+                total: '120.00',
                 fechaOperacion: '2026-11-30',
               })
             ).respuesta,
@@ -412,7 +416,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
 
       const { respuesta } = await registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '20.00',
+        total: '120.00',
         fechaOperacion: '2026-11-26',
       });
 
