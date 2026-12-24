@@ -1,6 +1,7 @@
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el precio, el monto y la solicitud se leen del cobro. No cambia lo que se comprueba.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dniInventado } from '../../utilidades/usuarios';
@@ -107,6 +108,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
           planId: plan.id,
           nivel: 'BASICO',
           horario,
+          meses: 1,
         });
         expect(cotizacion.status, `${plan.nombre}: ${cotizacion.texto}`).toBe(200);
         const { periodo, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
@@ -125,7 +127,13 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
             tipoSangre: contratos.TIPOS_SANGRE[0],
             contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
           },
-          inscripcion: { planId: plan.id, horario, mes: (periodo as { desde: string }).desde, montoMostrado: monto },
+          inscripcion: {
+            planId: plan.id,
+            horario,
+            mes: (periodo as { desde: string }).desde,
+            meses: 1,
+            montoMostrado: monto,
+          },
           consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
         });
         expect(envio.status, `${plan.nombre}: ${envio.texto}`).toBe(201);
