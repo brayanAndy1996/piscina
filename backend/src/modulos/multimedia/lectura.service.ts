@@ -101,8 +101,9 @@ export class LecturaService {
   }
 
   /**
-   * Los bytes de la foto o de su miniatura (criterio 19) para el administrador, el entrenador o el alumno de la sesión. El 404 de lo que la sesión no ve (criterio 5) sale de la
-   * transacción corta, sin tocar el almacén.
+   * Los bytes de la foto o de su miniatura (criterio 19) para el personal, el entrenador o el alumno de la sesión. El 404 de lo que la sesión no ve (criterio 5) sale de la
+   * transacción corta, sin tocar el almacén. Como el almacén se lee después, la foto pudo rechazarse, borrarse o revocarse entre tanto y su archivo ya no estar (041b, criterio 38):
+   * si la lectura falla, se vuelve a decidir en otra transacción y, si la sesión ya no la ve, es el mismo 404; si la sigue viendo, es un error interno.
    */
   async archivo(
     academiaId: string,
@@ -110,10 +111,12 @@ export class LecturaService {
     idPedido: string,
     parte: ParteDelArchivo,
   ): Promise<Buffer> {
-    const claves = await this.baseDatos.conAcademia(academiaId, async (tx) => {
-      const filtro = await this.filtroDe(tx, quien);
-      return leerArchivoVisible(tx, idPedido, filtro);
-    });
+    const decidir = () =>
+      this.baseDatos.conAcademia(academiaId, async (tx) => {
+        const filtro = await this.filtroDe(tx, quien);
+        return leerArchivoVisible(tx, idPedido, filtro);
+      });
+    const claves = await decidir();
     const clave = parte === 'archivo' ? claves.archivoClave : claves.miniaturaClave;
     const leido = await Promise.resolve()
       .then(() => this.almacen.leer(academiaId, clave))
@@ -122,6 +125,8 @@ export class LecturaService {
         (error: unknown) => ({ ok: false as const, error }),
       );
     if (!leido.ok) {
+      // Lanza el 404 si la sesión ya no la ve.
+      await decidir();
       // Un error nuevo y sin causa: el del almacén lleva la ruta. El registro solo lleva la academia y el tipo del error.
       this.registro.error(
         { academiaId, error: { tipo: tipoDeError(leido.error) } },
