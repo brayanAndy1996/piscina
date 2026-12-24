@@ -332,7 +332,7 @@ export async function sembrarPagoConfirmado(
     'CONFIRMADO',
     {
       concepto,
-      numero_ticket: datos.numeroTicket ?? 900,
+      numero_ticket: datos.numeroTicket ?? (await siguienteTicket(c.academiaId)),
       registrado_en: instante,
       verificado_en: instante,
       creado_en: instante,
@@ -364,6 +364,16 @@ export async function sembrarPagoConfirmado(
     { sql, valores },
   ]);
   return { pagoId: fila['id'] as string };
+}
+
+async function siguienteTicket(academiaId: string): Promise<number> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    'SELECT (coalesce(max(numero_ticket), 0) + 1)::int AS n FROM pagos WHERE academia_id = $1::uuid',
+    [academiaId],
+    { academiaId },
+  );
+  return (rows[0] as { n: number }).n;
 }
 
 function filaDelCobro(
