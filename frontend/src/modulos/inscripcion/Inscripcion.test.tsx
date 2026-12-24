@@ -3,6 +3,7 @@ import {
   FOTO_TAMANO_MAXIMO,
   textosConsentimiento,
   VERSION_CONSENTIMIENTOS,
+  periodoDeMeses,
 } from '@aquagestion/contratos';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -98,7 +99,7 @@ function oferta(extra: Record<string, unknown> = {}) {
 }
 
 const COTIZACION = {
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   fechaInicio: '2026-11-20',
   fechaFin: '2026-11-30',
   clasesRestantes: 3,
@@ -109,7 +110,7 @@ const COTIZACION = {
 };
 
 const COTIZACION_DICIEMBRE = {
-  mes: '2026-12',
+  periodo: periodoDeMeses('2026-12'),
   fechaInicio: '2026-12-01',
   fechaFin: '2026-12-31',
   clasesRestantes: 8,
@@ -529,7 +530,7 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
           cuerpo: {
             cotizacion: {
               ...COTIZACION,
-              mes: '2026-11',
+              periodo: periodoDeMeses('2026-11'),
               fechaInicio: '2026-11-28',
               fechaFin: '2026-11-30',
               clasesRestantes,
@@ -2111,5 +2112,42 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
       },
       { timeout: 3000 },
     );
+  });
+});
+
+describe('un cobro de tres meses en el formulario (039b, criterios 18 y 21)', () => {
+  const TRES = {
+    ...COTIZACION,
+    periodo: periodoDeMeses('2026-11', 3),
+    fechaFin: '2027-01-31',
+    monto: '300.00',
+  };
+
+  it('el resumen dice el periodo y que las clases son de cada mes', async () => {
+    servidor({ [POST_COTIZACION]: () => ({ estado: 200, cuerpo: { cotizacion: TRES } }) });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    const monto = screen.getByRole('region', { name: 'Monto a pagar' });
+    expect(monto).toHaveTextContent('Monto a pagar por noviembre de 2026 a enero de 2027');
+    expect(monto).toHaveTextContent('S/ 300.00');
+    expect(monto).toHaveTextContent('Pagas los 3 meses completos y recibes las 3 clases del plan en cada uno.');
+    const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
+    expect(within(resumen).getByText('Meses')).toBeInTheDocument();
+    expect(within(resumen).getByText('Noviembre de 2026 a enero de 2027, desde el 20/11')).toBeInTheDocument();
+  });
+
+  it('SIN_CUPO con meses dice en cuáles se llenó la hora', async () => {
+    servidor({
+      [POST_ENVIO]: () =>
+        error('SIN_CUPO', 409, {
+          horas: [{ diaSemana: 1, horaInicio: '17:00', meses: ['2026-12', '2027-01'] }],
+        }),
+    });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    await aceptarYEnviar(user);
+    expect(
+      await screen.findByText('Se llenó: Lunes 17:00 a 18:00 (diciembre de 2026 y enero de 2027). Elige otra opción.'),
+    ).toBeInTheDocument();
   });
 });

@@ -1,4 +1,4 @@
-import { textosConsentimiento, VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
+import { textosConsentimiento, VERSION_CONSENTIMIENTOS, periodoDeMeses } from '@aquagestion/contratos';
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -55,7 +55,7 @@ function oferta(extra: Record<string, unknown> = {}) {
 }
 
 const COTIZACION = {
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   fechaInicio: '2026-11-20',
   fechaFin: '2026-11-30',
   clasesRestantes: 3,

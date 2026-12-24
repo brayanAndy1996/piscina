@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -39,7 +40,7 @@ const DE_SOLICITUD = {
   numeroOperacion: 'AB991',
   solicitud: { id: 'b1111111-1111-4111-8111-111111111111', codigo: 'AQ-7F3K9X' },
   cliente: { nombres: 'Mario', apellidos: 'Rojas Díaz', dni: '71234567' },
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
 };
 
 const RENOVACION = {
@@ -48,7 +49,7 @@ const RENOVACION = {
   numeroOperacion: 'YP-778899',
   solicitud: null,
   cliente: { nombres: 'Sofía', apellidos: 'León Barrios', dni: '30000003' },
-  mes: '2026-12',
+  periodo: periodoDeMeses('2026-12'),
 };
 
 const DE_CLASE = {
@@ -57,7 +58,7 @@ const DE_CLASE = {
   numeroOperacion: 'YP-445566',
   solicitud: null,
   cliente: { nombres: 'Valeria Andrea', apellidos: 'Mendoza Salas', dni: '20000001' },
-  mes: '2026-12',
+  periodo: periodoDeMeses('2026-12'),
   claseParticular: {
     id: 'b2222222-2222-4222-8222-222222222222',
     fecha: '2026-12-15',

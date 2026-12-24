@@ -489,7 +489,7 @@ function Asistente({
   const cotizarYSeguir = () => {
     pedirCotizacion((respuesta) => {
       // El mes que la persona vio al seguir queda como el suyo: si después deja de estar, se le dice y no se cambia por otro.
-      setValue('inscripcion.mes', respuesta.cotizacion.mes);
+      setValue('inscripcion.mes', respuesta.cotizacion.periodo.desde);
       setCotizacion(respuesta.cotizacion);
       irA('foto');
     });
@@ -593,7 +593,7 @@ function Asistente({
     const validado = enviarInscripcionSchema.safeParse(
       construirEnvio(campos, {
         claveIdempotencia: claveDeEnvio,
-        mes: cotizacion.mes,
+        mes: cotizacion.periodo.desde,
         montoMostrado: cotizacion.monto,
         version: textosVigentes.version,
         menor,

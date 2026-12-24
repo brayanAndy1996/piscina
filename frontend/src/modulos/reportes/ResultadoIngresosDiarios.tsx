@@ -1,8 +1,9 @@
 import type { CobroDeReporte, RespuestaIngresosDiarios } from '@aquagestion/contratos';
 import { formatearSoles } from '../../lib/dinero';
-import { formatearFechaCalendario, formatearMesCorto } from '../../lib/fechas';
+import { formatearFechaCalendario } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
+import { CeldaDePeriodo } from './CeldaDePeriodo';
 import { ETIQUETA_DE_CONCEPTO } from './formato';
 import { type Columna, Tabla } from './Tabla';
 
@@ -21,7 +22,7 @@ const COLUMNAS_DE_COBRO: readonly Columna<CobroDeReporte>[] = [
   { titulo: 'Monto', numerica: true, celda: (cobro) => <strong>{formatearSoles(cobro.monto)}</strong> },
   { titulo: 'Alumno', celda: (cobro) => nombreDe(cobro.alumno) },
   { titulo: 'Plan', celda: (cobro) => cobro.plan ?? SIN_VALOR },
-  { titulo: 'Mes', celda: (cobro) => (cobro.mes === null ? SIN_VALOR : formatearMesCorto(cobro.mes)) },
+  { titulo: 'Mes', celda: (cobro) => <CeldaDePeriodo periodo={cobro.periodo} /> },
   { titulo: 'N.º de operación', celda: (cobro) => cobro.numeroOperacion ?? SIN_VALOR },
   { titulo: 'Detalle', celda: (cobro) => cobro.detalle ?? SIN_VALOR },
 ];

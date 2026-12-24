@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import {
   diaDeLaSemanaDeFecha,
   diaDeLaSemanaEnLima,
@@ -9,13 +10,15 @@ import {
   formatearHora,
   formatearDiaYMes,
   formatearMes,
-  formatearMesDeInscripcion,
-  formatearMesDesde,
+  formatearPeriodo,
+  formatearPeriodoDeInscripcion,
+  formatearPeriodoDesde,
   hoyEnLima,
   mesActualEnLima,
   mesAnterior,
   mesSiguiente,
   nombreDelMes,
+  rotuloDeMeses,
   ultimoDiaDelMes,
 } from './fechas';
 
@@ -112,16 +115,44 @@ describe('el mes de una inscripción (010d)', () => {
     expect(formatearDiaYMes('2026-12-05')).toBe('5/12');
   });
 
-  it('formatearMesDesde dice el mes con mayúscula inicial y desde qué día', () => {
-    expect(formatearMesDesde('2026-12', '2026-12-01')).toBe('Diciembre de 2026, desde el 1/12');
-    expect(formatearMesDesde('2026-11', '2026-11-27')).toBe('Noviembre de 2026, desde el 27/11');
+  it('formatearPeriodoDesde dice el mes con mayúscula inicial y desde qué día', () => {
+    expect(formatearPeriodoDesde(periodoDeMeses('2026-12'), '2026-12-01')).toBe('Diciembre de 2026, desde el 1/12');
+    expect(formatearPeriodoDesde(periodoDeMeses('2026-11'), '2026-11-27')).toBe('Noviembre de 2026, desde el 27/11');
+    expect(formatearPeriodoDesde(periodoDeMeses('2027-01', 3), '2027-01-01')).toBe(
+      'Enero a marzo de 2027, desde el 1/01',
+    );
   });
 
-  it('formatearMesDeInscripcion dice desde el día 1 solo para un mes que todavía no empieza', () => {
-    expect(formatearMesDeInscripcion('2026-12', '2026-11')).toBe('Diciembre de 2026, desde el 1/12');
-    expect(formatearMesDeInscripcion('2027-01', '2026-12')).toBe('Enero de 2027, desde el 1/01');
-    expect(formatearMesDeInscripcion('2026-11', '2026-11')).toBe('noviembre de 2026');
-    expect(formatearMesDeInscripcion('2026-10', '2026-11')).toBe('octubre de 2026');
+  it('formatearPeriodoDeInscripcion dice desde el día 1 solo para lo que todavía no empieza', () => {
+    const inscripcion = (mes: string, hoy: string, cantidad = 1) =>
+      formatearPeriodoDeInscripcion(periodoDeMeses(mes, cantidad), hoy);
+    expect(inscripcion('2026-12', '2026-11')).toBe('Diciembre de 2026, desde el 1/12');
+    expect(inscripcion('2027-01', '2026-12')).toBe('Enero de 2027, desde el 1/01');
+    expect(inscripcion('2026-11', '2026-11')).toBe('noviembre de 2026');
+    expect(inscripcion('2026-10', '2026-11')).toBe('octubre de 2026');
+    expect(inscripcion('2027-01', '2026-12', 3)).toBe('Enero a marzo de 2027, desde el 1/01');
+    expect(inscripcion('2026-12', '2026-12', 3)).toBe('diciembre de 2026 a febrero de 2027');
+  });
+});
+
+describe('los meses de un cobro (039b, criterio 18)', () => {
+  it('con un mes se escribe igual que el mes solo, en las dos formas', () => {
+    expect(formatearPeriodo(periodoDeMeses('2027-01'))).toBe(formatearMes('2027-01'));
+    expect(formatearPeriodo(periodoDeMeses('2027-01'), 'corta')).toBe('ene. 2027');
+    expect(rotuloDeMeses(periodoDeMeses('2027-01'))).toBe('Mes');
+  });
+
+  it.each([
+    ['2027-01', 2, 'enero a febrero de 2027', 'ene. a feb. 2027'],
+    ['2027-01', 3, 'enero a marzo de 2027', 'ene. a mar. 2027'],
+    ['2027-01', 12, 'enero a diciembre de 2027', 'ene. a dic. 2027'],
+    ['2026-12', 3, 'diciembre de 2026 a febrero de 2027', 'dic. 2026 a feb. 2027'],
+    ['2026-02', 12, 'febrero de 2026 a enero de 2027', 'feb. 2026 a ene. 2027'],
+  ])('desde %s, %i meses: «%s»', (desde, cantidad, larga, corta) => {
+    const periodo = periodoDeMeses(desde, cantidad);
+    expect(formatearPeriodo(periodo)).toBe(larga);
+    expect(formatearPeriodo(periodo, 'corta')).toBe(corta);
+    expect(rotuloDeMeses(periodo)).toBe('Meses');
   });
 });
 

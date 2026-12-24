@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -99,7 +100,7 @@ function oferta(extra: Record<string, unknown> = {}) {
 function cotizacion(extra: Record<string, unknown> = {}) {
   return {
     cotizacion: {
-      mes: '2026-12',
+      periodo: periodoDeMeses('2026-12'),
       fechaInicio: '2026-12-01',
       fechaFin: '2026-12-31',
       clasesRestantes: 13,
@@ -135,7 +136,7 @@ function respuestaRenovacion(
   return {
     renovacion: {
       matriculaId: MATRICULA,
-      mes: '2026-12',
+      periodo: periodoDeMeses('2026-12'),
       estado: 'VIGENTE',
       plan: { id: PLAN3, nombre: 'Plan 3 veces' },
       clases: CLASES_DEL_MES,
@@ -321,7 +322,7 @@ describe('renovación anticipada con la apertura de enero (031b, criterio 26)', 
         [RUTA_OFERTA_ENE]: () => ({ estado: 200, cuerpo: ofertaEnero() }),
         [RUTA_COTIZACION]: () => ({
           estado: 200,
-          cuerpo: cotizacion({ mes: '2027-01', fechaInicio: '2027-01-01', fechaFin: '2027-01-31' }),
+          cuerpo: cotizacion({ periodo: periodoDeMeses('2027-01'), fechaInicio: '2027-01-01', fechaFin: '2027-01-31' }),
         }),
         [`GET /api/alumnos/${ID_ALUMNO}/asistencias?mes=2026-12`]: () => ({
           estado: 200,
@@ -489,7 +490,7 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
             cuerpo:
               mes === '2026-11'
                 ? cotizacion({
-                    mes: '2026-11',
+                    periodo: periodoDeMeses('2026-11'),
                     fechaInicio: '2026-11-26',
                     fechaFin: '2026-11-30',
                     clasesRestantes: 2,
@@ -702,6 +703,29 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     expect(claves).toHaveLength(3);
     expect(claves[1]).toBe(claves[0]);
     expect(claves[2]).not.toBe(claves[0]);
+  });
+
+  it('con tres meses dice el periodo completo, las clases por mes y que las mensualidades están vigentes (039b)', async () => {
+    servidor({
+      extra: {
+        [RUTA_EFECTIVO]: () => ({
+          estado: 201,
+          cuerpo: respuestaRenovacion({
+            renovacion: { periodo: periodoDeMeses('2027-01', 3), fechaInicio: '2027-01-01', fechaFin: '2027-03-31' },
+            pago: { monto: '300.00' },
+          }),
+        }),
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, cobrar } = await abrirYCobrar();
+    await usuario.click(cobrar);
+    const resultado = await screen.findByRole('dialog', { name: 'Renovación registrada' });
+    expect(within(resultado).getByText('Meses')).toBeInTheDocument();
+    expect(within(resultado).getByText('enero a marzo de 2027')).toBeInTheDocument();
+    expect(resultado).toHaveTextContent('12 por mes, del 01/01/2027 al 31/03/2027');
+    expect(resultado).toHaveTextContent('Las mensualidades ya están vigentes');
+    expect(resultado).toHaveTextContent('S/ 300.00');
   });
 });
 

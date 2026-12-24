@@ -1,4 +1,4 @@
-import type { DiaSemana } from '@aquagestion/contratos';
+import type { DiaSemana, Periodo } from '@aquagestion/contratos';
 
 const FORMATO_FECHA = new Intl.DateTimeFormat('es-PE', {
   timeZone: 'America/Lima',
@@ -162,19 +162,39 @@ export function capitalizar(texto: string): string {
   return `${texto.charAt(0).toUpperCase()}${texto.slice(1)}`;
 }
 
-/** Un mes `AAAA-MM` y el día en que empieza la inscripción: "Diciembre de 2026, desde el 1/12". */
-export function formatearMesDesde(mes: string, fechaInicio: string): string {
-  const texto = formatearMes(mes);
-  return `${capitalizar(texto)}, desde el ${formatearDiaYMes(fechaInicio)}`;
+/**
+ * Los meses de un cobro (039, criterio 18): la única forma de escribir un `periodo`. Con un mes, lo mismo que `formatearMes` ("enero de
+ * 2027"); con varios, "enero a marzo de 2027" y, si cruza el año, "diciembre de 2026 a febrero de 2027". La forma `corta` es la de las
+ * tablas: "ene. 2027", "ene. a mar. 2027", "dic. 2026 a feb. 2027".
+ */
+export function formatearPeriodo({ desde, hasta }: Periodo, forma: 'larga' | 'corta' = 'larga'): string {
+  const escribir = forma === 'corta' ? formatearMesCorto : formatearMes;
+  if (desde === hasta) return escribir(desde);
+  const fin = escribir(hasta);
+  if (desde.slice(0, 4) !== hasta.slice(0, 4)) return `${escribir(desde)} a ${fin}`;
+  // Del mismo año, el año se dice una sola vez, al final.
+  const sufijo = forma === 'corta' ? ` ${desde.slice(0, 4)}` : ` de ${desde.slice(0, 4)}`;
+  return `${escribir(desde).replace(sufijo, '')} a ${fin}`;
+}
+
+/** El rótulo que acompaña a un periodo: «Mes», o «Meses» si son varios. */
+export function rotuloDeMeses({ cantidad }: Periodo): 'Mes' | 'Meses' {
+  return cantidad > 1 ? 'Meses' : 'Mes';
+}
+
+/** Un periodo y el día en que empieza la inscripción: "Diciembre de 2026, desde el 1/12". */
+export function formatearPeriodoDesde(periodo: Periodo, fechaInicio: string): string {
+  return `${capitalizar(formatearPeriodo(periodo))}, desde el ${formatearDiaYMes(fechaInicio)}`;
 }
 
 /**
- * El mes de una inscripción para mostrarlo en el seguimiento, en las solicitudes y en la bandeja de pagos (010d, criterio 18). Un mes que
- * todavía no empieza (el siguiente, que se paga antes del día 1) dice desde qué día: "Diciembre de 2026, desde el 1/12". El mes en curso
- * y los pasados se dicen como siempre: "noviembre de 2026". `mesEnCurso` es el de hoy en Lima.
+ * El periodo de una inscripción para mostrarlo en el seguimiento, en las solicitudes y en la bandeja de pagos (010d, criterio 18; 039,
+ * criterio 18). Uno que todavía no empieza (se paga antes del día 1) dice desde qué día: "Diciembre de 2026, desde el 1/12". El que ya
+ * empezó se dice como siempre: "noviembre de 2026". `mesEnCurso` es el de hoy en Lima.
  */
-export function formatearMesDeInscripcion(mes: string, mesEnCurso: string = mesActualEnLima()): string {
-  return mes > mesEnCurso ? formatearMesDesde(mes, `${mes}-01`) : formatearMes(mes);
+export function formatearPeriodoDeInscripcion(periodo: Periodo, mesEnCurso: string = mesActualEnLima()): string {
+  const { desde } = periodo;
+  return desde > mesEnCurso ? formatearPeriodoDesde(periodo, `${desde}-01`) : formatearPeriodo(periodo);
 }
 
 /** El último día de un mes `AAAA-MM` como fecha de calendario `AAAA-MM-DD` ("2026-11-30"). Es texto: no usa el reloj ni la zona del navegador. Si no es un mes, se devuelve tal cual. */
