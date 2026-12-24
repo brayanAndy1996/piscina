@@ -149,7 +149,8 @@ export interface FilaDeCobroAjustado extends FilaDeMontosAjustados {
 
 /**
  * Los cobros ajustados: ingresos cuyo pago está confirmado y cuya matrícula tiene un monto ajustado, del rango, del alcance y con los filtros. Es el único fragmento que decide qué
- * es un cobro ajustado: lo usan R1 (`ajustes`) y R9, así que no pueden divergir.
+ * es un cobro ajustado: lo usan R1 (`ajustes`) y R9, así que no pueden divergir. El pago y la matrícula de cada ingreso se buscan por su llave, uno por uno (`LATERAL … OFFSET 0`):
+ * sin estadísticas, el planificador cruzaba todos los pagos con todos los movimientos (21 s con 5 000 cobros).
  */
 function cobrosAjustadosDesde(
   tx: TransaccionAcademia,
@@ -159,14 +160,20 @@ function cobrosAjustadosDesde(
   return sql`
       FROM cajas c
       JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
-      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
+      CROSS JOIN LATERAL (
+        SELECT p.alumno_id, p.matricula_id FROM pagos p
+         WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = m.pago_id AND p.estado = 'CONFIRMADO'::estado_pago
+        OFFSET 0
+      ) p
+      CROSS JOIN LATERAL (
+        SELECT mt.plan_id, mt.anio, mt.mes, mt.monto_calculado, mt.motivo_ajuste, mt.ajustado_por FROM matriculas mt
+         WHERE mt.academia_id = ${tx.academiaId}::uuid AND mt.id = p.matricula_id AND mt.monto_ajustado IS NOT NULL
+        OFFSET 0
+      ) mt
       ${uniones}
      WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
        AND m.tipo = 'INGRESO'::tipo_movimiento_caja
-       AND p.estado = 'CONFIRMADO'::estado_pago
-       AND mt.monto_ajustado IS NOT NULL
        ${alcanceYPersona(filtros)}
        ${filtrosDelIngreso(filtros)}
        ${filtros.ajustadoPorId === undefined ? vacio : sql`AND mt.ajustado_por = ${filtros.ajustadoPorId}::uuid`}`;
