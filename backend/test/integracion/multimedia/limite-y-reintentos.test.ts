@@ -20,7 +20,7 @@ import { codigoDe, pedirCrudo } from '../../utilidades/escenario-panel';
 import { sinErroresDelServidor } from '../../utilidades/escenario-renovacion';
 
 // Pruebas de la implementación (no protegidas) de los criterios 12 y 13 de la 014a (pruebas obligatorias): el límite del mes con la carrera de dos subidas sobre el último lugar, y los reintentos con la misma
-// `X-Clave-Idempotencia`. Filtran siempre por la academia A (en la integración continua el dueño de la base no pasa por la RLS).
+// `X-Clave-Idempotencia`. Desde la 041b la subida de un entrenador queda `PENDIENTE` y cuenta en el límite. Filtran siempre por la academia A (en la integración continua el dueño de la base no pasa por la RLS).
 
 describe('el límite del mes y los reintentos de la subida (criterios 12 y 13)', () => {
   let ctx: AppCarnet;
@@ -63,8 +63,10 @@ describe('el límite del mes y los reintentos de la subida (criterios 12 y 13)',
       expect([siguiente.status, codigoDe(siguiente)]).toEqual([409, 'LIMITE_DE_MULTIMEDIA']);
       expect((siguiente.body?.['detalles'] as { maximo: number }).maximo).toBe(MULTIMEDIA_MAXIMO_POR_MES);
       expect(
-        (await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'VISIBLE'),
-        'quedan 20',
+        (await multimediaDe(A(), alumno.alumnoId)).filter(
+          (fila) => fila.estado === 'VISIBLE' || fila.estado === 'PENDIENTE',
+        ),
+        'quedan 20: 19 visibles y la pendiente del entrenador',
       ).toHaveLength(MULTIMEDIA_MAXIMO_POR_MES);
     });
 
@@ -103,7 +105,7 @@ describe('el límite del mes y los reintentos de la subida (criterios 12 y 13)',
       const perdedora = respuestas.find((respuesta) => respuesta.status === 409)!;
       expect(codigoDe(perdedora)).toBe('LIMITE_DE_MULTIMEDIA');
       const vivas = (await multimediaDe(A(), alumno.alumnoId)).filter(
-        (fila) => fila.estado === 'VISIBLE' || fila.estado === 'SUBIENDO',
+        (fila) => fila.estado === 'VISIBLE' || fila.estado === 'PENDIENTE' || fila.estado === 'SUBIENDO',
       );
       expect(vivas).toHaveLength(MULTIMEDIA_MAXIMO_POR_MES);
       expect(
@@ -114,7 +116,7 @@ describe('el límite del mes y los reintentos de la subida (criterios 12 y 13)',
   });
 
   describe('criterio 13: reintentos con la misma clave', () => {
-    it('con la foto VISIBLE del mismo alumno responde 200 con esa misma foto, sin escribir ni guardar otra', async () => {
+    it('con la foto ya subida del mismo alumno (PENDIENTE) responde 200 con esa misma foto, sin escribir ni guardar otra', async () => {
       const clave = randomUUID();
       const primera = await subir(sesiones.e1, clave);
       expect(primera.status, primera.texto.slice(0, 200)).toBe(201);
@@ -195,7 +197,7 @@ describe('el límite del mes y los reintentos de la subida (criterios 12 y 13)',
       if (otra.status === 409) expect(codigoDe(otra)).toBe('SUBIDA_EN_CURSO');
       const filas = await multimediaDe(A(), alumno.alumnoId);
       expect(filas).toHaveLength(1);
-      expect((await fotoPorId(A(), filas[0]!.id))?.estado).toBe('VISIBLE');
+      expect((await fotoPorId(A(), filas[0]!.id))?.estado).toBe('PENDIENTE');
     });
   });
 });
