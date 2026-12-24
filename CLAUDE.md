@@ -118,8 +118,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
   después; cada asistencia descuenta una clase; registro de faltas (RN-06, RN-14 a RN-16, HU-13 a HU-15, D-11,
   D-16).
 - **Permisos y datos sensibles:** cada rol solo hace lo que permite la matriz de permisos (sección 2.1 de los
-  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador solo
-  ve a sus alumnos; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
+  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador
+  ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que
+  recepción lo confirme; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
   muestra solo a ese alumno y en solo lectura; la multimedia solo la ven el alumno, el administrador y el
   entrenador que la subió; auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06,
   D-14).
@@ -145,7 +146,8 @@ Además de la lista general de su rol:
   academia en la dirección, un token de seguimiento o un QR; listados, reportes, archivos y tareas programadas que
   mezclen academias; consultas que se salten la seguridad a nivel de fila.
 - **Aislamiento entre alumnos:** un alumno o apoderado que pide datos, asistencia, evaluaciones o multimedia de otro
-  alumno cambiando el id; un entrenador que pide la ficha de un alumno que no es suyo.
+  alumno cambiando el id; un entrenador que pide la ficha de un alumno de otra academia, un
+  cliente o un inactivo, o la asistencia de un alumno que no es de sus clases.
 - **Enlace de seguimiento y QR:** tokens adivinables, enumerables o reutilizados después de regenerar el QR.
 
 ## Arquitectura y convenciones
