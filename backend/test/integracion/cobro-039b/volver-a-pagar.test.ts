@@ -259,6 +259,19 @@ describe('039b, criterios 20 a 22: rechazar, volver a pagar, vencer y cancelar u
       expect(respuesta.status, respuesta.texto).toBe(estado);
     });
 
+    it('mientras no vence, la misma persona no se inscribe otra vez, aunque sus meses sean futuros', async () => {
+      const c3 = await sembrarC3(esc, { reservaVenceEn: VENCE });
+      const antes = await instantaneaDeLaAcademia(esc.e.A.id);
+
+      const respuesta = await ctx.http.post(
+        rutaPublica('academia-a', '/inscripcion'),
+        await cuerpoInscripcion(esc.e, { ahora: ctx.reloj.ahora(), sobre: { alumno: { dni: c3.dni } } }),
+      );
+
+      expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'DNI_YA_REGISTRADO']);
+      expect(await instantaneaDeLaAcademia(esc.e.A.id)).toBe(antes);
+    });
+
     it('la misma persona que se inscribe de nuevo tras el vencimiento deja canceladas las tres, no solo la de ese mes', async () => {
       const c3 = await sembrarC3(esc, { reservaVenceEn: enLima('2027-01-04', '10:00') });
       ctx.reloj.fijar(enLima('2027-01-05', '10:00'));

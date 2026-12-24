@@ -10,7 +10,7 @@ import {
 import { asistenciasDe, en, marcarManual, rechazoDe } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { ejecutarCierre, estadoDelAlumno } from '../../utilidades/escenario-cierre';
-import { ejecutarFaltas, leerInasistencias } from '../../utilidades/escenario-faltas';
+import { ejecutarFaltas, leerInasistencias, registrarPosterior } from '../../utilidades/escenario-faltas';
 import { AHORA, type Escenario039b, estadosDe, prepararEscenario039b, sembrarC3 } from './escenario';
 
 // Criterio 24 (crítico, RN-14, RN-15, RN-23, D-16; D-43 punto 20): con C3 pagado, marcar en enero descuenta de enero y en febrero de febrero, con sus clases completas; en diciembre responde `MENSUALIDAD_NO_VIGENTE`. Las
@@ -118,6 +118,21 @@ describe('039b, criterio 24: asistencia, faltas y cierre de mes de un cobro de t
       expect(await estadoDelAlumno(esc.e.A.id, diciembre.alumnoId)).toBe('ALUMNO_ACTIVO');
     });
   });
+
+  it.each(LUNES_DE_CADA_MES)(
+    'el registro posterior de %s (%s) cubre la falta de la matrícula de ese mes y descuenta solo de ella',
+    async (_mes, dia, i) => {
+      const c3 = await pagadoC3();
+      await ejecutarFaltas(ctx, enLima(dia, '23:00'));
+      const cookie = en(ctx, esc, enLima(dia, '23:30')).admin;
+
+      const respuesta = await registrarPosterior(ctx, cookie, c3.alumnoId, dia, '07:05');
+
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect((await asistenciasDe(esc.e.A.id, c3.alumnoId)).map((a) => a.matricula_id)).toEqual([c3.matriculaIds[i]]);
+      expect(await usadas(c3)).toEqual([0, 1, 2].map((n) => (n === i ? 1 : 0)));
+    },
+  );
 
   it('un lunes de diciembre, antes del primer mes, responde MENSUALIDAD_NO_VIGENTE y no escribe', async () => {
     const c3 = await pagadoC3();

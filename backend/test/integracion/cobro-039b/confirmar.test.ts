@@ -99,6 +99,22 @@ describe('039b, criterio 19: confirmar un cobro de tres meses', () => {
     },
   );
 
+  it('doce meses, de diciembre de 2026 a noviembre de 2027: un pago de S/ 1200 deja las doce vigentes', async () => {
+    const cookies = await irA(ctx, esc);
+    const c12 = await sembrarC3(esc, { desde: { anio: 2026, mes: 12 }, meses: 12 });
+    const periodo = { desde: '2026-12', hasta: '2027-11', cantidad: 12 };
+
+    const respuesta = await cobrar(ctx, cookies.secretaria, c12);
+
+    expect(respuesta.status, respuesta.texto).toBe(201);
+    expect(respuesta.body?.['solicitud']).toMatchObject({ monto: '1200.00', periodo });
+    expect(await estadosDe(c12)).toEqual(Array.from({ length: 12 }, () => 'VIGENTE'));
+    const pagos = await leerPagos(esc.e.A.id);
+    expect(pagos.map((p) => [p.cobro_id, p.monto])).toEqual([[c12.cobroId, '1200.00']]);
+    const ticket = await ctx.http.get(rutaTicket(pagos[0]?.id as string), { cookie: cookies.secretaria });
+    expect(ticket.body?.['ticket']).toMatchObject({ monto: '1200.00', periodo });
+  });
+
   it.each(VIAS)('por %s sin la caja de hoy abierta: 409 y nada escrito en ningún mes', async (via) => {
     const { c3, pagoId } = await preparar(via);
     // La única caja abierta es la del 11/11: hoy, 28/12, no hay.

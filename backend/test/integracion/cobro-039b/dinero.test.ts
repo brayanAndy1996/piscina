@@ -104,6 +104,15 @@ describe('039b, criterio 26: caja, reportes y ajuste de un cobro de tres meses',
     expect((r8['totales'] as Objeto)['pendientes']).toEqual({ cantidad: 1, monto: '300.00' });
   });
 
+  it('el dashboard cuenta un solo pago por verificar, de S/ 300', async () => {
+    await irA(ctx, esc);
+    await sembrarPagoPendiente(await sembrarC3(esc));
+
+    const tablero = await leer('/api/dashboard');
+
+    expect(tablero['pagosPorVerificar']).toMatchObject({ cantidad: 1, monto: '300.00' });
+  });
+
   it('con un ajuste a S/ 250: R9, R1 y R13 lo cuentan una sola vez, sobre S/ 300', async () => {
     await cobradoHoy('250');
 

@@ -188,6 +188,25 @@ describe('039b, criterio 25: las lecturas con un cobro de varios meses', () => {
       else expect(['AL_DIA', 'POR_VENCER']).toContain(fila?.estado);
     });
 
+    it.each([
+      ['pagado', 'PAGADA', true],
+      ['en verificación', 'EN_VERIFICACION', false],
+    ] as const)(
+      'el reporte de mensualidades de febrero con C3 %s: marzo sale %s',
+      async (como, siguiente, mesPagado) => {
+        const c3 = como === 'pagado' ? await c3Pagado() : await sembrarC3(esc, { estadoAlumno: 'ALUMNO_ACTIVO' });
+        if (como !== 'pagado') await sembrarPagoPendiente(c3);
+        const cookie = en(ctx, esc, enFebrero).admin;
+
+        const respuesta = await ctx.http.get('/api/reportes/mensualidades?mes=2027-02', { cookie });
+
+        expect(respuesta.status, respuesta.texto).toBe(200);
+        const fila = (respuesta.body?.['alumnos'] as Objeto[]).find((a) => a['alumnoId'] === c3.alumnoId);
+        expect(fila).toMatchObject({ mesPagado, mensualidad: { mes: '2027-02' } });
+        expect(fila?.['siguiente']).toEqual({ mes: '2027-03', estado: siguiente });
+      },
+    );
+
     it('la renovación ve febrero y marzo registrados: no se vuelven a cobrar', async () => {
       const c3 = await c3Pagado();
       const cookies = await irA(ctx, esc, '2027-02-10');
