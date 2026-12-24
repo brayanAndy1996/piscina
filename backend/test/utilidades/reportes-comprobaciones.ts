@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R1 cambia el bloque `descuentos` por `ajustes`.
 // Actualizada por la 040 (spec 040-cierre-caja, criterios 5, 18 y 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió; el resultado es el de los tres métodos
 // (con `MIXTO`), los totales cuentan las cajas que no cuadran y el Excel suma la hoja «Cierres».
 import type ExcelJS from 'exceljs';
@@ -44,14 +45,14 @@ import {
   NOMBRE_DEL_REPORTE,
   type SembradoDeAcademia,
   sumarTextos,
+  totalesDeAjustes,
 } from './reportes';
 
 /**
  * Las comprobaciones de la forma y de las cifras de R1, R2 y R3 contra el modelo de referencia (`reportes.ts`): lo que recibe cada lector, calculado aparte en
  * céntimos enteros a partir de lo sembrado. Solo usan el contrato de la sección «Contrato» de `spec.md`.
  *
- * Suposición: en el sembrado, todo cobro con código usa la matrícula de apoyo de las utilidades de la 007 (precio S/ 120.00, 12 clases de 12), así que su total sin
- * descuento es S/ 120.00 (criterio 19: `totalACobrar` de la 015).
+ * En el sembrado, todo cobro con el monto ajustado usa la matrícula de apoyo de las utilidades de la 007 (precio S/ 120.00), así que su monto calculado es S/ 120.00.
  */
 
 export type PersonasPorId = Readonly<Record<string, { nombres: string; apellidos: string }>>;
@@ -66,8 +67,6 @@ export function personasDeEscenario(e: EscenarioPagos): PersonasPorId {
     ]),
   );
 }
-
-const TOTAL_SIN_DESCUENTO_DE_APOYO = '120.00';
 
 /** Las claves de una fila de montos más las que se indiquen, ordenadas. */
 const clavesDeMontosMas = (...otras: string[]): string[] => [...CLAVES_DE_MONTOS, ...otras].sort();
@@ -133,7 +132,7 @@ export function comprobarCabecera(
 // R1
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** R1 contra el modelo: forma exacta, totales por método y concepto, días, semanas, meses, descuentos, egresos y neto. */
+/** R1 contra el modelo: forma exacta, totales por método y concepto, días, semanas, meses, ajustes, egresos y neto. */
 export function comprobarR1(cuerpo: Objeto, a: SembradoDeAcademia, f: FiltroDeModelo, alcance: Alcance): void {
   expect(claves(cuerpo)).toEqual(CLAVES_R1);
   comprobarCabecera(cuerpo, 'ingresos', f, alcance);
@@ -211,15 +210,9 @@ export function comprobarR1(cuerpo: Objeto, a: SembradoDeAcademia, f: FiltroDeMo
     );
   }
 
-  const conCodigo = ingresos.filter((m) => m.codigo !== null);
-  const totalCobrado = sumarTextos('0.00', ...conCodigo.map((m) => m.monto));
-  const sinDescuento = sumarTextos('0.00', ...conCodigo.map(() => TOTAL_SIN_DESCUENTO_DE_APOYO));
-  expect(cuerpo['descuentos']).toEqual({
-    cantidad: conCodigo.length,
-    totalSinDescuento: sinDescuento,
-    montoDescontado: montoTexto(centimos(sinDescuento) - centimos(totalCobrado)),
-    totalCobrado,
-  });
+  expect(cuerpo['ajustes'], 'los totales de los ajustes de monto (039, criterio 13)').toEqual(
+    totalesDeAjustes(ingresos),
+  );
 
   const bloqueDeEgresos = cuerpo['egresos'] as Objeto;
   expect(claves(bloqueDeEgresos)).toEqual(['porConcepto', 'total']);
@@ -664,14 +657,15 @@ export function comprobarExcelDeR1(libro: ExcelJS.Workbook, json: Objeto): void 
   comprobarHojas(libro, ['Resumen', 'Por día', 'Por semana', 'Por mes']);
   comprobarQueLosMontosSonNumeros(libro);
   const ingresos = json['ingresos'] as Objeto;
-  const descuentos = json['descuentos'] as Objeto;
+  const ajustes = json['ajustes'] as Objeto;
   const egresos = json['egresos'] as Objeto | null;
   const esperados = [
     ...montosDeJson(ingresos['total'] as Objeto, CAMPOS_DE_MONTOS),
     ...(ingresos['porConcepto'] as Objeto[]).flatMap((fila) => montosDeJson(fila, CAMPOS_DE_MONTOS)),
-    numeroDe(descuentos['totalSinDescuento']),
-    numeroDe(descuentos['montoDescontado']),
-    numeroDe(descuentos['totalCobrado']),
+    numeroDe(ajustes['montoCalculado']),
+    numeroDe(ajustes['rebajas']),
+    numeroDe(ajustes['recargos']),
+    numeroDe(ajustes['montoCobrado']),
     ...(egresos
       ? [numeroDe(egresos['total']), ...(egresos['porConcepto'] as Objeto[]).map((fila) => numeroDe(fila['monto']))]
       : []),

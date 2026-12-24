@@ -1,3 +1,4 @@
+// Actualizada por la 039a (spec 039-cobro, criterio 13): sin el filtro `codigo`, R1 trae `ajustes`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { HOY, type Objeto } from '../../utilidades/caja';
@@ -16,9 +17,9 @@ import {
 } from '../../utilidades/reportes';
 
 // Spec 033, criterios 16, 18, 19, 20, 22, 24 y 26 (pruebas obligatorias no protegidas, contra PostgreSQL real): los filtros de R1 y su combinación, los egresos y el neto
-// según el filtro, los descuentos, las cajas de varios turnos y «por omisión, hoy» de R2. Las cifras del sembrado de `sembrarReportes` son las de los modelos de referencia.
+// según el filtro, los ajustes, las cajas de varios turnos y «por omisión, hoy» de R2. Las cifras del sembrado de `sembrarReportes` son las de los modelos de referencia.
 
-describe('los filtros de R1, los egresos y los descuentos (criterios 16, 18, 19, 20 y 22)', () => {
+describe('los filtros de R1, los egresos y los ajustes (criterios 16, 18, 19, 20 y 22)', () => {
   let ctx: AppReportes;
   let e: EscenarioPagos;
   let sembrado: ReportesSembrados;
@@ -57,7 +58,7 @@ describe('los filtros de R1, los egresos y los descuentos (criterios 16, 18, 19,
     expect(sembrado.A.movimientos.some((m) => m.metodo === 'YAPE' && m.monto === '40.00')).toBe(true);
   });
 
-  it('metodo, concepto, planId y personaId filtran los ingresos a la vez; los egresos solo aplican con efectivo y sin plan ni código', async () => {
+  it('metodo, concepto, planId y personaId filtran los ingresos a la vez; los egresos solo aplican con efectivo y sin plan', async () => {
     const combinado = await r1(`metodo=YAPE&concepto=MENSUALIDAD&planId=${planDelYape}`);
     expect(total(combinado)).toEqual({
       efectivo: '0.00',
@@ -101,32 +102,25 @@ describe('los filtros de R1, los egresos y los descuentos (criterios 16, 18, 19,
     expect(ajuste['neto']).toBe('16.00');
   });
 
-  it('el código se normaliza (mayúsculas y sin espacios), filtra los ingresos con ese código y los egresos no aplican; uno con símbolos o de largo fuera de 4 a 20 es un 400 en codigo', async () => {
-    for (const codigo of ['VERANO26', 'verano26', '%20verano26%20', 'Verano-26']) {
-      const cuerpo = await r1(`codigo=${codigo}`);
-      expect(total(cuerpo), codigo).toMatchObject({ total: '108.00', cantidad: 1 });
-      expect(cuerpo['descuentos'], codigo).toEqual({
-        cantidad: 1,
-        totalSinDescuento: '120.00',
-        montoDescontado: '12.00',
-        totalCobrado: '108.00',
-      });
-      expect((cuerpo['filtros'] as Objeto)['codigo'], 'el código se devuelve normalizado').toBe('VERANO26');
-    }
-    for (const codigo of ['abc', 'ABC%24%25', `${'A'.repeat(21)}`]) {
-      const respuesta = await ctx.http.get(
-        rutaDe('ingresos', undefined, `${RANGO_DE_NOVIEMBRE}&codigo=${codigo}`),
-        cookies.admin,
-      );
-      expect(respuesta.status, codigo).toBe(400);
-      expect(camposDelError(respuesta), codigo).toEqual(['codigo']);
-    }
+  it('el filtro `codigo` ya no existe: 400 en codigo (039, criterio 13)', async () => {
+    const respuesta = await ctx.http.get(
+      rutaDe('ingresos', undefined, `${RANGO_DE_NOVIEMBRE}&codigo=VERANO26`),
+      cookies.admin,
+    );
+    expect(respuesta.status, respuesta.texto).toBe(400);
+    expect(camposDelError(respuesta)).toEqual(['codigo']);
   });
 
-  it('sin filtros, los descuentos son los de los ingresos con código (uno) y R1 trae siempre los cuatro conceptos en su orden', async () => {
+  it('sin filtros, los ajustes son los de los cobros con el monto ajustado (uno) y R1 trae siempre los cuatro conceptos en su orden', async () => {
     const cuerpo = await r1('');
 
-    expect(cuerpo['descuentos']).toMatchObject({ cantidad: 1, montoDescontado: '12.00', totalCobrado: '108.00' });
+    expect(cuerpo['ajustes']).toEqual({
+      cantidad: 1,
+      montoCalculado: '120.00',
+      rebajas: '12.00',
+      recargos: '0.00',
+      montoCobrado: '108.00',
+    });
     expect(((cuerpo['ingresos'] as Objeto)['porConcepto'] as Objeto[]).map((fila) => fila['concepto'])).toEqual([
       'INSCRIPCION',
       'MENSUALIDAD',

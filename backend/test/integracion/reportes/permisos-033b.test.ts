@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7, 12 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 es `ajustes-de-monto` y su filtro es `ajustadoPorId` (antes el código).
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -34,7 +35,7 @@ import {
   type ReporteDe033b,
 } from '../../utilidades/reportes-033b';
 
-// Criterios 1, 2, 3, 4 y 40 (críticos; 2.1, D-42 punto 2, D-29, D-23) para R8 `pagos-yape-transferencia`, R9 `descuentos` y R14 `pagos-entrenadores`, con sus `/xlsx` y `/pdf`:
+// Criterios 1, 2, 3, 4 y 40 (críticos; 2.1, D-42 punto 2, D-29, D-23) para R8 `pagos-yape-transferencia`, R9 `ajustes-de-monto` y R14 `pagos-entrenadores`, con sus `/xlsx` y `/pdf`:
 //   1. AD recibe 200 en los tres; S recibe 200 en R8 (criterio 8) y 403 SIN_PERMISO en R9 y R14 (P2); E y AL, 403 en los tres. Sin sesión o solo con la cookie del Superadmin, 401 NO_AUTENTICADO; academia suspendida, 403
 //      ACADEMIA_SUSPENDIDA; cambio de contraseña pendiente, 403 CAMBIO_DE_CLAVE_OBLIGATORIO.
 //   2. Orden: sesión → academia activa → cambio obligatorio → permiso → alcance (R9 y R14 exigen TODO) → parámetros → lectura. Un 403 va antes que un 400 y ninguna respuesta de error lee. `HEAD` responde 404 y POST, PUT,
@@ -137,7 +138,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
           `?academiaId=${e.B.id}`,
           '?x=1&x=2',
           '?desde=basura',
-          '?codigo=ab',
+          '?ajustadoPorId=ab',
           '?entrenadorId=no-es-uuid',
         ]) {
           const respuesta = await ctx.http.get(`${ruta}${consulta}`, cookies.secretaria);
@@ -229,7 +230,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
     it('criterio 32: las descargas llevan el nombre «{nombreCorto}-{reporte}-{desde}-al-{hasta}.{extensión}» en ASCII, con los días en R8 y R9 y con los meses en R14, y el tipo de contenido de su formato', async () => {
       const casos: [ReporteDe033b, string][] = [
         ['pagos-yape-transferencia', '2026-11-01-al-2026-11-11'],
-        ['descuentos', '2026-11-01-al-2026-11-11'],
+        ['ajustes-de-monto', '2026-11-01-al-2026-11-11'],
         ['pagos-entrenadores', '2026-09-al-2026-11'],
       ];
 
@@ -407,9 +408,9 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
     it('criterio 3: con la celda de SECRETARIA en TODO, la secretaria lee R9 y R14 con alcance TODO (decide la celda, no el nombre del rol)', async () => {
       fila['SECRETARIA'] = 'TODO';
 
-      const r9 = await ctx.http.get(rutaDe('descuentos', undefined, RANGO_DE_DIAS_033B), cookies.secretaria);
+      const r9 = await ctx.http.get(rutaDe('ajustes-de-monto', undefined, RANGO_DE_DIAS_033B), cookies.secretaria);
       const r14 = await ctx.http.get(rutaDe('pagos-entrenadores', undefined, RANGO_DE_MESES_033B), cookies.secretaria);
-      const archivo = await ctx.http.get(rutaDe('descuentos', 'xlsx', RANGO_DE_DIAS_033B), cookies.secretaria);
+      const archivo = await ctx.http.get(rutaDe('ajustes-de-monto', 'xlsx', RANGO_DE_DIAS_033B), cookies.secretaria);
 
       expect(r9.status, r9.texto.slice(0, 200)).toBe(200);
       expect(r9.body?.['alcance']).toBe('TODO');
@@ -479,11 +480,11 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
         'entrenadorId=__B_PERSONA__',
         ...DE_DIAS,
       ],
-      descuentos: [
-        'codigo=ab',
-        'codigo=ABC%24%25',
-        'codigo=VERANO26&codigo=INVIERNO26',
-        'codigo=',
+      'ajustes-de-monto': [
+        'codigo=VERANO26',
+        'ajustadoPorId=no-es-uuid',
+        'ajustadoPorId=__B_PERSONA__&ajustadoPorId=__B_PERSONA__',
+        'ajustadoPorId=',
         'estado=RECHAZADO',
         'entrenadorId=__B_PERSONA__',
         ...DE_DIAS,
@@ -541,15 +542,15 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
       expect(await estado()).toEqual(antes);
     });
 
-    it('criterio 4: el 400 de un valor inválido nombra su campo (desde, hasta, estado, codigo, entrenadorId)', async () => {
+    it('criterio 4: el 400 de un valor inválido nombra su campo (desde, hasta, estado, ajustadoPorId, entrenadorId)', async () => {
       const casosDeCampo: [ReporteDe033b, string, string][] = [
         ['pagos-yape-transferencia', 'desde=basura', 'desde'],
         ['pagos-yape-transferencia', 'desde=2026-11-11&hasta=2026-11-01', 'desde'],
         ['pagos-yape-transferencia', 'hasta=2026-11-12', 'hasta'],
         ['pagos-yape-transferencia', 'estado=CONFIRMADO', 'estado'],
-        ['descuentos', 'desde=2026-02-30', 'desde'],
-        ['descuentos', 'hasta=basura', 'hasta'],
-        ['descuentos', 'codigo=ab', 'codigo'],
+        ['ajustes-de-monto', 'desde=2026-02-30', 'desde'],
+        ['ajustes-de-monto', 'hasta=basura', 'hasta'],
+        ['ajustes-de-monto', 'ajustadoPorId=no-es-uuid', 'ajustadoPorId'],
         ['pagos-entrenadores', 'desde=2026-11-01', 'desde'],
         ['pagos-entrenadores', 'hasta=2026-12', 'hasta'],
         ['pagos-entrenadores', 'desde=2025-11&hasta=2026-11', 'desde'],
@@ -576,12 +577,11 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
           `?${RANGO_DE_DIAS_033B}&estado=PENDIENTE_VERIFICACION`,
           '?desde=2025-11-12&hasta=2026-11-11',
         ],
-        descuentos: [
+        'ajustes-de-monto': [
           '',
           '?',
           `?${RANGO_DE_DIAS_033B}`,
-          `?${RANGO_DE_DIAS_033B}&codigo=VERANO26`,
-          `?${RANGO_DE_DIAS_033B}&codigo=%20verano26%20`,
+          `?${RANGO_DE_DIAS_033B}&ajustadoPorId=__ENTRENADOR__`,
           '?desde=2026-11-01',
           '?hasta=2026-11-10',
         ],
@@ -612,7 +612,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
 
     it('criterio 2: un 403 va antes que un 400 también en R8: la secretaria con un parámetro inválido recibe 400 y con R9 o R14 y el mismo parámetro, 403', async () => {
       const deR8 = await ctx.http.get(rutaDe('pagos-yape-transferencia', undefined, 'estado=XYZ'), cookies.secretaria);
-      const deR9 = await ctx.http.get(rutaDe('descuentos', undefined, 'codigo=ab'), cookies.secretaria);
+      const deR9 = await ctx.http.get(rutaDe('ajustes-de-monto', undefined, 'ajustadoPorId=ab'), cookies.secretaria);
       const deR14 = await ctx.http.get(rutaDe('pagos-entrenadores', undefined, 'desde=basura'), cookies.secretaria);
 
       expect([deR8.status, codigoDe(deR8)]).toEqual([400, 'SOLICITUD_INVALIDA']);
@@ -635,7 +635,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
         'INGRESOS_DIARIOS',
         'CIERRES_CAJA',
         'PAGOS_YAPE_TRANSFERENCIA',
-        'DESCUENTOS',
+        'AJUSTES_DE_MONTO',
         'PAGOS_ENTRENADORES',
       ]);
     });
