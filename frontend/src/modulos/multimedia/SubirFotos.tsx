@@ -12,6 +12,7 @@ import {
   esSubidaSinReintento,
   mensajeDeSubida,
   TEXTO_NO_SE_PUDO_ACHICAR,
+  TEXTO_FOTOS_PENDIENTES,
   TEXTO_SOLO_JPG_PNG,
 } from './mensajes';
 import { FotoNoSeAchica, prepararFoto } from './reducirEnNavegador';
@@ -24,6 +25,8 @@ interface Propiedades {
   restantes: number;
   /** Quien puede registrar el uso de imagen lo tiene en la misma página: el aviso de «sin autorización» lo dice así. */
   puedeRegistrar: boolean;
+  /** Las fotos de quien sube esperan la aprobación de recepción (041b, criterio 48): se avisa antes y después de subir. */
+  quedaPendiente?: boolean;
 }
 
 type EstadoDeLaFoto = 'espera' | 'achicando' | 'subiendo' | 'error';
@@ -46,8 +49,10 @@ const TEXTO_DEL_ESTADO: Readonly<Record<EstadoDeLaFoto, string>> = {
   error: '',
 };
 
-function textoDeLaCantidad(n: number): string {
-  return n === 1 ? 'Se subió 1 foto.' : `Se subieron ${n} fotos.`;
+function textoDeLaCantidad(n: number, quedaPendiente: boolean): string {
+  const subidas = n === 1 ? 'Se subió 1 foto.' : `Se subieron ${n} fotos.`;
+  if (!quedaPendiente) return subidas;
+  return `${subidas} ${n === 1 ? 'Queda pendiente hasta que recepción la apruebe.' : 'Quedan pendientes hasta que recepción las apruebe.'}`;
 }
 
 /**
@@ -56,7 +61,7 @@ function textoDeLaCantidad(n: number): string {
  * red no duplica la foto). Un error de una foto no frena a las demás; uno que vale para todo el lote (el límite del mes, la falta de autorización, que el
  * alumno ya no es suyo) corta el lote y lo dice. Al terminar vuelve a pedir la lista.
  */
-export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Propiedades) {
+export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar, quedaPendiente = false }: Propiedades) {
   const idEntrada = useId();
   const idCamara = useId();
   const [cola, setCola] = useState<Foto[]>([]);
@@ -135,7 +140,7 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
       enCurso.current = false;
       if (activo.current) {
         setOcupado(false);
-        setResumen(subidas > 0 ? textoDeLaCantidad(subidas) : null);
+        setResumen(subidas > 0 ? textoDeLaCantidad(subidas, quedaPendiente) : null);
         if (corte.length > 0) setAvisos((actual) => [...actual, ...corte]);
       }
       await refrescar();
@@ -189,6 +194,7 @@ export function SubirFotos({ alumnoId, nombre, restantes, puedeRegistrar }: Prop
 
   return (
     <div className="space-y-3">
+      {quedaPendiente ? <p className="text-sm text-pizarra">{TEXTO_FOTOS_PENDIENTES}</p> : null}
       <fieldset disabled={ocupado} className="min-w-0 space-y-3">
         <legend className="sr-only">Subir fotos</legend>
         <div>

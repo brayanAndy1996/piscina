@@ -13,6 +13,7 @@ const NOMBRE_TIPO: Readonly<Record<TipoDeAprobacion, string>> = {
   NIVEL: 'Cambio de nivel',
   EVALUACION: 'Evaluación',
   COMENTARIO: 'Comentario',
+  FOTO: 'Foto',
 };
 
 function Propuesta({ propuesta }: { propuesta: MiPropuesta }) {

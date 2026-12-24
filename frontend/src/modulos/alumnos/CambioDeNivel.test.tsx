@@ -437,7 +437,7 @@ describe('/panel/aprobaciones: recomendación que quedó obsoleta (lote 029, cri
         cuerpo: {
           pendientes: [pendiente('AVANZADO')],
           hayMas: false,
-          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
         },
       }),
     });
@@ -455,7 +455,7 @@ describe('/panel/aprobaciones: recomendación que quedó obsoleta (lote 029, cri
         cuerpo: {
           pendientes: [pendiente('BASICO')],
           hayMas: false,
-          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
         },
       }),
     });
