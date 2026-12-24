@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 15): se suma el sembrador de `public.cobros`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 puntos 10 y 11): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento) y sale el sembrador de `public.descuentos`, tabla que desaparece.
 // Actualizada por la 007 (spec 007-pagos, criterios 1 y 5 y «Pruebas protegidas anteriores que amplía la 007a»): el sembrador de `movimientos_caja` crea, en la misma
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
@@ -223,6 +224,10 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
     await sembrarClienteConSolicitud(academiaId);
   },
   'public.matriculas': async (academiaId) => {
+    await sembrarClienteConSolicitud(academiaId);
+  },
+  // Historia 039b (criterio 15: las pruebas de catálogo de la 001 siguen pasando con la tabla nueva). La matrícula sembrada nace con su cobro.
+  'public.cobros': async (academiaId) => {
     await sembrarClienteConSolicitud(academiaId);
   },
   'public.matricula_horarios': async (academiaId) => {
