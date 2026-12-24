@@ -1,7 +1,6 @@
 import { NOMBRE_NIVEL } from '@aquagestion/contratos';
-import { useState } from 'react';
 import { Link } from 'react-router';
-import { ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
+import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { formatearFechaHora } from '../../lib/fechas';
 import { ImagenDeFoto } from '../multimedia/GaleriaPorMes';
 import { nombreDelAlumno, type PendienteDeFoto } from './TarjetaDeAprobacion';
@@ -15,6 +14,7 @@ interface Propiedades {
   aprobando: string | null;
   /** «Aprobando 2 de 4…» mientras «Aprobar las {n}» va en camino en este grupo. */
   avance: string | null;
+  alVer: (foto: PendienteDeFoto) => void;
   alAprobar: (foto: PendienteDeFoto) => void;
   alRechazar: (foto: PendienteDeFoto) => void;
   alAprobarTodas: (fotos: readonly PendienteDeFoto[]) => void;
@@ -29,6 +29,7 @@ export function GrupoDeFotos({
   ocupado,
   aprobando,
   avance,
+  alVer,
   alAprobar,
   alRechazar,
   alAprobarTodas,
@@ -37,9 +38,6 @@ export function GrupoDeFotos({
   const nombre = nombreDelAlumno(primera);
   const entrenador = `${primera.entrenador.nombres} ${primera.entrenador.apellidos}`;
   const varias = fotos.length > 1;
-  const [abierta, setAbierta] = useState<PendienteDeFoto | null>(null);
-  // La que se ve grande deja de estar si se resolvió mientras tanto.
-  const enGrande = abierta && fotos.some((foto) => foto.id === abierta.id) ? abierta : null;
 
   return (
     <article aria-label={`${varias ? 'Fotos' : 'Foto'} de ${nombre}`} className="space-y-3">
@@ -69,7 +67,7 @@ export function GrupoDeFotos({
             <li key={foto.id} className="flex min-w-0 flex-col gap-2">
               <button
                 type="button"
-                onClick={() => setAbierta(foto)}
+                onClick={() => alVer(foto)}
                 aria-label={`Ver grande ${cual}`}
                 className="block w-full overflow-hidden rounded-control border border-borde-suave focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
               >
@@ -126,29 +124,6 @@ export function GrupoDeFotos({
           </button>
         ) : null}
       </div>
-
-      {enGrande ? (
-        <Modal titulo={`Foto de ${nombre}`} alCerrar={() => setAbierta(null)} ancho="amplio">
-          <div className="mt-3 space-y-3">
-            <ImagenDeFoto
-              key={enGrande.id}
-              origen="personal"
-              id={enGrande.id}
-              tipo="archivo"
-              alt={`Foto de ${nombre} enviada por ${entrenador}`}
-              className="mx-auto max-h-[65vh] w-auto max-w-full rounded-control bg-hundido object-contain"
-            />
-            <p className="break-words text-noche">
-              Enviada por {entrenador} el {formatearFechaHora(enGrande.creadaEn)}
-            </p>
-            <div className="flex justify-end">
-              <button type="button" onClick={() => setAbierta(null)} className={ESTILO_BOTON.secundario}>
-                Cerrar
-              </button>
-            </div>
-          </div>
-        </Modal>
-      ) : null}
     </article>
   );
 }

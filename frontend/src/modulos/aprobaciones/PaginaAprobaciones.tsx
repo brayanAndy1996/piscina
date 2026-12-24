@@ -34,6 +34,7 @@ import {
   TEXTO_SIN_PENDIENTES,
 } from './mensajes';
 import { nombreDelAlumno, type PendienteDeFoto, TarjetaDeAprobacion } from './TarjetaDeAprobacion';
+import { VisorDeFotoPendiente } from './VisorDeFotoPendiente';
 
 const NOMBRE_FILTRO: Readonly<Record<TipoDeAprobacion, string>> = {
   NIVEL: 'Niveles',
@@ -133,6 +134,7 @@ function ContenidoAprobaciones() {
   }, [resultadoDeLote]);
   const [rechazando, setRechazando] = useState<PendienteDeAprobacion | null>(null);
   const [hecho, setHecho] = useState<Aprobacion | null>(null);
+  const [viendo, setViendo] = useState<PendienteDeFoto | null>(null);
   // Se guarda al hacer clic: si la bandeja se recarga y la tarjeta desaparece, el aviso de error conserva de quién era.
   const [intento, setIntento] = useState<PendienteDeAprobacion | null>(null);
   const bandeja = consulta.data;
@@ -220,7 +222,7 @@ function ContenidoAprobaciones() {
         >
           <p>{hecho.texto}</p>
           {hecho.alumnoId ? (
-            <Link to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`} className={ESTILO_ENLACE}>
+            <Link to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`} className={ESTILO_BOTON.secundario}>
               Ir a la ficha del alumno
             </Link>
           ) : null}
@@ -237,7 +239,10 @@ function ContenidoAprobaciones() {
               className="space-y-2 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito"
             >
               <p>{avisoDeFotosAprobadas(resultadoDeLote.nombre, resultadoDeLote.aprobadas)}</p>
-              <Link to={`/panel/alumnos/${encodeURIComponent(resultadoDeLote.alumnoId)}`} className={ESTILO_ENLACE}>
+              <Link
+                to={`/panel/alumnos/${encodeURIComponent(resultadoDeLote.alumnoId)}`}
+                className={ESTILO_BOTON.secundario}
+              >
                 Ir a la ficha del alumno
               </Link>
             </div>
@@ -279,6 +284,7 @@ function ContenidoAprobaciones() {
                       ocupado={ocupado}
                       aprobando={resolver.isPending ? (resolver.variables?.id ?? null) : null}
                       avance={avance?.clave === entrada.clave ? avance.texto : null}
+                      alVer={setViendo}
                       alAprobar={alAprobar}
                       alRechazar={alRechazar}
                       alAprobarTodas={(fotos) => alAprobarTodas(entrada.clave, fotos)}
@@ -313,6 +319,7 @@ function ContenidoAprobaciones() {
         <Cargando texto="Cargando las aprobaciones…" />
       )}
 
+      {viendo ? <VisorDeFotoPendiente foto={viendo} alCerrar={() => setViendo(null)} /> : null}
       {rechazando ? (
         <DialogoDeRechazo
           key={rechazando.id}
