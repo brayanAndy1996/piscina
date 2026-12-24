@@ -1013,7 +1013,7 @@ Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `2
 **Otros casos**
 
 - Con la cuenta de Mario, **Aprobaciones** no aparece en el menú, y la API responde 403 si intenta aprobar o rechazar una foto.
-- Si la foto que quieres borrar ya no está, aparece «Esa foto ya no estaba. Actualizamos la lista.».
+- Si la foto que quieres borrar ya no está, el administrador ve «Esa foto ya no estaba. Actualizamos la lista.» y el entrenador, «No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.».
 - Si el entrenador borró una foto, o la revocación la eliminó, mientras recepción la tenía abierta, al aprobarla aparece «Ya la habían borrado.».
 - Un alumno inactivo no admite fotos nuevas. Sus fotos pendientes solo se pueden rechazar: aprobar una da «El alumno está inactivo, así que no se puede aprobar la foto. Puedes rechazarla.».
 - Con 20 fotos este mes, contando las pendientes, el entrenador no puede subir otra; las rechazadas no cuentan.

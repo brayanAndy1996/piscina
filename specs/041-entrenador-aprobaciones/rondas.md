@@ -49,13 +49,11 @@ El alcance del ataque es el de la T24 de `tasks.md`: archivo o miniatura de una 
 durante la revocación, la secretaria que sube o borra, archivos de una rechazada que siguen en el almacén y el límite del
 mes con dos entrenadores.
 
-- **F-1 (baja, abierta):** leer el archivo de una foto justo cuando la rechazan, borran o revocan puede dar 500 en vez del
-  404 del criterio 38. `LecturaService.archivo` (`backend/src/modulos/multimedia/lectura.service.ts`) decide con
-  `leerArchivoVisible` dentro de una transacción y lee el archivo del almacén después, fuera de ella. Si el archivo ya se
-  borró, el almacén rechaza y el servicio responde 500 `ERROR_INTERNO`. No se filtra ningún dato, pero no es el 404
-  idéntico. **No está corregida en 2fbec012:** no hay ningún cambio que traduzca ese caso a 404, y la prueba
-  `multimedia/archivo-desaparecido.test.ts` no existe en la rama ni en las ramas `local/041b-*`, que apuntan al mismo
-  commit.
+- **F-1 (baja, corregida en f6b03f6b):** leer el archivo de una foto justo cuando la rechazan, borran o revocan daba 500 en
+  vez del 404 del criterio 38. `LecturaService.archivo` decide en una transacción y lee el almacén después; si el archivo ya
+  se había borrado, respondía 500, sin filtrar nada. Ahora, si la lectura falla, vuelve a decidir en la base: si la sesión ya
+  no ve la foto, responde el 404 idéntico. Vale también para la galería del alumno. Prueba propia:
+  `multimedia/archivo-desaparecido.test.ts`.
 - **F-2 (baja, deuda):** «Mis propuestas» (`backend/src/modulos/panel-entrenador/mis-propuestas.service.ts`) corta en 100
   (`TOPE_DE_MIS_PROPUESTAS`) y la respuesta no trae `hayMas`. Con muchas pendientes, un rechazo reciente puede quedar fuera
   sin que la pantalla lo diga. El criterio 29 pide el tope, no el aviso.
@@ -65,12 +63,12 @@ mes con dos entrenadores.
   (`entrenadorId`), así que es correcta.
 - **F-4 (baja, deuda):** con homónimos, la web ofrece «Borrar» en una foto aprobada de otro entrenador: `puedeBorrarFoto`
   (`frontend/src/modulos/multimedia/permisos.ts`) compara nombres. La API decide por id (`puedeBorrar` en
-  `backend/src/modulos/multimedia/dominio/visibilidad.ts`) y responde 404.
+  `backend/src/modulos/multimedia/dominio/visibilidad.ts`) y responde 404; la web avisa que no se pudo borrar.
 
-**Resistió** (comprobado por el orquestador sobre 2fbec012): 85 rondas de operaciones simultáneas sin `40P01` ni una foto visible sin consentimiento; el 404 idéntico; el límite de 20 por alumno y mes cuenta las
+**Resistió** (comprobado por el adversarial sobre 2fbec012): 85 rondas de operaciones simultáneas sin `40P01` ni una foto visible sin consentimiento; el 404 idéntico; el límite de 20 por alumno y mes cuenta las
 pendientes; los bordes de mes con `TZ=Asia/Tokyo`; las migraciones sobre datos existentes; la caché de la web tras cerrar
 sesión; y el lote de «Aprobar las {n}» con fallos a mitad.
 
 **No probado:** el lote cuando la sesión pasa a otra persona con sesión válida.
 
-No se abre la ronda 2. Quedan como deuda F-1 a F-4; los textos para `specs/backlog.md` están en `cierre.md`.
+No se abre la ronda 2. Quedan como deuda F-2 a F-4; los textos para `specs/backlog.md` están en `cierre.md`.

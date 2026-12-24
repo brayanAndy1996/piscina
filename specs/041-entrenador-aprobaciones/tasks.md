@@ -56,6 +56,6 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 - [x] Pruebas en verde tras la implementación
 - [ ] Ataque adversarial sin fallas abiertas
 
-Casillas de la 041a y la 041b. La última queda sin marcar: la deuda de la 041a (F-2 y F-3) y la de la 041b (F-1 a F-4, en
+Casillas de la 041a y la 041b. La última queda sin marcar: la deuda de la 041a (F-2 y F-3) y la de la 041b (F-2 a F-4, en
 `rondas.md`) siguen abiertas como deuda en `specs/backlog.md`. La 042 la marcó porque no tenía deuda; se marca cuando esta
 no quede.
