@@ -158,6 +158,9 @@ export interface PagoDeLaClave {
   readonly planId: string;
   /** Los días y horas de la matrícula (`leerDiasYHorasDeMatriculas`), por día y hora. */
   readonly horario: readonly DiaYHoraDelHorario[];
+  /** El ajuste guardado en la matrícula del pago (039, criterio 11), o `null` si no tiene. */
+  readonly montoAjustado: string | null;
+  readonly motivoAjuste: string | null;
 }
 
 interface FilaDelPagoDeLaClave {
@@ -174,6 +177,8 @@ interface FilaDelPagoDeLaClave {
   anio: number;
   mes: number;
   plan_id: string;
+  monto_ajustado: string | null;
+  motivo_ajuste: string | null;
 }
 
 /** El pago de la academia con esa clave de idempotencia, de cualquier alumno, método y estado (la clave es única por academia), sin bloquear. */
@@ -185,7 +190,7 @@ export async function leerPagoDeLaClave(
     SELECT p.id::text AS id, p.alumno_id::text AS alumno_id, p.matricula_id::text AS matricula_id, p.metodo::text AS metodo,
            p.concepto::text AS concepto, p.estado::text AS estado, p.monto::text AS monto, p.numero_operacion_normalizado,
            p.fecha_operacion::text AS fecha_operacion, m.solicitud_id::text AS solicitud_id, m.anio::int AS anio, m.mes::int AS mes,
-           m.plan_id::text AS plan_id
+           m.plan_id::text AS plan_id, m.monto_ajustado::text AS monto_ajustado, m.motivo_ajuste
       FROM pagos p
       JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.clave_idempotencia = ${claveIdempotencia.toLowerCase()}::uuid`;
@@ -205,6 +210,8 @@ export async function leerPagoDeLaClave(
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
     planId: fila.plan_id,
     horario: await leerDiasYHorasDeMatriculas(tx, [fila.matricula_id]),
+    montoAjustado: fila.monto_ajustado,
+    motivoAjuste: fila.motivo_ajuste,
   };
 }
 

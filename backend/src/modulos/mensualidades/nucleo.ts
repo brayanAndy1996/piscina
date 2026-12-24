@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AjustarMonto,
   type DatosRenovacionComprobante,
+  puede,
   type HorarioElegido,
   type NivelNatacion,
   type RespuestaRenovacion,
@@ -13,6 +15,7 @@ import type { Reloj } from '../../infraestructura/reloj';
 import { ipParaAuditoria } from '../auditoria';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
+import { sinPermiso } from '../autenticacion/errores-de-acceso';
 import { bloquearHorasParaCupo } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
@@ -99,6 +102,8 @@ export interface PedidoDeRenovacion {
   readonly planId: string;
   readonly horario: HorarioElegido;
   readonly via: ViaDelRegistro;
+  /** El ajuste del total (039, criterio 10), opcional. Quien llama ya comprobó `AJUSTAR_MONTO_COBRO` (`exigirPermisoDeAjuste`). */
+  readonly ajuste?: AjustarMonto;
 }
 
 export interface ResultadoDelRegistro {
@@ -110,6 +115,21 @@ export interface ResultadoDelRegistro {
 /** La clave de idempotencia del pedido: la del pago (`pagos_academia_id_clave_idempotencia_key`). */
 export function claveDelPedido(via: ViaDelRegistro): string {
   return (via.tipo === 'EFECTIVO' ? via.claveIdempotencia : via.datos.claveIdempotencia).toLowerCase();
+}
+
+/** El ajuste de un pedido exige `AJUSTAR_MONTO_COBRO` además de poder cobrar (039, criterios 8 y 10): 403 `SIN_PERMISO`, antes de abrir ninguna transacción. */
+export function exigirPermisoDeAjuste(rol: string, ajuste: AjustarMonto | undefined): void {
+  if (ajuste !== undefined && !puede(rol, 'AJUSTAR_MONTO_COBRO')) throw sinPermiso();
+}
+
+/** ¿El ajuste guardado en la matrícula del pago es el de este pedido? Los dos sin ajuste, o el mismo monto y el mismo motivo (039, criterio 11). */
+function esElMismoAjuste(pago: PagoDeLaClave, ajuste: AjustarMonto | undefined): boolean {
+  if (ajuste === undefined) return pago.montoAjustado === null;
+  return (
+    pago.montoAjustado !== null &&
+    montosIguales(pago.montoAjustado, ajuste.montoAjustado) &&
+    pago.motivoAjuste === ajuste.motivo
+  );
 }
 
 /**
@@ -125,7 +145,8 @@ function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDe
     pago.concepto === 'MENSUALIDAD' &&
     pago.mes === pedido.mes &&
     pago.planId === pedido.planId.toLowerCase() &&
-    mismoHorario(pago.horario, pedido.horario);
+    mismoHorario(pago.horario, pedido.horario) &&
+    esElMismoAjuste(pago, pedido.ajuste);
   if (!comun) return false;
   if (via.tipo === 'EFECTIVO') {
     return pago.metodo === 'EFECTIVO' && pago.estado === 'CONFIRMADO' && montosIguales(pago.monto, via.montoMostrado);
@@ -249,8 +270,10 @@ export async function registrarRenovacion(
   if (sinLugar.length > 0) throw sinCupoEnHoras(sinLugar);
   const conPrioridad = horario.filter((fila) => titulares.has(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)));
 
-  // El monto (039, criterio 4): el total de lo que se va a guardar, el precio del plan hacia arriba al sol entero.
-  const total = totalDelCobro({ precioPlan: aDecimal(plan.precio), meses: 1 });
+  // El monto (039, criterios 4 y 10): el precio del plan hacia arriba al sol entero o, si viene el ajuste, el monto ajustado.
+  const { ajuste } = pedido;
+  const montoAjustado = ajuste === undefined ? null : aDecimal(ajuste.montoAjustado);
+  const total = totalDelCobro({ precioPlan: aDecimal(plan.precio), meses: 1, montoAjustado });
   if (via.tipo === 'EFECTIVO') {
     if (!montosIguales(via.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
   } else {
@@ -275,11 +298,14 @@ export async function registrarRenovacion(
   const matriculaId = randomUUID();
   await tx.cliente.$executeRaw`
     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                            clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+                            clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
+                            monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en)
     VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, NULL,
             ${mes.anio}::smallint, ${mes.mes}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
             ${cotizacion.clasesTotales}::smallint, 0, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
-            'RESERVADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+            'RESERVADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz,
+            ${montoAjustado === null ? null : aTextoMonto(montoAjustado)}::numeric(10,2), ${ajuste?.motivo ?? null},
+            ${ajuste === undefined ? null : pedido.actor.id}::uuid, ${ajuste === undefined ? null : ahora}::timestamptz)`;
   await insertarHorario(tx, matriculaId, horario, alumno.nivel);
 
   let pagoId: string;
@@ -329,11 +355,26 @@ export async function registrarRenovacion(
       planId: plan.id,
       horario,
       clasesTotales: cotizacion.clasesTotales,
+      montoCalculado: cotizacion.monto,
       total: aTextoMonto(total),
       metodo: via.tipo === 'EFECTIVO' ? 'EFECTIVO' : via.datos.metodo,
       conPrioridad,
     },
     ip: pedido.ip,
   });
+  // El ajuste hecho al renovar queda como el de una solicitud (007; 039, criterios 10 y 13): lo lee R13. Antes no había ajuste y el total era el calculado.
+  if (ajuste !== undefined) {
+    await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
+      actorTipo: 'USUARIO',
+      actorId: pedido.actor.id,
+      accion: 'MATRICULA_MONTO_AJUSTADO',
+      entidad: 'matricula',
+      entidadId: matriculaId,
+      motivo: ajuste.motivo,
+      datosAntes: { montoAjustado: null, total: cotizacion.monto },
+      datosDespues: { montoAjustado: aTextoMonto(total), total: aTextoMonto(total) },
+      ip: pedido.ip,
+    });
+  }
   return { respuesta: await leerRespuestaDelPago(tx, pagoId, false), creada: true };
 }

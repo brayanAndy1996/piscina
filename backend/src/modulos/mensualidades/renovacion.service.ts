@@ -45,7 +45,7 @@ import {
 import { aClaseDeMensualidad, leerAlumno, leerMatriculasDelAlumno, registraElMes } from './lectura';
 import { aHoraDeLaOferta, horarioDelPlan, unirHorarios } from './cambio-de-clases';
 import { cuposDelHorario } from './cupo-del-horario';
-import { registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
+import { exigirPermisoDeAjuste, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
 /** El orden del español para ordenar los planes por nombre. */
 const COMPARADOR = new Intl.Collator('es');
@@ -224,7 +224,8 @@ export class RenovacionService {
 
   /**
    * 201 con la renovación cobrada o 200 con la misma respuesta si repite la clave. Con una carrera por la clave o por el mes que otra transacción
-   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409.
+   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409. Con `ajuste` (039, criterio 10) exige además
+   * `AJUSTAR_MONTO_COBRO`.
    */
   async registrarEnEfectivo(
     sesion: SesionVerificada,
@@ -233,6 +234,7 @@ export class RenovacionService {
     ip: string | null,
   ): Promise<ResultadoDelRegistro> {
     const actor = actorDeSesion(sesion);
+    exigirPermisoDeAjuste(sesion.usuario.rol, datos.ajuste);
     for (let intento = 0; ; intento++) {
       try {
         return await this.baseDatos.conAcademia(actor.academiaId, (tx) =>
@@ -264,6 +266,7 @@ export class RenovacionService {
         planId: datos.planId,
         horario: datos.horario,
         via: { tipo: 'EFECTIVO', claveIdempotencia: datos.claveIdempotencia, montoMostrado: datos.montoMostrado },
+        ...(datos.ajuste === undefined ? {} : { ajuste: datos.ajuste }),
       },
     );
   }

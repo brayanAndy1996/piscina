@@ -27,7 +27,13 @@ import { solicitudInvalida } from '../inscripciones/errores';
 import { numeroOperacionYaUsado } from '../pagos/errores';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { leerAlumno, leerRespuestaDelPago } from './lectura';
-import { decidirLaClave, type PedidoDeRenovacion, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
+import {
+  decidirLaClave,
+  exigirPermisoDeAjuste,
+  type PedidoDeRenovacion,
+  registrarRenovacion,
+  type ResultadoDelRegistro,
+} from './nucleo';
 import { errorDeRestriccion, RESTRICCIONES_DE_CARRERA } from './renovacion.service';
 
 /** Lo máximo que espera la relectura de `resolverConfirmacionIncierta` a que termine la transacción del registro (criterio 61 de 005). */
@@ -81,6 +87,7 @@ export class RenovacionComprobanteService {
   ): Promise<ResultadoDelRegistro> {
     const actor = actorDeSesion(sesion);
     const datos = this.leerDatos(datosCrudos);
+    exigirPermisoDeAjuste(sesion.usuario.rol, datos.ajuste);
     const numeroNormalizado = normalizarNumeroOperacion(datos.numeroOperacion);
     if (numeroNormalizado === null) {
       throw solicitudInvalida([{ campo: 'numeroOperacion', mensaje: 'El número de operación no es válido.' }]);
@@ -95,6 +102,7 @@ export class RenovacionComprobanteService {
       planId: datos.planId,
       horario: datos.horario,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },
+      ...(datos.ajuste === undefined ? {} : { ajuste: datos.ajuste }),
     };
 
     // Lectura corta (actor, alumno y clave): una clave repetida responde sin procesar la imagen.

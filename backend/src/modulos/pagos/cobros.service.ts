@@ -98,7 +98,8 @@ export async function leerPago(tx: TransaccionAcademia, pagoId: string): Promise
  *   `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → `cupos_por_hora` → la caja, al final (criterio 19). «Ahora» se lee después de bloquear las
  *   horas (DT-10, criterio 18 b). Las decisiones siguen el orden del contrato: clave de idempotencia (200 o `CLAVE_YA_USADA`), estado de la
  *   solicitud, monto, cupo, DNI del personal y caja. El correo va después de confirmar, sin esperar.
- * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12).
+ * - `ajustarMonto`: las mismas filas, sin horas ni caja; así ajuste y cobro se ordenan (criterio 12). Guarda quién ajustó y cuándo (039, criterio 9): el del último cambio; el
+ *   mismo monto con el mismo motivo no escribe.
  */
 @Injectable()
 export class CobrosService {
@@ -323,7 +324,8 @@ export class CobrosService {
         };
         await tx.cliente.$executeRaw`
           UPDATE matriculas
-             SET monto_ajustado = ${aTextoMonto(nuevo)}::numeric, motivo_ajuste = ${datos.motivo}, actualizado_en = ${ahora}::timestamptz
+             SET monto_ajustado = ${aTextoMonto(nuevo)}::numeric, motivo_ajuste = ${datos.motivo}, ajustado_por = ${actor.id}::uuid,
+                 ajustado_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
            WHERE academia_id = ${tx.academiaId}::uuid AND id = ${filas.matricula.id}::uuid`;
         const despues = {
           montoAjustado: aTextoMonto(nuevo),
