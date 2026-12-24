@@ -1,5 +1,7 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 39 y 43): la subida de un entrenador termina en `PENDIENTE` (la revocación también la elimina y sus archivos se conservan mientras tanto); un cambio de horario ya no la rechaza y ese 404 se reemplaza por el del alumno que pasa a `INACTIVO` entre los dos pasos.)
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -11,6 +13,8 @@ import {
   cuerpoConsentimiento,
   ejecutarLimpieza,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
+  type FilaMultimedia,
   fotoPorId,
   leerConsentimientosDeImagen,
   multimediaDe,
@@ -28,7 +32,7 @@ import { codigoDe, pedirCrudo } from '../../utilidades/escenario-panel';
 
 // Criterio 15 (crítico, RN-19, «Escrituras de usuarios de la academia» de 002): concurrencia y orden de bloqueos. Las escrituras siguen el orden de DT-8: `bloquearActorVigente` → la fila del alumno `FOR UPDATE` → «ahora» y M → alumno del entrenador o del administrador → filas de `multimedia` → escrituras. Pruebas deterministas, sin `40P01` ni 500:
 //   - una subida a la vez que la revocación del consentimiento (criterio 24): si la revocación se confirma primero, la subida responde 409 `SIN_CONSENTIMIENTO_DE_IMAGEN`, su fila queda `DESCARTADA` y no queda foto visible; si la subida se confirma primero, la revocación la elimina;
-//   - una subida del entrenador a la vez que un cambio de horario (010c) que saca al alumno de su clase: si el cambio se confirma antes de la segunda transacción, 404 y `DESCARTADA`;
+//   - una subida del entrenador a la vez que un cambio de horario (010c) que saca al alumno de su clase: desde la 041b sube igual (201, `PENDIENTE`); si el alumno pasa a `INACTIVO` antes de la segunda transacción, 404 y `DESCARTADA`;
 //   - una subida a la vez que el borrado de otra foto del mismo alumno, y dos borrados de la misma foto: terminan, con una sola auditoría por foto;
 //   - una subida a la vez que la tarea de limpieza: la tarea no descarta una fila `SUBIENDO` de menos de 15 minutos.
 // Cómo se prueba: (1) el orden entre los dos pasos de la subida se fija con el aviso que el almacén de prueba da en cada `guardar` (la prueba hace la otra operación por la API entre la reserva y la confirmación, con lo que el resultado no depende de los tiempos); (2) los cruces dentro de una misma transacción se fijan como el criterio 39 de la 010c y el 19 de la 013: la prueba retiene la
@@ -68,6 +72,7 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
       apellidos: 'CarreraFotosZq',
     });
     await exigirFuncionalidadDe014(ctx);
+    await exigirModeloDe041b();
     fallos.alGuardar = undefined;
     fallos.alBorrar = undefined;
     fallos.fallarGuardar = false;
@@ -107,12 +112,15 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
     expect(errores(), 'ninguna operación registró un error').toEqual([]);
   }
 
-  /** Los archivos del almacén son exactamente los de las filas VISIBLE del alumno (los de las demás se borran). */
+  /** Las filas con foto confirmada: `VISIBLE` (la del administrador) o `PENDIENTE` (la de un entrenador, 041b). */
+  const confirmada = (fila: FilaMultimedia): boolean => fila.estado === 'VISIBLE' || fila.estado === 'PENDIENTE';
+
+  /** Los archivos del almacén son exactamente los de las filas confirmadas del alumno (los de las demás se borran). */
   async function archivosSonLosDeLasVisibles(nombre: string): Promise<void> {
     await vi.waitFor(
       async () => {
         const visibles = (await multimediaDe(A(), alumno.alumnoId))
-          .filter((fila) => fila.estado === 'VISIBLE')
+          .filter(confirmada)
           .flatMap((fila) => [fila.archivo_clave, fila.miniatura_clave])
           .sort();
         expect(archivosDeMultimedia(ctx.raiz, A(), alumno.alumnoId).sort(), nombre).toEqual(visibles);
@@ -187,16 +195,16 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
         if (subida.status === 409) expect(codigoDe(subida)).toBe('SIN_CONSENTIMIENTO_DE_IMAGEN');
         const filas = await multimediaDe(A(), alumno.alumnoId);
         expect(
-          filas.filter((fila) => fila.estado === 'VISIBLE' || fila.estado === 'SUBIENDO'),
-          'ninguna foto visible ni a medias después de la revocación',
+          filas.filter((fila) => confirmada(fila) || fila.estado === 'SUBIENDO'),
+          'ninguna foto visible, pendiente ni a medias después de la revocación',
         ).toEqual([]);
         await archivosSonLosDeLasVisibles('ningún archivo queda');
       },
     );
   });
 
-  describe('una subida del entrenador a la vez que un cambio de horario que saca al alumno de su clase', () => {
-    it('el cambio se confirma antes de la segunda transacción: la subida responde 404 NO_ENCONTRADO, su fila queda DESCARTADA y no queda archivo', async () => {
+  describe('una subida del entrenador a la vez que un cambio de horario que saca al alumno de su clase (041b: ya no la rechaza)', () => {
+    it('el cambio se confirma antes de la segunda transacción: la subida responde 201 y queda PENDIENTE, con sus dos archivos', async () => {
       let cambio: Respuesta | undefined;
       entreLosDosPasos(async () => {
         cambio = await horario();
@@ -205,6 +213,24 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
       const subida = await subir();
 
       expect(cambio?.status, cambio?.texto.slice(0, 300)).toBe(200);
+      expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
+      expect((await multimediaDe(A(), alumno.alumnoId)).map((fila) => fila.estado)).toEqual(['PENDIENTE']);
+      await archivosSonLosDeLasVisibles('los dos archivos de la pendiente');
+      sinInterbloqueos([subida]);
+    });
+
+    it('el alumno pasa a INACTIVO antes de la segunda transacción: la subida responde 404 NO_ENCONTRADO, su fila queda DESCARTADA y no queda archivo', async () => {
+      entreLosDosPasos(() =>
+        ejecutarComo(
+          'propietario',
+          "UPDATE alumnos SET estado = 'INACTIVO' WHERE academia_id = $1::uuid AND id = $2::uuid",
+          [A(), alumno.alumnoId],
+          { academiaId: A() },
+        ),
+      );
+
+      const subida = await subir();
+
       expect([subida.status, codigoDe(subida)], subida.texto.slice(0, 200)).toEqual([404, 'NO_ENCONTRADO']);
       expect((await multimediaDe(A(), alumno.alumnoId)).map((fila) => fila.estado)).toEqual(['DESCARTADA']);
       await archivosSonLosDeLasVisibles('no queda ningún archivo');
@@ -215,7 +241,7 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
       ['la subida llega primero a la cola', true],
       ['el cambio llega primero a la cola', false],
     ])(
-      'con la fila del alumno retenida y las dos esperando, %s: sin interbloqueo, el cambio es 200 y la subida es 201 (visible, de E1) o 404 (sin fila visible)',
+      'con la fila del alumno retenida y las dos esperando, %s: sin interbloqueo, el cambio es 200 y la subida es 201 (PENDIENTE, de E1)',
       async (_nombre, subidaPrimero) => {
         const resultados = await cruce(
           subidaPrimero ? [() => subir(), () => horario()] : [() => horario(), () => subir()],
@@ -224,16 +250,10 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
         const subida = subidaPrimero ? resultados[0]! : resultados[1]!;
         const cambio = subidaPrimero ? resultados[1]! : resultados[0]!;
         expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-        expect([201, 404], `la subida: ${subida.texto.slice(0, 200)}`).toContain(subida.status);
-        const visibles = (await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'VISIBLE');
-        if (subida.status === 201) {
-          expect(visibles).toHaveLength(1);
-          expect(visibles[0]?.subido_por).toBe(esc.E1.id);
-        } else {
-          expect(visibles, 'con el 404 no queda ninguna foto visible').toEqual([]);
-        }
-        await archivosSonLosDeLasVisibles('los archivos son los de las filas visibles');
-        if (!subidaPrimero) expect(subida.status, 'el cambio llegó primero: la reserva ya no es de E1').toBe(404);
+        expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
+        const filas = await multimediaDe(A(), alumno.alumnoId);
+        expect(filas.map((fila) => [fila.estado, fila.subido_por])).toEqual([['PENDIENTE', esc.E1.id]]);
+        await archivosSonLosDeLasVisibles('los archivos son los de la pendiente');
       },
     );
   });
@@ -250,7 +270,8 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
       expect(subida?.status, subida?.texto.slice(0, 200)).toBe(201);
       expect(borrado?.status, borrado?.texto.slice(0, 200)).toBe(204);
       expect((await fotoPorId(A(), otra.id))?.estado).toBe('ELIMINADA');
-      expect((await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.estado === 'VISIBLE')).toHaveLength(1);
+      const nuevas = (await multimediaDe(A(), alumno.alumnoId)).filter((fila) => fila.id !== otra.id);
+      expect(nuevas.map((fila) => fila.estado)).toEqual(['PENDIENTE']);
       expect(await auditoriaDeBorrados()).toHaveLength(1);
       await archivosSonLosDeLasVisibles('los archivos son los de la foto nueva');
     });
@@ -294,8 +315,8 @@ describe('subidas, revocaciones, cambios de horario, borrados y limpieza a la ve
       expect(limpieza.estadoDuranteLaTarea, 'la tarea no tocó la fila reservada').toBe('SUBIENDO');
       expect(limpieza.archivosDuranteLaTarea, 'ni sus archivos').toBe(1);
       expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
-      expect((await multimediaDe(A(), alumno.alumnoId)).map((fila) => fila.estado)).toEqual(['VISIBLE']);
-      await archivosSonLosDeLasVisibles('los dos archivos de la foto visible');
+      expect((await multimediaDe(A(), alumno.alumnoId)).map((fila) => fila.estado)).toEqual(['PENDIENTE']);
+      await archivosSonLosDeLasVisibles('los dos archivos de la foto pendiente');
       sinInterbloqueos([subida]);
     });
   });
