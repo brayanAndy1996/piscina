@@ -281,8 +281,11 @@ export const respuestaCambioHorarioSchema = z.strictObject({
     /** Las clases del nuevo horario que quedan en el mes de la matrícula desde «ahora» (o desde el día 1 si es de un mes futuro). */
     ocurrenciasRestantes: z.number().int().min(0),
   }),
-  /** Los meses (`AAAA-MM`, en orden) cuyo horario quedó como el pedido: el de `matricula` y, con `DESDE_ESTE_MES`, los siguientes. Sin cambios, vacío. */
-  mesesCambiados: z.array(mesSchema),
+  /**
+   * Los meses (`AAAA-MM`, en orden) que se cambiaron: el de `matricula` y, con `DESDE_ESTE_MES`, los siguientes. Sin cambios, vacío. La API de «Cambiar horario» lo envía siempre; es opcional en el esquema
+   * porque la matrícula sola (la que devuelve el cambio de nivel, 029) también lo cumple.
+   */
+  mesesCambiados: z.array(mesSchema).optional(),
 });
 export type RespuestaCambioHorario = z.infer<typeof respuestaCambioHorarioSchema>;
 
