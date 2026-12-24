@@ -11,6 +11,7 @@ import {
 import { montoConSignoSchema, montoDeLecturaSchema } from './dinero';
 import { esBisiesto, fechaSchema } from './horario';
 import { mesSchema } from './inscripcion';
+import { periodoSchema } from './periodo';
 
 /**
  * Reportes de dinero (spec 033, entrega 033a: R1 «Ingresos y finanzas», R2 «Ingresos diarios», R3 «Cierres de caja» y las opciones de filtro; entrega 033b: R8 «Pagos por
@@ -360,7 +361,7 @@ export const cobroDeReporteSchema = z.strictObject({
   monto: montoDeLecturaSchema,
   alumno: personaDeReporteSchema.nullable(),
   plan: z.string().nullable(),
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
   numeroOperacion: z.string().nullable(),
   detalle: z.string().nullable(),
 });
@@ -443,7 +444,7 @@ export const pagoDeReporteSchema = z.strictObject({
   /** El alumno o cliente que pagó: solo nombres y apellidos (D-35). */
   persona: personaDeReporteSchema,
   concepto: conceptoDePagoDeReporteSchema,
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
   /** El que escribió la persona, nunca su forma normalizada. */
   numeroOperacion: z.string().nullable(),
   fechaOperacion: fechaSchema.nullable(),
@@ -468,7 +469,7 @@ export const cobroAjustadoDeReporteSchema = z.strictObject({
   fecha: fechaSchema,
   alumno: personaDeReporteSchema,
   plan: z.string().nullable(),
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
   concepto: conceptoDeIngresoDeReporteSchema,
   metodo: metodoPagoSchema,
   montoCalculado: montoDeLecturaSchema,

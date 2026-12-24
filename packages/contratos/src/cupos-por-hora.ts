@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { diaSemanaSchema, horaBloqueSchema } from './horario';
+import { mesSchema } from './periodo';
 
 /**
  * Cupo por hora de la piscina (spec 038b, D-43 punto 9): un cupo por hora, igual de lunes a sábado, para todos los niveles y planes. Sin cupo escrito, la hora está
@@ -69,6 +70,15 @@ export type DetallesCupoMenor = z.infer<typeof detallesCupoMenorSchema>;
 
 /** `detalles` del 409 `SIN_CUPO` (criterio 23): los días y horas sin lugar, en el orden en que se pidieron. */
 export const detallesSinCupoSchema = z.strictObject({
-  horas: z.array(z.strictObject({ diaSemana: diaSemanaSchema, horaInicio: horaBloqueSchema })).min(1),
+  horas: z
+    .array(
+      z.strictObject({
+        diaSemana: diaSemanaSchema,
+        horaInicio: horaBloqueSchema,
+        /** Los meses sin lugar (`AAAA-MM`, en orden): solo cuando lo que se paga tiene dos meses o más (039b, criterio 21). */
+        meses: z.array(mesSchema).min(1).optional(),
+      }),
+    )
+    .min(1),
 });
 export type DetallesSinCupo = z.infer<typeof detallesSinCupoSchema>;

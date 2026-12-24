@@ -10,6 +10,7 @@ import {
 import { montoCotizadoSchema, montoSchema } from './dinero';
 import { cotizacionSchema, mesSchema, planPublicoSchema } from './inscripcion';
 import { ajustarMontoSchema, metodoConComprobanteSchema, numeroOperacionSchema, pagoSchema } from './pagos';
+import { periodoSchema } from './periodo';
 import { textoVisibleSchema } from './texto';
 
 /**
@@ -125,7 +126,7 @@ export type DatosRenovacionComprobante = z.infer<typeof datosRenovacionComproban
 /** La renovación registrada (criterio 11). Sin DNI, token, datos médicos, apoderado ni clave del archivo. */
 export const renovacionRegistradaSchema = z.strictObject({
   matriculaId: z.uuid(),
-  mes: mesSchema,
+  periodo: periodoSchema,
   estado: z.enum(['VIGENTE', 'EN_VERIFICACION']),
   plan: z.strictObject({ id: z.uuid(), nombre: z.string() }),
   clases: z.array(claseDeMensualidadSchema),
