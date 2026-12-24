@@ -314,7 +314,9 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     meses de inscripción de hoy (M y M+1, D-40) en que se puede elegir, con la regla de vigencia de 010d; vacío si ninguno. La
     cotización y el envío no cambian: un mes que no está en `meses`, `PLAN_NO_DISPONIBLE` o `MES_CAMBIO`. Con `RELOJ` fijo el
     22/12/2026 y enero cerrado: un plan sin fechas trae `['2026-12']`; uno que empieza el 01/01/2027 o el 01/03/2027, `[]`; uno
-    que venció el 21/12 no sale. Con enero abierto, el de enero trae `['2027-01']`. _(crítico)_ (punto 5; entrada pública)
+    que venció el 21/12 no sale. Con enero abierto, el de enero trae `['2027-01']`; uno que empieza el 02/01, `[]` hasta ese
+    día. Con `?mes=` los planes son los mismos, y un mes que no es de inscripción trae `horas: []`. _(crítico)_ (punto 5;
+    entrada pública)
 45. **[c] «¿A quién inscribes?».** Es siempre el primer paso: «A un menor de edad» o «A mí (soy mayor de edad)»; con sesión de
     recepción, «A un menor de edad» o «A una persona mayor de edad». Pasos: menor, `quien → apoderado → datos → ficha → plan →
     foto → resumen`; mayor, lo mismo sin `apoderado`. No existe el paso «¿Desde cuándo?». La respuesta no se envía ni se guarda en
@@ -333,7 +335,8 @@ Se reutilizan «ahora», hoy, M, M+1, ventana y titular de prioridad (010), mese
     (037) toma lo ya escrito. _(prueba obligatoria)_
 48. **[c] Plan, mes, días y hora.** El paso del plan pide, en orden: nivel, plan, mes, días y hora. Todos los planes se ven;
     los que no son del nivel elegido salen desactivados («Para Intermedio y Avanzado»), y los que no tienen meses, también
-    («Se podrá elegir desde el {fecha}» si su mes es M+1; «Desde {mes}» si empieza después). El mes solo se pregunta si el plan
+    («Se podrá elegir desde el {fecha}»: el día en que se abre M+1 si empieza el día 1 de ese mes o antes, y su inicio si empieza
+    otro día de M+1; «Desde {mes}» si empieza después). El mes solo se pregunta si el plan
     tiene dos («Diciembre, desde hoy» o «Enero completo»), sin elegir por la persona; con uno, se muestra. Cambiar de mes pide
     las horas de ese mes y conserva el plan, los días y la hora si siguen libres. _(prueba obligatoria)_ (puntos 2 y 5)
 49. **[c] Errores.** `MES_CAMBIO`, `PLAN_NO_DISPONIBLE`, `SELECCION_NO_VALIDA`, `SIN_CUPO` y `SIN_CLASES_EN_EL_MES` vuelven al
