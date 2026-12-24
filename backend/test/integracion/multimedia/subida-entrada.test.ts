@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 39): el alumno de otro entrenador ya es visible (400 por la imagen); el 404 queda para uno inexistente, de B o INACTIVO.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -251,9 +252,11 @@ describe('la entrada de archivos de la subida: orden y reglas (criterio 10)', ()
       await rechazada(() => subir(sesiones.e1, {}, randomUUID()), 404, 'NO_ENCONTRADO', 'alumno que no existe');
     });
 
-    it('el alumno se comprueba antes que la imagen: con un alumno que no existe o que no es de E1, una imagen inválida es 404, no 400', async () => {
+    it('el alumno se comprueba antes que la imagen: con un alumno que no existe, de otra academia o INACTIVO, una imagen inválida es 404, no 400; con el de otro entrenador, 400 (041b)', async () => {
       const deOtro = await crearAlumnoDe014(esc, { claseIds: [esc.c2.id] });
-      for (const id of [randomUUID(), deOtro.alumnoId, 'no-es-un-uuid']) {
+      const deB = await crearAlumnoDe014(esc, { claseIds: [esc.e.lunesB.id], academia: 'B' });
+      const inactivo = await crearAlumnoDe014(esc, { claseIds: [esc.c1.id], estadoDelAlumno: 'INACTIVO' });
+      for (const id of [randomUUID(), deB.alumnoId, inactivo.alumnoId, 'no-es-un-uuid']) {
         await rechazada(
           () => subir(sesiones.e1, { cuerpo: Buffer.from('basura'), tipo: 'image/png' }, id),
           404,
@@ -261,6 +264,12 @@ describe('la entrada de archivos de la subida: orden y reglas (criterio 10)', ()
           `alumno ${id}`,
         );
       }
+      await rechazada(
+        () => subir(sesiones.e1, { cuerpo: Buffer.from('basura'), tipo: 'image/png' }, deOtro.alumnoId),
+        400,
+        'IMAGEN_NO_VALIDA',
+        'el alumno de otro entrenador es visible',
+      );
     });
 
     it('un alumno INACTIVO: el administrador recibe 409 ALUMNO_INACTIVO (antes que la imagen) y E1, que ya no lo tiene, el 404 de 012', async () => {
