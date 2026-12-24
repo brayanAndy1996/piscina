@@ -1,10 +1,9 @@
-import type { DiaSemana, HoraConCupo, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, PlanDeInscripcion } from '@aquagestion/contratos';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   borrarBorrador,
   camposDeBorrador,
   claveDelBorrador,
-  conMesVigente,
   conSeleccionVigente,
   guardarBorrador,
   hayAlgoEscrito,
@@ -29,8 +28,8 @@ function elegir(dias: DiaSemana[], hora = '') {
   return { ...SIN_SELECCION, dias, hora, porDia: {} };
 }
 
-function sinConsentimientos({ alumno, fichaMedica, apoderado, inscripcion }: CamposInscripcion) {
-  return { alumno, fichaMedica, apoderado, inscripcion };
+function sinConsentimientos({ quien, alumno, fichaMedica, apoderado, inscripcion }: CamposInscripcion) {
+  return { quien, alumno, fichaMedica, apoderado, inscripcion };
 }
 
 function guardar(campos: CamposInscripcion = escrito(), paso: 'datos' | 'ficha' | 'plan' | 'resumen' = 'ficha') {
@@ -51,7 +50,7 @@ describe('Borrador: guardar y leer', () => {
       unknown
     >;
     expect(Object.keys(guardado).sort()).toEqual(['campos', 'claveIdempotencia', 'guardadoEn', 'paso', 'version']);
-    expect(guardado['version']).toBe(2);
+    expect(guardado['version']).toBe(3);
     expect(guardado['guardadoEn']).toBe(AHORA);
     expect(guardado['claveIdempotencia']).toBe(CLAVE);
     expect(Object.keys(guardado['campos'] as object).sort()).toEqual([
@@ -59,6 +58,7 @@ describe('Borrador: guardar y leer', () => {
       'apoderado',
       'fichaMedica',
       'inscripcion',
+      'quien',
     ]);
     expect(localStorage.length).toBe(0);
   });
@@ -112,9 +112,13 @@ describe('Borrador: guardar y leer', () => {
   });
 
   it('la versión distinta, el JSON roto, otra forma o un campo de otro tipo se borran y se ignoran', () => {
-    const base = { version: 2, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
+    const base = { version: 3, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
     const casos: unknown[] = [
+      // Las versiones anteriores (038c, criterio 50).
       { ...base, version: 1 },
+      { ...base, version: 2 },
+      { ...base, paso: 'mes' },
+      { ...base, campos: { ...escrito(), quien: 'OTRO' } },
       { ...base, campos: { ...escrito(), fichaMedica: { ...escrito().fichaMedica, contactoEsApoderado: 'si' } } },
       { ...base, paso: 'inventado' },
       { ...base, campos: { alumno: {} } },
@@ -176,8 +180,9 @@ describe('Borrador: sin almacenamiento (criterio 3.5)', () => {
 });
 
 describe('Borrador: qué cuenta como escrito', () => {
-  it('los consentimientos y el mes solos no cuentan; un texto, un plan o una clase, sí', () => {
+  it('los consentimientos y el mes solos no cuentan; la respuesta a quién, un texto, un plan o un día, sí', () => {
     expect(hayAlgoEscrito(CAMPOS_INICIALES)).toBe(false);
+    expect(hayAlgoEscrito({ ...CAMPOS_INICIALES, quien: 'MENOR' })).toBe(true);
     expect(
       hayAlgoEscrito({
         ...CAMPOS_INICIALES,
@@ -202,48 +207,50 @@ describe('Borrador: qué cuenta como escrito', () => {
   });
 });
 
-describe('Borrador: paso y mes al restaurar (criterio 3.3)', () => {
-  const ADULTO = ['datos', 'ficha', 'plan', 'foto', 'resumen'] as const;
+describe('Borrador: el paso al restaurar (criterio 3.3; 038c, criterio 50)', () => {
+  const HOY = '2026-11-20';
+  const de = (quien: CamposInscripcion['quien'], fechaNacimiento: string): CamposInscripcion => ({
+    ...escrito({ fechaNacimiento }),
+    quien,
+  });
+  const ADULTO = de('MAYOR', '2000-05-10');
+  const MENOR = de('MENOR', '2014-05-10');
 
   it('lo posterior al plan vuelve al plan; un paso que no existe vuelve a Datos', () => {
-    expect(pasoRestaurado('foto', ADULTO)).toBe('plan');
-    expect(pasoRestaurado('resumen', ADULTO)).toBe('plan');
-    expect(pasoRestaurado('ficha', ADULTO)).toBe('ficha');
-    expect(pasoRestaurado('apoderado', ADULTO)).toBe('datos');
-    expect(pasoRestaurado('mes', ADULTO)).toBe('datos');
+    expect(pasoRestaurado('foto', ADULTO, HOY)).toBe('plan');
+    expect(pasoRestaurado('resumen', ADULTO, HOY)).toBe('plan');
+    expect(pasoRestaurado('ficha', ADULTO, HOY)).toBe('ficha');
+    expect(pasoRestaurado('apoderado', ADULTO, HOY)).toBe('datos');
+    expect(pasoRestaurado('apoderado', MENOR, HOY)).toBe('apoderado');
   });
 
-  it('un mes que ya no se ofrece descarta mes, plan y horario', () => {
-    const campos: CamposInscripcion = {
-      ...escrito(),
-      inscripcion: { planId: 'p', seleccion: elegir([1], '18:00'), mes: '2026-11' },
-    };
-    expect(conMesVigente(campos, ['2026-11', '2026-12'])).toBe(campos);
-    expect(conMesVigente(campos, ['2026-12']).inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '' });
-    expect(conMesVigente(escrito(), ['2026-12']).inscripcion.mes).toBe('');
+  it('sin responder a quién se inscribe se empieza por ahí', () => {
+    expect(pasoRestaurado('plan', de('', '2000-05-10'), HOY)).toBe('quien');
   });
 
-  it('recuperarBorrador junta lo anterior: el adulto con paso de apoderado vuelve a Datos y el de la foto, al plan', () => {
-    guardar(escrito({ fechaNacimiento: '2000-05-10' }), 'resumen');
-    expect(recuperarBorrador('delfines', { hoy: '2026-11-20', mesesOfrecidos: ['2026-11'] }, AHORA)?.paso).toBe('plan');
+  it('con una edad que no cuadra con lo respondido, no se salta más allá de los datos', () => {
+    expect(pasoRestaurado('plan', de('MENOR', '2000-05-10'), HOY)).toBe('datos');
+    expect(pasoRestaurado('ficha', de('MAYOR', '2014-05-10'), HOY)).toBe('datos');
+    expect(pasoRestaurado('apoderado', de('MENOR', '2000-05-10'), HOY)).toBe('apoderado');
+  });
+
+  it('recuperarBorrador junta lo anterior: el adulto con paso de apoderado vuelve a Datos y el del resumen, al plan', () => {
+    guardar(ADULTO, 'resumen');
+    expect(recuperarBorrador('delfines', { hoy: HOY }, AHORA)?.paso).toBe('plan');
     sessionStorage.clear();
     guardarBorrador(
       'delfines',
-      {
-        claveIdempotencia: CLAVE,
-        paso: 'apoderado',
-        campos: sinConsentimientos(escrito({ fechaNacimiento: '2000-05-10' })),
-      },
+      { claveIdempotencia: CLAVE, paso: 'apoderado', campos: sinConsentimientos(ADULTO) },
       AHORA,
     );
-    const recuperado = recuperarBorrador('delfines', { hoy: '2026-11-20', mesesOfrecidos: ['2026-11'] }, AHORA);
+    const recuperado = recuperarBorrador('delfines', { hoy: HOY }, AHORA);
     expect(recuperado?.paso).toBe('datos');
     expect(recuperado?.claveIdempotencia).toBe(CLAVE);
   });
 });
 
-describe('Borrador: la selección contra la oferta del mes (criterio 3.3)', () => {
-  const plan = (id: string, extra: Partial<PlanPublico> = {}): PlanPublico => ({
+describe('Borrador: el plan y el mes contra la oferta (criterio 3.3; 038c, criterio 50)', () => {
+  const plan = (id: string, extra: Partial<PlanDeInscripcion> = {}): PlanDeInscripcion => ({
     id,
     nombre: id,
     vecesPorSemana: 2,
@@ -253,42 +260,39 @@ describe('Borrador: la selección contra la oferta del mes (criterio 3.3)', () =
     diasPermitidos: [1, 3],
     franjasPermitidas: ['18:00'],
     nivelesAplicables: ['BASICO'],
+    vigenciaInicio: null,
+    meses: ['2026-11', '2026-12'],
     ...extra,
   });
-  const hora = (diaSemana: HoraConCupo['diaSemana'], cuposRestantes = 5): HoraConCupo => ({
-    diaSemana,
-    horaInicio: '18:00',
-    cuposRestantes,
-  });
-  const seleccion = (planId: string, dias: DiaSemana[]): CamposInscripcion => ({
+  const MESES = ['2026-11', '2026-12'];
+  const seleccion = (planId: string, mes = ''): CamposInscripcion => ({
     ...escrito({ nivel: 'BASICO' }),
-    inscripcion: { planId, seleccion: elegir(dias, '18:00'), mes: '' },
+    inscripcion: { planId, seleccion: elegir([1, 3], '18:00'), mes },
   });
 
-  it('sin cambios devuelve el mismo objeto', () => {
-    const campos = seleccion('p1', [1, 3]);
-    expect(conSeleccionVigente(campos, { planes: [plan('p1')], horas: [hora(1), hora(3)] })).toBe(campos);
+  it('sin cambios devuelve el mismo objeto, con el mes elegido o sin él', () => {
+    const campos = seleccion('p1', '2026-12');
+    expect(conSeleccionVigente(campos, { planes: [plan('p1')], mesesOfrecidos: MESES })).toBe(campos);
+    const sinMes = seleccion('p1');
+    expect(conSeleccionVigente(sinMes, { planes: [plan('p1')], mesesOfrecidos: MESES })).toBe(sinMes);
   });
 
-  it('un plan que ya no está descarta plan y horario', () => {
-    const resultado = conSeleccionVigente(seleccion('p1', [1]), { planes: [plan('p2')], horas: [hora(1)] });
+  it.each<[string, PlanDeInscripcion]>([
+    ['ya no está', plan('p2')],
+    ['no aplica al nivel', plan('p1', { nivelesAplicables: ['AVANZADO'] })],
+    ['ya no tiene meses', plan('p1', { meses: [] })],
+    ['solo tiene un mes que ya no se ofrece', plan('p1', { meses: ['2026-10'] })],
+  ])('un plan que %s descarta el plan, el mes y el horario', (_caso, ofrecido) => {
+    const resultado = conSeleccionVigente(seleccion('p1', '2026-11'), { planes: [ofrecido], mesesOfrecidos: MESES });
     expect(resultado.inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '' });
     expect(resultado.alumno.nombres).toBe('Lucía');
   });
 
-  it('un plan que no aplica al nivel también se descarta', () => {
-    const resultado = conSeleccionVigente(seleccion('p1', [1]), {
-      planes: [plan('p1', { nivelesAplicables: ['AVANZADO'] })],
-      horas: [hora(1)],
+  it('un mes que ya no es del plan se quita solo: el plan y el horario se conservan', () => {
+    const resultado = conSeleccionVigente(seleccion('p1', '2026-11'), {
+      planes: [plan('p1', { meses: ['2026-12'] })],
+      mesesOfrecidos: MESES,
     });
-    expect(resultado.inscripcion.planId).toBe('');
-  });
-
-  it('una hora llena o cerrada en alguno de los días se quita y el plan y los días se conservan', () => {
-    const llena = conSeleccionVigente(seleccion('p1', [1, 3]), { planes: [plan('p1')], horas: [hora(1, 0), hora(3)] });
-    expect(llena.inscripcion.planId).toBe('p1');
-    expect(llena.inscripcion.seleccion).toEqual(elegir([1, 3], ''));
-    const cerrada = conSeleccionVigente(seleccion('p1', [1, 3]), { planes: [plan('p1')], horas: [hora(1)] });
-    expect(cerrada.inscripcion.seleccion.hora).toBe('');
+    expect(resultado.inscripcion).toEqual({ planId: 'p1', seleccion: elegir([1, 3], '18:00'), mes: '' });
   });
 });

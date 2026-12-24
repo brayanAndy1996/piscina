@@ -27,6 +27,8 @@ interface Propiedades {
   actuales?: readonly DiaYHora[];
   /** Los días y horas que la API dijo que se llenaron al enviar. */
   sinCupo?: readonly DiaYHora[];
+  /** Las horas que quitó quien usa el selector porque llegaron cupos nuevos (por ejemplo, de otro mes): se dicen igual que las propias. */
+  quitadasPorFuera?: readonly DiaYHora[];
   errorDias?: string | undefined;
   errorHoras?: string | undefined;
   /** Para «Este plan no tiene horarios abiertos por ahora» en la inscripción. */
@@ -48,12 +50,14 @@ export function SelectorDeHorario({
   permiteDistintas,
   actuales = [],
   sinCupo = [],
+  quitadasPorFuera = [],
   errorDias,
   errorHoras,
   telefono = null,
 }: Propiedades) {
   const id = useId();
   const [quitadas, setQuitadas] = useState<readonly DiaYHora[]>([]);
+  const perdidas = quitadas.length > 0 ? quitadas : quitadasPorFuera;
   const veces = plan.vecesPorSemana;
   const distintas = permiteDistintas && seleccion.distintas;
   const abiertas = horasParaDias(horas, plan, [], actuales);
@@ -185,9 +189,9 @@ export function SelectorDeHorario({
         />
       ) : null}
 
-      {quitadas.length > 0 ? (
+      {perdidas.length > 0 ? (
         <p role="status" className="text-sm font-medium text-atencion">
-          Quitamos la hora porque ya no hay lugar: {quitadas.map(textoDeDiaYHora).join(', ')}. Elige otra.
+          Quitamos la hora porque ya no hay lugar: {perdidas.map(textoDeDiaYHora).join(', ')}. Elige otra.
         </p>
       ) : null}
 

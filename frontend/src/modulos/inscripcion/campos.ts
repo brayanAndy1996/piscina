@@ -2,11 +2,13 @@ import {
   enviarInscripcionSchema,
   esMenorDeEdad,
   fechaSchema,
+  NOMBRE_NIVEL,
   nivelNatacionSchema,
-  type PlanPublico,
+  type PlanDeInscripcion,
   validarFechaNacimiento,
 } from '@aquagestion/contratos';
 import type { ZodError } from 'zod';
+import { formatearDiaYMes, formatearMes, mesSiguiente } from '../../lib/fechas';
 import { horarioDe, SIN_SELECCION, type SeleccionDeHorario } from '../horario/horario';
 
 /**
@@ -18,7 +20,11 @@ import { horarioDe, SIN_SELECCION, type SeleccionDeHorario } from '../horario/ho
  * de la API caen en el campo que corresponde. Todo es texto o casilla: lo vacío no se envía.
  */
 
+/** La respuesta de «¿A quién inscribes?» (038c, criterio 45). Ordena los pasos; no se envía a la API (DT-11). */
+export type Quien = '' | 'MENOR' | 'MAYOR';
+
 export interface CamposInscripcion {
+  quien: Quien;
   alumno: {
     nombres: string;
     apellidos: string;
@@ -48,12 +54,13 @@ export interface CamposInscripcion {
     parentesco: string;
     correo: string;
   };
-  /** Lo elegido del plan: los días y la hora (038b); en recepción, horas distintas por día. */
+  /** Lo elegido del plan: el mes, los días y la hora (038b); en recepción, horas distintas por día. */
   inscripcion: { planId: string; seleccion: SeleccionDeHorario; mes: string };
   consentimientos: { datosPersonales: boolean; deslinde: boolean; imagen: boolean };
 }
 
 export const CAMPOS_INICIALES: CamposInscripcion = {
+  quien: '',
   alumno: {
     nombres: '',
     apellidos: '',
@@ -83,27 +90,26 @@ export const CAMPOS_INICIALES: CamposInscripcion = {
 // Pasos
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type Paso = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+export type Paso = 'quien' | 'apoderado' | 'datos' | 'ficha' | 'plan' | 'foto' | 'resumen';
 
 export const ETIQUETA_PASO: Readonly<Record<Paso, string>> = {
-  mes: '¿Desde cuándo?',
+  quien: '¿A quién inscribes?',
+  apoderado: 'Apoderado',
   datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
-  apoderado: 'Apoderado',
   plan: 'Plan y horario',
   foto: 'Foto (opcional)',
   resumen: 'Resumen y confirmación',
 };
 
 /**
- * Los pasos del formulario: el del apoderado solo aparece si la persona es menor de edad (RN-20) y va antes de la ficha médica, para que su
- * contacto de emergencia pueda ser el apoderado (lote 037, criterio 4.5); el del mes, solo si la API ofrece dos meses (010d, criterio 17).
+ * Los pasos del formulario (038c, criterio 45): primero a quién se inscribe y, para un menor, su apoderado antes que los datos del alumno. Así el
+ * contacto de emergencia puede ser el apoderado (lote 037) y el DNI repetido se avisa en el alumno (criterio 47).
  */
-export function pasosDeInscripcion(menor: boolean, conElegirMes = false): Paso[] {
-  const pasos: Paso[] = menor
-    ? ['datos', 'apoderado', 'ficha', 'plan', 'foto', 'resumen']
-    : ['datos', 'ficha', 'plan', 'foto', 'resumen'];
-  return conElegirMes ? ['mes', ...pasos] : pasos;
+export function pasosDeInscripcion(menor: boolean): Paso[] {
+  return menor
+    ? ['quien', 'apoderado', 'datos', 'ficha', 'plan', 'foto', 'resumen']
+    : ['quien', 'datos', 'ficha', 'plan', 'foto', 'resumen'];
 }
 
 /** ¿Es menor de edad con esta fecha de nacimiento? Una fecha que todavía no es una fecha real no cuenta como menor. */
@@ -111,9 +117,17 @@ export function esMenor(fechaNacimiento: string, hoy: string): boolean {
   return fechaSchema.safeParse(fechaNacimiento).success && esMenorDeEdad(fechaNacimiento, hoy);
 }
 
+/** Lo que no cuadra entre la respuesta de «¿A quién inscribes?» y la fecha de nacimiento (criterio 46), o `null`. */
+export function incoherenciaDeEdad(quien: Quien, fechaNacimiento: string, hoy: string): 'ES_MAYOR' | 'ES_MENOR' | null {
+  if (quien === '' || !fechaSchema.safeParse(fechaNacimiento).success) return null;
+  const menor = esMenorDeEdad(fechaNacimiento, hoy);
+  if (quien === 'MENOR') return menor ? null : 'ES_MAYOR';
+  return menor ? 'ES_MENOR' : null;
+}
+
 /** El paso al que pertenece un campo (por ejemplo, para llevar a la persona al campo que la API rechazó). */
 export function pasoDeCampo(ruta: string): Paso {
-  if (ruta === 'inscripcion.mes') return 'mes';
+  if (ruta === 'quien') return 'quien';
   if (ruta.startsWith('fichaMedica')) return 'ficha';
   if (ruta.startsWith('apoderado')) return 'apoderado';
   if (ruta.startsWith('inscripcion') || ruta === 'alumno.nivel') return 'plan';
@@ -282,9 +296,9 @@ export interface ContextoDePaso {
   /** La fecha de hoy en Lima, de la API. */
   hoy: string;
   /** El plan elegido, si hay uno. */
-  plan: PlanPublico | undefined;
-  /** Los meses que ofrece la API (`AAAA-MM`): el paso del mes exige uno de ellos. */
-  mesesOfrecidos?: readonly string[];
+  plan: PlanDeInscripcion | undefined;
+  /** El mes del plan: el único que tiene o el que eligió la persona; `null` si tiene dos y falta elegir (criterio 48). */
+  mes?: string | null;
   /** Con sesión de recepción se puede elegir una hora por día. */
   permiteDistintas?: boolean;
 }
@@ -292,10 +306,8 @@ export interface ContextoDePaso {
 /** Los errores de un paso, o un objeto vacío si está bien. Valida con los esquemas compartidos. */
 export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: ContextoDePaso): Errores {
   switch (paso) {
-    case 'mes':
-      return contexto.mesesOfrecidos?.includes(campos.inscripcion.mes)
-        ? {}
-        : { 'inscripcion.mes': 'Elige desde cuándo quieres empezar.' };
+    case 'quien':
+      return campos.quien === '' ? { quien: 'Elige a quién inscribes.' } : {};
     case 'datos': {
       const resultado = ESQUEMA_DATOS.safeParse(alumnoDe(campos, false));
       const errores = pedirDato(
@@ -305,6 +317,11 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
       if (!('alumno.fechaNacimiento' in errores)) {
         const mensaje = validarFechaNacimiento(campos.alumno.fechaNacimiento, contexto.hoy);
         if (mensaje) errores['alumno.fechaNacimiento'] = mensaje;
+      }
+      // El apoderado ya está escrito: el DNI repetido se avisa aquí, en el campo del alumno (criterio 47).
+      const conApoderado = campos.quien === 'MENOR' && esMenor(campos.alumno.fechaNacimiento, contexto.hoy);
+      if (conApoderado && !('alumno.dni' in errores) && campos.alumno.dni.trim() === campos.apoderado.dni.trim()) {
+        errores['alumno.dni'] = 'Este DNI es el del apoderado. Escribe el DNI de la persona que se inscribe.';
       }
       return errores;
     }
@@ -335,9 +352,6 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         campos,
       );
       pedirElegir(errores, 'apoderado.parentesco', campos.apoderado.parentesco);
-      if (!('apoderado.dni' in errores) && campos.apoderado.dni.trim() === campos.alumno.dni.trim()) {
-        errores['apoderado.dni'] = 'El DNI del apoderado no puede ser igual al de la persona que se inscribe.';
-      }
       return errores;
     }
     case 'plan': {
@@ -345,6 +359,10 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
       if (!nivelNatacionSchema.safeParse(campos.alumno.nivel).success) errores['alumno.nivel'] = 'Elige tu nivel.';
       if (campos.inscripcion.planId === '' || !contexto.plan) {
         errores['inscripcion.planId'] = 'Elige un plan.';
+        return errores;
+      }
+      if (contexto.mes === null) {
+        errores['inscripcion.mes'] = 'Elige el mes.';
         return errores;
       }
       const { seleccion } = campos.inscripcion;
@@ -369,12 +387,56 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Oferta: planes
+// Oferta: planes y meses
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Los planes que aplican al nivel elegido (RN-07, D-15). */
-export function planesParaNivel(planes: readonly PlanPublico[], nivel: string): PlanPublico[] {
-  return planes.filter((plan) => (plan.nivelesAplicables as readonly string[]).includes(nivel));
+/** Los meses en que se puede elegir un plan: los que dice la API para el plan y que están abiertos (`AAAA-MM`, en orden). */
+export function mesesDelPlan(plan: PlanDeInscripcion, mesesOfrecidos: readonly string[]): string[] {
+  return plan.meses.filter((mes) => mesesOfrecidos.includes(mes));
+}
+
+/** El mes de la inscripción: el único del plan o el que eligió la persona entre dos. Nunca se elige por ella (criterio 48). */
+export function mesDeLaInscripcion(delPlan: readonly string[], elegido: string): string | null {
+  if (delPlan.length === 1) return delPlan[0] ?? null;
+  return delPlan.includes(elegido) ? elegido : null;
+}
+
+function aplicaAlNivel(plan: PlanDeInscripcion, nivel: string): boolean {
+  return (plan.nivelesAplicables as readonly string[]).includes(nivel);
+}
+
+/** ¿Se puede elegir este plan con este nivel? (RN-07, D-15; criterio 48). */
+export function esPlanElegible(plan: PlanDeInscripcion, nivel: string, mesesOfrecidos: readonly string[]): boolean {
+  return aplicaAlNivel(plan, nivel) && mesesDelPlan(plan, mesesOfrecidos).length > 0;
+}
+
+/** «Intermedio y Avanzado». */
+function enLista(nombres: readonly string[]): string {
+  const ultimo = nombres[nombres.length - 1] ?? '';
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} y ${ultimo}` : ultimo;
+}
+
+export interface ContextoDeOferta {
+  hoy: string;
+  mesesOfrecidos: readonly string[];
+  /** El primer día en que se abre la inscripción del mes siguiente, o `null` si ya está abierta. */
+  aperturaMesSiguiente: string | null;
+}
+
+/** Por qué un plan sale desactivado (criterio 48), o `null` si se puede elegir. */
+export function motivoNoElegible(plan: PlanDeInscripcion, nivel: string, contexto: ContextoDeOferta): string | null {
+  if (!aplicaAlNivel(plan, nivel)) {
+    return `Para ${enLista(plan.nivelesAplicables.map((valor) => NOMBRE_NIVEL[valor]))}`;
+  }
+  if (mesesDelPlan(plan, contexto.mesesOfrecidos).length > 0) return null;
+  const { hoy, aperturaMesSiguiente } = contexto;
+  const inicio = plan.vigenciaInicio;
+  if (inicio === null || inicio <= hoy) return 'No se puede elegir por ahora';
+  const siguiente = mesSiguiente(hoy.slice(0, 7));
+  if (inicio.slice(0, 7) > siguiente) return `Desde ${formatearMes(inicio.slice(0, 7))}`;
+  // Si empieza el 1 del mes siguiente o antes, se elige cuando abre ese mes; si empieza otro día de él, desde ese día (criterio 48).
+  const conElMes = inicio <= `${siguiente}-01` && aperturaMesSiguiente !== null;
+  return `Se podrá elegir desde el ${formatearDiaYMes(conElMes ? aperturaMesSiguiente : inicio)}`;
 }
 
 export { nuevaClaveUuid as nuevaClaveDeEnvio } from '../../lib/uuid';

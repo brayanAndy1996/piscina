@@ -2,13 +2,13 @@ import { NOMBRE_PARENTESCO, PARENTESCOS } from '@aquagestion/contratos';
 import { CampoSelect, CampoTexto } from '../../../componentes/ui';
 import { type FormularioInscripcion, propiedadesDe } from './comun';
 
-/** Antes de la ficha médica y solo si la persona es menor de 18 años en la fecha de Lima: los datos de su padre, madre o apoderado (RN-20). */
+/** Para un menor, antes de sus datos (038c, criterio 45): los datos de su padre, madre o apoderado (RN-20). */
 export function PasoApoderado({ form }: { form: FormularioInscripcion }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-pizarra">
-        La persona que se inscribe es menor de 18 años: necesitamos los datos de su padre, madre o apoderado, que es
-        quien acepta los consentimientos.
+        Para inscribir a un menor de 18 años necesitamos los datos de su padre, madre o apoderado, que es quien acepta
+        los consentimientos.
       </p>
       <div className="grid gap-4 md:grid-cols-2">
         <CampoTexto etiqueta="Nombres del apoderado" autoComplete="off" {...propiedadesDe(form, 'apoderado.nombres')} />

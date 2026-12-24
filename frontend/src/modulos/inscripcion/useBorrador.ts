@@ -40,8 +40,8 @@ export function useBorrador({ nombreCorto, form, paso, claveIdempotencia }: Opci
   const escribir = useCallback(() => {
     detener();
     if (suspendido.current) return;
-    const { alumno, fichaMedica, apoderado, inscripcion } = form.getValues();
-    const campos: CamposDelBorrador = { alumno, fichaMedica, apoderado, inscripcion };
+    const { quien, alumno, fichaMedica, apoderado, inscripcion } = form.getValues();
+    const campos: CamposDelBorrador = { quien, alumno, fichaMedica, apoderado, inscripcion };
     guardarBorrador(nombreCorto, { ...ultimo.current, campos });
   }, [detener, form, nombreCorto]);
 
