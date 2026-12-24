@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): el ajuste suma quién y cuándo (un ajuste sin ellos ya no cabe) y la siembra de precio fijo guarda el precio que cuadra con el monto.
 // Actualizada por la 042 (la app edita el DNI de un alumno, spec 042-edicion-datos-alumno, criterio 1; D-43 punto 14): `alumnos.dni` sale de la lista «sigue sin UPDATE» y el intento de cambiar el DNI se hace con el alumno todavía en `CLIENTE` y da 23514 (lo impide un trigger). No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -62,7 +63,7 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre pagos', () =>
     expect(filas.filter((fila) => fila.referencia)).toEqual([]);
   });
 
-  it('criterio 2: los privilegios nuevos sobre otras tablas son exactamente los pedidos: alumnos (estado, usuario_id), matriculas (monto_ajustado, motivo_ajuste) y ninguno sobre solicitudes_inscripcion.registrada_por', async () => {
+  it('criterio 2: los privilegios nuevos sobre otras tablas son exactamente los pedidos: alumnos (estado, usuario_id), matriculas (monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en) y ninguno sobre solicitudes_inscripcion.registrada_por', async () => {
     const puede = async (tabla: string, columna: string): Promise<boolean> => {
       const { rows } = await ejecutarComo(
         'propietario',
@@ -76,6 +77,8 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre pagos', () =>
     expect(await puede('alumnos', 'usuario_id')).toBe(true);
     expect(await puede('matriculas', 'monto_ajustado')).toBe(true);
     expect(await puede('matriculas', 'motivo_ajuste')).toBe(true);
+    expect(await puede('matriculas', 'ajustado_por')).toBe(true);
+    expect(await puede('matriculas', 'ajustado_en')).toBe(true);
     expect(await puede('solicitudes_inscripcion', 'registrada_por'), 'registrada_por solo se escribe al insertar').toBe(
       false,
     );
@@ -176,7 +179,7 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir en pagos
     expect(await leerPagos(e.A.id)).toHaveLength(2);
   });
 
-  it('criterio 2: sí puede cambiar alumnos.estado y alumnos.usuario_id, y matriculas.monto_ajustado y matriculas.motivo_ajuste; no el DNI de un cliente (23514, 042) ni la academia_id', async () => {
+  it('criterio 2: sí puede cambiar alumnos.estado y alumnos.usuario_id, y el ajuste de matriculas (monto, motivo, quién y cuándo); no el DNI de un cliente (23514, 042) ni la academia_id', async () => {
     // 042: la app tiene UPDATE de `alumnos.dni`, pero un trigger no deja usarlo mientras el alumno es `CLIENTE`.
     await expect(
       comoApp("UPDATE alumnos SET dni = '99999999' WHERE id = $1::uuid", [cliente.alumnoId]),
@@ -187,8 +190,9 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir en pagos
       [cliente.alumnoId, e.alumnoA.id],
     );
     await comoApp(
-      `UPDATE matriculas SET monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado', actualizado_en = now() WHERE id = $1::uuid`,
-      [cliente.matriculaId],
+      `UPDATE matriculas SET monto_ajustado = 35, motivo_ajuste = 'Descuento autorizado', ajustado_por = $2::uuid, ajustado_en = now(), actualizado_en = now()
+        WHERE id = $1::uuid`,
+      [cliente.matriculaId, e.adminA.id],
     );
 
     expect((await leerAlumnos(e.A.id)).find((a) => a.id === cliente.alumnoId)).toMatchObject({
@@ -199,7 +203,8 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir en pagos
     expect((await leerMatriculas(e.A.id)).find((m) => m.id === cliente.matriculaId)).toMatchObject({
       monto_ajustado: '35.00',
       motivo_ajuste: 'Descuento autorizado',
-      precio_plan: '100.00',
+      ajustado_por: e.adminA.id,
+      precio_plan: '42.00',
     });
     await expect(
       comoApp('UPDATE matriculas SET academia_id = $2::uuid WHERE id = $1::uuid', [cliente.matriculaId, e.B.id]),

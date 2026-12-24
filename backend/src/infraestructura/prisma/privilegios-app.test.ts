@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
@@ -159,9 +160,16 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'actualizado_en'].map((c) => efectivo('solicitudes_inscripcion', c, 'UPDATE')),
   efectivo('matriculas', null, 'SELECT'),
   efectivo('matriculas', null, 'INSERT'),
-  ...['estado', 'reserva_vence_en', 'actualizado_en', 'monto_ajustado', 'motivo_ajuste', 'clases_usadas'].map((c) =>
-    efectivo('matriculas', c, 'UPDATE'),
-  ),
+  ...[
+    'estado',
+    'reserva_vence_en',
+    'actualizado_en',
+    'monto_ajustado',
+    'motivo_ajuste',
+    'ajustado_por',
+    'ajustado_en',
+    'clases_usadas',
+  ].map((c) => efectivo('matriculas', c, 'UPDATE')),
   efectivo('matricula_horarios', null, 'SELECT'),
   efectivo('matricula_horarios', null, 'DELETE'),
   efectivo('matricula_horarios', null, 'INSERT'),
@@ -220,23 +228,6 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((c) =>
     efectivo('multimedia', c, 'UPDATE'),
   ),
-  // Historia 015, criterios 1 y 2: la lista exacta suma `descuentos` (el código se crea y se edita, pero su texto, su academia y quién lo creó no cambian: SELECT, INSERT y UPDATE solo de sus campos editables y de `actualizado_en`; sin DELETE: un código se desactiva, no se borra)
-  // y el UPDATE de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la solicitud no está pagada).
-  efectivo('descuentos', null, 'SELECT'),
-  efectivo('descuentos', null, 'INSERT'),
-  ...[
-    'descripcion',
-    'tipo',
-    'valor',
-    'fecha_inicio',
-    'fecha_fin',
-    'usos_maximos',
-    'usos_por_alumno',
-    'plan_ids',
-    'activo',
-    'actualizado_en',
-  ].map((c) => efectivo('descuentos', c, 'UPDATE')),
-  ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((c) => efectivo('matriculas', c, 'UPDATE')),
   // Historia 016, criterio 1: la lista exacta suma `clases_particulares` (la clase se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, pero su academia, quién la creó, cuándo y su clave de idempotencia no cambian: SELECT, INSERT y UPDATE solo de las
   // columnas editables y de `actualizado_en`; sin DELETE: una clase se cancela, no se borra). Los privilegios de `pagos` no cambian.
   efectivo('clases_particulares', null, 'SELECT'),
