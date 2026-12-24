@@ -154,7 +154,7 @@ export class FaltasService {
           ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.estado NOT IN ('INACTIVO', 'CLIENTE')
         JOIN horarios_con_clase h
           ON h.academia_id = m.academia_id AND h.matricula_id = m.id AND h.dia_semana = EXTRACT(ISODOW FROM f.fecha)::int
-        JOIN pagos p ON p.academia_id = m.academia_id AND p.matricula_id = m.id AND p.estado = 'CONFIRMADO'
+        JOIN pagos p ON p.academia_id = m.academia_id AND p.cobro_id = m.cobro_id AND p.estado = 'CONFIRMADO'
        WHERE ((f.fecha + h.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
          AND ((f.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > m.creado_en
          AND (h.agregada_en IS NULL OR ((f.fecha + h.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
@@ -199,7 +199,7 @@ export class FaltasService {
         JOIN horarios_con_clase h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
         JOIN recuperaciones_cierre r ON r.academia_id = h.academia_id AND r.clase_id = h.clase_id AND r.fecha = f.fecha AND r.vigente
         JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'
-        JOIN pagos p ON p.academia_id = m.academia_id AND p.matricula_id = m.id AND p.estado = 'CONFIRMADO'
+        JOIN pagos p ON p.academia_id = m.academia_id AND p.cobro_id = m.cobro_id AND p.estado = 'CONFIRMADO'
        WHERE ((f.fecha + r.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
          AND ${recuperacionEsDelAlumnoSql('principal')}
          AND ((f.fecha + r.hora_inicio) AT TIME ZONE 'America/Lima') >= p.verificado_en

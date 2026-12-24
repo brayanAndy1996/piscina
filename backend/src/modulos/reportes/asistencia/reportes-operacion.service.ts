@@ -18,7 +18,7 @@ import { leerAsistenciasEnOtroHorario } from '../../asistencia';
 import { leerAjustesDeMontoAuditados, leerAutorizacionesDeOtroHorario } from '../../auditoria';
 import { leerCierresDelRango, leerClasesAfectadasParaReporte } from '../../cierres';
 import { leerClasesDelRango } from '../../clases-particulares';
-import { leerMatriculasAjustadas, leerOcupacionDeLaSemana } from '../../matriculas';
+import { leerCobrosAjustados, leerOcupacionDeLaSemana } from '../../matriculas';
 import { mesDeTexto } from '../../mensualidades';
 import { aClaseRecuperable, leerAgendadasDelRango, leerHabilitacionesDelRango } from '../../recuperables';
 import type {
@@ -232,25 +232,25 @@ export class ReportesDeOperacionService {
     );
   }
 
-  /** Los ajustes de monto del rango con su matrícula, su plan y su persona; los montos de la auditoría se validan como texto con dos decimales. */
+  /** Los ajustes de monto del rango con su cobro (primer mes, plan y persona); los montos de la auditoría se validan como texto con dos decimales. */
   private async ajustesDeMonto(
     tx: TransaccionAcademia,
     rango: { desde: string; hasta: string },
   ): Promise<ExcepcionConId[]> {
     const ajustes = await leerAjustesDeMontoAuditados(tx, rango, LIMITE_DE_LECTURA);
-    const matriculas = await leerMatriculasAjustadas(
+    const cobros = await leerCobrosAjustados(
       tx,
-      ajustes.map((ajuste) => ajuste.matriculaId),
+      ajustes.map((ajuste) => ajuste.cobroId),
     );
     const excepciones: ExcepcionConId[] = [];
     for (const ajuste of ajustes) {
-      const matricula = matriculas.get(ajuste.matriculaId.toLowerCase());
+      const cobro = cobros.get(ajuste.cobroId.toLowerCase());
       const montoAjustado = montoDeLecturaSchema.safeParse(ajuste.montoAjustado);
       const montoAnterior =
         ajuste.montoAnterior === null
           ? ({ success: true, data: null } as const)
           : montoDeLecturaSchema.safeParse(ajuste.montoAnterior);
-      if (matricula === undefined || ajuste.actor === null || !montoAjustado.success || !montoAnterior.success) {
+      if (cobro === undefined || ajuste.actor === null || !montoAjustado.success || !montoAnterior.success) {
         // La auditoría no tiene la forma que escriben `cobros.service` y la renovación: nunca se inventa una cifra (plan, riesgos).
         this.registro.error(
           { ajusteId: ajuste.id },
@@ -264,13 +264,13 @@ export class ReportesDeOperacionService {
           fecha: hoyEnLima(fechaDeBase(ajuste.fechaHora)),
           hora: horaEnLima(fechaDeBase(ajuste.fechaHora)),
           tipo: 'AJUSTE_MONTO',
-          alumno: matricula.alumno,
+          alumno: cobro.alumno,
           registradoPor: ajuste.actor,
           motivo: ajuste.motivo,
           detalle: {
-            mes: matricula.mes,
-            plan: matricula.plan,
-            montoCalculado: matricula.montoCalculado,
+            mes: cobro.mes,
+            plan: cobro.plan,
+            montoCalculado: cobro.montoCalculado,
             montoAnterior: montoAnterior.data,
             montoAjustado: montoAjustado.data,
           },

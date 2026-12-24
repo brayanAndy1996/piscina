@@ -7,10 +7,11 @@ import {
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
+import { periodoDelCobro } from '../../comun/periodo';
 import { type Fragmento, join, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
 import { totalGuardadoDeLaFila } from '../matriculas';
 import { descomponerBusqueda, SQL_CON_TILDE, SQL_SIN_TILDE } from './dominio/busqueda-solicitudes';
-import { estadoVisible, estadoVisibleSql, unirUltimoPago } from './estado-visible';
+import { estadoVisible, estadoVisibleSql, unirCobroDeSolicitud, unirUltimoPago } from './estado-visible';
 
 /** Los estados visibles que muestra cada filtro de la lista (`TODAS` no filtra). */
 const ESTADOS_DEL_FILTRO: Readonly<Record<Exclude<FiltroEstadoSolicitudes, 'TODAS'>, readonly EstadoSolicitud[]>> = {
@@ -36,11 +37,12 @@ interface FilaDeLaLista {
   plan_nombre: string;
   anio: number;
   mes: number;
+  meses: number;
   clases_totales: number;
   monto_calculado: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
-  /** El último pago de la matrícula (`unirUltimoPago`): todo nulo si no tiene. */
+  /** El último pago del cobro (`unirUltimoPago`): todo nulo si no tiene. */
   pago_id: string | null;
   pago_metodo: 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA' | null;
   pago_estado: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO' | null;
@@ -77,11 +79,11 @@ function condicionDeBusqueda(texto: string): Fragmento {
 }
 
 /**
- * Los elementos del panel de solicitudes (spec 005b, criterio 38; 007, criterio 29) con una sola consulta: la solicitud, el alumno, la matrícula
- * (`m.solicitud_id = s.id`), el plan, el último pago de la matrícula y las clases (por día y hora). Con `id`, solo esa solicitud; con
+ * Los elementos del panel de solicitudes (spec 005b, criterio 38; 007, criterio 29) con una sola consulta: la solicitud, el alumno, su cobro y la
+ * matrícula del primer mes (`unirCobroDeSolicitud`: una fila por solicitud), el plan, el último pago del cobro y las clases (las del primer mes, por día y hora). Con `id`, solo esa solicitud; con
  * `filtro`, las de ese estado visible (y, con `buscar`, las que coinciden, ver `condicionDeBusqueda`), de la más nueva a la más antigua y hasta el tope. Los datos de la persona son los que tiene hoy el
- * alumno (no hay historial); el plan, las clases, el mes y el total son los de la matrícula de la solicitud. El `monto` es el total a cobrar
- * (`totalGuardado`, con `Decimal`, a partir de lo guardado en la matrícula) y `ajuste` lo muestra si hay uno. Sin bloqueos.
+ * alumno (no hay historial); el plan, las clases, el periodo y el total son los del cobro de la solicitud. El `monto` es el total a cobrar
+ * (`totalGuardado`, con `Decimal`, a partir de lo guardado en el cobro) y `ajuste` lo muestra si hay uno. Sin bloqueos.
  */
 export async function leerElementosDelPanel(
   tx: TransaccionAcademia,
@@ -103,8 +105,8 @@ export async function leerElementosDelPanel(
     SELECT s.id::text AS id, s.codigo, s.estado::text AS estado_solicitud, m.estado::text AS estado_matricula,
            s.creado_en AS creada_en, m.reserva_vence_en, a.nombres, a.apellidos, a.dni, a.telefono,
            a.fecha_nacimiento::text AS fecha_nacimiento, p.id::text AS plan_id, p.nombre AS plan_nombre,
-           m.anio::int AS anio, m.mes::int AS mes, m.clases_totales::int AS clases_totales,
-           m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.motivo_ajuste,
+           c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses, m.clases_totales::int AS clases_totales,
+           c.monto_calculado::text AS monto_calculado, c.monto_ajustado::text AS monto_ajustado, c.motivo_ajuste,
            up.id::text AS pago_id, up.metodo::text AS pago_metodo, up.estado::text AS pago_estado, up.monto::text AS pago_monto,
            up.registrado_en AS pago_registrado_en, up.verificado_en AS pago_verificado_en,
            up.numero_operacion AS pago_numero_operacion, up.fecha_operacion::text AS pago_fecha_operacion,
@@ -117,8 +119,8 @@ export async function leerElementosDelPanel(
              WHERE h.academia_id = s.academia_id AND h.matricula_id = m.id) AS clases
       FROM solicitudes_inscripcion s
       JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
-      JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
-      JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
+      ${unirCobroDeSolicitud}
+      JOIN planes p ON p.academia_id = c.academia_id AND p.id = c.plan_id
       ${unirUltimoPago}
      WHERE s.academia_id = ${tx.academiaId}::uuid ${condicion}
      ORDER BY s.creado_en DESC, s.id DESC
@@ -151,7 +153,7 @@ export async function leerElementosDelPanel(
       menorDeEdad: esMenorDeEdad(fila.fecha_nacimiento, hoy),
       plan: { id: fila.plan_id, nombre: fila.plan_nombre },
       clases: JSON.parse(fila.clases) as SolicitudPanel['clases'],
-      mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
+      periodo: periodoDelCobro(fila),
       clasesTotales: fila.clases_totales,
       monto: aTextoMonto(total),
       ajuste:

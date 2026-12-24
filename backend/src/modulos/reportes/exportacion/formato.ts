@@ -10,10 +10,12 @@ import type {
   EstadoVisibleRecuperable,
   MetodoPago,
   MotivoCierre,
+  Periodo,
   ResultadoCierre,
   TipoDeExcepcion,
 } from '@aquagestion/contratos';
 import { fechaDeBase, hoyEnLima, horaEnLima } from '../../../comun/fechas';
+import { periodoEnPalabras } from '../../../comun/periodo';
 
 /**
  * Las palabras y los formatos de los archivos de los reportes (spec 033, criterio 33): los conceptos, métodos, estados y resultados se escriben en palabras
@@ -137,6 +139,13 @@ export function fechaCorta(fecha: string): string {
 export function mesEnPalabras(mes: string): string {
   const [anio = '', numero = '1'] = mes.split('-');
   return `${MESES[Number(numero) - 1] ?? numero} de ${anio}`;
+}
+
+/** Los meses de un cobro en una celda: «Enero de 2026» con uno y «Enero a marzo de 2027» con varios (039b); vacía si el ingreso no tiene meses. */
+export function mesesEnPalabras(periodo: Periodo | null): string | null {
+  if (periodo === null) return null;
+  const texto = periodoEnPalabras(periodo);
+  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
 /** Un instante como `AAAA-MM-DD HH:MM` de Lima (la fecha y la hora de las celdas de fecha y hora). */

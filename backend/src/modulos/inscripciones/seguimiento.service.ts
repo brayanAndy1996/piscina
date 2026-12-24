@@ -13,6 +13,7 @@ import {
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aTextoMonto } from '../../comun/dinero';
+import { periodoDelCobro } from '../../comun/periodo';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import {
   type AcademiaResuelta,
@@ -26,7 +27,7 @@ import { leerConfiguracion } from '../configuracion/lectura';
 import { leerImagenDelQr, leerClaveDelQr, qrNoEncontrado } from '../configuracion/qr-yape.lectura';
 import { finDelMesEnLima, totalGuardadoDeLaFila } from '../matriculas';
 import { hashDeToken } from './dominio/codigos';
-import { estadoVisible, puedePagarse, unirUltimoPago } from './estado-visible';
+import { estadoVisible, puedePagarse, unirCobroDeSolicitud, unirUltimoPago } from './estado-visible';
 import { solicitudNoEncontrada } from './errores';
 
 interface FilaVista {
@@ -40,10 +41,11 @@ interface FilaVista {
   plan: string;
   anio: number;
   mes: number;
+  meses: number;
   clases_totales: number;
   monto_ajustado: string | null;
   monto_calculado: string;
-  /** El pago que cuenta de la matrícula (`unirUltimoPago`: el abierto y, si no hay, el último rechazado): todo nulo si no tiene. */
+  /** El pago que cuenta del cobro (`unirUltimoPago`: el abierto y, si no hay, el último rechazado): todo nulo si no tiene. */
   pago_metodo: 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA' | null;
   pago_estado: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO' | null;
   pago_monto: string | null;
@@ -145,8 +147,8 @@ export async function leerVistaDeSolicitud(
   const filas = await tx.cliente.$queryRaw<FilaVista[]>`
         SELECT s.codigo, s.estado::text AS estado_solicitud, s.creado_en AS creada_en, m.estado::text AS estado_matricula,
                m.reserva_vence_en, a.nombres, (a.foto_clave IS NOT NULL) AS foto_cargada, p.nombre AS plan,
-               m.anio::int AS anio, m.mes::int AS mes, m.clases_totales::int AS clases_totales,
-               m.monto_ajustado::text AS monto_ajustado, m.monto_calculado::text AS monto_calculado,
+               c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses, m.clases_totales::int AS clases_totales,
+               c.monto_ajustado::text AS monto_ajustado, c.monto_calculado::text AS monto_calculado,
                up.metodo::text AS pago_metodo, up.estado::text AS pago_estado, up.monto::text AS pago_monto,
                up.registrado_en AS pago_registrado_en, up.verificado_en AS pago_verificado_en,
                up.fecha_operacion::text AS pago_fecha_operacion, up.motivo_rechazo AS pago_motivo_rechazo,
@@ -159,12 +161,10 @@ export async function leerVistaDeSolicitud(
                  WHERE h.academia_id = s.academia_id AND h.matricula_id = m.id) AS clases
           FROM solicitudes_inscripcion s
           JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
-          JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
-          JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
+          ${unirCobroDeSolicitud}
+          JOIN planes p ON p.academia_id = c.academia_id AND p.id = c.plan_id
           ${unirUltimoPago}
-         WHERE s.academia_id = ${tx.academiaId}::uuid AND ${condicion}
-         ORDER BY m.creado_en DESC
-         LIMIT 1`;
+         WHERE s.academia_id = ${tx.academiaId}::uuid AND ${condicion}`;
   const fila = filas[0];
   return fila ? vistaDe(fila, ahora) : null;
 }
@@ -184,8 +184,8 @@ function datosDePagoDe(configuracion: ConfiguracionAcademia): DatosDePago {
  * (`PENDIENTE_PAGO`), tiene un comprobante en revisión (`EN_VERIFICACION`), se rechazó y todavía se puede pagar (`PAGO_RECHAZADO`) o ya se
  * confirmó (`CONFIRMADA`); reducida en `VENCIDA` y `CANCELADA`. La vigente del cliente es su única solicitud con otro estado visible, así
  * que "no es la vigente" coincide con esos dos estados. La vista reducida no lleva `nombres`, `fotoCargada` ni `reservaVenceEn`: las claves
- * no se crean (no se borran después de armarlas con datos), y el plan, las clases, el mes y el monto salen de la matrícula de esa solicitud,
- * nunca de otra del mismo alumno (DR-14). El monto es el total a cobrar (`totalGuardado`). Ninguna lleva el DNI, los apellidos, el número de
+ * no se crean (no se borran después de armarlas con datos), y el plan, las clases, el periodo y el monto salen del cobro de esa solicitud,
+ * nunca de otro del mismo alumno (DR-14). El monto es el total a cobrar (`totalGuardado`). Ninguna lleva el DNI, los apellidos, el número de
  * operación, el comprobante, quién verificó ni ids internos.
  */
 function vistaDe(fila: FilaVista, ahora: Date): VistaSolicitud {
@@ -201,14 +201,13 @@ function vistaDe(fila: FilaVista, ahora: Date): VistaSolicitud {
     },
     ahora,
   );
-  const mes = String(fila.mes).padStart(2, '0');
   const total = totalGuardadoDeLaFila(fila);
   const base = {
     codigo: fila.codigo,
     creadaEn: fila.creada_en.toISOString(),
     plan: { nombre: fila.plan },
     clases: JSON.parse(fila.clases) as VistaSolicitud['clases'],
-    mes: `${fila.anio}-${mes}`,
+    periodo: periodoDelCobro(fila),
     clasesTotales: fila.clases_totales,
     monto: aTextoMonto(total),
   };

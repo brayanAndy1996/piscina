@@ -1,8 +1,9 @@
-import type {
-  AjustesPorPersonaDeReporte,
-  CobroAjustadoDeReporte,
-  RespuestaAjustesDeMonto,
-  TotalesDeAjustes,
+import {
+  type AjustesPorPersonaDeReporte,
+  type CobroAjustadoDeReporte,
+  periodoDeMeses,
+  type RespuestaAjustesDeMonto,
+  type TotalesDeAjustes,
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../../comun/dinero';
 import { Decimal } from '../../../infraestructura/prisma';
@@ -74,7 +75,7 @@ export function armarAjustesDeMonto(
       fecha: fila.fecha,
       alumno: { nombres: fila.alumno_nombres, apellidos: fila.alumno_apellidos },
       plan: fila.plan,
-      mes: fila.mes,
+      periodo: periodoDeMeses(fila.mes, fila.meses),
       concepto: fila.concepto as CobroAjustadoDeReporte['concepto'],
       metodo: fila.metodo,
       montoCalculado: aTextoMonto(fila.monto_calculado),

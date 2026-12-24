@@ -1,7 +1,7 @@
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 
 /**
- * Las dos lecturas acotadas de `auditoria` que usa el reporte R13 «Excepciones del administrador» (spec 034b, DT-13): los ajustes de monto de una matrícula y las autorizaciones de
+ * Las dos lecturas acotadas de `auditoria` que usa el reporte R13 «Excepciones del administrador» (spec 034b, DT-13): los ajustes de monto de un cobro (039b: la acción conserva su nombre) y las autorizaciones de
  * asistencia en otro horario. Cada una lee una sola acción, con su academia (`tx.academiaId` y la RLS); la consulta general de la bitácora es de la 036. Sin bloquear. Los montos de
  * `datos_antes` y `datos_despues` se leen como texto (`->>`), nunca como número de coma flotante.
  */
@@ -10,7 +10,7 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
 export interface AjusteDeMontoAuditado {
   readonly id: string;
   readonly fechaHora: Date;
-  readonly matriculaId: string;
+  readonly cobroId: string;
   readonly actor: { readonly nombres: string; readonly apellidos: string } | null;
   readonly motivo: string | null;
   /** El ajuste previo (`datos_antes.montoAjustado`), o `null` si no había. */
@@ -22,7 +22,7 @@ export interface AjusteDeMontoAuditado {
 interface FilaDeAjuste {
   id: string;
   fecha_hora: Date;
-  matricula_id: string;
+  cobro_id: string;
   actor_nombres: string | null;
   actor_apellidos: string | null;
   motivo: string | null;
@@ -40,18 +40,18 @@ export async function leerAjustesDeMontoAuditados(
   limite: number,
 ): Promise<AjusteDeMontoAuditado[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeAjuste[]>`
-    SELECT a.id::text AS id, a.fecha_hora, a.entidad_id AS matricula_id, u.nombres AS actor_nombres, u.apellidos AS actor_apellidos, a.motivo,
+    SELECT a.id::text AS id, a.fecha_hora, a.entidad_id AS cobro_id, u.nombres AS actor_nombres, u.apellidos AS actor_apellidos, a.motivo,
            a.datos_antes ->> 'montoAjustado' AS monto_anterior, a.datos_despues ->> 'montoAjustado' AS monto_ajustado
       FROM auditoria a
       LEFT JOIN usuarios u ON u.academia_id = a.academia_id AND u.id = a.actor_id
-     WHERE a.academia_id = ${tx.academiaId}::uuid AND a.accion = 'MATRICULA_MONTO_AJUSTADO' AND a.entidad = 'matricula'
+     WHERE a.academia_id = ${tx.academiaId}::uuid AND a.accion = 'MATRICULA_MONTO_AJUSTADO' AND a.entidad = 'cobro'
        AND (a.fecha_hora AT TIME ZONE 'America/Lima')::date BETWEEN ${rango.desde}::date AND ${rango.hasta}::date
      ORDER BY a.fecha_hora, a.id
      LIMIT ${limite}::int`;
   return filas.map((fila) => ({
     id: fila.id,
     fechaHora: fila.fecha_hora,
-    matriculaId: fila.matricula_id,
+    cobroId: fila.cobro_id,
     actor:
       fila.actor_nombres === null || fila.actor_apellidos === null
         ? null
