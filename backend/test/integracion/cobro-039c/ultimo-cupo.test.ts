@@ -189,10 +189,9 @@ describe('039c, el último cupo de febrero entre rachas que se cruzan', () => {
   });
 
   it.each(['el PUT primero', 'la inscripción primero'])(
-    'un PUT que baja el cupo de la hora a la vez que una racha que cruza enero (%s): gana uno de los dos',
+    'un PUT que baja el cupo de la hora a la vez que una racha que cruza febrero (%s): gana uno de los dos',
     async (orden) => {
-      // Enero (M+1) con 19 y el cupo baja a 19: el mismo mes que la 038 ya protege en el PUT.
-      await llenar(esc, mesDe('2027-01'), 19);
+      // Febrero tiene 19 y el cupo baja a 19: los inscritos de una hora son la mayor ocupación de todos los meses desde M (038, «Definiciones»).
       const cuerpo = await cuerpoDeEnvio(ctx, esc, { mes: '2027-01', meses: 3 });
       const bajar = () =>
         ctx.http.enviar('PUT', '/api/configuracion/cupos-por-hora', {
