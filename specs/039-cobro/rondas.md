@@ -44,7 +44,9 @@ Atacó el servidor (`504a760`); la web aún no estaba.
 
 - **F1 (media, corregida):** un monto que no es un número («abc», «1,000») respondía 500 y no 400 en la inscripción pública y en la
   renovación. No escribía nada (criterios 4 y 29).
-- **F2 (baja, en corrección):** quien solo tiene pagados meses futuros no salía en el listado de mensualidades (criterio 46).
+- **F2 (baja, deuda):** quien solo tiene pagados meses futuros no sale en el listado de mensualidades, porque no tiene ninguno de los
+  cuatro estados de la 010b. Inventar uno es una regla del responsable: se pregunta con la 043, que necesita distinguir a quien espera
+  su próximo inicio. Su ficha, la renovación y su panel sí lo muestran.
 - **F3 (baja, deuda):** el panel del alumno solo muestra los cierres de M y M+1 (017b), aunque tenga más meses pagados.
 - **F4 (baja, deuda, anterior a la 039):** sin estadísticas en la base, justo después de restaurarla o de cargar muchos datos, el
   formulario público puede tardar más de 20 segundos y fallar. Se normaliza cuando PostgreSQL las recoge.

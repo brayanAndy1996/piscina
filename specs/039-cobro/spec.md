@@ -302,7 +302,8 @@ Los criterios 19 a 26 siembran C3: un cobro de Ana, plan de S/ 100, lunes 07:00,
 46. **[c] Pagado hasta.** `coberturaPagada(mesesPagados, hoy)` (pura) da `pagadoHasta` y `proximoInicio`. Con hoy 10/01/2027:
     enero a marzo pagados, `2027-03-31` y nulo; enero y marzo, `2027-01-31` y `2027-03-01`; solo marzo, nulo y `2027-03-01`; solo
     diciembre, `2026-12-31` y nulo. Un mes liberado o en verificación no cuenta. Lo muestran la oferta de la renovación, el
-    listado de mensualidades y el panel del alumno («Pagado hasta el 31/03/2027»). Es lo que la 043 usará para contar los días
+    listado de mensualidades (de quien ya sale en él: la 010b no lista a quien solo tiene meses futuros) y el panel del alumno («Pagado
+    hasta el 31/03/2027»). Es lo que la 043 usará para contar los días
     desde `pagadoHasta` y no bloquear a quien espera su `proximoInicio`. _(prueba obligatoria)_ (D-43 punto 20)
 
 #### Seguridad, web y cierre
