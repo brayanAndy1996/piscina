@@ -54,7 +54,7 @@ export function sinClasesEnElMes(): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'SIN_CLASES_EN_EL_MES',
-    'Ya no quedan clases este mes con las clases elegidas. Vuelve el primer día del mes siguiente.',
+    'Ya no quedan clases este mes con las clases elegidas. Elige otros días o empieza desde un mes siguiente.',
   );
 }
 

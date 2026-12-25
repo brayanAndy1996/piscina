@@ -202,8 +202,7 @@ export function comprobarCajaYMes(instante) {
   if (minutosParaFinDeMes(instante) < MINUTOS_MINIMOS_ANTES_DE_FIN_DE_MES) {
     return {
       ok: false,
-      mensaje:
-        'Faltan menos de 2 horas para el fin de mes de Lima: cambiaría la ventana de renovación. Corre otro día.',
+      mensaje: 'Faltan menos de 2 horas para el fin de mes de Lima: cambiaría el mes en curso. Corre otro día.',
     };
   }
   return { ok: true };

@@ -40,7 +40,7 @@ export interface OcupacionDeDiaYHora {
   readonly extras: number;
   /** Los extras del día con más sin contar las recuperaciones de cierre: lo que le ocupa a un titular que renueva su propio día y hora (criterio 30 b). */
   readonly extrasSinCierres: number;
-  /** Los titulares de prioridad del día y la hora (D-06), que no son ocupación; 0 si el mes no es M+1. */
+  /** Los titulares de prioridad del día y la hora (D-06), que no son ocupación; 0 si el mes no es posterior a M. */
   readonly reservas: number;
 }
 
