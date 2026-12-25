@@ -48,8 +48,11 @@ Atacó el servidor (`504a760`); la web aún no estaba.
   cuatro estados de la 010b. Inventar uno es una regla del responsable: se pregunta con la 043, que necesita distinguir a quien espera
   su próximo inicio. Su ficha, la renovación y su panel sí lo muestran.
 - **F3 (baja, deuda):** el panel del alumno solo muestra los cierres de M y M+1 (017b), aunque tenga más meses pagados.
-- **F4 (baja, deuda, anterior a la 039):** sin estadísticas en la base, justo después de restaurarla o de cargar muchos datos, el
-  formulario público puede tardar más de 20 segundos y fallar. Se normaliza cuando PostgreSQL las recoge.
+- **F4 (baja, corregida; era anterior a la 039):** con estadísticas viejas o vacías en la base, justo después de restaurarla o de cargar
+  muchos datos, el formulario público tardaba más de 20 segundos y fallaba, y el reporte de asistencia con 5 000 alumnos daba a veces 500.
+  Las dos consultas unen ahora por hash y no dependen de las estadísticas (`511275f`, `9f81047`): menos de medio segundo en lo medido.
+  Queda como deuda: con recuperaciones de un cierre y estadísticas viejas, la rama de alumnos afectados no se midió; y, con 1 500 alumnos
+  y dos años de historia, contar los lugares de 12 meses sube de 130 a 430 ms.
 - **F5 (baja, deuda):** la app puede escribir `liberada_en` al insertar una matrícula. Ninguna ruta lo hace.
 - **Se precisa el criterio 45:** la prioridad se pierde desde el primer mes que de verdad se liberó. Con diciembre y abril pagados,
   liberar «desde enero» suelta abril; enero a marzo siguen apartados mientras diciembre sea M.

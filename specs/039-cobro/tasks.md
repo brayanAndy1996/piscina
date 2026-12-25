@@ -53,7 +53,7 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 - [x] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
 - [x] T27 · backend · Envío y renovación de una racha; meses pagados por delante; cobertura (criterios 36, 38 a 40, 46)
 - [x] T28 · backend · Horario «en adelante», nivel en meses futuros y liberar meses (criterios 42, 43, 45, 47, 48)
-- [ ] T29 · backend · Semilla y corrida de carga de la 026 con ofertas de 12 meses (criterio 53)
+- [x] T29 · backend · Semilla y corrida de carga de la 026 con ofertas de 12 meses (criterio 53)
 - [x] T30 · frontend · Paso del plan con mes y cantidad, mensaje del día 15, borrador versión 4 (criterios 49, 50)
 - [x] T31 · frontend · Renovar, cambiar horario, liberar meses, «Pagado hasta», Configuración y Clases sin aperturas (criterios 41, 46, 51)
 - [x] T32 · frontend · E2E (criterio 52)

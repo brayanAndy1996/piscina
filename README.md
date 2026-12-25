@@ -893,7 +893,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Nivel en meses futuros:** al cambiar de nivel, los meses pagados por delante pasan solos al nivel nuevo, sin pedir cupo.
 - **Una migración:** `20261225120000_sin_aperturas`. Borra la tabla de aperturas y la clave de días de prioridad, y agrega `matriculas.liberada_en`, que marca las matrículas liberadas. **No convierte datos y no hace falta recrear la base.** Hace falta `npm ci`, porque el esquema de Prisma cambió.
 - **Datos de ejemplo:** `delfines` tiene dos alumnos con meses pagados por delante, inventados: Lucía Ramos Ortiz (tres meses) y Joaquín Salazar Nieto (un mes futuro).
-- **Lo que todavía no trae:** renovar o pagar desde el panel del alumno (D-14), ni clases extra, ni devolver dinero. El listado de mensualidades no muestra a quien solo tiene meses futuros pagados, y el panel del alumno solo muestra los cierres de este mes y del siguiente; las dos cosas están en `specs/backlog.md` (deuda de la 039c). **La corrida de carga con ofertas de 12 meses está pendiente:** esta entrega no trae su informe.
+- **Lo que todavía no trae:** renovar o pagar desde el panel del alumno (D-14), ni clases extra, ni devolver dinero. El listado de mensualidades no muestra a quien solo tiene meses futuros pagados, y el panel del alumno solo muestra los cierres de este mes y del siguiente; las dos cosas están en `specs/backlog.md` (deuda de la 039c). La corrida de carga con ofertas de 12 meses cumple todas las metas medidas, sin medir el QR ([informe](specs/026-pruebas-de-carga/informes/2026-12-25-039c-nube.md)).
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 039c» en la guía local.
 
 ## Cómo levantarlo en Windows
