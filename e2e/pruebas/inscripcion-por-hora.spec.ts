@@ -2,14 +2,17 @@
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
-import { elegirAQuien, elegirMesCompletoSiSePregunta } from '../utilidades/inscripcion';
+import { elegirAQuien, elegirMesCompletoSiSePregunta, mesesCompletos } from '../utilidades/inscripcion';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { sembrarInscripcion038c } from '../utilidades/sembrar-038c';
 
 // Historia 038c, criterio 51 (E2E): el formulario nuevo de punta a punta, con el reloj real.
-//   a) Un papá inscribe a su hijo (apoderado, datos, sin ficha médica) a un plan que todavía no tiene clases, tres días a la misma hora; recepción
-//      cobra; el administrador crea la clase desde la grilla; el entrenador ve al niño y se marca su asistencia.
+//   a) Un papá inscribe a su hijo (apoderado, datos, sin ficha médica) a un plan que todavía no tiene clases, tres días a la misma hora: sin sesión y
+//      desde un celular, para el mes siguiente; en la academia, con la sesión de recepción, para este mes; recepción cobra; el administrador crea la
+//      clase desde la grilla; el entrenador ve al niño y se marca su asistencia.
 //   b) Recepción inscribe a un adulto con una hora distinta cada día.
+// Actualizada por la 039c (spec 039-cobro, criterios 30 y 50): desde el día 15 el mes en curso no se elige en línea y el entrenador solo ve ese mes,
+// así que el recorrido hasta la asistencia empieza en recepción y el formulario sin sesión se recorre aparte, con el mes siguiente (cualquier día).
 // La API de las E2E no fija el reloj y la asistencia necesita una clase en curso: de lunes a sábado, con clases abiertas (06:00 a 21:00 de Lima), la
 // hora elegida es la de ahora y la asistencia se marca. La clase que ya empezó al inscribirse no es de la mensualidad, así que antes de marcar se
 // atrasa la inscripción al comienzo del día (como si el papá se hubiera inscrito antes de la clase). Fuera de ese horario la hora es las 07:00,
@@ -166,7 +169,65 @@ const asistenciasDe = (academiaId: string, dni: string) =>
     return rows;
   });
 
-test('un papá inscribe a su hijo a un horario sin clase, recepción cobra, el administrador crea la clase, el entrenador lo ve y se marca su asistencia', async ({
+/** Del primer paso al plan elegido, para el hijo menor de Marta: apoderado, datos y sin ficha médica. No elige el mes, los días ni la hora. */
+async function llenarHastaElPlan(pagina: Page, plan: string, dniDelHijo: string, anio: number) {
+  let dniDelPapa = dniInventado();
+  while (dniDelPapa === dniDelHijo) dniDelPapa = dniInventado();
+  const siguiente = pagina.getByRole('button', { name: 'Siguiente', exact: true });
+  await expect(titulo(pagina, '¿A quién inscribes?')).toBeVisible();
+  await elegirAQuien(pagina, 'MENOR');
+  await siguiente.click();
+
+  await expect(titulo(pagina, 'Apoderado')).toBeVisible();
+  await pagina.getByLabel('Nombres del apoderado').fill('Marta');
+  await pagina.getByLabel('Apellidos del apoderado').fill('Herrera Campos');
+  await pagina.getByLabel('DNI del apoderado').fill(dniDelPapa);
+  await pagina.getByLabel('Celular del apoderado').fill('912345678');
+  await pagina.getByLabel('Parentesco').selectOption({ index: 1 });
+  await siguiente.click();
+
+  await expect(titulo(pagina, 'Datos personales del alumno')).toBeVisible();
+  await llenarDatos(pagina, 'Valeria', 'Herrera Campos', dniDelHijo, `${anio - 10}-05-15`);
+  await siguiente.click();
+
+  await expect(titulo(pagina, 'Ficha médica')).toBeVisible();
+  await pagina.getByRole('button', { name: 'Saltar este paso', exact: true }).click();
+
+  await expect(titulo(pagina, 'Plan y horario')).toBeVisible();
+  await elegirPlan(pagina, plan);
+}
+
+/** Los mismos días a la misma hora, tal como quedan guardados. */
+const aLaMismaHora = (dias: readonly number[], hora: number) =>
+  [...dias].sort().map((dia) => ({ dia_semana: dia, hora: `${dos(hora)}:00` }));
+
+test('un papá, sin sesión y desde un celular, inscribe a su hijo para el mes siguiente a un horario sin clase', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000);
+  const datos = await sembrarInscripcion038c();
+  const dniDelHijo = dniInventado();
+  const dias = [1, 2, 3];
+  const hora = 7;
+
+  const papa = await nuevaPagina(browser);
+  await papa.setViewportSize({ width: 360, height: 780 });
+  await papa.goto(`/a/${datos.nombreCorto}/inscripcion`);
+  await llenarHastaElPlan(papa, datos.planDeTres, dniDelHijo, ahoraEnLima().anio);
+  // El mes siguiente completo se elige en línea cualquier día del mes.
+  await mesesCompletos(papa).first().check();
+  for (const dia of dias) await marcarDia(papa, dia);
+  await papa.getByRole('radio', { name: nombreDeLaHora(hora) }).check();
+  await verificarSinDesplazamientoHorizontal(papa);
+  await papa.getByRole('button', { name: 'Siguiente', exact: true }).click();
+
+  await enviar(papa, async () => {
+    await expect(papa.getByRole('main')).toContainText(franja(hora));
+  });
+  expect(await horarioDe(datos.academiaId, dniDelHijo)).toEqual(aLaMismaHora(dias, hora));
+});
+
+test('recepción inscribe a un niño este mes a un horario sin clase y cobra, el administrador crea la clase, el entrenador lo ve y se marca su asistencia', async ({
   browser,
 }) => {
   // Entran tres cuentas: si la corrida ya gastó los ingresos del minuto, `pulsarIngresar` espera a que se libere el límite.
@@ -181,54 +242,24 @@ test('un papá inscribe a su hijo a un horario sin clase, recepción cobra, el a
   test.skip(!quedanClases(ahora, dias, hora), 'Omitida: a esos días no les queda ninguna clase este mes en Lima.');
   const datos = await sembrarInscripcion038c();
   const dniDelHijo = dniInventado();
-  let dniDelPapa = dniInventado();
-  while (dniDelPapa === dniDelHijo) dniDelPapa = dniInventado();
   const hijo = 'Valeria Herrera Campos';
 
-  // 1. El papá, sin sesión y desde un celular.
-  const papa = await nuevaPagina(browser);
-  await papa.setViewportSize({ width: 360, height: 780 });
-  await papa.goto(`/a/${datos.nombreCorto}/inscripcion`);
-  const siguiente = papa.getByRole('button', { name: 'Siguiente', exact: true });
-  await expect(titulo(papa, '¿A quién inscribes?')).toBeVisible();
-  await elegirAQuien(papa, 'MENOR');
-  await siguiente.click();
-
-  await expect(titulo(papa, 'Apoderado')).toBeVisible();
-  await papa.getByLabel('Nombres del apoderado').fill('Marta');
-  await papa.getByLabel('Apellidos del apoderado').fill('Herrera Campos');
-  await papa.getByLabel('DNI del apoderado').fill(dniDelPapa);
-  await papa.getByLabel('Celular del apoderado').fill('912345678');
-  await papa.getByLabel('Parentesco').selectOption({ index: 1 });
-  await siguiente.click();
-
-  await expect(titulo(papa, 'Datos personales del alumno')).toBeVisible();
-  await llenarDatos(papa, 'Valeria', 'Herrera Campos', dniDelHijo, `${ahora.anio - 10}-05-15`);
-  await siguiente.click();
-
-  await expect(titulo(papa, 'Ficha médica')).toBeVisible();
-  await papa.getByRole('button', { name: 'Saltar este paso', exact: true }).click();
-
-  await expect(titulo(papa, 'Plan y horario')).toBeVisible();
-  await elegirPlan(papa, datos.planDeTres);
-  // Si el plan pregunta el mes, el papá elige el en curso: es el que el entrenador ya ve.
-  const desdeHoy = papa.getByRole('radio', { name: /desde hoy/ });
-  if ((await desdeHoy.count()) > 0) await desdeHoy.check();
-  for (const dia of dias) await marcarDia(papa, dia);
-  await papa.getByRole('radio', { name: nombreDeLaHora(hora) }).check();
-  await verificarSinDesplazamientoHorizontal(papa);
-  await siguiente.click();
-
-  const codigo = await enviar(papa, async () => {
-    await expect(papa.getByRole('main')).toContainText(franja(hora));
-  });
-  expect(await horarioDe(datos.academiaId, dniDelHijo)).toEqual(
-    [...dias].sort().map((dia) => ({ dia_semana: dia, hora: `${dos(hora)}:00` })),
-  );
-
-  // 2. Recepción abre su caja y cobra en efectivo.
+  // 1. Recepción, con su sesión, inscribe al niño desde hoy: desde el día 15 el mes en curso solo se elige así.
   const secretaria = await nuevaPagina(browser);
   await ingresarYCambiarClave(secretaria, datos.nombreCorto, datos.secretaria.dni, clave());
+  await secretaria.goto(`/a/${datos.nombreCorto}/inscripcion`);
+  await llenarHastaElPlan(secretaria, datos.planDeTres, dniDelHijo, ahora.anio);
+  await secretaria.getByRole('radio', { name: /desde hoy/ }).check();
+  for (const dia of dias) await marcarDia(secretaria, dia);
+  await secretaria.getByRole('radio', { name: nombreDeLaHora(hora) }).check();
+  await secretaria.getByRole('button', { name: 'Siguiente', exact: true }).click();
+
+  const codigo = await enviar(secretaria, async () => {
+    await expect(secretaria.getByRole('main')).toContainText(franja(hora));
+  });
+  expect(await horarioDe(datos.academiaId, dniDelHijo)).toEqual(aLaMismaHora(dias, hora));
+
+  // 2. Recepción abre su caja y cobra en efectivo.
   await secretaria.goto('/panel/caja');
   await secretaria.getByLabel('Monto inicial (S/)').fill('100');
   await secretaria.getByRole('button', { name: 'Abrir caja' }).click();
