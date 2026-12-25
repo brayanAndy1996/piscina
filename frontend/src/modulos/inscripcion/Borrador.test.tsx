@@ -31,7 +31,7 @@ const PLAN_2 = {
 const PLAN_3 = { ...PLAN_2, id: P3, nombre: 'Plan 3 veces', vecesPorSemana: 3, franjasPermitidas: ['18:00'] };
 
 function hora(diaSemana: number, horaInicio: string, cuposRestantes = 12) {
-  return { diaSemana, horaInicio, cuposRestantes };
+  return { diaSemana, horaInicio, cuposRestantes, mesesSinCupo: [] as string[] };
 }
 
 const DIAS_DE_PLAN = [1, 3];
@@ -43,6 +43,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     academia: { nombre: NOMBRE, telefono: '987654321' },
     mes: '2026-11',
     hoy: '2026-11-20',
+    mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
     planes: [PLAN_2, PLAN_3],
     horas: [hora(1, '17:00'), hora(3, '17:00'), hora(1, '18:00'), hora(3, '18:00')],
     consentimientos: {
@@ -77,20 +78,13 @@ const CREADA = {
 
 const POST_ENVIO = 'POST /api/a/delfines/inscripcion';
 
-const UN_MES = {
-  hoy: '2026-11-20',
-  meses: [{ mes: '2026-11', fechaInicio: '2026-11-20', inscripcionHasta: '2026-11-30' }],
-  aperturaMesSiguiente: '2026-11-26',
-};
-
 function servidor(extra: Record<string, () => { estado: number; cuerpo?: unknown }> = {}, ofertaDelMes = oferta()) {
   return simularApi({
-    'GET /api/a/delfines/inscripcion/meses': () => ({ estado: 200, cuerpo: UN_MES }),
     'GET /api/a/delfines': () => ({
       estado: 200,
       cuerpo: { nombreCorto: 'delfines', nombre: NOMBRE, telefono: '987654321' },
     }),
-    'GET /api/a/delfines/inscripcion?mes=2026-11': () => ({ estado: 200, cuerpo: ofertaDelMes }),
+    'GET /api/a/delfines/inscripcion': () => ({ estado: 200, cuerpo: ofertaDelMes }),
     'POST /api/a/delfines/inscripcion/cotizacion': () => ({ estado: 200, cuerpo: { cotizacion: COTIZACION } }),
     [POST_ENVIO]: () => ({ estado: 201, cuerpo: CREADA }),
     ...extra,
@@ -194,13 +188,13 @@ function borradorSembrado(
       contactoEsApoderado: false,
     },
     apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
-    inscripcion: { planId: '', seleccion: { dias: [], hora: '', distintas: false, porDia: {} }, mes: '' },
+    inscripcion: { planId: '', seleccion: { dias: [], hora: '', distintas: false, porDia: {} }, mes: '', meses: 1 },
     ...extra.campos,
   };
   sessionStorage.setItem(
     CLAVE_STORAGE,
     JSON.stringify({
-      version: extra.version ?? 3,
+      version: extra.version ?? 4,
       guardadoEn: extra.guardadoEn ?? Date.now(),
       claveIdempotencia: CLAVE_GUARDADA,
       paso: extra.paso ?? 'ficha',
@@ -272,7 +266,9 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     servidor();
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: 'a9999999-9999-4999-8999-999999999999', seleccion: SELECCION, mes: '' } },
+      campos: {
+        inscripcion: { planId: 'a9999999-9999-4999-8999-999999999999', seleccion: SELECCION, mes: '', meses: 1 },
+      },
     });
     await abrir('Plan y horario');
     expect(screen.getByText(AVISO)).toBeInTheDocument();
@@ -286,7 +282,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     servidor({}, oferta({ horas: [hora(1, '17:00', 0), hora(3, '17:00'), hora(1, '18:00'), hora(3, '18:00')] }));
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '', meses: 1 } },
     });
     await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
@@ -311,8 +307,8 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     expect(sessionStorage.getItem(CLAVE_STORAGE)).toBeNull();
     cleanup();
 
-    // Los de las versiones 1 y 2 (038c, criterio 50).
-    for (const version of [1, 2]) {
+    // Los de las versiones anteriores (038c, criterio 50; 039, criterio 49).
+    for (const version of [1, 2, 3]) {
       borradorSembrado({ version });
       await abrir();
       expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
@@ -341,7 +337,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     const api = servidor();
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '', meses: 1 } },
     });
     const user = await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
@@ -362,7 +358,7 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
     servidor({ [POST_ENVIO]: () => error('SOLICITUD_YA_REGISTRADA', 409, { codigo: 'AQ-7F3K9X' }) });
     borradorSembrado({
       paso: 'plan',
-      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '' } },
+      campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes: '', meses: 1 } },
     });
     const user = await abrir('Plan y horario');
     await waitFor(() => expect(screen.getByLabelText(/Plan 2 veces/)).toBeChecked());
@@ -422,21 +418,12 @@ describe('Borrador de la inscripción (lote 029, cambio 3)', () => {
 });
 
 describe('Borrador: a quién, mes, días y horas (038c, criterio 50)', () => {
-  const DOS_MESES = {
-    hoy: '2026-11-27',
-    meses: [
-      { mes: '2026-11', fechaInicio: '2026-11-27', inscripcionHasta: '2026-11-30' },
-      { mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-11-30' },
-    ],
-    aperturaMesSiguiente: null,
-  };
   const PLAN_DE_DOS_MESES = { ...PLAN_2, meses: ['2026-11', '2026-12'] };
 
   function conDosMeses(horasDeDiciembre = [hora(1, '17:00'), hora(3, '17:00')]) {
     return servidor(
       {
-        'GET /api/a/delfines/inscripcion/meses': () => ({ estado: 200, cuerpo: DOS_MESES }),
-        'GET /api/a/delfines/inscripcion?mes=2026-12': () => ({
+        'GET /api/a/delfines/inscripcion?mes=2026-12&meses=1': () => ({
           estado: 200,
           cuerpo: oferta({ mes: '2026-12', planes: [PLAN_DE_DOS_MESES], horas: horasDeDiciembre }),
         }),
@@ -447,7 +434,7 @@ describe('Borrador: a quién, mes, días y horas (038c, criterio 50)', () => {
 
   const conPlan = (mes: string) => ({
     paso: 'plan',
-    campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes } },
+    campos: { inscripcion: { planId: P2, seleccion: SELECCION, mes, meses: 1 } },
   });
 
   it('guarda la respuesta, el mes, los días y la hora, y al recargar los restaura', async () => {
@@ -466,7 +453,7 @@ describe('Borrador: a quién, mes, días y horas (038c, criterio 50)', () => {
       campos: { quien: string; inscripcion: unknown };
     };
     expect(guardado.campos.quien).toBe('MAYOR');
-    expect(guardado.campos.inscripcion).toEqual({ planId: P2, mes: '2026-12', seleccion: SELECCION });
+    expect(guardado.campos.inscripcion).toEqual({ planId: P2, mes: '2026-12', meses: 1, seleccion: SELECCION });
 
     cleanup();
     mostrar('/a/delfines/inscripcion');

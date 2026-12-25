@@ -544,7 +544,6 @@ function Asistente({
     pedirCotizacion((respuesta) => {
       // El mes que la persona vio al seguir queda como el suyo: si después deja de estar, se le dice y no se cambia por otro.
       setValue('inscripcion.mes', respuesta.cotizacion.periodo.desde);
-      setValue('inscripcion.meses', respuesta.cotizacion.periodo.cantidad);
       setCotizacion(respuesta.cotizacion);
       irA('foto');
     });
