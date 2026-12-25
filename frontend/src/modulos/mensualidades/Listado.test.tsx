@@ -54,6 +54,8 @@ function fila(
       ...mensualidad,
     },
     siguiente: null,
+    pagadoHasta: null,
+    proximoInicio: null,
     ...extra,
   };
 }
@@ -359,7 +361,8 @@ function oferta(extra: Record<string, unknown> = {}) {
     },
     mesesPermitidos: ['2026-12'],
     mes: '2026-12',
-    ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+    pagadoHasta: null,
+    proximoInicio: null,
     mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_BASICO },
     planes: [],
     horas: [],

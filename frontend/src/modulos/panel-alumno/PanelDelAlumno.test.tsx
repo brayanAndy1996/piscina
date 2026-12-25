@@ -59,7 +59,7 @@ function panelDe(
       estado: 'ALUMNO_ACTIVO',
       ...alumno,
     },
-    mensualidad: mensualidadDelPanel,
+    mensualidad: { pagadoHasta: null, proximoInicio: null, ...mensualidadDelPanel },
     mesesDeAsistencia: ['2026-11', '2026-10'],
     ...extra,
   };

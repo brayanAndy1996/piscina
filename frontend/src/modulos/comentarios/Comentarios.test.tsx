@@ -91,7 +91,7 @@ describe('panel del alumno: «Comentarios de los entrenadores» (041a, criterios
       edad: 11,
       estado: 'ALUMNO_ACTIVO',
     },
-    mensualidad: { estado: null, actual: null, siguiente: null },
+    mensualidad: { estado: null, actual: null, siguiente: null, pagadoHasta: null, proximoInicio: null },
     mesesDeAsistencia: ['2026-11', '2026-10'],
   };
 

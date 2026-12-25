@@ -600,7 +600,7 @@ describe('/panel del alumno: «Mi progreso» (criterio 28)', () => {
       edad: 11,
       estado: 'ALUMNO_ACTIVO',
     },
-    mensualidad: { estado: null, actual: null, siguiente: null },
+    mensualidad: { estado: null, actual: null, siguiente: null, pagadoHasta: null, proximoInicio: null },
     mesesDeAsistencia: ['2026-11'],
   };
   const sinIds = (evaluacion: Record<string, unknown>, entrenador: Record<string, string>) => ({
