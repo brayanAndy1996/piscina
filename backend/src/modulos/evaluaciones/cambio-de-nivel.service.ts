@@ -127,8 +127,10 @@ export class CambioDeNivelService {
         UPDATE solicitudes_cambio_nivel
            SET estado = 'APROBADA', resuelta_por = ${actor.id}::uuid, resuelta_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${solicitud.id}::uuid`;
-      // Las filas de los meses futuros pasan al nivel nuevo, sin pedir cupo (039c, criterio 43).
-      await pasarElNivelALosMesesFuturos(tx, alumno.id, solicitud.nivel_propuesto, anioYMesEnLima(ahora), ahora);
+      // Las filas de los meses futuros pasan al nivel nuevo, sin pedir cupo (039c, criterio 43). Sin meses futuros no se escribe nada en el horario.
+      if (futuras.length > 0) {
+        await pasarElNivelALosMesesFuturos(tx, alumno.id, solicitud.nivel_propuesto, anioYMesEnLima(ahora), ahora);
+      }
       // La auditoría (criterio 17): quién, cuándo y el nivel de antes y de después. Sin DNI ni nombres.
       await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
         actorTipo: 'USUARIO',

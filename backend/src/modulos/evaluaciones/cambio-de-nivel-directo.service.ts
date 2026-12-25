@@ -215,8 +215,8 @@ export class CambioDeNivelDirectoService {
         ip,
       });
     }
-    // Las filas de los meses posteriores a M pasan al nivel nuevo, sin pedir cupo (039c, criterio 43).
-    await pasarElNivelALosMesesFuturos(tx, alumno.id, datos.nivel, mesEnCurso, ahora);
+    // Las filas de los meses posteriores a M pasan al nivel nuevo, sin pedir cupo (039c, criterio 43). Sin meses futuros no se escribe nada más en el horario.
+    if (futuras.length > 0) await pasarElNivelALosMesesFuturos(tx, alumno.id, datos.nivel, mesEnCurso, ahora);
     return {
       alumno: { id: alumno.id, nivel: datos.nivel },
       matricula: matricula === null ? null : await responderMatricula(tx, matricula, mesEnCurso, ahora),
