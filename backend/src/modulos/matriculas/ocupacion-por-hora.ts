@@ -113,7 +113,7 @@ export function titularesDelMesSql(
   const enCurso = anioYMesEnLima(ahora);
   const indiceEnCurso = indiceDeMes(enCurso);
   const soloElAlumno = alumnoId === null ? vacio : sql`AND m.alumno_id = ${alumnoId}::uuid`;
-  // Todo sale de una pasada por las matrículas desde M: de paso, los meses que cada alumno ya ocupa. Las búsquedas por llave van con `LATERAL … OFFSET 0` porque, sin estadísticas en la base (recién cargada o
+  // Todo sale de una pasada por las matrículas desde M: de paso, los meses que cada alumno ya ocupa. La búsqueda del plan va con `LATERAL … OFFSET 0` porque, sin estadísticas en la base (recién cargada o
   // restaurada), PostgreSQL estima una fila en todo y cruzaría las tablas enteras. Las liberaciones, que son pocas, van como una tabla aparte (un anti-join): como subconsulta por fila, el costo estimado pasaba del
   // umbral de JIT y compilar tardaba más que la consulta.
   return sql`
@@ -132,8 +132,6 @@ export function titularesDelMesSql(
                    FROM matriculas l
                   WHERE l.academia_id = ${tx.academiaId}::uuid AND l.liberada_en IS NOT NULL OFFSET 0) AS libre
         ON libre.alumno_id = b.alumno_id AND libre.indice > b.indice AND libre.indice <= x.indice AND libre.liberada_en >= b.creado_en
-     CROSS JOIN LATERAL (SELECT 1 AS es FROM alumnos a
-                          WHERE a.academia_id = ${tx.academiaId}::uuid AND a.id = b.alumno_id AND a.estado <> 'CLIENTE'::estado_alumno OFFSET 0) AS persona
      CROSS JOIN LATERAL (SELECT 1 AS es FROM planes pl
                           WHERE pl.academia_id = ${tx.academiaId}::uuid AND pl.id = b.plan_id
                             AND (x.indice = ${indiceEnCurso + 1}::int
@@ -141,7 +139,9 @@ export function titularesDelMesSql(
                                      AND (pl.vigencia_inicio IS NULL OR pl.vigencia_inicio <= ${primerDiaDelIndiceSql(sql`x.indice`)})
                                      AND (pl.vigencia_fin IS NULL OR pl.vigencia_fin >= ${primerDiaDelIndiceSql(sql`x.indice`)})))
                           OFFSET 0) AS plan_elegible
-     WHERE b.con_actual AND libre.alumno_id IS NULL`;
+     WHERE b.con_actual AND libre.alumno_id IS NULL
+       -- Los CLIENTE, contra una tabla hash: se leen una vez, elija PostgreSQL el índice que elija.
+       AND b.alumno_id NOT IN (SELECT a.id FROM alumnos a WHERE a.academia_id = ${tx.academiaId}::uuid AND a.estado = 'CLIENTE'::estado_alumno)`;
 }
 
 /** Los titulares de cada mes de `meses` que todavía no tienen una matrícula de ese mes que ocupe cupo: sus reservas. */
@@ -217,7 +217,8 @@ function extrasSql(
         JOIN horarios_con_clase h ON h.academia_id = z.academia_id AND h.clase_id = r.clase_id
         JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
           AND m.anio = EXTRACT(YEAR FROM z.fecha)::int AND m.mes = EXTRACT(MONTH FROM z.fecha)::int
-       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${ocupaCupo(ahora)}
+       -- Sin recuperaciones (lo normal) no se cruza nada, elija PostgreSQL el plan que elija.
+       WHERE EXISTS (SELECT 1 FROM rec) AND ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)} AND ${ocupaCupo(ahora)}
          AND ${recuperacionEsDelAlumnoSql('principal')}
       UNION ALL
       SELECT r.destino_fecha, r.destino_hora, t.alumno_id
@@ -228,7 +229,7 @@ function extrasSql(
           AND ${claseVigenteElDiaSql(primerDiaDelIndiceSql(indiceDeFechaSql(sql`z.fecha`)))}
         JOIN reservas_horario t ON t.indice = ${indiceDeFechaSql(sql`z.fecha`)} AND t.dia_semana = c.dia_semana AND t.hora_inicio = c.hora_inicio
         JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = t.alumno_id AND a.nivel = c.nivel
-       WHERE ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)}
+       WHERE EXISTS (SELECT 1 FROM rec) AND ${enElRango(sql`r.destino_fecha`)} ${enLasHoras(sql`r.destino_hora`, horas)}
     )
     SELECT e.destino_fecha AS fecha, e.destino_hora AS hora_inicio, e.alumno_id, true AS de_cierre
       FROM afectados e
@@ -294,19 +295,30 @@ async function leerLugares(tx: TransaccionAcademia, pedido: PedidoDeLugares, aho
   >`
     WITH meses_de_reservas AS MATERIALIZED (${mesesDeLasReservas}),
     reservas AS MATERIALIZED (${reservasSql(tx, sql`SELECT indice FROM meses_de_reservas`, ahora)}),
-    -- El horario se busca una vez por matrícula base (no una por cada mes en que se reserva) y después se abre por mes.
+    -- El horario se une una vez por matrícula base (no una por cada mes en que se reserva) y después se abre por mes. Se une por hash, como las matrículas de abajo; sin reservas, los horarios no se leen.
     reservas_horario AS MATERIALIZED (
-      SELECT r.alumno_id, i.indice, h.dia_semana, h.hora_inicio
-        FROM (SELECT alumno_id, base_id, array_agg(indice) AS indices FROM reservas GROUP BY alumno_id, base_id) r
-       CROSS JOIN LATERAL (SELECT ho.dia_semana, ho.hora_inicio FROM matricula_horarios ho
-                            WHERE ho.academia_id = ${tx.academiaId}::uuid AND ho.matricula_id = r.base_id OFFSET 0) AS h
-       CROSS JOIN LATERAL unnest(r.indices) AS i(indice))
-    SELECT 'M' AS tipo, m.anio::text || '-' || lpad(m.mes::text, 2, '0') AS fecha, h.dia_semana::int AS dia, to_char(h.hora_inicio, 'HH24:MI') AS hora,
-           (count(*) FILTER (WHERE m.estado = 'VIGENTE'::estado_matricula))::int AS n, (count(*) FILTER (WHERE m.estado = 'RESERVADA'::estado_matricula))::int AS otro
-      FROM matricula_horarios h
-      JOIN matriculas m ON m.academia_id = h.academia_id AND m.id = h.matricula_id
-     WHERE h.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`h.hora_inicio`, horas)} AND ${pedido.meses} AND ${ocupaCupo(ahora)}
-     GROUP BY m.anio, m.mes, h.dia_semana, h.hora_inicio
+      SELECT t.alumno_id, i.indice, t.dia_semana, t.hora_inicio
+        FROM (SELECT r.alumno_id, r.indices, h.dia_semana, h.hora_inicio
+                FROM (SELECT alumno_id, base_id, array_agg(indice) AS indices FROM reservas GROUP BY alumno_id, base_id) AS r
+                FULL JOIN (SELECT ho.matricula_id, ho.dia_semana, ho.hora_inicio FROM matricula_horarios ho
+                            WHERE ho.academia_id = ${tx.academiaId}::uuid AND EXISTS (SELECT 1 FROM reservas)) AS h
+                  ON h.matricula_id = r.base_id
+              OFFSET 0) AS t
+       CROSS JOIN LATERAL unnest(t.indices) AS i(indice)
+       WHERE t.alumno_id IS NOT NULL AND t.dia_semana IS NOT NULL)
+    -- Las matrículas y los horarios se leen una vez cada uno y se unen por hash (FULL JOIN dentro de OFFSET 0 no admite otra forma de unir). Con estadísticas que no conocen todavía a la academia (recién cargada o
+    -- restaurada), PostgreSQL estima una fila en todo: cruzaba las tablas enteras o buscaba «por llave» con un índice que solo filtra por academia, y con 1 500 alumnos tardaba más de un minuto.
+    SELECT 'M' AS tipo, t.anio::text || '-' || lpad(t.mes::text, 2, '0') AS fecha, t.dia_semana::int AS dia, to_char(t.hora_inicio, 'HH24:MI') AS hora,
+           (count(*) FILTER (WHERE t.estado = 'VIGENTE'::estado_matricula))::int AS n, (count(*) FILTER (WHERE t.estado = 'RESERVADA'::estado_matricula))::int AS otro
+      FROM (SELECT m.id, m.anio, m.mes, m.estado, h.matricula_id, h.dia_semana, h.hora_inicio
+              FROM (SELECT m.id, m.anio, m.mes, m.estado FROM matriculas m
+                     WHERE m.academia_id = ${tx.academiaId}::uuid AND ${pedido.meses} AND ${ocupaCupo(ahora)} OFFSET 0) AS m
+              FULL JOIN (SELECT ho.matricula_id, ho.dia_semana, ho.hora_inicio FROM matricula_horarios ho
+                          WHERE ho.academia_id = ${tx.academiaId}::uuid ${enLasHoras(sql`ho.hora_inicio`, horas)}) AS h
+                ON h.matricula_id = m.id
+            OFFSET 0) AS t
+     WHERE t.id IS NOT NULL AND t.matricula_id IS NOT NULL
+     GROUP BY t.anio, t.mes, t.dia_semana, t.hora_inicio
     UNION ALL
     -- Cada alumno tiene una sola base por mes y un día y hora por fila: contar filas es contar alumnos, sin ordenar.
     SELECT 'R', to_char(${primerDiaDelIndiceSql(sql`r.indice`)}, 'YYYY-MM'), r.dia_semana::int, to_char(r.hora_inicio, 'HH24:MI'), count(*)::int, 0
