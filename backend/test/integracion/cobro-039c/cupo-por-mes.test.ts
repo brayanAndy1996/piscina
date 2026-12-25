@@ -75,14 +75,16 @@ describe('039c, el cupo en todos los meses de la racha', () => {
         for (const mes of llenos) await llenar(esc, mesDe(mes), 20);
         const antes = await foto();
         const ocupacionAntes = await ocupados();
+        // La foto no trae los cobros; `llenar` ya sembró los suyos, así que se compara contra lo que había antes del envío.
+        const registros = async () => ({ solicitudes: await leerSolicitudes(A()), cobros: await leerCobros(A()) });
+        const registrosAntes = await registros();
 
         const respuesta = await inscribir(ctx, esc, { mes: '2027-01', meses: 3 });
 
         expect(horasSinCupo(respuesta)).toEqual([{ diaSemana: 1, horaInicio: '07:00', meses: llenos }]);
         expect(await foto(), 'no escribe nada').toBe(antes);
         expect(await ocupados()).toEqual(ocupacionAntes);
-        expect(await leerSolicitudes(A())).toEqual([]);
-        expect(await leerCobros(A())).toEqual([]);
+        expect(await registros()).toEqual(registrosAntes);
       },
     );
 

@@ -25,7 +25,7 @@ import {
   sinCupo,
 } from './escenario';
 
-// Spec 039, criterio 45 (crítico, P-4): el administrador libera desde un mes posterior a M: cada matrícula VIGENTE desde ese mes queda CANCELADA; el dinero no cambia. «Ahora» es el 28/12/2026.
+// Spec 039, criterio 45 (crítico, P-4): el administrador libera desde un mes posterior a M: cada matrícula VIGENTE desde ese mes queda CANCELADA; el dinero no cambia. «Ahora» es el lunes 28/12/2026 a las 06:00: a diciembre le queda la clase de las 07:00 (criterio 5, P-6).
 
 const rutaLiberar = (alumnoId: string) => `/api/alumnos/${alumnoId}/meses-pagados/liberacion`;
 const ACCION = 'MESES_PAGADOS_LIBERADOS';
@@ -42,7 +42,7 @@ describe('039c, liberar meses pagados', () => {
   });
   beforeEach(async () => {
     esc = await prepararEscenario039c(ctx);
-    cookies = await irA(ctx, esc, '2026-12-28');
+    cookies = await irA(ctx, esc, '2026-12-28', '06:00');
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();

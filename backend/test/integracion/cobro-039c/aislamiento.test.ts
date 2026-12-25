@@ -82,7 +82,8 @@ describe('039c, aislamiento entre academias en los varios meses', () => {
     });
 
     expect(respuesta.status, respuesta.texto).toBe(201);
-    expect((await leerMatriculas(B())).map((m) => textoDeMes(m))).toEqual([M, '2027-01']);
+    // Los ids sembrados son al azar: se comparan los meses, no el orden en que salen.
+    expect((await leerMatriculas(B())).map((m) => textoDeMes(m)).sort()).toEqual([M, '2027-01']);
   });
 
   it('un planId de B se comporta como uno que no existe: cotización, envío y renovación, con la misma respuesta, sin escribir', async () => {
