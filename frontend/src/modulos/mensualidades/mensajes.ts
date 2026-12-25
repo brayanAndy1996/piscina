@@ -1,8 +1,9 @@
+import { detallesValidacionSchema } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearListaDeMeses, formatearMes } from '../../lib/fechas';
 import { horasSinCupo, mensajeDeHorasLlenas } from '../horario/mensajes';
 import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes';
 
@@ -10,7 +11,17 @@ import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes'
 
 const detallesSchema = z.looseObject({
   mesesPermitidos: z.array(z.string()).optional(),
+  meses: z.array(z.string()).optional(),
 });
+
+/** El mensaje del total de varios meses en un `SELECCION_NO_VALIDA`, o `null`. */
+function errorDelTotal(error: unknown): string | null {
+  if (!esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) return null;
+  const detalles = detallesValidacionSchema.safeParse(error.detalles);
+  return detalles.success
+    ? (detalles.data.errores.find((fila) => fila.campo.endsWith('meses'))?.mensaje ?? null)
+    : null;
+}
 
 function detallesDelRegistro(error: unknown): z.infer<typeof detallesSchema> {
   if (!esErrorDeApi(error, 409)) return {};
@@ -52,32 +63,41 @@ export function mensajeDeRenovacion(error: unknown): string {
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) return mensajeDeHorasLlenas(horasSinCupo(error));
   if (esErrorDeApi(error, 409, 'MENSUALIDAD_YA_REGISTRADA')) {
-    return 'El alumno ya tiene la mensualidad de ese mes, pagada o por verificar. Actualizamos la sección.';
+    const meses = detallesDelRegistro(error).meses;
+    const cual = meses && meses.length > 0 ? formatearListaDeMeses(meses) : 'ese mes';
+    return `El alumno ya tiene la mensualidad de ${cual}, pagada o por verificar. Actualizamos la sección.`;
   }
   if (esErrorDeApi(error, 409, 'CLAVE_YA_USADA')) {
     return 'Ese cobro ya se había registrado con otros datos. Cierra este diálogo y revisa cómo quedó la mensualidad.';
   }
   if (esErrorDeApi(error, 409, 'MES_NO_PERMITIDO')) {
     const meses = detallesDelRegistro(error).mesesPermitidos ?? [];
-    return meses.length > 0
-      ? `Ese mes no se puede renovar ahora. Se puede renovar: ${meses.map(formatearMes).join(' o ')}.`
+    const primero = meses[0];
+    return primero
+      ? `Ese mes no se puede renovar ahora. Se puede renovar desde ${formatearMes(primero)}.`
       : 'Ese mes no se puede renovar ahora.';
   }
   if (esErrorDeApi(error, 409, 'ALUMNO_INACTIVO')) return 'El alumno está inactivo y no puede renovar.';
   if (esErrorDeApi(error, 409, 'PLAN_NO_DISPONIBLE')) {
-    return 'Ese plan ya no está disponible para este alumno en ese mes. Actualizamos la oferta: elige otro.';
+    const meses = detallesDelRegistro(error).meses;
+    return meses && meses.length > 0
+      ? `Ese plan no se puede elegir en ${formatearListaDeMeses(meses)}. Elige otro plan o menos meses.`
+      : 'Ese plan ya no está disponible para este alumno en ese mes. Actualizamos la oferta: elige otro.';
   }
   if (esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) {
-    return 'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita.';
+    return (
+      errorDelTotal(error) ??
+      'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita.'
+    );
   }
   if (esErrorDeApi(error, 409, 'SIN_CLASES_EN_EL_MES')) {
-    return 'Ya no quedan clases este mes con los días elegidos. Elige otros o renueva el mes siguiente cuando se abra.';
+    return 'Ya no quedan clases este mes con los días elegidos. Elige otros o empieza desde el mes siguiente.';
   }
   if (esErrorDeApi(error, 409, 'NUMERO_OPERACION_YA_USADO')) {
     return 'Ese número de operación ya se registró. Revisa el número del comprobante.';
   }
   if (esErrorDeApi(error, 409, 'FECHA_OPERACION_NO_VALIDA')) {
-    return 'La fecha de la operación no puede ser posterior a hoy ni anterior al inicio de la renovación.';
+    return 'La fecha de la operación no puede ser posterior a hoy ni anterior al 1 del mes en curso.';
   }
   if (esErrorDeApi(error, 400, 'IMAGEN_NO_VALIDA')) {
     return 'No pudimos usar esa imagen. Elige una foto o captura JPG o PNG del comprobante, de entre 100 y 8000 píxeles por lado.';
@@ -113,11 +133,11 @@ export function mensajeDeOferta(error: unknown): string {
 /** Lo que se dice ante cada error del cambio de horario (criterios 35, 36 y 41 de 010). */
 export function mensajeDeCambioDeHorario(error: unknown): string {
   if (esErrorDeApi(error, 409, 'MATRICULA_NO_MODIFICABLE')) {
-    return 'Esta mensualidad ya no se puede cambiar: terminó, se canceló o no es del mes en curso ni del siguiente. Actualizamos la sección.';
+    return 'Esta mensualidad ya no se puede cambiar: terminó, se canceló o es de un mes pasado. Actualizamos la sección.';
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) return mensajeDeHorasLlenas(horasSinCupo(error));
   if (esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) {
-    return 'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita.';
+    return 'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita. Si cambiaste varios meses, puede ser el plan de uno de ellos.';
   }
   if (esErrorDeApi(error, 404)) return 'La mensualidad ya no existe o no es de tu academia. Actualizamos la sección.';
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para cambiar el horario de un alumno.';
@@ -134,4 +154,16 @@ export function mensajeDeHorario(error: unknown): string {
   if (esErrorDeApi(error, 404)) return 'El alumno ya no existe o no es de tu academia.';
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para cambiar el horario de un alumno.';
   return `No pudimos cargar el horario. ${mensajeGeneral(error)}`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 039c · Liberar meses
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Lo que se dice ante cada error de «Liberar meses» (criterio 45 de 039). */
+export function mensajeDeLiberacion(error: unknown): string {
+  if (esErrorDeApi(error, 409, 'SIN_MESES_PAGADOS')) return 'El alumno no tiene meses pagados desde ese mes.';
+  if (esErrorDeApi(error, 404)) return 'El alumno ya no existe o no es de tu academia. Actualizamos la sección.';
+  if (esErrorDeApi(error, 403)) return 'Solo el administrador puede liberar meses.';
+  return mensajeGeneral(error);
 }

@@ -27,7 +27,7 @@ import { SeccionCuposPorHora } from './SeccionCuposPorHora';
 import { SeccionLogo } from './SeccionLogo';
 import { SeccionQrYape } from './SeccionQrYape';
 
-/** Todo lo que el formulario edita: los seis valores de siempre y, desde la 007b, los datos de pago de la academia (criterio 53). */
+/** Todo lo que el formulario edita: los cinco valores de siempre y, desde la 007b, los datos de pago de la academia (criterio 53). */
 type CampoDelFormulario = CampoConfiguracion | CampoDatoDePago;
 const CAMPOS_DEL_FORMULARIO: readonly CampoDelFormulario[] = [...CAMPOS_CONFIGURACION, ...CAMPOS_DATOS_DE_PAGO];
 
@@ -38,7 +38,7 @@ const GRUPOS: readonly { titulo: string; descripcion: string; campos: readonly C
   {
     titulo: 'Asistencia y mensualidades',
     descripcion: 'Cuándo se marca una asistencia como tarde y cuándo se avisa que una mensualidad está por vencer.',
-    campos: ['toleranciaTardanzaMinutos', 'diasPorVencer', 'diasPrioridadRenovacion'],
+    campos: ['toleranciaTardanzaMinutos', 'diasPorVencer'],
   },
   {
     titulo: 'Seguridad del inicio de sesión',
@@ -65,7 +65,6 @@ function aTextos(configuracion: ConfiguracionAcademia): Campos {
   return {
     toleranciaTardanzaMinutos: String(configuracion.toleranciaTardanzaMinutos),
     diasPorVencer: String(configuracion.diasPorVencer),
-    diasPrioridadRenovacion: String(configuracion.diasPrioridadRenovacion),
     intentosInicioSesion: String(configuracion.intentosInicioSesion),
     minutosBloqueo: String(configuracion.minutosBloqueo),
     telefono: configuracion.telefono ?? '',

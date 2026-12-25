@@ -1,7 +1,6 @@
 import {
   type CotizarInscripcion,
   type EnviarInscripcion,
-  mesesInscripcionSchema,
   respuestaCotizacionSchema,
   respuestaFormularioInscripcionSchema,
   respuestaInscripcionCreadaSchema,
@@ -17,18 +16,20 @@ function base(nombreCorto: string): string {
   return `/api/a/${encodeURIComponent(nombreCorto)}/inscripcion`;
 }
 
-/** Los meses para los que se puede inscribir hoy: el mes en curso y, con la ventana de renovación abierta, el siguiente (010d, criterio 1). */
-export async function obtenerMeses(nombreCorto: string) {
-  return (await pedirJson(`${base(nombreCorto)}/meses`, mesesInscripcionSchema)).datos;
+/** Desde qué mes y cuántos se quieren pagar (039, criterio 29). */
+export interface RachaPedida {
+  mes: string;
+  meses: number;
 }
 
 /**
- * La oferta del formulario del mes `mes` (`AAAA-MM`): todos los planes vigentes y programados (los mismos para cualquier mes), las horas con
- * cupo de ese mes y los textos de consentimiento (010d, criterio 2; 038c, criterio 44).
+ * La oferta del formulario: todos los planes vigentes y programados con sus meses elegibles, el aviso del mes en curso, las horas de la racha
+ * pedida (`?mes=&meses=`, con el menor cupo y los meses sin lugar) y los textos de consentimiento (038c, criterio 44; 039, criterios 28, 30 y 37).
+ * Sin racha, las del mes en curso y un mes.
  */
-export async function obtenerFormulario(nombreCorto: string, mes: string) {
-  return (await pedirJson(`${base(nombreCorto)}?mes=${encodeURIComponent(mes)}`, respuestaFormularioInscripcionSchema))
-    .datos;
+export async function obtenerFormulario(nombreCorto: string, racha: RachaPedida | null) {
+  const consulta = racha ? `?mes=${encodeURIComponent(racha.mes)}&meses=${racha.meses}` : '';
+  return (await pedirJson(`${base(nombreCorto)}${consulta}`, respuestaFormularioInscripcionSchema)).datos;
 }
 
 /** La cotización del plan y el horario elegidos (criterio 9 de 005). */

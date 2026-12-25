@@ -43,6 +43,20 @@ function Seccion({ titulo, indice, children }: { titulo: string; indice: number;
   );
 }
 
+/** «Pagado hasta» y desde cuándo vuelve a tener un mes pagado (039, criterio 46): las dos fechas las da la API. */
+function PagadoHasta({ mensualidad }: { mensualidad: MiPanel['mensualidad'] }) {
+  const { pagadoHasta, proximoInicio, siguiente } = mensualidad;
+  // El próximo inicio que ya dice «Tu mensualidad empieza el…» no se repite.
+  const proximo = proximoInicio !== null && siguiente?.desde !== proximoInicio ? proximoInicio : null;
+  if (pagadoHasta === null && proximo === null) return null;
+  return (
+    <p className="font-medium text-noche tabular-nums">
+      {pagadoHasta !== null ? `Pagado hasta el ${formatearFechaCalendario(pagadoHasta)}.` : null}{' '}
+      {proximo !== null ? `Tu próximo mes pagado empieza el ${formatearFechaCalendario(proximo)}.` : null}
+    </p>
+  );
+}
+
 /** El plan, el horario y las clases de una mensualidad. */
 function Detalle({ mensualidad }: { mensualidad: MensualidadDelPanel }) {
   return (
@@ -86,6 +100,7 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
             {estado === 'VENCIDO' ? 'Venció el' : 'Vence el'} {formatearFechaCalendario(actual.hasta)}
           </p>
           {siguiente ? <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p> : null}
+          <PagadoHasta mensualidad={mensualidad} />
           {estado === 'POR_VENCER' || estado === 'VENCIDO' ? <p className="text-noche">{TEXTO_PARA_RENOVAR}</p> : null}
         </div>
       </div>
@@ -98,11 +113,17 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
         <p className="font-medium text-noche">Tu mensualidad empieza el {formatearFechaCalendario(siguiente.desde)}.</p>
         <Detalle mensualidad={siguiente} />
         <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p>
+        <PagadoHasta mensualidad={mensualidad} />
       </>
     );
   }
 
-  return <p className="text-noche">{TEXTO_SIN_MENSUALIDAD}</p>;
+  return (
+    <>
+      <p className="text-noche">{TEXTO_SIN_MENSUALIDAD}</p>
+      <PagadoHasta mensualidad={mensualidad} />
+    </>
+  );
 }
 
 /**
