@@ -1,4 +1,4 @@
-import { cotizacionSchema, detallesValidacionSchema } from '@aquagestion/contratos';
+import { cotizacionSchema } from '@aquagestion/contratos';
 import { z } from 'zod';
 
 /** Lo que traen los `detalles` de los 409 del envío (criterios 14, 17, 19 y 23 de 005). Un detalle que no cumple se ignora. */
@@ -30,11 +30,4 @@ export function codigoDeSolicitudYaRegistrada(detalles: unknown): string | null 
 export function mesesDeDetalles(detalles: unknown): string[] {
   const resultado = conMeses.safeParse(detalles);
   return resultado.success ? resultado.data.meses : [];
-}
-
-/** El mensaje del total de varios meses en un `SELECCION_NO_VALIDA` (campo `meses` o `inscripcion.meses`), o `null`. */
-export function errorDeMesesDe(detalles: unknown): string | null {
-  const resultado = detallesValidacionSchema.safeParse(detalles);
-  if (!resultado.success) return null;
-  return resultado.data.errores.find((error) => error.campo.endsWith('meses'))?.mensaje ?? null;
 }

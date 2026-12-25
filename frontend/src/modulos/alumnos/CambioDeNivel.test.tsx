@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, sesionDe, simularApi } from '../../pruebas-api';
 import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
 
@@ -132,7 +132,13 @@ function servidor(
   });
 }
 
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 beforeEach(() => {
+  // Noviembre de 2026 en Lima es el mes en curso: diciembre y los siguientes son posteriores.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-20T15:00:00.000Z') });
   nivelDeLaFicha = 'BASICO';
   localStorage.clear();
   sessionStorage.clear();
@@ -202,7 +208,11 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
     expect(llamadas(api, RUTA_OPCIONES_INTERMEDIO)).toHaveLength(1);
     // Sin marcar la casilla no se ofrece el horario y el texto dice que no cambian.
     expect(within(dialogo).queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
-    expect(within(dialogo).getByText(/Las clases de sus mensualidades no cambian/)).toBeInTheDocument();
+    expect(
+      within(dialogo).getByText(
+        'Las clases de noviembre de 2026 no cambian solas: el alumno sigue marcando asistencia en ellas hasta que cambies su horario o renueve con clases del nivel nuevo.',
+      ),
+    ).toBeInTheDocument();
     await usuario.click(within(dialogo).getByLabelText('Cambiar también sus clases de noviembre de 2026'));
     // Parte del horario actual: sus días y su hora, aunque la hora tenga un solo cupo.
     expect(within(dialogo).getByText('Elegiste 2 de 2.')).toBeInTheDocument();
@@ -242,7 +252,7 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Aprobó la evaluación');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar nivel' }));
     const resultado = await screen.findByRole('dialog', { name: 'Nivel cambiado' });
-    expect(resultado).toHaveTextContent('Sus clases no cambiaron');
+    expect(resultado).toHaveTextContent('Las clases de noviembre de 2026 no cambiaron');
     expect(llamadas(api, RUTA_CAMBIO)).toEqual([
       { nivelActual: 'BASICO', nivel: 'INTERMEDIO', motivo: 'Aprobó la evaluación' },
     ]);
@@ -304,6 +314,60 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
     expect(within(dialogo).getByText(/recomendación de cambio de nivel pendiente \(a Avanzado\)/)).toBeInTheDocument();
     // Solo la primera matrícula ofrece clases.
     expect(within(dialogo).getAllByLabelText(/Cambiar también sus clases de/)).toHaveLength(1);
+  });
+
+  it('con meses siguientes pagados dice cuáles pasan al nivel nuevo, antes y después del cambio (039, criterio 43)', async () => {
+    servidor('SECRETARIA', {
+      [RUTA_OPCIONES_INTERMEDIO]: () => ({
+        estado: 200,
+        cuerpo: opciones([
+          matricula(MATRICULA_NOV, '2026-11'),
+          matricula(MATRICULA_DIC, '2026-12'),
+          matricula('d3333333-3333-4333-8333-333333333333', '2027-01'),
+        ]),
+      }),
+    });
+    const { usuario, dialogo } = await abrirDialogo();
+    await elegirIntermedio(usuario, dialogo);
+    expect(
+      within(dialogo).getByText(
+        'Las clases de noviembre de 2026 no cambian solas: el alumno sigue marcando asistencia en ellas hasta que cambies su horario. Las clases ya pagadas de diciembre de 2026 y enero de 2027 pasan a Intermedio y conservan sus días y horas.',
+      ),
+    ).toBeInTheDocument();
+    // Si se eligen aquí las clases de noviembre, solo queda decir lo de los siguientes.
+    await usuario.click(within(dialogo).getByLabelText(/Cambiar también sus clases de noviembre/));
+    expect(
+      within(dialogo).getByText(
+        'Las clases ya pagadas de diciembre de 2026 y enero de 2027 pasan a Intermedio y conservan sus días y horas.',
+      ),
+    ).toBeInTheDocument();
+    await usuario.click(within(dialogo).getByLabelText(/Cambiar también sus clases de noviembre/));
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Aprobó la evaluación');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar nivel' }));
+    const resultado = await screen.findByRole('dialog', { name: 'Nivel cambiado' });
+    expect(resultado).toHaveTextContent('Las clases de noviembre de 2026 no cambiaron');
+    expect(resultado).toHaveTextContent(
+      'Las clases ya pagadas de diciembre de 2026 y enero de 2027 pasaron a Intermedio y conservan sus días y horas.',
+    );
+  });
+
+  it('solo con meses siguientes no habla del mes en curso, ni manda a renovar aunque el plan no sea del nivel nuevo', async () => {
+    servidor('SECRETARIA', {
+      [RUTA_OPCIONES_INTERMEDIO]: () => ({
+        estado: 200,
+        cuerpo: opciones([matricula(MATRICULA_DIC, '2026-12', { planAplica: false, horasDelPlan: [] })]),
+      }),
+    });
+    const { usuario, dialogo } = await abrirDialogo();
+    await elegirIntermedio(usuario, dialogo);
+    expect(
+      within(dialogo).getByText(
+        'Las clases ya pagadas de diciembre de 2026 pasan a Intermedio y conservan sus días y horas.',
+      ),
+    ).toBeInTheDocument();
+    expect(within(dialogo).getByText(/no es para Intermedio, así que aquí no se eligen/)).toBeInTheDocument();
+    expect(dialogo).not.toHaveTextContent('no cambian solas');
+    expect(dialogo).not.toHaveTextContent('al renovar');
   });
 
   it('sin matrículas que se puedan cambiar solo cambia el nivel', async () => {

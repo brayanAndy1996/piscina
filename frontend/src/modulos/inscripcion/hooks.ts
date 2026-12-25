@@ -41,16 +41,23 @@ export function useFormularioInscripcion(nombreCorto: string, racha: api.RachaPe
 /**
  * El total de lo elegido en el paso del plan (039, criterio 49): la misma cotización de la API que confirma «Siguiente», en cuanto están el plan,
  * el mes, la cantidad, los días y la hora. La web no calcula el monto. Si la API no puede cotizar, no muestra nada: lo dirá «Siguiente».
+ * Se guarda unos segundos para que volver a la misma selección no gaste el límite de cotizaciones por minuto; el envío manda el monto que se
+ * vio y el servidor decide.
  */
+const VIDA_DEL_TOTAL_MS = 30_000;
+
+/** La clave de todos los totales de la academia: para olvidarlos cuando la API dice que algo cambió. */
+export const claveDeLosTotales = (nombreCorto: string) => ['inscripcion', nombreCorto, 'total'] as const;
+
 export function useTotalDeLaInscripcion(nombreCorto: string, datos: Parameters<typeof api.cotizar>[1] | null) {
   const visita = useIdDeVisita();
   return useQuery({
-    queryKey: ['inscripcion', nombreCorto, 'total', datos, visita],
+    queryKey: [...claveDeLosTotales(nombreCorto), datos, visita],
     queryFn: () => (datos ? api.cotizar(nombreCorto, datos) : Promise.reject(new Error('Sin selección.'))),
     enabled: datos !== null,
     retry: false,
-    gcTime: 0,
-    staleTime: 0,
+    gcTime: VIDA_DEL_TOTAL_MS,
+    staleTime: VIDA_DEL_TOTAL_MS,
     refetchOnWindowFocus: false,
   });
 }

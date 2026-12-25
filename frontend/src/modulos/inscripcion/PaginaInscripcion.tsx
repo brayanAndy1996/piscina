@@ -17,7 +17,7 @@ import { frasePorTelefono } from '../../componentes/Telefono';
 import { Alerta, Aviso, BarraDeAcciones, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Modal } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { formatearListaDeMeses, nombreDelMes } from '../../lib/fechas';
-import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { errorDeMesesDe, erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { useFotoElegida, useSubirFoto } from '../foto/hooks';
 import {
   conUnicaHora,
@@ -53,12 +53,12 @@ import { ConfirmacionInscripcion } from './ConfirmacionInscripcion';
 import {
   codigoDeSolicitudYaRegistrada,
   cotizacionDeMontoCambio,
-  errorDeMesesDe,
   mesesDeDetalles,
   textosActualizadosDe,
 } from './errores';
 import { IndicadorDeAvance } from './IndicadorDeAvance';
 import {
+  claveDeLosTotales,
   useCotizar,
   useEnviarInscripcion,
   useEsRecepcion,
@@ -371,6 +371,7 @@ function Asistente({
     setHorasQuitadas([]);
     setAviso(null);
     setError({ texto, conConsulta: false, ...(opciones.sinClases ? { sinClases: true } : {}) });
+    clienteDeConsultas.removeQueries({ queryKey: claveDeLosTotales(nombreCorto) });
     recargarOferta();
   };
 
@@ -581,6 +582,7 @@ function Asistente({
       if (nueva) {
         const anterior = cotizacion?.monto;
         setCotizacion(nueva.cotizacion);
+        clienteDeConsultas.removeQueries({ queryKey: claveDeLosTotales(nombreCorto) });
         setPideConfirmar(true);
         setError(null);
         setAviso(
