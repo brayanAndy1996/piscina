@@ -114,7 +114,9 @@ interface PlanYHorario {
  */
 export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
-  const permitidos = ofertaInicial.mesesPermitidos;
+  // Los meses de cuando se abrió: tras cobrar, la sección vuelve a pedir su oferta y esos meses ya no están, pero el diálogo debe seguir con su racha
+  // hasta mostrar el resultado.
+  const [permitidos] = useState(() => ofertaInicial.mesesPermitidos);
   const [mes, setMes] = useState(permitidos.includes(ofertaInicial.mes) ? ofertaInicial.mes : (permitidos[0] ?? ''));
   const [mesesPedidos, setMesesPedidos] = useState(1);
   const [elegido, setElegido] = useState<PlanYHorario | null>(null);

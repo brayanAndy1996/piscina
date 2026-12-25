@@ -374,6 +374,37 @@ describe('diálogo «Renovar»: varios meses (039, criterios 39, 40 y 51)', () =
     ]);
   });
 
+  it('tras cobrar, aunque la sección ya no ofrezca esos meses, muestra el resultado', async () => {
+    let cobrada = false;
+    const despues = (mes: string) =>
+      oferta({ mesesPermitidos: ['2027-04'], mes, pagadoHasta: '2027-02-28', planes: [], horas: [] });
+    const segunLoCobrado = (mes: string) => () => ({ estado: 200, cuerpo: cobrada ? despues(mes) : ofertaVarios() });
+    servidorVarios({
+      [RUTA_OFERTA]: segunLoCobrado('2027-04'),
+      [RUTA_OFERTA_DIC]: segunLoCobrado('2026-12'),
+      [ruta('2026-12', 3)]: segunLoCobrado('2026-12'),
+      // Lo demás que se vuelve a pedir al cobrar tarda más que la oferta, como en el sistema real.
+      [RUTA_CARNET]: async () => {
+        if (cobrada) await new Promise((resolver) => setTimeout(resolver, 200));
+        return { estado: 200, cuerpo: carnetDePrueba() };
+      },
+      [RUTA_EFECTIVO]: () => {
+        cobrada = true;
+        return {
+          estado: 201,
+          cuerpo: respuestaRenovacion({ renovacion: { periodo: periodoDeMeses('2026-12', 3), total: '360.00' } }),
+        };
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(await within(dialogo).findByLabelText('¿Cuántos meses?'), '3');
+    const cobrar = await within(dialogo).findByRole('button', { name: 'Cobrar S/ 360.00' });
+    await waitFor(() => expect(cobrar).toBeEnabled());
+    await usuario.click(cobrar);
+    expect(await screen.findByRole('dialog', { name: 'Renovación registrada' })).toBeInTheDocument();
+  });
+
   it('un mes suelto después de un hueco solo deja pedir un mes', async () => {
     servidorVarios();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
