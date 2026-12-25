@@ -258,7 +258,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('039c, meses elegibles y día 15 con el pro
     it.each(['admin', 'secretaria'] as const)(
       'con sesión de %s de la academia se inscribe el mes en curso cualquier día, al precio completo',
       async (rol) => {
-        const cookies = await irA(ctx, esc, '2026-12-28');
+        // Lunes 28 a las 06:00: a diciembre todavía le queda la clase de las 07:00 (con ninguna, sería SIN_CLASES_EN_EL_MES, criterio 5).
+        const cookies = await irA(ctx, esc, '2026-12-28', '06:00');
 
         const respuesta = await inscribir(ctx, esc, { mes: M, meses: 3, cookie: cookies[rol] });
 
@@ -281,7 +282,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('039c, meses elegibles y día 15 con el pro
     );
 
     it('la cotización no lo comprueba: el 28/12 cotiza diciembre', async () => {
-      ctx.reloj.fijar(enLimaDe('2026-12-28'));
+      ctx.reloj.fijar(enLimaDe('2026-12-28', '06:00'));
 
       const respuesta = await cotizar(ctx, esc, { mes: M });
 

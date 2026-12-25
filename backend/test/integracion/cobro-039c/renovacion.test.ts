@@ -42,7 +42,8 @@ describe('039c, renovar uno o varios meses', () => {
   });
   beforeEach(async () => {
     esc = await prepararEscenario039c(ctx);
-    cookies = await irA(ctx, esc, '2026-12-28');
+    // Lunes 28 a las 06:00: a diciembre todavía le queda la clase de las 07:00 (con ninguna, sería SIN_CLASES_EN_EL_MES, criterio 5).
+    cookies = await irA(ctx, esc, '2026-12-28', '06:00');
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();

@@ -16,6 +16,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { dniInventado } from '../../utilidades/usuarios';
 import {
+  claseDe,
   codigoDe,
   cotizar,
   cuerpoDeEnvio,
@@ -95,9 +96,18 @@ describe('039c, el envío de varios meses', () => {
   });
 
   it('el último día del mes para M y siguientes, el fin del primer mes manda: vence a las 23:59:59.999 en todos', async () => {
-    const cookies = await irA(ctx, esc, '2026-12-31', '20:00');
+    // El jueves 31 a las 19:00 (en UTC ya es 1 de enero): la racha que empieza en M necesita una clase aún por delante (criterio 5), la de las 20:00.
+    const cookies = await irA(ctx, esc, '2026-12-31', '19:00');
+    const jueves = await claseDe(A(), 4, '20:00');
+    const plan = await planDe(A(), { nombre: 'Jueves de noche', dias_permitidos: [4], franjas_permitidas: ['20:00'] });
 
-    const respuesta = await inscribir(ctx, esc, { mes: M, meses: 3, cookie: cookies.secretaria });
+    const respuesta = await inscribir(ctx, esc, {
+      mes: M,
+      meses: 3,
+      plan,
+      clases: [jueves],
+      cookie: cookies.secretaria,
+    });
 
     expect(respuesta.status, respuesta.texto).toBe(201);
     const esperado = enLimaDe('2026-12-31', '23:59:59.999').toISOString();
