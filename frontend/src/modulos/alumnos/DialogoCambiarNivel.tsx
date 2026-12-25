@@ -268,12 +268,9 @@ export function DialogoCambiarNivel({
                   No tiene una mensualidad cuyo horario se pueda cambiar: solo cambia el nivel.
                 </p>
               )}
-              {otras.map((otra) => (
-                <p key={otra.id} className="text-sm tabular-nums text-pizarra">
-                  También tiene la mensualidad de {formatearMes(otra.mes)} ({otra.plan.nombre}): su horario se cambia
-                  después con «Cambiar horario».
-                </p>
-              ))}
+              {otras.length > 0 ? (
+                <p className="text-sm tabular-nums text-pizarra">{textoDeOtrasMensualidades(otras)}</p>
+              ) : null}
               {textoDeLasClases ? <p className="text-sm tabular-nums text-pizarra">{textoDeLasClases}</p> : null}
             </section>
           )}
@@ -299,6 +296,16 @@ export function DialogoCambiarNivel({
       </form>
     </Modal>
   );
+}
+
+/** Las mensualidades que no son la primera, en una sola frase. Con una se dice su plan; con varias, solo los meses (pueden tener planes distintos). */
+function textoDeOtrasMensualidades(otras: OpcionesCambioDeNivel['matriculas']): string {
+  const [unica] = otras;
+  if (unica && otras.length === 1) {
+    return `También tiene la mensualidad de ${formatearMes(unica.mes)} (${unica.plan.nombre}): su horario se cambia después con «Cambiar horario».`;
+  }
+  const meses = formatearListaDeMeses(otras.map(({ mes }) => mes));
+  return `También tiene las mensualidades de ${meses}: sus horarios se cambian después con «Cambiar horario».`;
 }
 
 interface MesesDelCambio {

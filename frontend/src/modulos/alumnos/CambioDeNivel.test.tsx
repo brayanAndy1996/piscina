@@ -334,6 +334,13 @@ describe('«Cambiar nivel» en la ficha (lote 029, criterio 2.10)', () => {
         'Las clases de noviembre de 2026 no cambian solas: el alumno sigue marcando asistencia en ellas hasta que cambies su horario. Las clases ya pagadas de diciembre de 2026 y enero de 2027 pasan a Intermedio y conservan sus días y horas.',
       ),
     ).toBeInTheDocument();
+    // Las demás mensualidades se dicen en una sola frase, no una por mes.
+    expect(within(dialogo).getAllByText(/También tiene/)).toHaveLength(1);
+    expect(
+      within(dialogo).getByText(
+        'También tiene las mensualidades de diciembre de 2026 y enero de 2027: sus horarios se cambian después con «Cambiar horario».',
+      ),
+    ).toBeInTheDocument();
     // Si se eligen aquí las clases de noviembre, solo queda decir lo de los siguientes.
     await usuario.click(within(dialogo).getByLabelText(/Cambiar también sus clases de noviembre/));
     expect(
