@@ -66,16 +66,22 @@ export const montoDeRachaSchema = z
   .string('El monto debe ser un texto, por ejemplo "120.00".')
   .regex(PATRON_MONTO_DE_RACHA, 'El monto debe tener hasta dos decimales, por ejemplo "120.00".')
   .refine((texto) => /[1-9]/.test(texto), { message: 'El monto debe ser mayor que 0.' })
-  .refine((texto) => !esMayorQue(texto, MONTO_DE_RACHA_MAXIMO), { message: 'El monto es demasiado alto.' });
+  // zod sigue con los `refine` aunque la forma ya haya fallado: la comparación solo se hace con un monto bien escrito.
+  .refine((texto) => !PATRON_MONTO_DE_RACHA.test(texto) || !esMayorQue(texto, MONTO_DE_RACHA_MAXIMO), {
+    message: 'El monto es demasiado alto.',
+  });
 
 /** ¿El monto de texto `a` es mayor que `b`? En céntimos enteros, sin `Number`. */
 function esMayorQue(a: string, b: string): boolean {
   return centimosDe(a) > centimosDe(b);
 }
 
-/** Con un solo mes, el monto no pasa del tope de un mes cotizado (`montoCotizadoSchema`); con dos o más no se mira aquí. */
+/**
+ * Con un solo mes, el monto no pasa del tope de un mes cotizado (`montoCotizadoSchema`); con dos o más no se mira aquí. Un texto mal escrito no se compara (lo rechaza
+ * `montoDeRachaSchema` en su campo): se usa en el `refine` del objeto, que corre aunque el campo ya haya fallado.
+ */
 export function respetaElTopeDeUnMes(meses: number, monto: string): boolean {
-  return meses >= 2 || !esMayorQue(monto, MONTO_COTIZADO_MAXIMO);
+  return meses >= 2 || !PATRON_MONTO_DE_RACHA.test(monto) || !esMayorQue(monto, MONTO_COTIZADO_MAXIMO);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
