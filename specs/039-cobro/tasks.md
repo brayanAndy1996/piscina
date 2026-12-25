@@ -58,11 +58,11 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 - [x] T31 · frontend · Renovar, cambiar horario, liberar meses, «Pagado hasta», Configuración y Clases sin aperturas (criterios 41, 46, 51)
 - [x] T32 · frontend · E2E (criterio 52)
 - [x] Ataque adversarial de la 039c (máximo 3 rondas); revisor y tester a la vez
-- [ ] documentador · Criterio 53, y los documentos compartidos cuando estén libres
+- [x] documentador · Criterio 53, y los documentos compartidos cuando estén libres
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas
