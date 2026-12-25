@@ -53,11 +53,9 @@ describe('039c, renovar uno o varios meses', () => {
   const foto = () => instantaneaDeLaAcademia(A());
   /** Una persona que ya fue alumno (noviembre pagado) y no tiene ningún mes desde diciembre. */
   const vencido = () => alumnoCon(esc, { pagados: ['2026-11'], estadoAlumno: 'ALUMNO_VENCIDO' });
-  const meses = async () =>
-    (await leerMatriculas(A()))
-      .filter((m) => m.mes !== 11)
-      .map((m) => textoDeMes(m))
-      .sort();
+  /** Las matrículas sin la de noviembre de 2026 (la sembrada): noviembre de 2027 sí cuenta. */
+  const nuevas = async () => (await leerMatriculas(A())).filter((m) => textoDeMes(m) !== '2026-11');
+  const meses = async () => (await nuevas()).map((m) => textoDeMes(m)).sort();
 
   describe('criterio 39: cualquier día, desde M, también después del 15', () => {
     it('en efectivo cobra todo junto: un pago y un movimiento de S/ 300 y tres matrículas VIGENTE', async () => {
@@ -75,11 +73,7 @@ describe('039c, renovar uno o varios meses', () => {
       expect((await leerPagos(A())).map((p) => [p.estado, p.monto])).toEqual([['CONFIRMADO', '300.00']]);
       expect((await leerMovimientos(A())).map((m) => m.monto)).toEqual(['300.00']);
       expect(await meses()).toEqual(racha(M, 3));
-      expect((await leerMatriculas(A())).filter((m) => m.mes !== 11).map((m) => m.estado)).toEqual([
-        'VIGENTE',
-        'VIGENTE',
-        'VIGENTE',
-      ]);
+      expect((await nuevas()).map((m) => m.estado)).toEqual(['VIGENTE', 'VIGENTE', 'VIGENTE']);
       const cobros = await leerCobros(A());
       expect(cobros.find((c) => c.meses === 3)).toMatchObject({ solicitud_id: null, monto_calculado: '300.00' });
     });
