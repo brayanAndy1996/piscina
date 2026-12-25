@@ -70,6 +70,12 @@ interface FormularioInscripcion {
   consentimientos: { version: string };
 }
 
+/** `AAAA-MM` del mes que sigue a `mes`. */
+function mesSiguienteDe(mes: string): string {
+  const [anio = 0, numero = 1] = mes.split('-').map(Number);
+  return numero === 12 ? `${anio + 1}-01` : `${anio}-${String(numero + 1).padStart(2, '0')}`;
+}
+
 /** Una solicitud de inscripción nueva por el formulario público (sin sesión); devuelve el código y el token del enlace de seguimiento. */
 export async function inscribir(
   publico: APIRequestContext,
@@ -80,18 +86,22 @@ export async function inscribir(
     publico.get(`/api/a/${nombreCorto}/inscripcion`),
     'formulario',
   );
-  // El formulario trae todos los planes (038c): solo sirve uno que se pueda elegir en su mes.
-  const plan = formulario.planes.find((p) => p.meses.includes(formulario.mes));
-  if (!plan) throw new Error('no hay planes que se puedan elegir este mes');
+  // Se inscribe para el mes siguiente: desde el día 15 el mes en curso ya no se elige en línea (039, criterio 30) y así funciona cualquier día del mes.
+  const mes = mesSiguienteDe(formulario.mes);
+  const delMes = await llamar<FormularioInscripcion>(
+    publico.get(`/api/a/${nombreCorto}/inscripcion?mes=${mes}&meses=1`),
+    'formulario del mes siguiente',
+  );
+  // El formulario trae todos los planes (038c): solo sirve uno que se pueda elegir en ese mes.
+  const plan = formulario.planes.find((p) => p.meses.includes(mes));
+  if (!plan) throw new Error('no hay planes que se puedan elegir el mes siguiente');
   const nivel = plan.nivelesAplicables[0] ?? 'BASICO';
   // El horario (038b): tantos días como veces por semana, todos a la primera hora del plan que tenga lugar en ellos.
   const horario = plan.franjasPermitidas
     .map((horaInicio) =>
       plan.diasPermitidos
         .filter((diaSemana) =>
-          formulario.horas.some(
-            (h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio && h.cuposRestantes > 0,
-          ),
+          delMes.horas.some((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio && h.cuposRestantes > 0),
         )
         .slice(0, plan.vecesPorSemana)
         .map((diaSemana) => ({ diaSemana, horaInicio })),
@@ -100,7 +110,7 @@ export async function inscribir(
   if (!horario) throw new Error('no hay horas con cupo para el plan');
   const cotizacion = await llamar<{ cotizacion: { monto: string } }>(
     publico.post(`/api/a/${nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: plan.id, nivel, horario, mes: formulario.mes, meses: 1 },
+      data: { planId: plan.id, nivel, horario, mes, meses: 1 },
     }),
     'cotización',
   );
@@ -124,7 +134,7 @@ export async function inscribir(
         inscripcion: {
           planId: plan.id,
           horario,
-          mes: formulario.mes,
+          mes,
           meses: 1,
           montoMostrado: cotizacion.cotizacion.monto,
         },
