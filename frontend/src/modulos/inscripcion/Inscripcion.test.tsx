@@ -1290,6 +1290,19 @@ describe('Formulario de inscripción: desde qué mes y cuántos (039, criterios 
     expect(cuerpoDeEnvio(api)['inscripcion']).toMatchObject({ mes: '2026-12', meses: 3, montoMostrado: '270.00' });
   });
 
+  it('volver enseguida a la misma selección no vuelve a pedir el total (límite de cotizaciones por minuto)', async () => {
+    const api = conMeses();
+    const user = await hastaElPlanDeDos();
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
+    await elegirDiasYHora(user);
+    await screen.findByText('1 mes · noviembre de 2026 · S/ 90.00');
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await screen.findByText('1 mes · diciembre de 2026 · S/ 90.00');
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
+    await screen.findByText('1 mes · noviembre de 2026 · S/ 90.00');
+    expect(llamadas(api, POST_COTIZACION)).toHaveLength(2);
+  });
+
   it('cambiar de mes conserva el plan, los días y la hora si siguen libres', async () => {
     conMeses();
     const user = await hastaElPlanDeDos();

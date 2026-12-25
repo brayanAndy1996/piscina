@@ -1,8 +1,7 @@
-import { detallesValidacionSchema } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
-import { mensajeGeneral } from '../../lib/errores';
+import { errorDeMesesDe, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearListaDeMeses, formatearMes } from '../../lib/fechas';
 import { horasSinCupo, mensajeDeHorasLlenas } from '../horario/mensajes';
 import { detallesDeError, esErrorDeCajaAlCobrar } from '../solicitudes/mensajes';
@@ -13,15 +12,6 @@ const detallesSchema = z.looseObject({
   mesesPermitidos: z.array(z.string()).optional(),
   meses: z.array(z.string()).optional(),
 });
-
-/** El mensaje del total de varios meses en un `SELECCION_NO_VALIDA`, o `null`. */
-function errorDelTotal(error: unknown): string | null {
-  if (!esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) return null;
-  const detalles = detallesValidacionSchema.safeParse(error.detalles);
-  return detalles.success
-    ? (detalles.data.errores.find((fila) => fila.campo.endsWith('meses'))?.mensaje ?? null)
-    : null;
-}
 
 function detallesDelRegistro(error: unknown): z.infer<typeof detallesSchema> {
   if (!esErrorDeApi(error, 409)) return {};
@@ -86,7 +76,7 @@ export function mensajeDeRenovacion(error: unknown): string {
   }
   if (esErrorDeApi(error, 409, 'SELECCION_NO_VALIDA')) {
     return (
-      errorDelTotal(error) ??
+      errorDeMesesDe(error.detalles) ??
       'Los días y la hora elegidos no sirven para este plan. Marca tantos días como veces por semana y una hora que el plan permita.'
     );
   }

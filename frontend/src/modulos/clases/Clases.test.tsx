@@ -194,6 +194,16 @@ describe('permiso (criterio 26)', () => {
   });
 });
 
+describe('sin inscripción anticipada (039, criterio 41)', () => {
+  it('la página de clases no muestra la sección «Inscripción anticipada»', async () => {
+    const { api } = servidor();
+    mostrar('/panel/clases');
+    await botonDeClase(EDITAR_C1);
+    expect(screen.queryByText(/inscripción anticipada/i)).not.toBeInTheDocument();
+    expect(llamadas(api, 'GET /api/inscripciones/aperturas')).toHaveLength(0);
+  });
+});
+
 describe('grilla semanal (criterio 28)', () => {
   it('muestra los seis días (sin domingo) por los quince bloques de 06:00 a 21:00', async () => {
     servidor();
