@@ -197,6 +197,26 @@ describe('/panel del alumno: sus datos y su mensualidad (criterio 18)', () => {
     expect(seccion).toHaveTextContent('Para renovar, acércate a recepción');
   });
 
+  it('dice «Pagado hasta» y el próximo mes pagado con las fechas de la API (039, criterio 46)', async () => {
+    servidor('ALUMNO', {
+      [RUTA_PANEL]: () => ({
+        estado: 200,
+        cuerpo: panelDe({
+          estado: 'AL_DIA',
+          actual: mensualidad('2026-11'),
+          siguiente: null,
+          pagadoHasta: '2027-03-31',
+          proximoInicio: '2027-05-01',
+        }),
+      }),
+    });
+    mostrar('/panel');
+    await screen.findByRole('region', { name: 'Mis datos' });
+    expect(mensualidadMostrada()).toHaveTextContent(
+      'Pagado hasta el 31/03/2027. Tu próximo mes pagado empieza el 01/05/2027.',
+    );
+  });
+
   it('con el pago del mes siguiente en verificación lo dice', async () => {
     servidor('ALUMNO', {
       [RUTA_PANEL]: () => ({

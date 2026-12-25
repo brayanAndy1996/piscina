@@ -330,6 +330,25 @@ describe('/panel/mensualidades: listado (criterio 32)', () => {
   });
 });
 
+describe('/panel/mensualidades: «Pagado hasta» (039, criterios 46 y 51)', () => {
+  it('cada alumno dice hasta cuándo pagó y desde cuándo vuelve a tener un mes pagado', async () => {
+    servidor('SECRETARIA', {
+      'GET /api/mensualidades?mes=2026-11': () => ({
+        estado: 200,
+        cuerpo: listado({
+          alumnos: [
+            fila(ID_ALUMNO, 'Prado Quispe', 'AL_DIA', { pagadoHasta: '2027-01-31', proximoInicio: '2027-03-01' }),
+          ],
+        }),
+      }),
+    });
+    mostrar('/panel/mensualidades');
+    expect(
+      await screen.findByText(/Pagado hasta el 31\/01\/2027 · Próximo mes pagado desde el 01\/03\/2027/),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('inicio del panel: opción «Mensualidades»', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)('el rol %s la ve y lleva a /panel/mensualidades', async (rol) => {
     servidor(rol);

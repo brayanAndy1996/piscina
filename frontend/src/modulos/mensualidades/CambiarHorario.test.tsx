@@ -510,3 +510,55 @@ function mostrar_(rol: 'ADMIN' | 'SECRETARIA') {
   servidor(rol);
   mostrar(`/panel/alumnos/${ID_ALUMNO}`);
 }
+
+// Spec 039, criterios 42 y 51 (P-5): «Solo este mes» o «Este mes y los siguientes ya pagados».
+describe('«Cambiar horario» en los meses siguientes (039, criterio 42)', () => {
+  it('en el último mes no pregunta para qué meses', async () => {
+    servidor();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { dialogo } = await abrirDialogo('diciembre de 2026');
+    expect(within(dialogo).queryByRole('group', { name: '¿Para qué meses?' })).not.toBeInTheDocument();
+  });
+
+  it('por defecto cambia solo este mes; con «los siguientes» envía `aplicarA` y dice los meses que cambiaron', async () => {
+    const api = servidor('SECRETARIA', {
+      [RUTA_CAMBIO_NOV]: () => ({
+        estado: 200,
+        cuerpo: { ...respuestaCambio(), mesesCambiados: ['2026-11', '2026-12'] },
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    expect(within(dialogo).getByRole('radio', { name: 'Solo este mes' })).toBeChecked();
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'Este mes y los siguientes ya pagados' }));
+    expect(within(dialogo).getByText(/También cambia diciembre de 2026/)).toBeInTheDocument();
+    await miercolesPorViernes(usuario, dialogo);
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Cambió de turno');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar horario' }));
+    expect(await screen.findByText('Se cambió el horario de noviembre y diciembre de 2026.')).toBeInTheDocument();
+    expect(llamadas(api, RUTA_CAMBIO_NOV)).toEqual([
+      { horario: horarioDe(1, 5), motivo: 'Cambió de turno', aplicarA: 'DESDE_ESTE_MES' },
+    ]);
+  });
+
+  it('con «los siguientes», el mismo horario del mes abierto se puede enviar si otro mes es distinto', async () => {
+    const distinto = [
+      { id: C_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' },
+      { id: C_VIE, diaSemana: 5, horaInicio: '18:00', horaFin: '19:00' },
+    ];
+    servidor('SECRETARIA', {
+      [RUTA_HORARIO]: () => ({
+        estado: 200,
+        cuerpo: horario([
+          matricula(MATRICULA_NOV, '2026-11', 'VIGENTE'),
+          matricula(MATRICULA_DIC, '2026-12', 'VIGENTE', { clases: distinto }),
+        ]),
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeDisabled();
+    await usuario.click(within(dialogo).getByRole('radio', { name: 'Este mes y los siguientes ya pagados' }));
+    expect(within(dialogo).getByRole('button', { name: 'Cambiar horario' })).toBeEnabled();
+  });
+});
