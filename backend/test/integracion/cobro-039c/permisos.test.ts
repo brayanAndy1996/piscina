@@ -1,5 +1,6 @@
 // spec: 039-cobro (pruebas protegidas)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { crearCajaDePrueba } from '../../utilidades/caja';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { cambiarHorario } from '../../utilidades/escenario-horario';
 import { instantaneaDeLaAcademia } from '../../utilidades/escenario-pagos';
@@ -30,6 +31,8 @@ describe('039c, permisos', () => {
   beforeEach(async () => {
     esc = await prepararEscenario039c(ctx);
     cookies = await irA(ctx, esc, '2026-12-28');
+    // Ningún cobro sin la caja propia abierta (D-39): `irA` abre la de la secretaria; la del administrador se abre aquí.
+    await crearCajaDePrueba(A(), esc.e.adminA.id, { fecha: '2026-12-28', monto_inicial: '100.00' });
     alumno = await alumnoCon(esc, { pagados: [M, '2027-01'], clases: [esc.martes07] });
   });
   afterAll(async () => {

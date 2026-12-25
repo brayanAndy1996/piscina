@@ -37,3 +37,21 @@ migración y el rendimiento.
 Resistió: 11 vueltas de operaciones a la vez con cobros de 1 a 12 meses (0 errores 500, 0 interbloqueos, 0 meses en estados
 distintos, 0 sobrecupos y un movimiento por pago); el cupo del tercer mes con recuperaciones; el número de operación repetido; la
 asistencia y el cierre con cambio de año; los privilegios y las llaves entre academias; y la migración con y sin datos.
+
+## 039c · Ronda 1 (25/12/2026): sin críticas ni altas
+
+Atacó el servidor (`504a760`); la web aún no estaba.
+
+- **F1 (media, corregida):** un monto que no es un número («abc», «1,000») respondía 500 y no 400 en la inscripción pública y en la
+  renovación. No escribía nada (criterios 4 y 29).
+- **F2 (baja, en corrección):** quien solo tiene pagados meses futuros no salía en el listado de mensualidades (criterio 46).
+- **F3 (baja, deuda):** el panel del alumno solo muestra los cierres de M y M+1 (017b), aunque tenga más meses pagados.
+- **F4 (baja, deuda, anterior a la 039):** sin estadísticas en la base, justo después de restaurarla o de cargar muchos datos, el
+  formulario público puede tardar más de 20 segundos y fallar. Se normaliza cuando PostgreSQL las recoge.
+- **F5 (baja, deuda):** la app puede escribir `liberada_en` al insertar una matrícula. Ninguna ruta lo hace.
+- **Se precisa el criterio 45:** la prioridad se pierde desde el primer mes que de verdad se liberó. Con diciembre y abril pagados,
+  liberar «desde enero» suelta abril; enero a marzo siguen apartados mientras diciembre sea M.
+
+Resistió: unas 28 corridas al azar de operaciones a la vez (inscribir, renovar, aprobar, rechazar, cancelar, cambiar hora y nivel,
+liberar y cambiar el cupo), sin sobrecupos, errores 500, interbloqueos ni cobros a medias, y con pagos, caja y tickets iguales; el cupo
+mostrado contra un modelo propio; el día 15 con cada tipo de sesión y otra zona horaria; los topes; la idempotencia; y los permisos.

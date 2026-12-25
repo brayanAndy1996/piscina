@@ -38,7 +38,7 @@ interface Propiedades {
 }
 
 /**
- * «Cambiar horario» (010c, criterio 42; 025a, criterio 19): una fila por cada matrícula que devuelve `GET /api/alumnos/{id}/horario` (la de M y la de M+1) con su plan,
+ * «Cambiar horario» (010c, criterio 42; 025a, criterio 19; 039, criterio 51): una fila por cada matrícula que devuelve `GET /api/alumnos/{id}/horario` (todos los meses registrados desde el mes en curso) con su plan,
  * sus clases y el botón. Solo para `MODIFICAR_HORARIO_ALUMNO`; quien lo usa decide si lo muestra. Las matrículas y los cupos los da la API.
  */
 export function HorarioDeLasMatriculas({

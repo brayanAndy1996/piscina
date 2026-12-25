@@ -6,7 +6,7 @@ import {
   type CamposInscripcion,
   esPlanElegible,
   incoherenciaDeEdad,
-  mesesDelPlan,
+  mesesDeLaRacha,
   type Paso,
   pasosDeInscripcion,
 } from './campos';
@@ -20,8 +20,8 @@ import {
  * `SOLICITUD_YA_REGISTRADA` con su código en vez de chocar con su propio DNI. Vence a las 2 horas del último cambio (DT-5).
  */
 
-/** La 3 suma «¿A quién inscribes?» y el paso del plan con mes (038c, criterio 50): un borrador de la 1 o la 2 se descarta. */
-export const VERSION_DEL_BORRADOR = 3;
+/** La 4 suma cuántos meses se pagan (039, criterio 49): un borrador de una versión anterior se descarta. */
+export const VERSION_DEL_BORRADOR = 4;
 /** Lo que dura un borrador desde su último cambio. */
 export const VIGENCIA_DEL_BORRADOR_MS = 2 * 60 * 60 * 1000;
 /** La espera antes de guardar, para no escribir en cada tecla. */
@@ -68,6 +68,7 @@ const esquemaDeCampos = z.object({
   inscripcion: z.object({
     planId: texto,
     mes: texto,
+    meses: z.number().int().min(1).max(12),
     seleccion: z.object({
       dias: z.array(z.custom<DiaSemana>((dia) => z.number().int().min(1).max(6).safeParse(dia).success)).max(6),
       hora: texto,
@@ -202,22 +203,25 @@ export function pasoRestaurado(paso: Paso, campos: CamposInscripcion, hoy: strin
 }
 
 /**
- * Con la oferta ya cargada (criterio 50): un plan que ya no está, no es del nivel o no tiene meses se quita con su mes y su horario; un mes que
- * ya no es del plan se quita solo. Las horas llenas se revisan aparte, con las de su mes (`sinHorasLlenas`). Devuelve el mismo objeto si no hubo
- * nada que quitar.
+ * Con la oferta ya cargada (criterio 50): un plan que ya no está, no es del nivel o no tiene meses se quita con sus meses y su horario; un mes
+ * que ya no es del plan se quita solo y la cantidad baja a los meses seguidos que quedan. Las horas llenas se revisan aparte, con las de sus
+ * meses (`sinHorasLlenas`). Devuelve el mismo objeto si no hubo nada que quitar.
  */
 export function conSeleccionVigente(
   campos: CamposInscripcion,
-  oferta: { planes: readonly PlanDeInscripcion[]; mesesOfrecidos: readonly string[] },
+  oferta: { planes: readonly PlanDeInscripcion[] },
 ): CamposInscripcion {
-  const { planId, mes, seleccion } = campos.inscripcion;
+  const { planId, mes, meses, seleccion } = campos.inscripcion;
   if (planId === '' && mes === '' && seleccion.dias.length === 0) return campos;
   const plan = oferta.planes.find((candidato) => candidato.id === planId);
-  if (!plan || !esPlanElegible(plan, campos.alumno.nivel, oferta.mesesOfrecidos)) {
-    return { ...campos, inscripcion: { planId: '', mes: '', seleccion: SIN_SELECCION } };
+  if (!plan || !esPlanElegible(plan, campos.alumno.nivel)) {
+    return { ...campos, inscripcion: { planId: '', mes: '', meses: 1, seleccion: SIN_SELECCION } };
   }
-  if (mes === '' || mesesDelPlan(plan, oferta.mesesOfrecidos).includes(mes)) return campos;
-  return { ...campos, inscripcion: { ...campos.inscripcion, mes: '' } };
+  if (mes === '') return campos;
+  if (!plan.meses.includes(mes)) return { ...campos, inscripcion: { ...campos.inscripcion, mes: '' } };
+  const cantidad = mesesDeLaRacha(plan.meses, mes, meses);
+  if (cantidad === meses) return campos;
+  return { ...campos, inscripcion: { ...campos.inscripcion, meses: cantidad } };
 }
 
 export interface BorradorRecuperado {

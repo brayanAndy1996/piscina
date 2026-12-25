@@ -94,7 +94,6 @@ function servidor(inicial: Clase[] = [CLASE_1, CLASE_2, CLASE_3, CLASE_4], extra
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: estado.clases } }),
-    'GET /api/inscripciones/aperturas': () => ({ estado: 200, cuerpo: { hoy: '2026-12-18', meses: [] } }),
     'POST /api/clases/lote': (cuerpo) => {
       const { entrenadorId, diasSemana, ...datos } = cuerpo as {
         nivel: string;

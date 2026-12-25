@@ -48,11 +48,11 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
   referencia), día 1 y una sola lectura (criterios 28 a 35, 37)
 - [x] T22 · test-writer · Protegidas nuevas en rojo: último cupo con rachas, envío, renovación, meses ya pagados (criterios 36, 38 a 41)
 - [x] T23 · test-writer · Protegidas nuevas en rojo: horario, nivel, cierres, liberar, aislamiento y permisos (criterios 42 a 45, 47, 48)
-- [ ] T24 · tester · Confirma el rojo
-- [ ] T25 · backend · Contratos, migración 3, `mesesElegibles`, día 15 y aperturas fuera (criterios 28 a 30, 41)
-- [ ] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
-- [ ] T27 · backend · Envío y renovación de una racha; meses pagados por delante; cobertura (criterios 36, 38 a 40, 46)
-- [ ] T28 · backend · Horario «en adelante», nivel en meses futuros y liberar meses (criterios 42, 43, 45, 47, 48)
+- [x] T24 · tester · Confirma el rojo
+- [x] T25 · backend · Contratos, migración 3, `mesesElegibles`, día 15 y aperturas fuera (criterios 28 a 30, 41)
+- [x] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
+- [x] T27 · backend · Envío y renovación de una racha; meses pagados por delante; cobertura (criterios 36, 38 a 40, 46)
+- [x] T28 · backend · Horario «en adelante», nivel en meses futuros y liberar meses (criterios 42, 43, 45, 47, 48)
 - [ ] T29 · backend · Semilla y corrida de carga de la 026 con ofertas de 12 meses (criterio 53)
 - [ ] T30 · frontend · Paso del plan con mes y cantidad, mensaje del día 15, borrador versión 4 (criterios 49, 50)
 - [ ] T31 · frontend · Renovar, cambiar horario, liberar meses, «Pagado hasta», Configuración y Clases sin aperturas (criterios 41, 46, 51)

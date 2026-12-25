@@ -5,10 +5,12 @@ import {
   NOMBRE_NIVEL,
   nivelNatacionSchema,
   type PlanDeInscripcion,
+  type MesEnCurso,
   validarFechaNacimiento,
 } from '@aquagestion/contratos';
 import type { ZodError } from 'zod';
-import { formatearDiaYMes, formatearMes, mesSiguiente } from '../../lib/fechas';
+import { formatearMes, nombreDelMes } from '../../lib/fechas';
+import { mesesSeguidos } from '../../lib/meses';
 import { horarioDe, SIN_SELECCION, type SeleccionDeHorario } from '../horario/horario';
 
 /**
@@ -54,8 +56,8 @@ export interface CamposInscripcion {
     parentesco: string;
     correo: string;
   };
-  /** Lo elegido del plan: el mes, los días y la hora (038b); en recepción, horas distintas por día. */
-  inscripcion: { planId: string; seleccion: SeleccionDeHorario; mes: string };
+  /** Lo elegido del plan: desde qué mes y cuántos (039, criterio 29), los días y la hora (038b); en recepción, horas distintas por día. */
+  inscripcion: { planId: string; seleccion: SeleccionDeHorario; mes: string; meses: number };
   consentimientos: { datosPersonales: boolean; deslinde: boolean; imagen: boolean };
 }
 
@@ -82,7 +84,7 @@ export const CAMPOS_INICIALES: CamposInscripcion = {
     contactoEsApoderado: false,
   },
   apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
-  inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '' },
+  inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '', meses: 1 },
   consentimientos: { datosPersonales: false, deslinde: false, imagen: false },
 };
 
@@ -204,8 +206,9 @@ export const MENSAJE_CONTACTO_DEL_MENOR =
 
 export interface DatosDelEnvio {
   claveIdempotencia: string;
-  /** El mes y el monto de la cotización que vio la persona (criterio 19). */
+  /** El primer mes, cuántos meses y el monto de la cotización que vio la persona (criterio 19; 039, criterio 29). */
   mes: string;
+  meses: number;
   montoMostrado: string;
   /** La versión de los textos de consentimiento que vio. */
   version: string;
@@ -225,6 +228,7 @@ export function construirEnvio(campos: CamposInscripcion, datos: DatosDelEnvio):
       planId: campos.inscripcion.planId,
       horario: horarioDe(campos.inscripcion.seleccion, datos.permiteDistintas ?? false),
       mes: datos.mes,
+      meses: datos.meses,
       montoMostrado: datos.montoMostrado,
     },
     consentimientos: {
@@ -293,7 +297,7 @@ export interface ContextoDePaso {
   hoy: string;
   /** El plan elegido, si hay uno. */
   plan: PlanDeInscripcion | undefined;
-  /** El mes del plan: el único que tiene o el que eligió la persona; `null` si tiene dos y falta elegir (criterio 48). */
+  /** El primer mes: el único que se puede o el que eligió la persona; `null` si hay varios y falta elegir (criterio 48). */
   mes?: string | null;
   /** Con sesión de recepción se puede elegir una hora por día. */
   permiteDistintas?: boolean;
@@ -386,15 +390,36 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
 // Oferta: planes y meses
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Los meses en que se puede elegir un plan: los que dice la API para el plan y que están abiertos (`AAAA-MM`, en orden). */
-export function mesesDelPlan(plan: PlanDeInscripcion, mesesOfrecidos: readonly string[]): string[] {
-  return plan.meses.filter((mes) => mesesOfrecidos.includes(mes));
+/**
+ * ¿El mes en curso ya no se puede elegir aquí? Desde el día 15 (lo dice la API en `mesEnCurso`, nunca el reloj del navegador) solo se elige
+ * en recepción (039, criterio 30).
+ */
+export function mesCerradoEnLinea(mes: string, mesEnCurso: MesEnCurso, esRecepcion: boolean): boolean {
+  return mes === mesEnCurso.mes && !mesEnCurso.enLinea && !esRecepcion;
 }
 
-/** El mes de la inscripción: el único del plan o el que eligió la persona entre dos. Nunca se elige por ella (criterio 48). */
-export function mesDeLaInscripcion(delPlan: readonly string[], elegido: string): string | null {
-  if (delPlan.length === 1) return delPlan[0] ?? null;
-  return delPlan.includes(elegido) ? elegido : null;
+/** Los meses del plan que se pueden elegir aquí: los que dice la API, sin el mes en curso si ya solo se elige en recepción. */
+export function mesesPosibles(plan: PlanDeInscripcion, mesEnCurso: MesEnCurso, esRecepcion: boolean): string[] {
+  return plan.meses.filter((mes) => !mesCerradoEnLinea(mes, mesEnCurso, esRecepcion));
+}
+
+/** El primer mes de la inscripción: el único que se puede o el que eligió la persona entre varios. Nunca se elige por ella (criterio 48). */
+export function mesDeLaInscripcion(posibles: readonly string[], elegido: string): string | null {
+  if (posibles.length === 1) return posibles[0] ?? null;
+  return posibles.includes(elegido) ? elegido : null;
+}
+
+/** Cuántos meses se pagan: los elegidos, sin pasar de los meses seguidos que se pueden desde `mes`. */
+export function mesesDeLaRacha(posibles: readonly string[], mes: string, elegidos: number): number {
+  return Math.max(1, Math.min(elegidos, mesesSeguidos(posibles, mes)));
+}
+
+/** «Diciembre ya no se puede elegir en línea: …» (039, criterio 50), con lo que falta para que termine y a quién llamar. */
+export function textoDelMesCerrado(mesEnCurso: MesEnCurso, telefono: string | null): string {
+  const mes = nombreDelMes(mesEnCurso.mes);
+  const falta = mesEnCurso.aviso === 'UNA_SEMANA' ? 'falta una semana' : 'faltan dos semanas';
+  const contacto = telefono ? `la secretaria al ${telefono}` : 'la academia';
+  return `${mes.charAt(0).toUpperCase()}${mes.slice(1)} ya no se puede elegir en línea: ${falta} para que termine. Si quieres empezar en ${mes}, comunícate con ${contacto}.`;
 }
 
 function aplicaAlNivel(plan: PlanDeInscripcion, nivel: string): boolean {
@@ -402,8 +427,8 @@ function aplicaAlNivel(plan: PlanDeInscripcion, nivel: string): boolean {
 }
 
 /** ¿Se puede elegir este plan con este nivel? (RN-07, D-15; criterio 48). */
-export function esPlanElegible(plan: PlanDeInscripcion, nivel: string, mesesOfrecidos: readonly string[]): boolean {
-  return aplicaAlNivel(plan, nivel) && mesesDelPlan(plan, mesesOfrecidos).length > 0;
+export function esPlanElegible(plan: PlanDeInscripcion, nivel: string): boolean {
+  return aplicaAlNivel(plan, nivel) && plan.meses.length > 0;
 }
 
 /** «Intermedio y Avanzado»; ante un nombre que empieza con «i», «Básico e Intermedio». */
@@ -413,28 +438,15 @@ function enLista(nombres: readonly string[]): string {
   return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} ${union} ${ultimo}` : ultimo;
 }
 
-export interface ContextoDeOferta {
-  hoy: string;
-  mesesOfrecidos: readonly string[];
-  /** El primer día en que se abre la inscripción del mes siguiente, o `null` si ya está abierta. */
-  aperturaMesSiguiente: string | null;
-}
-
-/** Por qué un plan sale desactivado (criterio 48), o `null` si se puede elegir. */
-export function motivoNoElegible(plan: PlanDeInscripcion, nivel: string, contexto: ContextoDeOferta): string | null {
+/** Por qué un plan sale desactivado (criterio 48), o `null` si se puede elegir. `hoy` es la fecha de la API. */
+export function motivoNoElegible(plan: PlanDeInscripcion, nivel: string, hoy: string): string | null {
   if (!aplicaAlNivel(plan, nivel)) {
     return `Para ${enLista(plan.nivelesAplicables.map((valor) => NOMBRE_NIVEL[valor]))}`;
   }
-  if (mesesDelPlan(plan, contexto.mesesOfrecidos).length > 0) return null;
-  const { hoy, aperturaMesSiguiente } = contexto;
+  if (plan.meses.length > 0) return null;
   const inicio = plan.vigenciaInicio;
-  if (inicio === null || inicio <= hoy) return 'No se puede elegir por ahora';
-  const siguiente = mesSiguiente(hoy.slice(0, 7));
-  if (inicio.slice(0, 7) > siguiente) return `Desde ${formatearMes(inicio.slice(0, 7))}`;
-  // La fecha más temprana en que se puede elegir (criterio 48): su inicio o, si ya rige el 1 del mes siguiente, el día en que abre ese mes,
-  // lo que llegue primero.
-  const abreAntes = inicio <= `${siguiente}-01` && aperturaMesSiguiente !== null && aperturaMesSiguiente < inicio;
-  return `Se podrá elegir desde el ${formatearDiaYMes(abreAntes ? aperturaMesSiguiente : inicio)}`;
+  if (inicio === null || inicio.slice(0, 7) <= hoy.slice(0, 7)) return 'No se puede elegir por ahora';
+  return `Desde ${formatearMes(inicio.slice(0, 7))}`;
 }
 
 export { nuevaClaveUuid as nuevaClaveDeEnvio } from '../../lib/uuid';

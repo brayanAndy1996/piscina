@@ -9,7 +9,6 @@ import { cuposAbiertos, RUTA_CUPOS } from './pruebas-cupos';
 const POR_DEFECTO = {
   toleranciaTardanzaMinutos: 10,
   diasPorVencer: 5,
-  diasPrioridadRenovacion: 5,
   intentosInicioSesion: 5,
   minutosBloqueo: 15,
   telefono: null,

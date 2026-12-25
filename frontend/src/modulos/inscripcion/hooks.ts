@@ -19,14 +19,17 @@ export function useEsRecepcion(nombreCorto: string): boolean {
 }
 
 /**
- * Los meses para los que se puede inscribir hoy (010d, criterio 1). Cambian con el día y con la configuración: no se guardan entre visitas
- * (la clave lleva el identificador de la visita).
+ * La oferta del formulario de una racha (o la del mes en curso, con `null`): los planes con sus meses, el aviso del mes en curso, las horas con
+ * cupo de esos meses (lo único que depende de la racha) y los textos de consentimiento. Cupos y precios cambian: no se guarda entre visitas (la
+ * clave lleva el identificador de la visita) y cada racha tiene la suya. Las claves no llevan sesión: la página es pública y la academia es la de
+ * la dirección. Con `activa` en `false` no pide nada.
  */
-export function useMesesInscripcion(nombreCorto: string) {
+export function useFormularioInscripcion(nombreCorto: string, racha: api.RachaPedida | null, activa = true) {
   const visita = useIdDeVisita();
   return useQuery({
-    queryKey: ['inscripcion', nombreCorto, 'meses', visita],
-    queryFn: () => api.obtenerMeses(nombreCorto),
+    queryKey: ['inscripcion', nombreCorto, 'oferta', racha?.mes ?? null, racha?.meses ?? null, visita],
+    queryFn: () => api.obtenerFormulario(nombreCorto, racha),
+    enabled: activa,
     retry: false,
     gcTime: 0,
     staleTime: 0,
@@ -36,21 +39,18 @@ export function useMesesInscripcion(nombreCorto: string) {
 }
 
 /**
- * La oferta del formulario pedida con un mes: los planes vigentes y programados, las horas con cupo (lo único que depende del mes) y los textos
- * de consentimiento. Cupos y precios cambian:
- * no se guarda entre visitas (la clave lleva el identificador de la visita) y cada mes tiene la suya. Las claves no llevan sesión: la página es
- * pública y la academia es la de la dirección. Sin mes elegido todavía (`null`), no pide nada.
+ * El total de lo elegido en el paso del plan (039, criterio 49): la misma cotización de la API que confirma «Siguiente», en cuanto están el plan,
+ * el mes, la cantidad, los días y la hora. La web no calcula el monto. Si la API no puede cotizar, no muestra nada: lo dirá «Siguiente».
  */
-export function useFormularioInscripcion(nombreCorto: string, mes: string | null) {
+export function useTotalDeLaInscripcion(nombreCorto: string, datos: Parameters<typeof api.cotizar>[1] | null) {
   const visita = useIdDeVisita();
   return useQuery({
-    queryKey: ['inscripcion', nombreCorto, 'oferta', mes, visita],
-    queryFn: () => api.obtenerFormulario(nombreCorto, mes ?? ''),
-    enabled: mes !== null,
+    queryKey: ['inscripcion', nombreCorto, 'total', datos, visita],
+    queryFn: () => (datos ? api.cotizar(nombreCorto, datos) : Promise.reject(new Error('Sin selección.'))),
+    enabled: datos !== null,
     retry: false,
     gcTime: 0,
     staleTime: 0,
-    refetchOnMount: 'always',
     refetchOnWindowFocus: false,
   });
 }

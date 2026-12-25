@@ -1,10 +1,16 @@
 // spec: 039-cobro (pruebas protegidas)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
+import { enLima } from '../../utilidades/caja';
 import { sembrarPagoPendiente } from '../../utilidades/cobros';
+import { sesionesAsistidas, sesionesFaltadas } from '../../utilidades/dia-y-hora';
+import { en, marcarManual, rechazoDe, resultadoDe } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { cambiarNivel, cambiarNivelConHorario } from '../../utilidades/escenario-cambio-nivel';
+import { sembrarCierre } from '../../utilidades/escenario-cierres';
 import { crearRecomendacionPendiente, rutaAprobar } from '../../utilidades/escenario-evaluaciones';
+import { ejecutarFaltas } from '../../utilidades/escenario-faltas';
+import { sembrarRecuperacion } from '../../utilidades/escenario-recuperaciones';
 import { leerMatriculas } from '../../utilidades/inscripciones';
 import {
   alumnoCon,
@@ -25,6 +31,7 @@ import {
 
 // Spec 039, criterio 43 (crítico, HU-21, HU-19; P-5): al cambiar de nivel (recomendación de la 013 o cambio directo de la 029), las filas del horario de las matrículas POSTERIORES a M pasan al nivel nuevo,
 // con `nivel_desde`; las de M siguen la regla de hoy. No pide cupo. El 28/12/2026, con diciembre a marzo pagados el lunes 07:00.
+// No recupera dos veces un mismo cierre (038, criterio 13 b), también si el cierre es de un mes futuro: el lunes 01/02/2027 de 07:00 a 08:00, con una recuperación para la clase BASICO y otra para la INTERMEDIO.
 
 const MESES = racha(M, 4);
 const FUTUROS = MESES.slice(1);
@@ -167,6 +174,92 @@ describe('039c, el cambio de nivel con meses pagados por delante', () => {
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       expect((await filas(['2027-05']))['2027-05']).toEqual([['INTERMEDIO', true]]);
+    });
+  });
+
+  describe.each([DIRECTO, APROBADA])('por %s, con un cierre de un mes futuro (038, criterio 13 b)', (via) => {
+    const LUNES_CERRADO = '2027-02-01';
+    const JUEVES = '2027-02-04';
+    const SABADO = '2027-02-06';
+
+    /** El cierre del lunes 01/02 (registrado el 28/12) con las recuperaciones de las dos clases de las 07:00, las dos a las 10:00. */
+    async function cierreConRecuperaciones(fechaBasico: string, fechaIntermedio: string) {
+      const intermedia = await claseDe(A(), 1, '07:00', 'INTERMEDIO');
+      const registradoEn = enLima('2026-12-28', '09:00');
+      const cierre = await sembrarCierre(esc, {
+        fecha: LUNES_CERRADO,
+        horaInicio: '07:00',
+        horaFin: '08:00',
+        registradoEn,
+      });
+      for (const [claseId, fecha] of [
+        [esc.lunes07.id, fechaBasico],
+        [intermedia.id, fechaIntermedio],
+      ] as const) {
+        await sembrarRecuperacion(esc, {
+          cierreId: cierre.id,
+          claseId,
+          fecha,
+          horaInicio: '10:00',
+          asignadaEn: registradoEn,
+        });
+      }
+      return { intermedia };
+    }
+
+    const marcarA = (fecha: string, hora: string) =>
+      marcarManual(ctx, en(ctx, esc, enLima(fecha, hora)).secretaria, alumno.alumnoId);
+    /** Solo las sesiones de las 10:00 (las recuperaciones): la tarea de faltas registra además las de sus clases normales. */
+    const recuperadas = async () =>
+      (await sesionesAsistidas(A()))
+        .filter((s) => s.alumno_id === alumno.alumnoId && s.hora === '10:00')
+        .map((s) => [s.fecha, s.tipo, s.clase_id]);
+    const faltasDeRecuperacion = async () =>
+      (await sesionesFaltadas(A()))
+        .filter((s) => s.alumno_id === alumno.alumnoId && s.hora === '10:00')
+        .map((s) => [s.fecha, s.clase_id]);
+    const usadasDeFebrero = async () =>
+      (await leerMatriculas(A())).find((m) => m.alumno_id === alumno.alumnoId && m.anio === 2027 && m.mes === 2)
+        ?.clases_usadas;
+
+    it('solo es suya la recuperación de la clase nueva: la de la anterior no se marca ni deja falta', async () => {
+      const { intermedia } = await cierreConRecuperaciones(JUEVES, SABADO);
+      expect((await cambiarAIntermedio(via)).status).toBe(200);
+
+      rechazoDe(await marcarA(JUEVES, '10:02'), 'FUERA_DE_HORARIO', 'AMARILLA');
+      await ejecutarFaltas(ctx, enLima(JUEVES, '11:00'));
+      resultadoDe(await marcarA(SABADO, '10:02'));
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await recuperadas()).toEqual([[SABADO, 'RECUPERACION', intermedia.id]]);
+      expect(await faltasDeRecuperacion()).toEqual([]);
+      expect(await usadasDeFebrero()).toBe(1);
+    });
+
+    it('recuperado con la clase nueva, si en febrero vuelve a la anterior no lo recupera otra vez ni recibe falta', async () => {
+      const { intermedia } = await cierreConRecuperaciones(SABADO, JUEVES);
+      expect((await cambiarAIntermedio(via)).status).toBe(200);
+      resultadoDe(await marcarA(JUEVES, '10:02'));
+      const febrero = (await leerMatriculas(A())).find(
+        (m) => m.alumno_id === alumno.alumnoId && m.anio === 2027 && m.mes === 2,
+      );
+      const vuelta = await cambiarNivelConHorario(
+        ctx,
+        en(ctx, esc, enLima(JUEVES, '12:00')).secretaria,
+        alumno.alumnoId,
+        febrero?.id as string,
+        [esc.lunes07.id],
+        { nivelActual: 'INTERMEDIO', nivel: 'BASICO' },
+      );
+      expect(vuelta.status, vuelta.texto).toBe(200);
+      expect((await filas())['2027-02']).toEqual([['BASICO', true]]);
+
+      rechazoDe(await marcarA(SABADO, '10:02'), 'FUERA_DE_HORARIO', 'AMARILLA');
+      await ejecutarFaltas(ctx, enLima(SABADO, '11:00'));
+
+      expect(await recuperadas()).toEqual([[JUEVES, 'RECUPERACION', intermedia.id]]);
+      expect(await faltasDeRecuperacion()).toEqual([]);
+      expect(await usadasDeFebrero()).toBe(1);
     });
   });
 
