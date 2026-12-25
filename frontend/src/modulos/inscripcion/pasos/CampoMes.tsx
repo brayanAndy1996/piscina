@@ -41,7 +41,7 @@ function detalleDeMes(mes: string, mesEnCurso: string, hoy: string): string {
 }
 
 const ESTILO_MES =
-  'flex min-h-11 items-center gap-2 rounded-control border border-borde-suave bg-superficie px-3 py-2 text-base has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo';
+  'flex min-h-11 items-center gap-2 rounded-control border border-borde-suave bg-superficie px-2 py-2 text-sm has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo';
 
 /**
  * «¿Desde qué mes?» y «¿Cuántos meses?» dentro del paso del plan (039, criterios 49 y 50): los meses que permite el plan, sin marcar ninguno por
@@ -97,8 +97,8 @@ export function CampoMes({
                     className="size-5 shrink-0 accent-aqua-profundo"
                   />
                   <span className="min-w-0">
-                    <span className="block font-medium">{tituloDeMes(mes, mesEnCurso)}</span>
-                    <span className="block text-sm tabular-nums text-pizarra">{mes.slice(0, 4)}</span>
+                    <span className="block break-words font-medium">{tituloDeMes(mes, mesEnCurso)}</span>
+                    <span className="block text-xs tabular-nums text-pizarra">{mes.slice(0, 4)}</span>
                   </span>
                 </label>
               );
