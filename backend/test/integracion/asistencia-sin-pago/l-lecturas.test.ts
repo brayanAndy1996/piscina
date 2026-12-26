@@ -149,6 +149,11 @@ describe('043b: las lecturas (criterio 37)', () => {
     expect(clase?.alumnos).toEqual(
       expect.arrayContaining([{ alumnoId: ana.alumnoId, estado: 'PUNTUAL', horaLlegada: '18:05' }]),
     );
+    // Que asistió sin pagar es un dato de cobranza: el entrenador ve la asistencia del mes, sin la marca.
+    const delMes = await leer(`/api/mis-alumnos/${ana.alumnoId}/asistencias?mes=${FEBRERO}`, cookies.entrenador);
+    const registros = delMes['registros'] as Objeto[];
+    expect(registros).toMatchObject([{ tipo: 'ASISTENCIA', fecha: LUN_1 }]);
+    expect(registros[0]).not.toHaveProperty('sinPago');
   });
 
   it('tener permiso y asistir no cambia el estado de la mensualidad, el del alumno ni las cifras de «alumno activo»', async () => {

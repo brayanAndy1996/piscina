@@ -187,6 +187,9 @@ describe('043b: descuento al pagar (criterios 33 a 35)', () => {
       // F2 de la ronda 1: pagado el mes, la ficha no anuncia un descuento de la que sobró: ningún pago la descontará.
       const ficha = cuerpo200(await fichaDeCuenta(ctx, cookies.secretaria, ana.alumnoId));
       expect(ficha).not.toHaveProperty('asistenciasSinPago');
+      // La que sobró sigue por avisar, pero el permiso de un mes ya pagado no se muestra: no vale (criterio 28).
+      const lista = cuerpo200(await ctx.http.get('/api/asistencias/sin-pago', { cookie: cookies.secretaria }));
+      expect(lista['alumnos']).toMatchObject([{ alumnoId: ana.alumnoId, permiso: null }]);
     });
 
     it('pagar solo marzo no descuenta las de febrero', async () => {
