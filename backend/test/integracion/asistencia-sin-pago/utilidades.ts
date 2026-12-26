@@ -157,7 +157,8 @@ export async function alumno(esc: EscenarioDeAsistencia, opciones: OpcionesDeAlu
   const id = alumnoId as string;
   const cuenta = await darCuenta(academiaId, id, dni);
   const token = randomBytes(32).toString('base64url');
-  await fijarQr(academiaId, id, { token });
+  // Un `CLIENTE` no puede tener QR (008, `alumnos_cliente_sin_qr`).
+  if (estado !== 'CLIENTE') await fijarQr(academiaId, id, { token });
   return { academiaId, alumnoId: id, usuarioId: cuenta.usuarioId, dni, token, contenido: `AQ1:${token}`, matriculaIds };
 }
 

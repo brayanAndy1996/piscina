@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type EscenarioDeAsistencia, leerAsistencias, marcar } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import type { Objeto } from '../../utilidades/inscripciones';
 import { estadoYCodigo, ir, irConCaja, pagarEnEfectivo, prepararB, seleccion } from '../cuenta-pago/utilidades-b';
 import {
@@ -181,6 +182,8 @@ describe('043b: los pendientes de avisar (criterios 31 y 32)', () => {
         [ana.academiaId, ana.alumnoId, usuario],
         { academiaId: ana.academiaId },
       );
+      // Los 199 ya ocupan esa hora: sin ampliar el cupo, Beto recibiría `HORA_LLENA` (criterio 27).
+      await ponerCupo(ana.academiaId, '18:00', 500);
       const beto = await alumno(esc, { nombres: 'Beto', apellidos: 'Zapata' });
       await permitir(beto);
       await asistir(ctx, esc, beto, LUN_1, '18:10');
