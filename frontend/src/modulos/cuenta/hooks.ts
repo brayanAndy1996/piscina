@@ -8,6 +8,11 @@ import * as api from './api';
 /** El primer elemento de las claves de `mi-cuenta`: es lo único del panel que no se descarta al quedar bloqueada (criterio 20). */
 export const CLAVE_MI_CUENTA = 'mi-cuenta';
 
+/** Si una clave de consulta es la `mi-cuenta` de esa identidad (`claveDeIdentidad`). */
+export function esMiCuentaDeIdentidad(clave: readonly unknown[], identidad: string): boolean {
+  return clave[0] === CLAVE_MI_CUENTA && `${String(clave[2])}|${String(clave[1])}` === identidad;
+}
+
 /**
  * La cuenta del alumno de la sesión. Se vuelve a pedir al entrar y al recuperar el foco (el pago pudo llegar, o pasar la medianoche) y no se
  * reintenta: sin ella, el panel se ve igual.

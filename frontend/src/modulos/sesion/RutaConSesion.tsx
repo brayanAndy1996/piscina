@@ -5,7 +5,7 @@ import { alRecibirCuentaBloqueada, esErrorDeApi } from '../../api/cliente';
 import { Cargando, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { esMiAcademiaDeIdentidad } from '../configuracion/hooks';
-import { CLAVE_MI_CUENTA } from '../cuenta/hooks';
+import { CLAVE_MI_CUENTA, esMiCuentaDeIdentidad } from '../cuenta/hooks';
 import { PaginaCuentaBloqueada } from '../cuenta/PaginaCuentaBloqueada';
 import { LayoutPanel } from '../panel/LayoutPanel';
 import { ContextoUsuario } from './contexto';
@@ -71,11 +71,16 @@ export function RutaConSesion() {
   const anterior = useRef<string | null>(null);
   useEffect(() => {
     if (anterior.current !== null && anterior.current !== identidadMostrada) {
-      // La cabecera ya pidió su `mi-academia` con la identidad nueva (clave propia): quitarla dejaría el teléfono sin llegar (criterio 28).
+      // La cabecera ya pidió su `mi-academia` con la identidad nueva (clave propia): quitarla dejaría el teléfono sin llegar (criterio 28). Lo mismo
+      // la `mi-cuenta` de quien entró: sin ella no se vería su aviso ni hasta cuándo pagó (043a, criterio 20).
       cliente.removeQueries({
         predicate: (consulta) =>
           consulta.queryKey[0] !== CLAVE_SESION[0] &&
-          !(identidadMostrada !== null && esMiAcademiaDeIdentidad(consulta.queryKey, identidadMostrada)),
+          !(
+            identidadMostrada !== null &&
+            (esMiAcademiaDeIdentidad(consulta.queryKey, identidadMostrada) ||
+              esMiCuentaDeIdentidad(consulta.queryKey, identidadMostrada))
+          ),
       });
     }
     anterior.current = identidadMostrada;
