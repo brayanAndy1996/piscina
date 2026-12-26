@@ -11,6 +11,7 @@ import {
 } from '../../lib/fechas';
 import { mesesSeguidos } from '../../lib/meses';
 import { useAsistenciaDelMes } from '../asistencia/hooks';
+import { PermisoSinPagoEnLaFicha } from '../asistencia/sin-pago/PermisoSinPagoEnLaFicha';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { CuentaEnLaFicha } from '../cuenta/CuentaEnLaFicha';
 import { useUsuario } from '../sesion/contexto';
@@ -119,7 +120,7 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
 
 /**
  * La sección «Mensualidad» de `/panel/alumnos/{id}` (010a, criterio 20; 039, criterio 51): la mensualidad del mes en curso (plan y clases),
- * el estado de la cuenta con «Reactivar cuenta» (043a), «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
+ * el estado de la cuenta con «Reactivar cuenta» (043a), «Asistir sin pago» si M no está pagado (043b), «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
  * Todo lo que dice sale de la oferta de la API: la web no calcula montos.
  */
 export function SeccionMensualidad({ alumnoId }: Propiedades) {
@@ -135,6 +136,9 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
   const mesEnCurso = mesActualEnLima();
   const inactivo = oferta?.alumno.estado === 'INACTIVO';
   const puedeRenovar = oferta !== undefined && oferta.mesesPermitidos.length > 0 && !inactivo;
+  // Con M pagado, «pagado hasta» llega al menos al fin del mes en curso; si no, termina antes (039, criterio 46).
+  const mesSinPagar =
+    oferta !== undefined && (oferta.pagadoHasta === null || oferta.pagadoHasta < ultimoDiaDelMes(mesEnCurso));
   // Meses pagados posteriores al mes en curso: pagado hasta después de su fin, o un mes pagado más adelante.
   const hayMesesPorLiberar =
     oferta !== undefined &&
@@ -171,6 +175,7 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
             </Insignia>
           </div>
           <CuentaEnLaFicha alumnoId={alumnoId} />
+          <PermisoSinPagoEnLaFicha alumnoId={alumnoId} disponible={mesSinPagar && !inactivo} />
           <EstadoDeLaMensualidad alumnoId={alumnoId} oferta={oferta} />
           <div>
             <p className="text-etiqueta font-semibold text-pizarra">Mes en curso: {formatearMes(mesEnCurso)}</p>

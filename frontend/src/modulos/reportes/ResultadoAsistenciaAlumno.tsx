@@ -14,13 +14,14 @@ import { type Columna, Tabla } from './Tabla';
 
 type Registro = MesDeAsistenciaDeAlumno['registros'][number];
 
-/** Las marcas de una asistencia o falta en palabras (034, criterio 19): recuperación de cierre, recuperación agendada, otro horario y registro posterior. */
+/** Las marcas de una asistencia o falta en palabras (034, criterio 19; 043b): recuperación de cierre, recuperación agendada, otro horario, sin pago y registro posterior. */
 function marcasDe(registro: Registro): string[] {
   const marcas: string[] = [];
   if (registro.recuperacion) marcas.push('Recuperación de cierre');
   if (registro.recuperacionAgendada) marcas.push('Recuperación agendada');
   if (registro.tipo === 'ASISTENCIA') {
     if (registro.fueraDeHorario) marcas.push('Otro horario');
+    if (registro.sinPago) marcas.push('Sin pago');
     if (registro.registroPosterior) marcas.push('Registro posterior');
     if (registro.faltaCubierta) marcas.push('Cubrió una falta');
   }

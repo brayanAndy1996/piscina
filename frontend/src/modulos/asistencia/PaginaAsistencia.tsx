@@ -175,7 +175,9 @@ function ContenidoAsistencia() {
           ) : null}
         </div>
       ) : null}
-      {respuesta ? <ResultadoAsistencia respuesta={respuesta} /> : null}
+      {respuesta ? (
+        <ResultadoAsistencia respuesta={respuesta} acciones={<VerAlumnoSinMensualidad respuesta={respuesta} />} />
+      ) : null}
       {respuesta && identidad ? (
         <AutorizacionFueraDeHorario
           respuesta={respuesta}
@@ -247,6 +249,26 @@ function ContenidoAsistencia() {
         </>
       )}
     </div>
+  );
+}
+
+/** El rojo por falta de mensualidad ofrece «Ver alumno», en su ficha, donde se le puede cobrar o permitir asistir sin pago (043b, criterio 38). */
+function VerAlumnoSinMensualidad({ respuesta }: { respuesta: RespuestaDeMarcado }) {
+  if (
+    respuesta.tipo !== 'RECHAZADA' ||
+    (respuesta.codigo !== 'MENSUALIDAD_NO_VIGENTE' && respuesta.codigo !== 'PAGO_EN_VERIFICACION')
+  ) {
+    return null;
+  }
+  const { id, nombres, apellidos } = respuesta.rechazo.alumno;
+  return (
+    <Link
+      to={`/panel/alumnos/${encodeURIComponent(id)}#mensualidad`}
+      aria-label={`Ver alumno ${nombres} ${apellidos}`}
+      className={`${ESTILO_BOTON.secundario} w-full sm:w-auto`}
+    >
+      Ver alumno
+    </Link>
   );
 }
 

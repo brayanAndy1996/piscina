@@ -53,6 +53,7 @@ import {
 import { horasSinCupo } from '../horario/mensajes';
 import { SelectorDeHorario } from '../horario/SelectorDeHorario';
 import { CuentaTrasElPago } from '../cuenta/CuentaTrasElPago';
+import { AvisoDeClasesSinPago } from '../asistencia/sin-pago/AvisoDeClasesSinPago';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
 import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
 import { useQrDeRecepcion } from '../qr-yape/hooks';
@@ -154,6 +155,7 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
           </CampoSelect>
           <CampoCantidadDeMeses maximo={maximo} valor={meses} alElegir={setMesesPedidos} />
         </fieldset>
+        <AvisoDeClasesSinPago alumnoId={alumnoId} mes={mes} />
         {mes > mesActualEnLima() ? (
           <Aviso>
             Estás renovando desde {formatearMes(mes)}, un mes que todavía no empieza. El lugar de cada alumno al día en

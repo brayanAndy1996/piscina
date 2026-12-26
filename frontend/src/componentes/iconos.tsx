@@ -7,6 +7,7 @@ import type { LucideIcon, LucideProps } from 'lucide-react';
  */
 export {
   BadgeCheck,
+  BellRing,
   CalendarCheck,
   CalendarClock,
   CalendarDays,

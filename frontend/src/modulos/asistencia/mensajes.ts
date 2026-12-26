@@ -8,6 +8,7 @@ import {
 import { ErrorDeApi, esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
 import { esErrorDeCambioDeSesion } from '../sesion/hooks';
+import { textoDePermisoQueNoSirve } from './sin-pago/mensajes';
 
 /** Textos de la pantalla de asistencia (spec 009a, criterios 7 y 19). Todo en español y sin códigos. */
 
@@ -52,6 +53,15 @@ export function detalleDeRechazo(
     return previa
       ? `Marcó a las ${previa.horaLlegada} (${ETIQUETA_ESTADO_LLEGADA[previa.estadoLlegada]}, ${ETIQUETA_METODO[previa.metodo]}).`
       : null;
+  }
+  if (codigo === 'HORA_LLENA') {
+    return 'No ha renovado, así que su lugar no está apartado: no queda cupo en la hora de su clase.';
+  }
+  if (
+    (codigo === 'MENSUALIDAD_NO_VIGENTE' || codigo === 'PAGO_EN_VERIFICACION') &&
+    rechazo.permisoSinPago !== undefined
+  ) {
+    return textoDePermisoQueNoSirve(rechazo.permisoSinPago);
   }
   if (codigo === 'FUERA_DE_HORARIO' || codigo === 'CLASE_NO_INCLUIDA' || codigo === 'CLASE_CERRADA') {
     const clase = rechazo.claseDeHoy;
