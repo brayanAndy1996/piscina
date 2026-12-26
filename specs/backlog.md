@@ -1175,7 +1175,7 @@ Van antes que la 035 y la 036 (D-43, P12).
 | 042 | Edición de los datos del alumno | Sí | ✅ (PR #76) |
 | 043a | Avisos, bloqueo y reactivación de la cuenta | Sí | 🟨 |
 | 043b | Asistencia sin pago | Sí | ⬜ (especificada) |
-| 044 | Reporte de inscripciones en línea | Sí | ⬜ (sin especificar) |
+| 044 | Reporte de inscripciones en línea | Sí | ⬜ (especificada) |
 
 ### Notas
 

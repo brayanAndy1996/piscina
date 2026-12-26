@@ -5,8 +5,7 @@
 - **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43). Va después de la [039](../039-cobro/spec.md) (criterio 27: un pago, una fila, con su
   solicitud y sus meses) y reutiliza la base de la [033](../033-reportes-dinero/spec.md).
 - **Ruta crítica:** en parte. Datos y fotos de menores que salen del sistema en un archivo, permisos, aislamiento entre academias y dinero que cuadra con la caja.
-- **Estado:** borrador. Falta la aprobación de Bryan y su respuesta a P-1 a P-3; los criterios que dependen de ellas llevan su marca y están escritos con la
-  propuesta.
+- **Estado:** aprobada por Bryan el 26/12/2026, con las propuestas de P-1 a P-3.
 
 ## Objetivo
 
@@ -222,7 +221,9 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-8.** Sin cambios en la semilla ni E2E nuevo, como la 033 y la 034: `delfines` ya trae un Yape en línea por aprobar.
 - **DT-9.** Servicio propio dentro de `reportes`, sin tocar los seis reportes de dinero.
 
-## Preguntas abiertas
+## Preguntas respondidas
+
+Bryan aprobó las tres propuestas el 26/12/2026. No quedan preguntas abiertas.
 
 - **P-1. Alguien se inscribe solo por la página, pero manda su voucher por WhatsApp y la secretaria lo registra. ¿Sale en este reporte?** A) Sí, con una columna que dice quién envió
   el voucher. B) No: solo si la persona subió el voucher ella misma. **Propuesta: A.** La inscripción sí fue en línea, y desde la 037 el botón de WhatsApp es lo primero que ve la

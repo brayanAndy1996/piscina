@@ -848,3 +848,9 @@ propuestas de sus preguntas:
 - **043 P-4.** El alumno con permiso va a su mismo día y hora, y solo si queda lugar.
 - **043 P-5.** El permiso abre una cuenta bloqueada mientras dure; al terminarse, se vuelve a bloquear.
 - **043 P-6.** A quien ya asistió ese mes sin pagar sí se le puede cobrar aunque no le quede ninguna clase por delante (precisa la 039 P-6).
+
+**Respuestas de la 044 (Bryan, 26/12/2026).** Aprobó la [especificación](../specs/044-reporte-inscripciones-en-linea/spec.md) y las propuestas de sus preguntas:
+
+- **044 P-1.** También sale quien se inscribió por la página y mandó su voucher por WhatsApp; una columna dice quién lo envió.
+- **044 P-2.** Salen solo los datos necesarios: nombre y DNI del alumno, nombre del apoderado, un celular, plan, meses y datos del pago.
+- **044 P-3.** Se guarda quién descargó el Excel y cuándo, solo en este reporte.
