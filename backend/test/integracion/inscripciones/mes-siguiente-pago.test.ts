@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos } from '../../utilidades/caja';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
@@ -33,6 +34,7 @@ import { abrirCajaPara, DICIEMBRE, NOVIEMBRE } from '../../utilidades/escenario-
 import { leerAlumnos, leerMatriculas, leerSolicitudes, solicitudDe } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 import { leerUsuarioPorDni } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 9 (crítico, HU-04, HU-07 a HU-09, RN-17, RN-28, D-04): el cobro en efectivo en recepción (007a) y el comprobante público con su verificación (007b) funcionan igual que con una solicitud de M: el efectivo exige la caja abierta de hoy y entra a ella con concepto `INSCRIPCION`; el comprobante deja la matrícula
 // `RESERVADA` sin vencimiento (RN-28), sin tocar la caja, y al aprobarlo entra a la caja abierta del día en que se verifica (D-04), antes o después del día 1. El total sale de lo guardado (`totalACobrar`, también con el ajuste del administrador). Al confirmar: la matrícula de M+1 pasa a `VIGENTE`, la solicitud a `CONFIRMADA` y la persona
@@ -216,7 +218,7 @@ describe('el pago de una solicitud del mes siguiente (criterio 9)', () => {
       const subida = await subir(cliente.token, { fechaOperacion: '2026-11-28' });
 
       expect(subida.status, subida.texto).toBe(201);
-      expect(vistaDeRespuesta(subida)).toMatchObject({ estado: 'EN_VERIFICACION', mes: '2026-12' });
+      expect(vistaDeRespuesta(subida)).toMatchObject({ estado: 'EN_VERIFICACION', periodo: periodoDe('2026-12') });
       const matricula = (await leerMatriculas(A())).find((fila) => fila.id === cliente.matriculaId);
       expect(matricula).toMatchObject({ estado: 'RESERVADA', reserva_vence_en: null, anio: 2026, mes: 12 });
       expect(await leerMovimientos(A()), 'el comprobante no toca la caja').toEqual([]);
@@ -335,7 +337,7 @@ describe('el pago de una solicitud del mes siguiente (criterio 9)', () => {
         monto_calculado: '120.00',
       });
       const vista = await consultarSolicitud(ctx, cliente.token);
-      expect(vistaDeRespuesta(vista)).toMatchObject({ estado: 'CONFIRMADA', mes: '2026-12' });
+      expect(vistaDeRespuesta(vista)).toMatchObject({ estado: 'CONFIRMADA', periodo: periodoDe('2026-12') });
     });
   });
 });

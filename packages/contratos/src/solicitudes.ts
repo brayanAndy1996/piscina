@@ -4,6 +4,7 @@ import { datosDePagoPublicosSchema } from './qr-yape';
 import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { estadoPagoSchema, pagoSchema } from './pagos';
+import { periodoSchema } from './periodo';
 import { textoVisibleSchema, tieneControles } from './texto';
 
 /**
@@ -80,7 +81,8 @@ const baseVistaSolicitud = {
       horaFin: z.string(),
     }),
   ),
-  mes: z.string(),
+  periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int(),
   monto: z.string(),
 };
@@ -253,8 +255,8 @@ export const solicitudPanelSchema = z.strictObject({
       horaFin: z.string(),
     }),
   ),
-  /** `AAAA-MM`. */
-  mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.'),
+  periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int().min(0),
   /** Texto con dos decimales: el total a cobrar (007, criterio 10), con el ajuste si lo hay, redondeado hacia arriba al sol. */
   monto: z.string().regex(/^[0-9]+\.[0-9]{2}$/, 'El monto debe ser un texto con dos decimales.'),

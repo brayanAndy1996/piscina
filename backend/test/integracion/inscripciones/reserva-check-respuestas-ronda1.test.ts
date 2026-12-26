@@ -1,9 +1,11 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): la matrícula insertada a mano lleva su cobro de un mes, con la solicitud. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 010a (spec 010-mensualidades, criterio 1: `CHECK matriculas_renovacion_sin_vencimiento`, una matrícula sin solicitud nunca tiene `reserva_vence_en`): las matrículas RESERVADA con vencimiento que insertan estas pruebas ahora llevan su solicitud
 // (se siembra una por cada alumno), porque sin ella el 23514 sería el de la renovación y no el de `matriculas_reserva_dentro_del_mes`. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { sqlMatriculasConCobro } from '../../utilidades/cobros-sql';
 import { type AcademiaDePrueba, crearAcademiaDePrueba } from '../../utilidades/academias';
 import { conClienteComo, ejecutarComo, limpiarBase, type RolPruebas } from '../../utilidades/base-datos';
 import { crearAlumnoSolo, exigirTablasDeInscripcion, filaValida, insertarFila } from '../../utilidades/inscripciones';
@@ -62,11 +64,13 @@ describe('criterio 56: la base no acepta una reserva que cruce el mes', () => {
     });
   }
 
-  const SQL_INSERTAR = `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-      clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
-      solicitud_id)
-    VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, 10, 0, 100.00, 100.00,
-      'RESERVADA'::estado_matricula, $9::timestamptz, now(), now(), $10::uuid)`;
+  const CON_COBRO = sqlMatriculasConCobro(
+    `SELECT $1::uuid AS id, $2::uuid AS academia_id, $3::uuid AS alumno_id, $4::uuid AS plan_id, $10::uuid AS solicitud_id,
+            $5::smallint AS anio, $6::smallint AS mes, $7::date AS fecha_inicio, $8::date AS fecha_fin, 10 AS clases_totales,
+            0 AS clases_usadas, 100.00::numeric AS precio_plan, 100.00::numeric AS monto_calculado,
+            'RESERVADA'::estado_matricula AS estado, $9::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en`,
+  );
+  const SQL_INSERTAR = `WITH ${CON_COBRO.ctes} ${CON_COBRO.insertar}`;
 
   /** Un alumno nuevo con su solicitud (la matrícula con vencimiento solo existe con solicitud: 010a, criterio 1). */
   async function alumnoConSolicitud(): Promise<{ alumnoId: string; solicitudId: string }> {

@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, plan, sección 2 y DT-4): la auditoría `MATRICULA_MONTO_AJUSTADO` es de la entidad `cobro` (el ajuste es del cobro entero).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -61,7 +62,12 @@ describe('039, criterio 9: el ajuste de una solicitud', () => {
     expect(fila).toMatchObject({ monto_ajustado: '35.00', motivo_ajuste: MOTIVO, ajustado_por: quien.id });
     expect(fila?.ajustado_en?.toISOString()).toBe(AHORA_007.toISOString());
     const [auditoria] = await leerAuditoriaDeAcademia(e.A.id, ACCION);
-    expect(auditoria).toMatchObject({ actor_id: quien.id, motivo: MOTIVO, entidad_id: cliente.matriculaId });
+    expect(auditoria).toMatchObject({
+      actor_id: quien.id,
+      motivo: MOTIVO,
+      entidad: 'cobro',
+      entidad_id: fila?.cobro_id,
+    });
   });
 
   it('cada uno cambia el ajuste del otro: quedan quién y cuándo del último y la auditoría conserva los tres', async () => {

@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el ajuste sembrado es del cobro. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterios 7 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): las opciones traen `ajustadores` (quien hizo algún ajuste) en lugar de `codigos`, y R9 es `AJUSTES_DE_MONTO`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
@@ -90,8 +91,8 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
     const cliente = await sembrarSolicitud(academiaId, { planId, claseIds: [], estado: 'VENCIDA' });
     await ejecutarComo(
       'propietario',
-      `UPDATE matriculas SET monto_ajustado = 100, motivo_ajuste = 'Ajuste de prueba', ajustado_por = $3::uuid, ajustado_en = now()
-        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      `UPDATE cobros SET monto_ajustado = 100, motivo_ajuste = 'Ajuste de prueba', ajustado_por = $3::uuid, ajustado_en = now()
+        WHERE academia_id = $1::uuid AND id = (SELECT cobro_id FROM matriculas WHERE academia_id = $1::uuid AND id = $2::uuid)`,
       [academiaId, cliente.matriculaId, ajustadoPor],
       { academiaId },
     );

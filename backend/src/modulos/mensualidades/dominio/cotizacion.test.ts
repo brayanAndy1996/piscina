@@ -27,7 +27,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
     fijar();
     for (const ahora of [lima('2026-11-26', '10:00'), lima('2026-11-30', '23:59:59.999')]) {
       expect(cotizarRenovacion(PLAN_120, LMV18, '2026-12', ahora)).toEqual({
-        mes: '2026-12',
+        periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
         fechaInicio: '2026-12-01',
         fechaFin: '2026-12-31',
         clasesRestantes: 13,
@@ -42,7 +42,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
   it('renovación tardía el jueves 26/11 a las 10:00 (quedan el viernes 27 y el lunes 30): el precio entero y las 12 clases, desde hoy', () => {
     fijar();
     expect(cotizarRenovacion(PLAN_120, LMV18, '2026-11', lima('2026-11-26', '10:00'))).toEqual({
-      mes: '2026-11',
+      periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
       fechaInicio: '2026-11-26',
       fechaFin: '2026-11-30',
       clasesRestantes: 2,
@@ -72,7 +72,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
     expect(
       cotizarRenovacion({ precio: '50.00', clasesPorMes: 5 }, sabado, '2026-12', lima('2026-11-30', '23:59:59.999')),
     ).toMatchObject({
-      mes: '2026-12',
+      periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
       fechaInicio: '2026-12-01',
       clasesRestantes: 4,
       clasesTotales: 5,
@@ -83,7 +83,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('cotizarRenovacion con el proceso en TZ=%s'
   it('el cambio de año: enero de 2027 se cotiza desde el 1 de enero', () => {
     fijar();
     expect(cotizarRenovacion(PLAN_120, LMV18, '2027-01', lima('2026-12-28', '10:00'))).toMatchObject({
-      mes: '2027-01',
+      periodo: { desde: '2027-01', hasta: '2027-01', cantidad: 1 },
       fechaInicio: '2027-01-01',
       fechaFin: '2027-01-31',
     });

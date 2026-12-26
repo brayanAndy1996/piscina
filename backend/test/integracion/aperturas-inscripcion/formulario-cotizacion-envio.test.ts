@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización no trae `esProporcional`.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas`, que no dependen de la vigencia de las clases.
@@ -45,6 +46,7 @@ import {
 import { leerPagos } from '../../utilidades/pagos';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 17 (crítico, HU-01, HU-02, HU-34, RN-25, RN-28, D-03): los criterios 2 a 5 de 010d valen con «el mes siguiente está abierto» en lugar de «la ventana está abierta»: la oferta de M+1 (planes disponibles el día 1, clases vigentes en M+1 con el cupo libre para una inscripción nueva, con las reservas de prioridad), la cotización del mes siguiente (desde el día 1, con el tope del plan y el redondeo hacia
 // arriba una vez, con `Decimal`), la reserva de 24 horas y `MES_CAMBIO` con `detalles.mes` igual a M cuando M+1 no está abierto. La apertura se lee en la transacción del envío. Con `RELOJ` fijo el 10/12/2026 a las 10:00 de Lima, la apertura de enero desde el 10/12, el plan «Verano» (S/ 150.00, 12 clases, lunes, miércoles y viernes, vigente desde el 01/01/2027) y tres clases v de esos días (vigencia de 2027-01 a
@@ -55,7 +57,7 @@ import { contarAuditoria } from '../../utilidades/usuarios';
 
 const ZONA_ORIGINAL = process.env['TZ'];
 const COTIZACION_ENERO = {
-  mes: '2027-01',
+  periodo: periodoDe('2027-01'),
   fechaInicio: '2027-01-01',
   fechaFin: '2027-01-31',
   clasesRestantes: 13,
@@ -190,7 +192,7 @@ describe('formulario, cotización y envío con enero abierto por la apertura (cr
       const respuesta = await cotizarEnero(plan.id);
 
       expect(cotizacionDe(respuesta)).toMatchObject({
-        mes: '2027-01',
+        periodo: periodoDe('2027-01'),
         precioPlan: '150.50',
         monto: '151.00',
         clasesTotales: 12,

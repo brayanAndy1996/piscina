@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { describe, expect, it } from 'vitest';
 import {
   cotizarInscripcionSchema,
@@ -218,7 +219,7 @@ describe('cotizarInscripcionSchema', () => {
 
 describe('respuestas de la inscripción', () => {
   const cotizacion = {
-    mes: '2026-11',
+    periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
     fechaInicio: '2026-11-11',
     fechaFin: '2026-11-30',
     clasesRestantes: 9,

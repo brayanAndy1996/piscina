@@ -2,7 +2,7 @@ import type { EstadoDePagoDeReporte } from '@aquagestion/contratos';
 import { type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
 
 /**
- * La lectura de los pagos por Yape y transferencia sin confirmar para el reporte R8 (spec 033b, criterios 27 y 28): los pagos `PENDIENTE_VERIFICACION` y `RECHAZADO`, de matrícula o
+ * La lectura de los pagos por Yape y transferencia sin confirmar para el reporte R8 (spec 033b, criterios 27 y 28): los pagos `PENDIENTE_VERIFICACION` y `RECHAZADO`, de un cobro o
  * de clase particular, cuyo envío (`registrado_en`) cae en un rango de instantes. Solo lectura: corre en la transacción de quien llama (`REPEATABLE READ`, sin `FOR UPDATE` ni
  * auditoría) y cada tabla lleva `academia_id = tx.academiaId`, además de la RLS. Los montos salen como texto y nunca pasan por `number`. De cada persona, solo nombres y
  * apellidos: nunca el DNI, la clave o imagen del comprobante, la IP, el token de seguimiento ni la forma normalizada del número de operación (criterio 9).
@@ -30,8 +30,9 @@ export interface FilaDePagoPorVerificar {
   readonly alumno_nombres: string;
   readonly alumno_apellidos: string;
   readonly concepto: 'INSCRIPCION' | 'MENSUALIDAD' | 'CLASE_PARTICULAR';
-  /** `AAAA-MM`: el de la matrícula o el de la fecha de la clase particular. */
+  /** El primer mes `AAAA-MM` y cuántos: los del cobro, o el mes de la fecha de la clase particular (uno). */
   readonly mes: string | null;
+  readonly meses: number | null;
   readonly numero_operacion: string | null;
   readonly fecha_operacion: string | null;
   readonly verificado_por_nombres: string | null;
@@ -75,8 +76,9 @@ export async function leerPagosPorVerificarPorRango(
   return tx.cliente.$queryRaw<FilaDePagoPorVerificar[]>`
     SELECT p.registrado_en AS enviado_en, p.metodo::text AS metodo, p.estado::text AS estado, p.monto::text AS monto,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, p.concepto::text AS concepto,
-           CASE WHEN mt.id IS NOT NULL THEN lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0')
+           CASE WHEN co.id IS NOT NULL THEN lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0')
                 WHEN cp.id IS NOT NULL THEN to_char(cp.fecha, 'YYYY-MM') END AS mes,
+           CASE WHEN co.id IS NOT NULL THEN co.meses::int WHEN cp.id IS NOT NULL THEN 1 END AS meses,
            p.numero_operacion AS numero_operacion, to_char(p.fecha_operacion, 'YYYY-MM-DD') AS fecha_operacion,
            CASE WHEN p.estado = 'RECHAZADO'::estado_pago THEN v.nombres END AS verificado_por_nombres,
            CASE WHEN p.estado = 'RECHAZADO'::estado_pago THEN v.apellidos END AS verificado_por_apellidos,
@@ -84,7 +86,7 @@ export async function leerPagosPorVerificarPorRango(
            CASE WHEN p.estado = 'RECHAZADO'::estado_pago THEN p.motivo_rechazo END AS motivo_rechazo
       FROM pagos p
       JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN matriculas mt ON mt.academia_id = p.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN cobros co ON co.academia_id = p.academia_id AND co.id = p.cobro_id AND co.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id AND cp.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN usuarios v ON v.academia_id = p.academia_id AND v.id = p.verificado_por AND v.academia_id = ${tx.academiaId}::uuid
      WHERE ${condiciones(tx, filtro)}

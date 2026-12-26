@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -207,7 +208,7 @@ describe('pagoPendienteSchema (criterio 45)', () => {
     enviadoEn: '2026-11-11T14:30:00.000Z',
     solicitud: { id: randomUUID(), codigo: 'AQ-7F3K9X' },
     cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: '47811902' },
-    mes: '2026-11',
+    periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
     mesTerminado: false,
     ...cambios,
   });
@@ -221,15 +222,22 @@ describe('pagoPendienteSchema (criterio 45)', () => {
     expect(resultado.success, JSON.stringify(resultado.error?.issues)).toBe(true);
   });
 
-  it.each(['id', 'metodo', 'monto', 'numeroOperacion', 'fechaOperacion', 'enviadoEn', 'solicitud', 'cliente', 'mes'])(
-    '007b: rechaza un pago pendiente sin %s',
-    async (campo) => {
-      const pago = valido();
-      delete pago[campo];
+  it.each([
+    'id',
+    'metodo',
+    'monto',
+    'numeroOperacion',
+    'fechaOperacion',
+    'enviadoEn',
+    'solicitud',
+    'cliente',
+    'periodo',
+  ])('007b: rechaza un pago pendiente sin %s', async (campo) => {
+    const pago = valido();
+    delete pago[campo];
 
-      expect((await esquema('pagoPendienteSchema')).safeParse(pago).success).toBe(false);
-    },
-  );
+    expect((await esquema('pagoPendienteSchema')).safeParse(pago).success).toBe(false);
+  });
 
   it('007b: mesTerminado es obligatorio y booleano', async () => {
     const schema = await esquema('pagoPendienteSchema');

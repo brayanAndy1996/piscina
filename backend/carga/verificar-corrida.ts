@@ -223,13 +223,13 @@ export async function verificarCorrida(opciones: {
           SELECT count(*)::int AS n FROM (
             SELECT 1 FROM pagos
              WHERE creado_en >= ${opciones.desde}::timestamptz AND estado <> 'RECHAZADO'::estado_pago
-               AND (matricula_id IS NOT NULL OR clase_particular_id IS NOT NULL)
-             GROUP BY coalesce(matricula_id, clase_particular_id), concepto HAVING count(*) > 1) d`;
+               AND (cobro_id IS NOT NULL OR clase_particular_id IS NOT NULL)
+             GROUP BY coalesce(cobro_id, clase_particular_id), concepto HAVING count(*) > 1) d`;
         const pagosRepetidos = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM (
-            SELECT matricula_id FROM pagos
-             WHERE creado_en >= ${opciones.desde}::timestamptz AND estado <> 'RECHAZADO'::estado_pago AND matricula_id IS NOT NULL
-             GROUP BY matricula_id HAVING count(*) > 1) d`;
+            SELECT cobro_id FROM pagos
+             WHERE creado_en >= ${opciones.desde}::timestamptz AND estado <> 'RECHAZADO'::estado_pago AND cobro_id IS NOT NULL
+             GROUP BY cobro_id HAVING count(*) > 1) d`;
         const inscripciones = await tx.$queryRaw<{ n: number }[]>`
           SELECT count(*)::int AS n FROM solicitudes_inscripcion WHERE creado_en >= ${opciones.desde}::timestamptz`;
         // Desde la 030 (D-39) hay una caja abierta por persona, y varias a la vez: lo que no puede haber es más de una abierta de la misma persona.

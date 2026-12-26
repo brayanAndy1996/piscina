@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): la oferta trae `horas` y `conPrioridad` es una lista de día y hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -27,6 +28,7 @@ import {
 import type { RespuestaApi } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 20 (crítico, HU-12, D-06, RN-17, D-04): los meses permitidos de la renovación (010a) son M y, si el mes siguiente está abierto (también por la apertura), M+1. `ventana.desde` de la oferta de la renovación pasa a ser el inicio de la inscripción de M+1 (DT-12); sin apertura, no cambia. La `fechaOperacion` de un comprobante de M+1 no puede ser anterior a ese día (criterio 7 de 010a). Las reglas de titular, del cupo libre y del
 // criterio 44 de 010a no cambian. Con `RELOJ` fijo el 05/12/2026 y la apertura de enero desde el 01/12, para un alumno con diciembre pagado: la oferta trae `mesesPermitidos: ['2027-01']`; renovar enero en efectivo responde 201 con la caja abierta de hoy; un Yape con `fechaOperacion` `2026-11-30` responde 409 `FECHA_OPERACION_NO_VALIDA`. Sin apertura, el 05/12 enero responde 409 `MES_NO_PERMITIDO`, como hoy.
@@ -161,7 +163,7 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
       });
 
       const cuerpo = renovacionDe(respuesta, 201);
-      expect(cuerpo.renovacion).toMatchObject({ mes: MES_ENERO, estado: 'VIGENTE', total: '120.00' });
+      expect(cuerpo.renovacion).toMatchObject({ periodo: periodoDe(MES_ENERO), estado: 'VIGENTE', total: '120.00' });
       expect(cuerpo.renovacion.fechaInicio).toBe('2027-01-01');
       expect([...cuerpo.renovacion.conPrioridad].sort((a, b) => a.diaSemana - b.diaSemana)).toEqual(
         horarioDeClases([esc.e.lunes.id, esc.e.miercoles.id, esc.e.viernes.id]),
@@ -248,7 +250,10 @@ describe('renovación anticipada de enero desde la apertura (criterio 20)', () =
 
       expect(respuesta.status, respuesta.texto).toBe(esperado);
       if (esperado === 201)
-        expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({ mes: MES_ENERO, estado: 'EN_VERIFICACION' });
+        expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
+          periodo: periodoDe(MES_ENERO),
+          estado: 'EN_VERIFICACION',
+        });
       else expect(resumen(respuesta)[1]).toBe('FECHA_OPERACION_NO_VALIDA');
     });
 

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero con todas las clases del plan; la matrícula ya no guarda `es_proporcional` ni `clases_por_mes_plan`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `conPrioridad` es una lista de día y hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -35,6 +36,7 @@ import {
 import { leerPagos } from '../../utilidades/pagos';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 6 (crítico, HU-07, HU-12, RN-17, D-03): `POST /api/alumnos/{id}/renovacion/efectivo` con `renovarEnEfectivoSchema` hace, en una transacción: la matrícula (`solicitud_id` nula), sus `matricula_clases` y la confirmación con
 // `confirmarPagoEnTransaccion` (concepto `MENSUALIDAD`, método `EFECTIVO`): el ingreso en la caja abierta de hoy, el ticket, la matrícula `VIGENTE` y la auditoría `PAGO_REGISTRADO`. No crea cuenta ni cambia el QR. Si la matrícula es de M y el alumno está
@@ -88,7 +90,7 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
       expect(Object.keys(resultado.renovacion).sort()).toEqual(CLAVES_DE_LA_RENOVACION);
       expect(resultado.repetida).toBe(false);
       expect(resultado.renovacion).toMatchObject({
-        mes: MES_DICIEMBRE,
+        periodo: periodoDe(MES_DICIEMBRE),
         estado: 'VIGENTE',
         plan: { id: esc.e.plan.id, nombre: esc.e.plan.nombre },
         fechaInicio: '2026-12-01',
@@ -188,7 +190,7 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
       expect(ticket.status, ticket.texto).toBe(200);
       expect(ticket.body?.['ticket']).toMatchObject({
         concepto: 'MENSUALIDAD',
-        mes: MES_DICIEMBRE,
+        periodo: periodoDe(MES_DICIEMBRE),
         metodo: 'EFECTIVO',
         monto: '120.00',
         plan: { nombre: esc.e.plan.nombre },
@@ -262,7 +264,7 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
 
       const resultado = renovacionDe(respuesta, 201);
       expect(resultado.renovacion).toMatchObject({
-        mes: MES_NOVIEMBRE,
+        periodo: periodoDe(MES_NOVIEMBRE),
         estado: 'VIGENTE',
         fechaInicio: '2026-11-26',
         fechaFin: '2026-11-30',
@@ -288,7 +290,7 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
 
       const { respuesta } = await registrarRenovacion(ctx, esc, 'EFECTIVO', cookies.secretaria, alumno.alumnoId);
 
-      expect(renovacionDe(respuesta, 201).renovacion.mes).toBe(MES_DICIEMBRE);
+      expect(renovacionDe(respuesta, 201).renovacion.periodo).toEqual(periodoDe(MES_DICIEMBRE));
       expect(await estadoDelAlumno(esc.e.A.id, alumno.alumnoId)).toBe('ALUMNO_VENCIDO');
     });
 

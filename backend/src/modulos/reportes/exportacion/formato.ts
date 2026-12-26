@@ -10,10 +10,12 @@ import type {
   EstadoVisibleRecuperable,
   MetodoPago,
   MotivoCierre,
+  Periodo,
   ResultadoCierre,
   TipoDeExcepcion,
 } from '@aquagestion/contratos';
 import { fechaDeBase, hoyEnLima, horaEnLima } from '../../../comun/fechas';
+import { periodoEnPalabras } from '../../../comun/periodo';
 
 /**
  * Las palabras y los formatos de los archivos de los reportes (spec 033, criterio 33): los conceptos, métodos, estados y resultados se escriben en palabras
@@ -112,31 +114,22 @@ export const NOMBRE_DE_ESTADO_DE_CIERRE: Readonly<Record<EstadoCierre, string>> 
   ANULADO: 'Anulado',
 };
 
-const MESES = [
-  'Enero',
-  'Febrero',
-  'Marzo',
-  'Abril',
-  'Mayo',
-  'Junio',
-  'Julio',
-  'Agosto',
-  'Septiembre',
-  'Octubre',
-  'Noviembre',
-  'Diciembre',
-] as const;
-
 /** `AAAA-MM-DD` como `DD/MM/AAAA`. */
 export function fechaCorta(fecha: string): string {
   const [anio = '', mes = '', dia = ''] = fecha.split('-');
   return `${dia}/${mes}/${anio}`;
 }
 
+const enMayuscula = (texto: string) => texto.charAt(0).toUpperCase() + texto.slice(1);
+
 /** `AAAA-MM` como «Enero de 2026». */
 export function mesEnPalabras(mes: string): string {
-  const [anio = '', numero = '1'] = mes.split('-');
-  return `${MESES[Number(numero) - 1] ?? numero} de ${anio}`;
+  return enMayuscula(periodoEnPalabras({ desde: mes, hasta: mes, cantidad: 1 }));
+}
+
+/** Los meses de un cobro en una celda: «Enero de 2026» con uno y «Enero a marzo de 2027» con varios (039b); vacía si el ingreso no tiene meses. */
+export function mesesEnPalabras(periodo: Periodo | null): string | null {
+  return periodo === null ? null : enMayuscula(periodoEnPalabras(periodo));
 }
 
 /** Un instante como `AAAA-MM-DD HH:MM` de Lima (la fecha y la hora de las celdas de fecha y hora). */

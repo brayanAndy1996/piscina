@@ -1,4 +1,5 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -97,7 +98,7 @@ function cobro(i: number) {
     monto: '88.00',
     alumno: { nombres: `Alumno${i}`, apellidos: 'Huamán' },
     plan: 'Básico mensual',
-    mes: '2026-12',
+    periodo: periodoDeMeses('2026-12'),
     numeroOperacion: `0045${i}`,
     detalle: null,
   };
@@ -205,7 +206,7 @@ function pagosYape(extra: Record<string, unknown> = {}) {
         monto: '88.00',
         persona: { nombres: 'Marco', apellidos: 'Huamán Paz' },
         concepto: 'MENSUALIDAD',
-        mes: '2026-12',
+        periodo: periodoDeMeses('2026-12'),
         numeroOperacion: '00451234',
         fechaOperacion: '2026-12-19',
         verificadoPor: null,
@@ -219,7 +220,7 @@ function pagosYape(extra: Record<string, unknown> = {}) {
         monto: '1200.50',
         persona: { nombres: 'Ana', apellidos: 'Torres Gil' },
         concepto: 'INSCRIPCION',
-        mes: null,
+        periodo: null,
         numeroOperacion: null,
         fechaOperacion: null,
         verificadoPor: LUCIA,
@@ -246,7 +247,7 @@ function ajustes(extra: Record<string, unknown> = {}) {
         fecha: '2026-12-19',
         alumno: { nombres: 'Marco', apellidos: 'Huamán Paz' },
         plan: 'Básico mensual',
-        mes: '2026-12',
+        periodo: periodoDeMeses('2026-12'),
         concepto: 'MENSUALIDAD',
         metodo: 'YAPE',
         montoCalculado: '210.00',
@@ -259,7 +260,7 @@ function ajustes(extra: Record<string, unknown> = {}) {
         fecha: '2026-12-19',
         alumno: { nombres: 'Sofía', apellidos: 'Rojas Díaz' },
         plan: 'Básico mensual',
-        mes: '2026-12',
+        periodo: periodoDeMeses('2026-12'),
         concepto: 'INSCRIPCION',
         metodo: 'EFECTIVO',
         montoCalculado: '100.00',
@@ -1180,5 +1181,46 @@ describe('estructura de los reportes nuevos (criterio 44)', () => {
       }
       cleanup();
     }
+  });
+});
+
+describe('los reportes con cobros de tres meses (039b, criterio 26)', () => {
+  const TRES = periodoDeMeses('2027-01', 3);
+  const CRUZA = periodoDeMeses('2026-12', 3);
+
+  it('R2: la columna «Mes» dice el periodo abreviado', async () => {
+    const datos = diarios(2);
+    Object.assign(datos.cobros[0] ?? {}, { periodo: TRES });
+    Object.assign(datos.cobros[1] ?? {}, { periodo: CRUZA });
+    await abrir({ diarios: () => ({ estado: 200, cuerpo: datos }) });
+    await userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), 'INGRESOS_DIARIOS');
+    await verReporte();
+    const cobros = await screen.findByRole('region', { name: 'Cobros' });
+    expect(within(cobros).getByRole('cell', { name: 'ene. a mar. 2027' })).toBeInTheDocument();
+    expect(within(cobros).getByRole('cell', { name: 'dic. 2026 a feb. 2027' })).toBeInTheDocument();
+  });
+
+  const elegir = (reporte: string) =>
+    userEvent.selectOptions(screen.getByLabelText('Reporte', { selector: 'select' }), reporte);
+
+  it('R8: el pago de tres meses dice su periodo', async () => {
+    const datos = pagosYape();
+    Object.assign(datos.pagos[0] ?? {}, { periodo: TRES });
+    await abrir({ yape: () => ({ estado: 200, cuerpo: datos }) });
+    await elegir('PAGOS_YAPE_TRANSFERENCIA');
+    await verReporte();
+    const pagos = await screen.findByRole('region', { name: 'Pagos' });
+    expect(within(pagos).getByRole('cell', { name: 'ene. a mar. 2027' })).toBeInTheDocument();
+  });
+
+  it('R9: el ajuste de un cobro de tres meses sale en una fila con su periodo', async () => {
+    const datos = ajustes();
+    Object.assign(datos.cobros[0] ?? {}, { periodo: CRUZA });
+    await abrir({ ajustes: () => ({ estado: 200, cuerpo: datos }) });
+    await elegir('AJUSTES_DE_MONTO');
+    await verReporte();
+    const filas = within(await screen.findByRole('region', { name: 'Ajustes' })).getAllByRole('row');
+    expect(filas).toHaveLength(3);
+    expect(filas[1]).toHaveTextContent('dic. 2026 a feb. 2027');
   });
 });

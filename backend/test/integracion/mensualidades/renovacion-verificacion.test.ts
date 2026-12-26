@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero (S/ 120.00).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos, totalesDeCaja } from '../../utilidades/caja';
@@ -31,6 +32,7 @@ import { dejarPasarEventos } from '../../utilidades/inscripciones-ronda1';
 import { esperarHasta } from '../../utilidades/modulos';
 import { leerPagos } from '../../utilidades/pagos';
 import { leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 15 (crítico, HU-09, D-04, RN-28): con las rutas de la 007b, aprobar una renovación exige la caja abierta de hoy, el ingreso entra con su método (`YAPE` o `TRANSFERENCIA`, no suma al efectivo, D-04), la matrícula pasa a `VIGENTE`, recibe ticket y no se crea
 // cuenta ni cambia el QR; si la matrícula es de M y el alumno está `ALUMNO_VENCIDO`, pasa a `ALUMNO_ACTIVO`. Rechazar exige motivo, deja la matrícula `CANCELADA` y libera el cupo; el alumno puede registrar otra renovación del mismo mes. Aprobar dos veces responde 200
@@ -469,6 +471,6 @@ describe('aprobar y rechazar una renovación (criterio 15)', () => {
       clases_totales: 12,
       clases_usadas: 0,
     });
-    expect(renovacion.renovacion.mes).toBe(MES_DICIEMBRE);
+    expect(renovacion.renovacion.periodo).toEqual(periodoDe(MES_DICIEMBRE));
   });
 });

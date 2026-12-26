@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { mostrar, simularApi } from '../../pruebas-api';
 
@@ -12,7 +13,7 @@ const BASE = {
   nombres: 'Lucía',
   plan: { nombre: 'Plan 3 veces' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   clasesTotales: 5,
   monto: '88.00',
 };

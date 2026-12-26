@@ -3,6 +3,7 @@ import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
+import { detalleDeMesesSinCupo } from '../horario/mensajes';
 
 /** Lo que se dice ante una cancelación que no se pudo hacer (criterio 46 de 005). */
 export function mensajeDeCancelacion(error: unknown): string {
@@ -70,7 +71,7 @@ export function mensajeDeCobro(error: unknown): string {
     return 'Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar. Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return 'Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.';
+    return `Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.${detalleDeMesesSinCupo(error)}`;
   }
   if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
     return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de cobrar.';
@@ -125,7 +126,7 @@ export function mensajeDeRegistroDeComprobante(error: unknown): string {
     return 'Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar». Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
-    return 'Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.';
+    return `Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.${detalleDeMesesSinCupo(error)}`;
   }
   if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
     return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de registrar el pago.';

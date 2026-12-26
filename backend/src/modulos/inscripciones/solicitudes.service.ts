@@ -41,8 +41,8 @@ interface FilaBloqueadaDelPago {
  *
  * - `listar`: lectura sin bloqueos ni auditoría. Las 200 solicitudes más recientes de la academia, filtradas por estado visible.
  * - `cancelar`: en una sola transacción, `bloquearActorVigente` → el alumno de la solicitud `FOR UPDATE` (DT-14 de 008) → la solicitud
- *   `FOR UPDATE` → su matrícula `FOR UPDATE` → sus pagos `FOR UPDATE` → `bloquearHorasParaCupo` con sus horas (una llamada). Es el mismo
- *   orden del envío, el cobro y la foto (alumno → solicitud → matrícula → pagos → cupo de las horas), así que no entra en ciclo con ellos. No toma
+ *   `FOR UPDATE` → su cobro `FOR UPDATE` → todas sus matrículas `FOR UPDATE` → sus pagos `FOR UPDATE` → `bloquearHorasParaCupo` con las horas de
+ *   todos los meses (una llamada). Es el mismo orden del envío, el cobro y la foto (alumno → solicitud → cobro → matrículas → pagos → cupo de las horas), así que no entra en ciclo con ellos. No toma
  *   los bloqueos consultivos del envío, que van siempre antes de `alumnos`. No envía correo ni toca la foto (DR-17 y DR-18).
  */
 @Injectable()
@@ -73,8 +73,8 @@ export class SolicitudesService {
   }
 
   /**
-   * `POST /api/solicitudes/{id}/cancelar` (criterio 39). Una solicitud `PENDIENTE_PAGO` (vencida o no) pasa a `CANCELADA` y su matrícula
-   * `RESERVADA`, a `CANCELADA` con `reserva_vence_en` nulo (lo exige `matriculas_reserva_coherente`): el cupo se libera en ese momento.
+   * `POST /api/solicitudes/{id}/cancelar` (criterio 39). Una solicitud `PENDIENTE_PAGO` (vencida o no) pasa a `CANCELADA` y las matrículas
+   * `RESERVADA` de su cobro (todos sus meses), a `CANCELADA` con `reserva_vence_en` nulo (lo exige `matriculas_reserva_coherente`): el cupo se libera en ese momento.
    * Una ya `CANCELADA` responde 200 sin escribir ni auditar; la fila `VENCIDA` del criterio 21 b, 409 `SOLICITUD_NO_CANCELABLE`; un id
    * que no es UUID, que no existe o de otra academia, 404 `NO_ENCONTRADO` (el mismo cuerpo).
    */
@@ -111,18 +111,26 @@ export class SolicitudesService {
            FOR UPDATE`;
       const solicitud = solicitudes[0];
       if (!solicitud) throw noEncontrado();
+      // El cobro y todos sus meses (039b): se cancelan juntos.
+      const cobros = await tx.cliente.$queryRaw<{ id: string }[]>`
+        SELECT id::text AS id FROM cobros
+         WHERE academia_id = ${tx.academiaId}::uuid AND solicitud_id = ${id}::uuid
+           FOR UPDATE`;
+      const cobro = cobros[0];
+      if (!cobro) throw noEncontrado();
       const matriculas = await tx.cliente.$queryRaw<FilaBloqueadaDeLaMatricula[]>`
         SELECT id::text AS id, estado::text AS estado, reserva_vence_en, anio::int AS anio, mes::int AS mes FROM matriculas
-         WHERE academia_id = ${tx.academiaId}::uuid AND solicitud_id = ${id}::uuid
+         WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${cobro.id}::uuid
          ORDER BY id
            FOR UPDATE`;
-      const matricula = matriculas[0];
+      // El estado y el plazo son los del primer mes: todos los meses de un cobro sin pagar van juntos (criterio 22).
+      const matricula = [...matriculas].sort((a, b) => a.anio * 12 + a.mes - (b.anio * 12 + b.mes))[0];
       if (!matricula) throw noEncontrado();
-      // Los pagos de la matrícula (007, criterio 30), después de la matrícula y antes de las clases: el orden de bloqueos de un cobro.
+      // Los pagos del cobro (007, criterio 30), después de sus matrículas y antes de las clases: el orden de bloqueos de un cobro.
       // `ORDER BY registrado_en DESC, id DESC`: el primero es el último pago.
       const pagos = await tx.cliente.$queryRaw<FilaBloqueadaDelPago[]>`
         SELECT estado::text AS estado FROM pagos
-         WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ANY(${matriculas.map((fila) => fila.id)}::uuid[])
+         WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${cobro.id}::uuid
          ORDER BY registrado_en DESC, id DESC
            FOR UPDATE`;
       const horario = await leerDiasYHorasDeMatriculas(
@@ -157,7 +165,7 @@ export class SolicitudesService {
            WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
         await tx.cliente.$executeRaw`
           UPDATE matriculas SET estado = 'CANCELADA'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-           WHERE academia_id = ${tx.academiaId}::uuid AND solicitud_id = ${id}::uuid AND estado = 'RESERVADA'::estado_matricula`;
+           WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${cobro.id}::uuid AND estado = 'RESERVADA'::estado_matricula`;
         await this.auditoria.registrarEnAcademia(tx, {
           actorTipo: 'USUARIO',
           actorId: actor.id,

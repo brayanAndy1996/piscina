@@ -1,4 +1,5 @@
 import { renderHook, screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mostrar, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -18,7 +19,7 @@ const PENDIENTE = {
   nombres: 'Lucía',
   plan: { nombre: 'Plan 3 veces' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   clasesTotales: 5,
   monto: '88.00',
   estado: 'PENDIENTE_PAGO',

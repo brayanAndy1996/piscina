@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía de noviembre paga el precio entero del plan (S/ 40.00).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -28,6 +29,7 @@ import {
 } from '../../utilidades/escenario-renovacion';
 import { crearPlanDeDosVeces, crearPlanYClaseSabado, ocupacionDeClase } from '../../utilidades/inscripciones';
 import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Actualizada por la 010a, ronda 2, DR-12 (ajuste A3, aprobado por Bryan el 26/11/2026): el caso «titular con la matrícula de noviembre en verificación» esperaba la regla anterior (también daba prioridad) y se reescribió con la nueva (solo la matrícula de M `VIGENTE` da prioridad;
 // la de M en verificación no, criterio 45); los comentarios que citaban la regla o la fórmula anteriores se corrigieron. Lo demás que comprueba este archivo no cambió.
@@ -88,7 +90,7 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
         const { respuesta } = await pedir('EFECTIVO', cookies.secretaria, alumnoId);
         expect(respuesta.status, `el titular ${indice + 1} de 20: ${respuesta.texto}`).toBe(201);
         expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
-          mes: MES_DICIEMBRE,
+          periodo: periodoDe(MES_DICIEMBRE),
           estado: 'VIGENTE',
           conPrioridad: horarioDeClases([clase.id]),
         });
@@ -283,7 +285,10 @@ describe('la prioridad para conservar el horario (criterio 9)', () => {
       });
 
       expect(despues.respuesta.status, despues.respuesta.texto).toBe(201);
-      expect(renovacionDe(despues.respuesta, 201).renovacion).toMatchObject({ mes: MES_DICIEMBRE, conPrioridad: [] });
+      expect(renovacionDe(despues.respuesta, 201).renovacion).toMatchObject({
+        periodo: periodoDe(MES_DICIEMBRE),
+        conPrioridad: [],
+      });
       expect(await ocupacion(DICIEMBRE, clase.id, INSTANTES.primeroDeDiciembre)).toBe(16);
     });
 

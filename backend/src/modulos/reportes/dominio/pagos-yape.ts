@@ -1,4 +1,4 @@
-import type { RespuestaPagosYapeTransferencia } from '@aquagestion/contratos';
+import { periodoDeMeses, type RespuestaPagosYapeTransferencia } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../../comun/dinero';
 import { Decimal } from '../../../infraestructura/prisma';
 import { type FilaDePagoPorVerificar } from '../../pagos';
@@ -31,7 +31,7 @@ export function armarPagosYape(filas: readonly FilaDePagoPorVerificar[]): Armado
       monto: aTextoMonto(fila.monto),
       persona: { nombres: fila.alumno_nombres, apellidos: fila.alumno_apellidos },
       concepto: fila.concepto,
-      mes: fila.mes,
+      periodo: fila.mes === null || fila.meses === null ? null : periodoDeMeses(fila.mes, fila.meses),
       numeroOperacion: fila.numero_operacion,
       fechaOperacion: fila.fecha_operacion,
       verificadoPor:

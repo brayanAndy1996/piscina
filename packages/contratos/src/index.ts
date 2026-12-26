@@ -141,6 +141,7 @@ export {
   type HorarioElegido,
   type NivelNatacion,
 } from './horario';
+export { periodoDeMeses, periodoSchema, type Periodo } from './periodo';
 export { PATRON_UUID } from './identificadores';
 export {
   MENSAJE_MONTO_EN_EFECTIVO,

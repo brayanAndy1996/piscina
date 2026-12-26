@@ -9,27 +9,30 @@ import {
 import { enlaceTelefono } from '../../../componentes/Telefono';
 import { CampoCasilla } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { formatearMes, formatearMesDesde, nombreDelMes } from '../../../lib/fechas';
+import { formatearPeriodo, formatearPeriodoDesde, nombreDelMes, rotuloDeMeses } from '../../../lib/fechas';
 import { claveDeHorario, textoDeDiaYHora } from '../../horario/horario';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
 /**
- * Lo que recibe quien paga: el mes completo y las clases del plan. Si en el mes ya quedan menos fechas de su horario que clases, se dice cuántas
- * (039, criterio 14).
+ * Lo que recibe quien paga: el mes completo y las clases del plan; con varios meses, las clases son de cada uno. Si en el primer mes ya quedan
+ * menos fechas de su horario que clases, se dice cuántas (039, criterio 14).
  */
-function textoDelMesCompleto({ mes, clasesRestantes, clasesTotales }: Cotizacion): string {
+function textoDelMesCompleto({ periodo, clasesRestantes, clasesTotales }: Cotizacion): string {
   const clases = clasesTotales === 1 ? 'la clase' : `las ${clasesTotales} clases`;
-  const base = `Pagas el mes completo y recibes ${clases} del plan.`;
+  const base =
+    periodo.cantidad > 1
+      ? `Pagas los ${periodo.cantidad} meses completos y recibes ${clases} del plan en cada uno.`
+      : `Pagas el mes completo y recibes ${clases} del plan.`;
   if (clasesRestantes >= clasesTotales) return base;
   const fechas = clasesRestantes === 1 ? 'queda 1 fecha' : `quedan ${clasesRestantes} fechas`;
-  return `${base} En ${nombreDelMes(mes)} ${fechas} de tu horario; consulta con la academia cómo recuperar las demás.`;
+  return `${base} En ${nombreDelMes(periodo.desde)} ${fechas} de tu horario; consulta con la academia cómo recuperar las demás.`;
 }
 
 /** El monto a pagar y por qué: el precio del mes completo, con el IGV incluido (D-03, D-43 punto 10). */
 export function CuadroDeMonto({ cotizacion }: { cotizacion: Cotizacion }) {
   return (
     <section aria-label="Monto a pagar" className="tarjeta destacada p-4">
-      <p className="text-sm text-pizarra">Monto a pagar por {formatearMes(cotizacion.mes)}</p>
+      <p className="text-sm text-pizarra">Monto a pagar por {formatearPeriodo(cotizacion.periodo)}</p>
       <p className="text-3xl font-bold tabular-nums text-noche">{formatearSoles(cotizacion.monto)}</p>
       <p className="mt-1 text-sm tabular-nums text-noche">{textoDelMesCompleto(cotizacion)}</p>
       <p className="mt-1 text-sm text-pizarra">El precio ya incluye IGV.</p>
@@ -79,8 +82,10 @@ export function PasoResumen({
           <dd className="mb-2 text-noche sm:mb-0">{NOMBRE_NIVEL[nivel]}</dd>
           <dt className="font-medium text-pizarra sm:text-noche">Plan</dt>
           <dd className="mb-2 break-words text-noche sm:mb-0">{plan.nombre}</dd>
-          <dt className="font-medium text-pizarra sm:text-noche">Mes</dt>
-          <dd className="mb-2 text-noche sm:mb-0">{formatearMesDesde(cotizacion.mes, cotizacion.fechaInicio)}</dd>
+          <dt className="font-medium text-pizarra sm:text-noche">{rotuloDeMeses(cotizacion.periodo)}</dt>
+          <dd className="mb-2 text-noche sm:mb-0">
+            {formatearPeriodoDesde(cotizacion.periodo, cotizacion.fechaInicio)}
+          </dd>
           <dt className="font-medium text-pizarra sm:text-noche">Horario</dt>
           <dd className="mb-2 text-noche sm:mb-0">
             <ul>

@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 26; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo que se vuelve a pedir es el de la hora y `SIN_CUPO` informa `detalles.horas`.
 import { randomUUID } from 'node:crypto';
@@ -53,6 +54,7 @@ import {
 } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
 import { leerUsuarios } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 36 (crítico, HU-08, RN-04, RN-28, D-04, D-07): `PUT /api/a/{nombreCorto}/solicitudes/comprobante` con la imagen como cuerpo binario, el token en `X-Token-Solicitud` y los datos del pago en
 // `X-Pago-Datos` responde 201 con `{ solicitud }` (la vista `EN_VERIFICACION`) y `Cache-Control: no-store`. En una transacción: el pago `PENDIENTE_VERIFICACION` con el total a cobrar, el número escrito
@@ -74,10 +76,10 @@ const CLAVES_DE_LA_VISTA_EN_VERIFICACION = [
   'creadaEn',
   'estado',
   'fotoCargada',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
 ];
 
@@ -126,7 +128,7 @@ describe('subida del comprobante: el caso correcto, los estados y la idempotenci
         codigo: cliente.codigo,
         estado: 'EN_VERIFICACION',
         nombres: 'Valeria',
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         clasesTotales: 5,
         monto: '42.00',
         fotoCargada: false,

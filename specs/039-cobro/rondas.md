@@ -18,3 +18,22 @@ Resistió: carreras del ajuste contra el cobro, el comprobante, la aprobación, 
 renovaciones a la vez con la misma clave; motivos con fórmulas, HTML y caracteres raros; permisos de los cinco roles en JSON, Excel y
 PDF; aislamiento y llaves; el cuadre de R9 con R1 y la caja; los bordes de hora, mes y año de Lima; las rutas de códigos y la
 migración con y sin datos.
+
+## 039b · Ronda 1 (24/12/2026): sin críticas ni altas
+
+Atacó los estados a medias, el cupo en los meses siguientes, los interbloqueos, el pago único, la asistencia, el trigger, la
+migración y el rendimiento.
+
+- **F1 (media, corregida):** `cobros_completos` daba por bueno un cobro incompleto si el contexto de la academia cambiaba antes de
+  confirmar, porque la RLS se lo escondía. Ninguna ruta de la API lo hace. Ahora responde 23514 (criterio 16; el mismo caso que el
+  criterio 58 de 007).
+- **F2 (media, corregida):** sin estadísticas en la base (justo después de restaurarla o de cargar muchos datos), «Solicitudes» tardaba
+  49 segundos con 1 000 solicitudes. Ahora tarda medio segundo. El trigger tampoco reutiliza un plan viejo: cargar 5 000 cobros a la vez
+  pasa de 5 a 2 segundos. **Deuda (baja):** en ese mismo caso, el dashboard tarda 11 segundos
+  por la ocupación de la semana (038b), que la 039c reescribe; se normaliza cuando PostgreSQL recoge sus estadísticas.
+- **F3 (baja, deuda):** el dueño de las tablas puede descuadrar un cobro cambiando `cobros.meses` o `matriculas.mes`; la aplicación no
+  tiene ese privilegio.
+
+Resistió: 11 vueltas de operaciones a la vez con cobros de 1 a 12 meses (0 errores 500, 0 interbloqueos, 0 meses en estados
+distintos, 0 sobrecupos y un movimiento por pago); el cupo del tercer mes con recuperaciones; el número de operación repetido; la
+asistencia y el cierre con cambio de año; los privilegios y las llaves entre academias; y la migración con y sin datos.

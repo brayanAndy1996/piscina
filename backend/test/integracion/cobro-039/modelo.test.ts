@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 15, aprobada por Bryan): el ajuste y sus CHECK pasan de `matriculas` a `cobros`; los mismos valores siguen dando los mismos errores.
 import { randomUUID } from 'node:crypto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -45,12 +46,12 @@ describe('039, criterio 6: el modelo del precio fijo', () => {
     ...sobre,
   });
 
-  /** Escribe las cuatro columnas del ajuste en la matrícula de la solicitud; `por: 'ADMIN'` es el administrador de A. */
+  /** Escribe las cuatro columnas del ajuste en el cobro de la solicitud (039b); `por: 'ADMIN'` es el administrador de A. */
   const escribir = (rol: (typeof ROLES)[number], c: Columnas) =>
     ejecutarComo(
       rol,
-      `UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = $6::timestamptz
-        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      `UPDATE cobros SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = $6::timestamptz
+        WHERE academia_id = $1::uuid AND id = (SELECT cobro_id FROM matriculas WHERE academia_id = $1::uuid AND id = $2::uuid)`,
       [e.A.id, cliente.matriculaId, c.monto, c.motivo, c.por === 'ADMIN' ? e.adminA.id : c.por, c.cuando],
       { academiaId: e.A.id },
     );

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 16): `matriculas` gana `cobro_id` (llave compuesta a `cobros` con alumno y plan) y pierde la solicitud, el precio, los montos y el ajuste, que son del cobro.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): `matriculas` pierde `es_proporcional`, `clases_por_mes_plan` y la llave a `descuentos`, y suma `ajustado_por` (llave compuesta a `usuarios`) y `ajustado_en`.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (día, hora y nivel; política de DELETE, índice por día y hora y sin llave a `clases`) reemplaza a `matricula_clases`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 4.2; D-43, punto 4): `fichas_medicas.tipo_sangre` admite nulos. No se quitó ni se cambió nada más.
@@ -215,23 +216,26 @@ describe('criterio 1: columnas de cada tabla', () => {
       academia_id: { tipo: /^uuid$/, obligatoria: true },
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
       plan_id: { tipo: /^uuid$/, obligatoria: true },
-      solicitud_id: { tipo: /^uuid$/, obligatoria: false },
+      cobro_id: { tipo: /^uuid$/, obligatoria: true },
       anio: { tipo: /^smallint$/, obligatoria: true },
       mes: { tipo: /^smallint$/, obligatoria: true },
       fecha_inicio: { tipo: /^date$/, obligatoria: true },
       fecha_fin: { tipo: /^date$/, obligatoria: true },
       clases_totales: { tipo: /^smallint$/, obligatoria: true },
       clases_usadas: { tipo: /^smallint$/, obligatoria: true, porDefecto: /^0$/ },
-      precio_plan: { tipo: /^numeric\(10,2\)$/, obligatoria: true },
-      monto_calculado: { tipo: /^numeric\(10,2\)$/, obligatoria: true },
-      monto_ajustado: { tipo: /^numeric\(10,2\)$/, obligatoria: false },
-      motivo_ajuste: { tipo: /^text$/, obligatoria: false },
-      ajustado_por: { tipo: /^uuid$/, obligatoria: false },
-      ajustado_en: { tipo: TIMESTAMPTZ, obligatoria: false },
       estado: { tipo: /estado_matricula$/, obligatoria: true },
       reserva_vence_en: { tipo: TIMESTAMPTZ, obligatoria: false },
       ...FECHAS,
     });
+    const columnas = [...(await columnasDe('matriculas')).keys()];
+    expect(
+      columnas.filter((columna) =>
+        /^(solicitud_id|precio_plan|monto_calculado|monto_ajustado|motivo_ajuste|ajustado_por|ajustado_en)$/.test(
+          columna,
+        ),
+      ),
+      '039b: el dinero y la solicitud pasan a cobros',
+    ).toEqual([]);
   });
 
   it('criterio 1: matricula_horarios', async () => {
@@ -402,9 +406,8 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
       'matriculas',
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
-        'academia_id,ajustado_por->usuarios(academia_id,id)',
+        'academia_id,cobro_id,alumno_id,plan_id->cobros(academia_id,id,alumno_id,plan_id)',
         'academia_id,plan_id->planes(academia_id,id)',
-        'academia_id,solicitud_id->solicitudes_inscripcion(academia_id,id)',
       ],
     ],
     ['matricula_horarios', ['academia_id,matricula_id->matriculas(academia_id,id)']],

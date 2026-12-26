@@ -1,5 +1,7 @@
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): cada matrícula sembrada lleva su cobro de un mes. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { sqlMatriculasConCobro } from '../../utilidades/cobros-sql';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
   en,
@@ -93,11 +95,16 @@ describe('la lista de alumnos (025a)', () => {
     }
     await ejecutarComo(
       'propietario',
-      `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                              precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       SELECT gen_random_uuid(), a.academia_id, a.id, $2::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0,
-              120.00, 120.00, 'VIGENTE'::estado_matricula, NULL, $3, $3
-         FROM alumnos a WHERE a.academia_id = $1::uuid AND a.apellidos LIKE 'Masa%'`,
+      (() => {
+        const conCobro = sqlMatriculasConCobro(
+          `SELECT gen_random_uuid() AS id, a.academia_id, a.id AS alumno_id, $2::uuid AS plan_id, NULL::uuid AS solicitud_id, 2026 AS anio,
+                  11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales, 0 AS clases_usadas,
+                  120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, 'VIGENTE'::estado_matricula AS estado,
+                  NULL::timestamptz AS reserva_vence_en, $3::timestamptz AS creado_en, $3::timestamptz AS actualizado_en
+             FROM alumnos a WHERE a.academia_id = $1::uuid AND a.apellidos LIKE 'Masa%'`,
+        );
+        return `WITH ${conCobro.ctes} ${conCobro.insertar}`;
+      })(),
       [A(), esc.e.plan.id, creado],
       { academiaId: A() },
     );

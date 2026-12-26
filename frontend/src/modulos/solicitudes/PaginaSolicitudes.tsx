@@ -23,7 +23,7 @@ import {
 } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { SIN_ENTRENADOR } from '../../lib/entrenador';
-import { formatearFechaHora, formatearMesDeInscripcion } from '../../lib/fechas';
+import { formatearFechaHora, formatearPeriodoDeInscripcion, rotuloDeMeses } from '../../lib/fechas';
 import { mensajeGeneral } from '../../lib/errores';
 import { ESTADO_DE_PAGO_EN_PALABRAS, ESTADO_EN_PALABRAS } from '../../lib/estado-solicitud';
 import { ETIQUETA_METODO } from '../caja/montos';
@@ -303,9 +303,10 @@ function TarjetaSolicitud({
         </dd>
         <dt className="font-semibold text-pizarra">Plan</dt>
         <dd className="break-words text-noche">{solicitud.plan.nombre}</dd>
-        <dt className="font-semibold text-pizarra">Mes</dt>
+        <dt className="font-semibold text-pizarra">{rotuloDeMeses(solicitud.periodo)}</dt>
         <dd className="text-noche">
-          {formatearMesDeInscripcion(solicitud.mes)} ({solicitud.clasesTotales} clases)
+          {formatearPeriodoDeInscripcion(solicitud.periodo)} ({solicitud.clasesTotales} clases
+          {solicitud.periodo.cantidad > 1 ? ' por mes' : ''})
         </dd>
         <dt className="font-semibold text-pizarra">Días y horas</dt>
         <dd className="tabular-nums text-noche">

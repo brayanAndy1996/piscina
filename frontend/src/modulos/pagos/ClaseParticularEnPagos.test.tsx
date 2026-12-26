@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -23,7 +24,7 @@ const PENDIENTE_DE_CLASE = {
   enviadoEn: '2026-11-24T14:30:00.000Z',
   solicitud: null,
   cliente: { nombres: 'Valeria Andrea', apellidos: 'Mendoza Salas', dni: '20000001' },
-  mes: '2026-12',
+  periodo: periodoDeMeses('2026-12'),
   mesTerminado: false,
   claseParticular: {
     id: CLASE,
@@ -39,7 +40,7 @@ const RENOVACION = {
   id: 'a2222222-2222-4222-8222-222222222222',
   numeroOperacion: 'AB991',
   cliente: { nombres: 'Mario', apellidos: 'Rojas Díaz', dni: '71234567' },
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
 };
 // Una renovación no lleva la clave `claseParticular`.
 delete (RENOVACION as { claseParticular?: unknown }).claseParticular;
