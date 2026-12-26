@@ -59,6 +59,8 @@ describe('contratos de la asistencia (009a)', () => {
       CLASE_NO_TERMINADA: 'AMARILLA',
       HORA_FUERA_DE_LA_CLASE: 'AMARILLA',
       CLASE_CERRADA: 'AMARILLA',
+      // 043b (criterio 27): quien asiste sin pagar y encuentra su hora llena.
+      HORA_LLENA: 'ROJA',
     });
     for (const alerta of Object.values(CODIGOS_RECHAZO_ASISTENCIA)) expect(ALERTAS).toContain(alerta);
   });

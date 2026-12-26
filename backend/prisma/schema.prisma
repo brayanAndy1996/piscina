@@ -102,6 +102,8 @@ model Academia {
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
   bloqueosCuenta          BloqueoCuenta[]
+  permisosSinPago         PermisoSinPago[]
+  asistenciasSinPago      AsistenciaSinPago[]
 
   @@map("academias")
 }
@@ -222,6 +224,9 @@ model Usuario {
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
   cobrosAjustados                Cobro[]                @relation("CobroAjustadoPor")
   cuentasReactivadas             BloqueoCuenta[]        @relation("CuentaReactivadaPor")
+  permisosSinPagoConcedidos      PermisoSinPago[]       @relation("PermisoSinPagoConcedidoPor")
+  permisosSinPagoRetirados       PermisoSinPago[]       @relation("PermisoSinPagoRetiradoPor")
+  avisosDeAsistenciasSinPago     AsistenciaSinPago[]    @relation("AsistenciaSinPagoAvisadaPor")
   clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
   clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
   clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
@@ -446,6 +451,7 @@ model Alumno {
   clasesRecuperables     ClaseRecuperable[]
   cambiosDeDatos         CambioDatosAlumno[]
   bloqueosCuenta         BloqueoCuenta[]
+  permisosSinPago        PermisoSinPago[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -616,14 +622,15 @@ model Matricula {
   creadoEn       DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia      Academia           @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno        Alumno             @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  plan          Plan               @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  cobro         Cobro              @relation(fields: [academiaId, cobroId, alumnoId, planId], references: [academiaId, id, alumnoId, planId], onDelete: Restrict, onUpdate: Restrict)
+  academia      Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno        Alumno              @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan          Plan                @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cobro         Cobro               @relation(fields: [academiaId, cobroId, alumnoId, planId], references: [academiaId, id, alumnoId, planId], onDelete: Restrict, onUpdate: Restrict)
   horarios      MatriculaHorario[]
   asistencias   Asistencia[]
   inasistencias Inasistencia[]
   recuperables  ClaseRecuperable[]
+  sinPago       AsistenciaSinPago[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
@@ -890,6 +897,8 @@ enum TipoAsistencia {
   RECUPERACION
   FUERA_HORARIO
   PARTICULAR
+  /// 043b: la asistencia de quien tiene un permiso para asistir sin pagar: sin matrícula, con su detalle en `asistencias_sin_pago`.
+  SIN_PAGO
 
   @@map("tipo_asistencia")
 }
@@ -935,6 +944,7 @@ model Asistencia {
   registradoPor   Usuario                @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   inasistencias   Inasistencia[]
   agendadas       RecuperacionAgendada[]
+  sinPago         AsistenciaSinPago?
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId, fecha])
@@ -1570,4 +1580,54 @@ model BloqueoCuenta {
 
   @@unique([academiaId, id])
   @@map("bloqueos_cuenta")
+}
+
+/// 043b (D-43 punto 19): cuántas clases puede asistir un alumno sin pagar en un mes, como mucho uno por alumno y mes. Los CHECK (tope de 1 a 31, `usadas` de 0 a `tope`, retiro completo), las
+/// políticas de RLS y los privilegios (sin `DELETE`; `UPDATE` solo de lo que cambia) van a mano en la migración.
+model PermisoSinPago {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String    @map("academia_id") @db.Uuid
+  alumnoId      String    @map("alumno_id") @db.Uuid
+  anio          Int       @db.SmallInt
+  mes           Int       @db.SmallInt
+  tope          Int       @db.SmallInt
+  usadas        Int       @default(0) @db.SmallInt
+  concedidoPor  String    @map("concedido_por") @db.Uuid
+  concedidoEn   DateTime  @default(now()) @map("concedido_en") @db.Timestamptz(3)
+  retiradoPor   String?   @map("retirado_por") @db.Uuid
+  retiradoEn    DateTime? @map("retirado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia    Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno              @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  concedente  Usuario             @relation("PermisoSinPagoConcedidoPor", fields: [academiaId, concedidoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  retirador   Usuario?            @relation("PermisoSinPagoRetiradoPor", fields: [academiaId, retiradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencias AsistenciaSinPago[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, alumnoId, anio, mes])
+  @@map("permisos_sin_pago")
+}
+
+/// 043b: el detalle de una asistencia `SIN_PAGO`. El aviso y el descuento se escriben una sola vez (triggers) y, al confirmar la transacción, toda `SIN_PAGO` tiene su fila y al revés (triggers
+/// diferidos). El índice parcial `asistencias_sin_pago_sin_descontar_idx`, los CHECK, las políticas y los privilegios van a mano en la migración.
+model AsistenciaSinPago {
+  academiaId   String    @map("academia_id") @db.Uuid
+  asistenciaId String    @map("asistencia_id") @db.Uuid
+  alumnoId     String    @map("alumno_id") @db.Uuid
+  permisoId    String    @map("permiso_id") @db.Uuid
+  avisadoPor   String?   @map("avisado_por") @db.Uuid
+  avisadoEn    DateTime? @map("avisado_en") @db.Timestamptz(3)
+  matriculaId  String?   @map("matricula_id") @db.Uuid
+  descontadaEn DateTime? @map("descontada_en") @db.Timestamptz(3)
+
+  academia   Academia       @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asistencia Asistencia     @relation(fields: [academiaId, asistenciaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  permiso    PermisoSinPago @relation(fields: [academiaId, permisoId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  matricula  Matricula?     @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  avisador   Usuario?       @relation("AsistenciaSinPagoAvisadaPor", fields: [academiaId, avisadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, asistenciaId])
+  @@map("asistencias_sin_pago")
 }

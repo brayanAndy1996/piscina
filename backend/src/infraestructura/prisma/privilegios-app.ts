@@ -323,6 +323,19 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'bloqueos_cuenta', columna: null, privilegio: 'INSERT' },
     { tabla: 'bloqueos_cuenta', columna: 'reactivada_en', privilegio: 'UPDATE' },
     { tabla: 'bloqueos_cuenta', columna: 'reactivada_por', privilegio: 'UPDATE' },
+    // Historia 043b (criterio 22): `permisos_sin_pago` (cambian el tope, lo usado, quién lo concedió o retiró y cuándo; nunca el alumno ni el mes) y `asistencias_sin_pago` (solo el aviso y el descuento). Sin `DELETE`.
+    { tabla: 'permisos_sin_pago', columna: null, privilegio: 'SELECT' },
+    { tabla: 'permisos_sin_pago', columna: null, privilegio: 'INSERT' },
+    ...['tope', 'usadas', 'concedido_por', 'concedido_en', 'retirado_por', 'retirado_en', 'actualizado_en'].map(
+      (columna) => ({ tabla: 'permisos_sin_pago', columna, privilegio: 'UPDATE' }),
+    ),
+    { tabla: 'asistencias_sin_pago', columna: null, privilegio: 'SELECT' },
+    { tabla: 'asistencias_sin_pago', columna: null, privilegio: 'INSERT' },
+    ...['avisado_por', 'avisado_en', 'matricula_id', 'descontada_en'].map((columna) => ({
+      tabla: 'asistencias_sin_pago',
+      columna,
+      privilegio: 'UPDATE' as const,
+    })),
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
