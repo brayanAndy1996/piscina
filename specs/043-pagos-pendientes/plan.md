@@ -28,9 +28,10 @@ ciclo de módulos.
 
 ### 2. La sesión
 
-`verificarSesion` amplía su `SELECT` de `usuarios` y `academias` con un `LEFT JOIN LATERAL`, solo si el rol es `ALUMNO`: último mes pagado, última liberación, pago en
-revisión y bloqueo guardado del alumno unido a la cuenta. **Una sola sentencia que nombra `usuarios`**: no suma un viaje a la base y las pruebas de `HEAD` («no lee las
-tablas del negocio») la reconocen como la de la sesión. El fragmento SQL vive en `cuentas/lectura.ts`.
+`verificarSesion` conserva la sentencia de hoy. Solo si el rol es `ALUMNO`, una segunda sentencia en la misma transacción lee el último mes pagado, la última
+liberación, el pago en revisión y el bloqueo guardado del alumno unido a la cuenta. Con una sola sentencia, el texto de la sesión del personal nombraba `alumnos`,
+`matriculas` y `pagos`, y chocaba con las pruebas de solo lectura de la 025. Cuesta un viaje más a la base, solo al alumno, y necesita el índice
+`pagos_pendientes_por_alumno_idx`. También nombra `usuarios`, para que las pruebas de `HEAD` la reconozcan como de la sesión. El SQL vive en `cuentas/lectura.ts`.
 
 El middleware decide después del cambio de clave con `esRutaPermitidaConCuentaBloqueada(metodo, ruta)`, junto a la función de la 002. `volverAVerificar` hace la misma
 comprobación. `iniciarSesion` lee la cuenta solo después de aceptar la contraseña, dentro de `aceptarIntento`: la secuencia de sentencias de un ingreso fallido no

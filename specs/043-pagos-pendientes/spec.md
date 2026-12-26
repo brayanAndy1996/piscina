@@ -106,16 +106,18 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
     después, nunca queda bloqueado. Si el pago falla (sin caja, sin cupo), no se guarda nada. El cobro, el ticket, la caja, las matrículas y el estado
     del alumno no cambian. _(crítico)_ (D-43 punto 20)
 12. **[a] Reactivar.** `POST /api/alumnos/{id}/cuenta/reactivacion` cierra el bloqueo guardado y responde 200 `{ reactivada: true }`. Exige un pago
-    confirmado después del bloqueo: L posterior al que tenía al bloquearse, y que hoy no le toque estar bloqueada. Sin él, 409
+    confirmado después del bloqueo: L posterior al que tenía al bloquearse, y que hoy no le toque estar bloqueada **sin contar los pagos en
+    revisión**: con febrero pagado y sin reactivar, el 20/03 un Yape de marzo sin aprobar no basta, aunque se registrara antes del día 16. Lo mismo
+    vale para `pagoRecibido` (18) y «Por reactivar» (19). Con el mes en curso pagado, otro Yape en revisión no lo impide. Sin ese pago, 409
     `REACTIVACION_SIN_PAGO`, con `detalles.motivo` `SIN_PAGO` o `PAGO_EN_REVISION`, sin escribir. Pagar solo un mes futuro vale. Repetirla o pedirla para
     una cuenta que no está bloqueada: 200 `{ reactivada: false }`, sin escribir ni auditar. Audita `CUENTA_REACTIVADA` con quién, cuándo, desde cuándo
-    estuvo bloqueada y hasta cuándo está pagada. _(crítico)_ (D-43 punto 20, RN-22)
+    estuvo bloqueada (siempre el día 16 de la deuda, L + 16) y hasta cuándo está pagada. _(crítico)_ (D-43 punto 20, RN-22)
 13. **[a] `bloqueos_cuenta`.** Como mucho un bloqueo abierto por alumno (23505). Un bloqueo cerrado no cambia y no se cierra dos veces (23514); cerrar
     exige quién y cuándo. Alumno o usuario de otra academia, 23503. La app tiene `SELECT`, `INSERT` y `UPDATE` solo de las columnas del cierre, sin
     `DELETE`. RLS activada y forzada con la forma de 001. `PRIVILEGIOS_APP`, `rol-app.mjs` y las listas exactas coinciden. _(crítico)_ (D-23)
 14. **[a] A la vez.** Dos reactivaciones: una cierra y audita, la otra da `false`. Reactivar mientras se confirma el pago: o 409, o 200 con el pago ya
     confirmado. Dos pagos del mismo alumno: un solo bloqueo guardado. Un pago que espera su turno y termina el 16/02 a las 00:00 decide con la hora de
-    después de los bloqueos. Sin 500 ni `40P01`. _(crítico)_
+    después de bloquear al alumno. Si lo que espera es la caja o el ticket, vale la hora con la que queda fechado el pago. Sin 500 ni `40P01`. _(crítico)_
 15. **[a] Lo que el bloqueo no toca.** Solo afecta a la cuenta. Con el mes pagado y la cuenta sin reactivar, Ana marca asistencia con su QR impreso o
     por búsqueda, y descuenta. Sin pagar, el escáner responde `MENSUALIDAD_NO_VIGENTE` como hoy, y una recuperación agendada (018b) se marca. Recepción
     y el entrenador la ven igual. No cambian su nivel, sus fotos, su QR ni los lugares apartados. _(crítico)_ (RN-15)
@@ -339,6 +341,7 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-8.** El descuento se hace en la confirmación del pago, el único lugar por el que pasan todas las vías.
 - **DT-9.** El plazo de 15 días es una constante: D-43 lo fija.
 - **DT-10.** Sin meses pagados por una liberación, se cuenta desde el día en que se liberó: es el primer día en que dejó de tener algo pagado.
+- **DT-11.** Un pago en revisión mantiene abierta una cuenta que nadie bloqueó, pero no sirve para reactivar una bloqueada (F1 de `rondas.md`).
 
 ## Preguntas respondidas
 
