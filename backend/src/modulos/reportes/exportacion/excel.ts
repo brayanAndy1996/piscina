@@ -1,6 +1,13 @@
 import ExcelJS from 'exceljs';
 import { errorDeAborto } from '../../caja';
-import type { CeldaDeReporte, DocumentoDeReporte, TablaDeReporte, TipoDeColumna } from './documento';
+import type {
+  CeldaDeReporte,
+  ColumnaDeReporte,
+  DocumentoDeReporte,
+  ImagenDeReporte,
+  TablaDeReporte,
+  TipoDeColumna,
+} from './documento';
 import { mesEnPalabras } from './formato';
 
 /**
@@ -13,6 +20,8 @@ import { mesEnPalabras } from './formato';
  * - Textos: siempre celdas de texto, nunca fórmulas: `exceljs` solo crea una fórmula con un objeto `{ formula }`, y un nombre que empieza con `=`, `+`, `-` o `@` se escribe
  *   como cadena y se ve tal cual. Se quitan los caracteres que XML no admite.
  * - Propiedades del libro: `AquaGestión` y nada más (el título no lleva textos de usuarios).
+ * - Imágenes (044): cada una anclada en la esquina superior izquierda de su celda, encajada en la celda sin deformarse (se puede agrandar en Excel: se guarda a su tamaño) y
+ *   con el alto de la fila ajustado. `exceljs` las nombra `image1.jpeg`…, sin claves ni ids.
  */
 
 export const FORMATO_DE_SOLES = '"S/ "#,##0.00';
@@ -22,6 +31,12 @@ export const FORMATO_DE_FECHA_Y_HORA = 'dd/mm/yyyy hh:mm';
 export const FORMATO_DE_PORCENTAJE = '0.0"%"';
 export const FORMATO_DE_DECIMAL = '0.0';
 const PRODUCTO = 'AquaGestión';
+/** El alto máximo, en píxeles, con el que se ve una imagen en su celda (044). */
+const ALTO_MAXIMO_DE_IMAGEN = 200;
+/** Cuántos píxeles mide, más o menos, un carácter del ancho de una columna de Excel. */
+const PIXELES_POR_CARACTER = 7;
+/** Excel mide el alto de las filas en puntos: 0,75 por píxel. */
+const PUNTOS_POR_PIXEL = 0.75;
 const MAXIMO_DEL_NOMBRE_DE_HOJA = 31;
 
 // eslint-disable-next-line no-control-regex
@@ -68,8 +83,35 @@ function escribirCelda(celda: ExcelJS.Cell, valor: CeldaDeReporte, tipo: TipoDeC
       celda.value = limpiar(mesEnPalabras(String(valor)));
       return;
     case 'texto':
+    case 'imagen':
+      // En una columna de imágenes, lo que llega aquí es el texto que la reemplaza.
       celda.value = limpiar(String(valor));
   }
+}
+
+/** Pone la imagen en su celda y devuelve el alto, en píxeles, con el que se ve. */
+function escribirImagen(
+  libro: ExcelJS.Workbook,
+  hoja: ExcelJS.Worksheet,
+  imagen: ImagenDeReporte,
+  columna: ColumnaDeReporte,
+  celda: { fila: number; indice: number },
+): number {
+  const escala = Math.min(
+    1,
+    (columna.ancho * PIXELES_POR_CARACTER) / imagen.ancho,
+    ALTO_MAXIMO_DE_IMAGEN / imagen.alto,
+  );
+  const ancho = Math.max(1, Math.round(imagen.ancho * escala));
+  const alto = Math.max(1, Math.round(imagen.alto * escala));
+  // El tipo `Buffer` de `exceljs` es suyo: en la práctica acepta el de Node.
+  const id = libro.addImage({ buffer: imagen.contenido as unknown as ExcelJS.Buffer, extension: 'jpeg' });
+  hoja.addImage(id, {
+    tl: { col: celda.indice, row: celda.fila - 1 },
+    ext: { width: ancho, height: alto },
+    editAs: 'oneCell',
+  });
+  return alto;
 }
 
 /** La celda de la fila «Total»: una etiqueta («Total») es texto y lo demás se escribe con el tipo de su columna. */
@@ -78,9 +120,11 @@ const tipoDeLaCeldaDeTotal = (valor: CeldaDeReporte, tipo: TipoDeColumna): TipoD
 
 /** Escribe una tabla desde `fila` y devuelve la fila siguiente (una de separación incluida) y la fila de los títulos de columna. */
 function escribirTabla(
+  libro: ExcelJS.Workbook,
   hoja: ExcelJS.Worksheet,
   tabla: TablaDeReporte,
   fila: number,
+  imagenes: readonly ImagenDeReporte[],
 ): { siguiente: number; titulos: number } {
   let actual = fila;
   if (tabla.titulo !== null) {
@@ -100,10 +144,24 @@ function escribirTabla(
     if (columna.ancho > ancho) hoja.getColumn(indice + 1).width = columna.ancho;
   });
   actual += 1;
+  const conImagenes = tabla.columnas.some((columna) => columna.tipo === 'imagen');
   for (const celdas of tabla.filas) {
+    let altoDeImagenes = 0;
     tabla.columnas.forEach((columna, indice) => {
-      escribirCelda(hoja.getCell(actual, indice + 1), celdas[indice] ?? null, columna.tipo);
+      const valor = celdas[indice] ?? null;
+      const celda = hoja.getCell(actual, indice + 1);
+      if (columna.tipo === 'imagen' && typeof valor === 'number') {
+        const imagen = imagenes[valor];
+        if (imagen !== undefined) {
+          const alto = escribirImagen(libro, hoja, imagen, columna, { fila: actual, indice });
+          altoDeImagenes = Math.max(altoDeImagenes, alto);
+        }
+      } else {
+        escribirCelda(celda, valor, columna.tipo);
+      }
+      if (conImagenes) celda.alignment = { wrapText: true, vertical: 'top' };
     });
+    if (altoDeImagenes > 0) hoja.getRow(actual).height = Math.ceil(altoDeImagenes * PUNTOS_POR_PIXEL) + 3;
     actual += 1;
   }
   if (tabla.filas.length === 0) {
@@ -150,11 +208,12 @@ export async function generarExcelDeReporte(documento: DocumentoDeReporte, senal
     for (const filtro of documento.filtros) escribirEncabezado(`${filtro.etiqueta}: ${filtro.valor}`);
     if (documento.alcance !== null) escribirEncabezado(documento.alcance);
     escribirEncabezado(documento.generado, { italic: true });
+    if (documento.aviso !== undefined) escribirEncabezado(documento.aviso, { bold: true });
     fila += 1;
 
     let primerosTitulos: number | null = null;
     for (const tabla of datos.tablas) {
-      const { siguiente, titulos } = escribirTabla(hoja, tabla, fila);
+      const { siguiente, titulos } = escribirTabla(libro, hoja, tabla, fila, documento.imagenes ?? []);
       if (primerosTitulos === null) primerosTitulos = titulos;
       fila = siguiente;
     }

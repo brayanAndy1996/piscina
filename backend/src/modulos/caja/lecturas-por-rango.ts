@@ -378,3 +378,110 @@ export async function leerCajasPorRango(
        ${alcanceYPersona(filtros)}
      ORDER BY c.fecha, c.abierta_en, c.id`;
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Inscripciones en línea pagadas (044)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Las inscripciones en línea pagadas por Yape o transferencia (spec 044, criterios 5 a 7): el ingreso de una inscripción en una caja con fecha en el rango, cuyo pago está
+ * confirmado y cuyo cobro es de una solicitud que la persona envió sola (`registrada_por` nulo). Es el único fragmento que decide qué entra: lo usan el conteo por día y
+ * el detalle. Parte de la caja, como R9, y busca el pago, el cobro y la solicitud por su llave, uno por uno (`LATERAL … OFFSET 0`, ver `cobrosAjustadosDesde`). Un cobro
+ * tiene como mucho un pago confirmado y un pago entra una sola vez a la caja: una fila por inscripción, sean cuantos sean sus meses.
+ */
+function inscripcionesEnLineaDesde(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+  uniones: Fragmento = vacio,
+): Fragmento {
+  return sql`
+      FROM cajas c
+      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
+      CROSS JOIN LATERAL (
+        SELECT p.alumno_id, p.cobro_id, p.registrado_en, p.registrado_por, p.verificado_por, p.numero_operacion, p.fecha_operacion,
+               p.comprobante_clave
+          FROM pagos p
+         WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = m.pago_id AND p.estado = 'CONFIRMADO'::estado_pago
+        OFFSET 0
+      ) p
+      CROSS JOIN LATERAL (
+        SELECT co.solicitud_id, co.plan_id, co.anio, co.mes, co.meses FROM cobros co
+         WHERE co.academia_id = ${tx.academiaId}::uuid AND co.id = p.cobro_id
+        OFFSET 0
+      ) co
+      CROSS JOIN LATERAL (
+        SELECT s.id FROM solicitudes_inscripcion s
+         WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = co.solicitud_id AND s.registrada_por IS NULL
+        OFFSET 0
+      ) s
+      ${uniones}
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
+       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
+       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
+       AND m.concepto = 'INSCRIPCION'::concepto_movimiento_caja
+       AND m.metodo IN ('YAPE'::metodo_pago, 'TRANSFERENCIA'::metodo_pago)
+       ${alcanceYPersona(filtros)}`;
+}
+
+/** Cuántas inscripciones en línea pagadas hay en cada día del rango (solo los días con alguna), en orden. Para los topes y las partes del archivo. */
+export async function contarInscripcionesEnLineaPorDia(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+): Promise<{ fecha: string; cantidad: number }[]> {
+  return tx.cliente.$queryRaw<{ fecha: string; cantidad: number }[]>`
+    SELECT c.fecha::text AS fecha, count(*)::int AS cantidad ${inscripcionesEnLineaDesde(tx, filtros)}
+     GROUP BY c.fecha
+     ORDER BY c.fecha`;
+}
+
+/**
+ * Una inscripción en línea pagada con lo que muestra el reporte (044, criterio 10): es la única lectura de los reportes con el DNI y un celular. Las claves de los
+ * archivos no salen de la API: solo sirven para leer las imágenes del archivo.
+ */
+export interface FilaDeInscripcionEnLinea {
+  readonly fecha: string;
+  readonly enviado_en: Date;
+  readonly alumno_nombres: string;
+  readonly alumno_apellidos: string;
+  readonly dni: string;
+  readonly apoderado_nombres: string | null;
+  readonly apoderado_apellidos: string | null;
+  /** El del apoderado o, sin él, el del alumno. */
+  readonly celular: string;
+  readonly plan: string;
+  /** El primer mes del cobro (`AAAA-MM`) y cuántos meses cubre. */
+  readonly mes: string;
+  readonly meses: number;
+  readonly metodo: 'YAPE' | 'TRANSFERENCIA';
+  readonly numero_operacion: string;
+  readonly fecha_operacion: string;
+  readonly monto: string;
+  /** El comprobante lo registró recepción (WhatsApp o mostrador) y no la persona desde su enlace. */
+  readonly enviado_por_recepcion: boolean;
+  readonly verificado_por_nombres: string;
+  readonly verificado_por_apellidos: string;
+  readonly comprobante_clave: string;
+  readonly foto_clave: string | null;
+}
+
+/** Las inscripciones en línea pagadas del rango una por una, por fecha de la caja, hora del ingreso y número de movimiento. */
+export async function leerInscripcionesEnLineaPorRango(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+): Promise<FilaDeInscripcionEnLinea[]> {
+  const uniones = sql`
+      JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN apoderados ap ON ap.academia_id = c.academia_id AND ap.alumno_id = a.id AND ap.academia_id = ${tx.academiaId}::uuid
+      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = p.verificado_por AND u.academia_id = ${tx.academiaId}::uuid`;
+  return tx.cliente.$queryRaw<FilaDeInscripcionEnLinea[]>`
+    SELECT c.fecha::text AS fecha, p.registrado_en AS enviado_en, a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos,
+           a.dni AS dni, ap.nombres AS apoderado_nombres, ap.apellidos AS apoderado_apellidos, coalesce(ap.telefono, a.telefono) AS celular,
+           pl.nombre AS plan, lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0') AS mes, co.meses::int AS meses,
+           m.metodo::text AS metodo, p.numero_operacion AS numero_operacion, p.fecha_operacion::text AS fecha_operacion,
+           m.monto::text AS monto, p.registrado_por IS NOT NULL AS enviado_por_recepcion,
+           u.nombres AS verificado_por_nombres, u.apellidos AS verificado_por_apellidos,
+           p.comprobante_clave AS comprobante_clave, a.foto_clave AS foto_clave
+      ${inscripcionesEnLineaDesde(tx, filtros, uniones)}
+     ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
+}

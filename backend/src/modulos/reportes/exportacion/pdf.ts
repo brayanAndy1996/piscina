@@ -61,6 +61,8 @@ function textoDeCelda(valor: CeldaDeReporte, columna: ColumnaDeReporte, esTotal:
       return texto;
     case 'porcentaje':
       return `${texto} %`;
+    // El único reporte con columnas de imágenes (044) se descarga solo en Excel.
+    case 'imagen':
     case 'texto':
       return textoParaPdf(texto);
   }

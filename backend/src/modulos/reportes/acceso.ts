@@ -2,6 +2,7 @@ import {
   type AlcanceDeReporte,
   consultaDeCajasSchema,
   consultaAjustesDeMontoSchema,
+  consultaInscripcionesEnLineaSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
   consultaPagosEntrenadoresSchema,
@@ -202,6 +203,27 @@ export function resolverConsulta(
   exigirPersonaPropia(alcance, usuarioId, consulta.personaId);
   const rango = rangoResuelto(consulta, ahora, reporte === 'INGRESOS_DIARIOS');
   return { reporte, alcance, rol, usuarioId, ...rango, filtros: sinAusentes({ personaId: consulta.personaId }) };
+}
+
+/** «Inscripciones en línea» (044): quién lee, con el alcance `TODO`, y el rango. No tiene filtros. */
+export interface ConsultaResueltaDeInscripciones extends ConsultaBase {
+  readonly reporte: 'INSCRIPCIONES_EN_LINEA';
+}
+
+/**
+ * El acceso y los parámetros de «Inscripciones en línea» (044, criterios 1 y 6): exige el alcance `TODO` de la matriz, como R9 y R14 (la secretaria, 403 antes de mirar
+ * los parámetros), y aplica el rango de la 033.
+ */
+export function resolverInscripciones(
+  sesion: SesionVerificada,
+  cruda: ConsultaCruda,
+  ahora: Date,
+): ConsultaResueltaDeInscripciones {
+  const { rol, id: usuarioId } = sesion.usuario;
+  const alcance = alcanceExigido(rol);
+  if (alcance !== 'TODO') throw sinPermiso();
+  const consulta = new ValidarCon(consultaInscripcionesEnLineaSchema).transform(cruda);
+  return { reporte: 'INSCRIPCIONES_EN_LINEA', alcance, rol, usuarioId, ...rangoResuelto(consulta, ahora, false) };
 }
 
 /** Las opciones: el alcance exigido y ningún parámetro (cualquiera es un 400). */
