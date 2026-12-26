@@ -4,19 +4,19 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 039 completa 
 
 ## 043a · Avisos, bloqueo y reactivación
 
-- [ ] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 6, 13)
-- [ ] T2 · test-writer · Nuevas en rojo: cálculo, bordes de Lima, huecos, liberados, pago en revisión y rechazo (criterios 1 a 5)
-- [ ] T3 · test-writer · Nuevas en rojo: rutas permitidas (con el inventario real de rutas de la aplicación), sesión abierta, ingreso, intentos fallidos y contraseña
+- [x] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 6, 13)
+- [x] T2 · test-writer · Nuevas en rojo: cálculo, bordes de Lima, huecos, liberados, pago en revisión y rechazo (criterios 1 a 5)
+- [x] T3 · test-writer · Nuevas en rojo: rutas permitidas (con el inventario real de rutas de la aplicación), sesión abierta, ingreso, intentos fallidos y contraseña
   (criterios 6 a 10)
-- [ ] T4 · test-writer · Nuevas en rojo: pagar, reactivar, tabla, carreras, lo que no cambia, dos academias y permisos (criterios 11 a 17)
+- [x] T4 · test-writer · Nuevas en rojo: pagar, reactivar, tabla, carreras, lo que no cambia, dos academias y permisos (criterios 11 a 17)
 - [ ] T5 · tester · Confirma que fallan por la razón esperada
-- [ ] T6 · backend · Contratos, migración 1, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 8, 13, 18)
-- [ ] T7 · backend · Dominio puro con unitarias, lectura en la sesión, middleware y `mi-cuenta` (criterios 1 a 10, 18)
-- [ ] T8 · backend · Guardar el bloqueo al pagar, reactivar, cuenta de la ficha y listas aparte (criterios 11 a 19)
-- [ ] T9 · frontend · Avisos, pantalla de cuenta bloqueada, ficha, «Reactivar cuenta» y «Mensualidades», con pruebas de componentes (criterio 20)
-- [ ] T10 · frontend · E2E y siembras E2E que no dependan del día del mes (criterio 21)
-- [ ] T11 · backend · Semilla y medición de la sesión de un alumno con la carga de la 026 (criterio 21)
-- [ ] T12 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T6 · backend · Contratos, migración 1, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 8, 13, 18)
+- [x] T7 · backend · Dominio puro con unitarias, lectura en la sesión, middleware y `mi-cuenta` (criterios 1 a 10, 18)
+- [x] T8 · backend · Guardar el bloqueo al pagar, reactivar, cuenta de la ficha y listas aparte (criterios 11 a 19)
+- [x] T9 · frontend · Avisos, pantalla de cuenta bloqueada, ficha, «Reactivar cuenta» y «Mensualidades», con pruebas de componentes (criterio 20)
+- [x] T10 · frontend · E2E y siembras E2E que no dependan del día del mes (criterio 21)
+- [x] T11 · backend · Semilla y medición de la sesión de un alumno con la carga de la 026 (criterio 21)
+- [x] T12 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - 23:59:59.999 y 00:00 de los días 1, 13, 15 y 16; cambio de año; otra zona horaria;
   - una ruta que responda con la cuenta bloqueada: descargas, fotos, `HEAD`, mayúsculas y barra final;
   - pagar, rechazar, liberar y reactivar en cualquier orden, y a la vez;

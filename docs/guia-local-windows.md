@@ -582,7 +582,7 @@ Para probarlo, con `npm run dev` encendido:
 2. Busca sin tilde y en minúsculas: escribe `huaman` en **Buscar por DNI o nombre** y pulsa **Buscar**. Sale **Huamán Torres, Camila Sofía**, con «Nivel Básico» y la insignia **Vencido**. Escribe `camila huaman` y sale la misma alumna. Escribe `a` y pulsa **Buscar**: el campo dice «Escribe al menos 2 letras o los 8 dígitos del DNI.».
 3. Busca por DNI: escribe `20000004` y pulsa **Buscar**. Sale solo Camila. Con `2000000` (sin el último dígito) no busca por DNI, así que no sale nadie. Pulsa **Quitar búsqueda** para volver a la lista completa.
 4. Los clientes no salen. Escribe `20000001` (Valeria Andrea Mendoza Salas, que todavía es cliente) y pulsa **Buscar**: la lista dice «No hay alumnos que coincidan con la búsqueda y los filtros.». Confirma su pago de `AQ-SM0001` como en «Probar el carnet y el QR» (pasos 1 y 2), vuelve a pulsar **Buscar** y ya sale, con **Activo** y **Foto pendiente**.
-5. Filtros: en **Estado**, elige **Vencido**: sale Camila. En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
+5. Filtros: en **Estado**, elige **Vencido**: salen Camila, Andrea Flores Díaz y Bruno García León (las dos últimas son cuentas de ejemplo de la 043a; ver «Probar los avisos y el bloqueo de la cuenta»). En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
 6. Menú **Acciones**: en la fila de Camila, pulsa **Acciones**. Como administrador ves **Ver carnet**, **Agregar foto** o **Cambiar foto**, **Renovar** (no sale para un alumno inactivo), **Cambiar horario** y **Regenerar QR**, y debajo los enlaces a **Ficha**, **Progreso**, **Mensualidad**, **Uso de imagen**, **Fotos**, **Clases recuperables** y **Asistencia**. Como secretaria, no ves **Fotos**.
 7. Elige **Ver carnet**: se abre el carnet con su QR, como en «Probar el carnet y el QR». Ciérralo.
 8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
@@ -1234,6 +1234,28 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. **La corrida de carga con ofertas de 12 meses todavía no se ha hecho**: esta guía no trae sus cifras; ver `docs/guia-carga.md`.
 
+## Después de traer la historia 043a
+
+La 043a es la primera entrega de la 043 (pagos pendientes y bloqueo de la cuenta, D-43, punto 20). Avisa al alumno en su panel cuando su mensualidad terminó. Si pasan 15 días sin renovar, bloquea su cuenta: solo ve el mensaje para pagar y puede cambiar su contraseña. Después del pago, la secretaria o el administrador pulsan **Reactivar cuenta** en la ficha del alumno. También agrega a **Mensualidades** las listas **Por empezar** y **Por reactivar**. Tiene una migración nueva, `20261226120000_bloqueos_cuenta`, que crea la tabla de bloqueos. **No convierte datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si traes también la 039c, sigue primero «Después de traer la historia 039c».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración nueva a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla agrega a `delfines` tres alumnos con cuenta, inventados: Andrea Flores Díaz (DNI `20000008`), Bruno García León (DNI `20000009`) y Carla Herrera Poma (DNI `20000010`). Si ya existen, no los vuelve a crear.
+- **En una base antigua**, los alumnos que solo tienen meses viejos pagados quedan bloqueados al subir esta entrega. Es lo previsto (D-43): los días se cuentan desde el último día de su último mes pagado. Para reactivar a uno, cóbrale el mes en curso desde su ficha (**Renovar**) y, cuando termine, pulsa **Reactivar cuenta**. Pagar no la reactiva sola: el botón aparece después del pago, y alguien lo tiene que pulsar.
+- Si la secretaria de `delfines` tiene una caja abierta cuando corres la semilla, la semilla no crea a Carla y lo dice: «No se agregó la cuenta de ejemplo por reactivar a delfines: la secretaria de ejemplo tiene una caja abierta (ciérrala y repite la semilla)». Cierra esa caja en **Caja** y repite `npm run db:preparar`.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar los avisos y el bloqueo de la cuenta».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pagos-pendientes.spec.ts`) crea su propia academia por SQL; su caso a) depende del día en que corra.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1326,6 +1348,9 @@ Usuarios de ejemplo (los DNI y los nombres son inventados):
 | `delfines`  | 10000002      | Secretaria    | Lucia Benites Rojas  | 10000002           |
 | `delfines`  | 10000003      | Entrenador    | Mario Castro Vega    | 10000003           |
 | `delfines`  | 10000004      | Alumno        | Diego Delgado Soto   | 10000004           |
+| `delfines`  | 20000008      | Alumno        | Andrea Flores Díaz   | 20000008           |
+| `delfines`  | 20000009      | Alumno        | Bruno García León    | 20000009           |
+| `delfines`  | 20000010      | Alumno        | Carla Herrera Poma   | 20000010           |
 | `delfines`  | 10000005      | Entrenador    | Paula Fuentes Ibarra | 10000005           |
 | `tiburones` | 10000001      | Administrador | Elena Espinoza Luna  | 10000001           |
 
@@ -1336,7 +1361,7 @@ La contraseña inicial de cada uno es su DNI, y debe cambiarla al entrar. El DNI
 configuración de la academia"). Además tiene un segundo entrenador (Paula Fuentes Ibarra), dos planes y ocho clases de
 ejemplo (ver "Probar planes y clases"), y tres clientes con una solicitud de inscripción (ver "Probar la inscripción pública"). Además tiene una caja cerrada de
 ejemplo del 2 de noviembre de 2026, de la secretaria, y una caja cerrada de hoy del administrador con un ajuste de S/ 20.00
-que la corrige (ver "Probar la caja del día"). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
+que la corrige (ver "Probar la caja del día"). Desde la 043a, también una caja cerrada de hoy de la secretaria, con el cobro en efectivo de Carla Herrera Poma (ver «Probar los avisos y el bloqueo de la cuenta»). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
 
 Lo que ves en `/panel` depende del rol:
 
@@ -2042,9 +2067,34 @@ Desde la 039c, la ficha del alumno dice hasta qué día tiene pagado (**Pagado h
 6. Entra como la secretaria (`10000002`) y abre la misma ficha: no aparece **Liberar meses**. Si pide la liberación directamente a la API, responde 403.
 7. Si devuelves dinero a esa persona, regístralo aparte, como egreso en tu caja (ver «Probar la caja del día»). La liberación no lo hace por ti.
 
-**Pagado hasta** también aparece en el listado de mensualidades (`/panel/mensualidades`) para quien ya sale en él. Quien solo tiene meses futuros pagados todavía no sale en ese listado: es la deuda F2 de la 039c, que se pregunta con la 043.
+**Pagado hasta** también aparece en el listado de mensualidades (`/panel/mensualidades`) para quien ya sale en él. Quien solo tiene meses futuros pagados no sale en la tabla de ese listado: aparece en la lista **Por empezar**, debajo de los totales (desde la 043a; ver «Probar los avisos y el bloqueo de la cuenta»).
 
 Las pruebas automáticas de la liberación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar los avisos y el bloqueo de la cuenta
+
+Desde la 043a, quien no renueva ve un aviso en su panel. A los 15 días sin pagar, su cuenta queda bloqueada, y la secretaria la reactiva después del pago. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la semilla deja tres alumnos con cuenta. Su contraseña inicial es su DNI, y deben cambiarla al entrar, como en «Entrar como usuario de una academia»:
+
+| Alumno (DNI) | Qué tiene | Qué se ve |
+| --- | --- | --- |
+| Andrea Flores Díaz (`20000008`) | Pagó el mes siguiente y ese mes se liberó el día anterior a la siembra | El aviso «Renueva tu plan o tu cuenta será bloqueada», después la cuenta regresiva y, al final, el bloqueo |
+| Bruno García León (`20000009`) | Pagó por última vez hace dos meses | Bloqueada. No aparece **Reactivar cuenta**, porque no hay ningún pago desde que se bloqueó |
+| Carla Herrera Poma (`20000010`) | Estuvo bloqueada y ya pagó el mes en curso en efectivo, en la caja de la secretaria | Bloqueada, con **Reactivar cuenta** en su ficha, y sale en **Por reactivar**. Tiene clase los martes y los jueves a las 18:00 (Básico, con Paula Fuentes) |
+
+Los días de Andrea se cuentan desde el día de la siembra, que es el día 1: del 1 al 12 ve el aviso «Renueva tu plan o tu cuenta será bloqueada»; del 13 al 15, la cuenta regresiva («Tu cuenta se bloqueará en 3 días…», luego «en 2 días» y «mañana»); desde el 16, la cuenta está bloqueada. Si ya pasaron 15 días desde la siembra, Andrea está bloqueada, y es lo esperado. Repetir la semilla no mueve estas fechas.
+
+1. **Andrea, el aviso.** Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `20000008` y cambia la contraseña. En el inicio, arriba de tu panel, aparece el aviso que corresponda al día (ver la tabla).
+2. **Andrea, en recepción.** Entra como la secretaria (`10000002`), pulsa **Alumnos y carnets**, escribe `20000008` en **Buscar por DNI o nombre** y abre su ficha. En **Mensualidad**, la sección **Estado de la cuenta** dice «Con aviso de renovación» (o «Se bloquea en N días» o «Se bloquea mañana», según el día), y debajo «La cuenta está abierta. Se bloqueará el dd/mm/aaaa si no paga.». Pasados 15 días dice «Bloqueada por falta de pago». En ningún caso aparece **Reactivar cuenta**, porque no hay un pago desde el bloqueo.
+3. **Bruno, bloqueado.** Entra como Bruno (`20000009`) y cambia la contraseña. Solo ves la pantalla de la cuenta: «Tu cuenta está bloqueada por falta de pago», «Pagado hasta el dd/mm/aaaa.», «Para volver a entrar, paga tu mensualidad en la academia», el teléfono de la academia (`+51 999 000 111`) y **Cambiar contraseña**. No hay menú, ni carnet, ni asistencia. Para salir, usa **Cerrar sesión**, que está en la cabecera. Si escribes en la dirección una página que no existe bajo `/panel`, verás «Página no encontrada» en lugar de la pantalla de la cuenta: es una deuda de la 043a (ver `specs/backlog.md`).
+4. **Bruno, en recepción.** Como la secretaria, abre su ficha (`20000009`). En **Estado de la cuenta** dice «Bloqueada por falta de pago», «Bloqueada desde el dd/mm/aaaa.» y «Se podrá reactivar cuando tenga un pago confirmado.». No hay botón **Reactivar cuenta**. Si le cobras el mes en curso con **Renovar** (en efectivo, con tu caja abierta), al terminar el diálogo dice «Su cuenta sigue bloqueada: pagar no la reactiva sola.» y aparece **Reactivar cuenta**: es el mismo camino que el de Carla.
+5. **Carla, por reactivar.** Como la secretaria, abre **Mensualidades** en el mes en curso. Debajo de los totales, pulsa **Por reactivar (1)** (si ya probaste otros casos, el número puede ser mayor). Aparece «Herrera Poma, Carla», con «Nivel Básico · Bloqueada desde el dd/mm/aaaa · Pagado hasta el dd/mm/aaaa». Pulsa su nombre para abrir su ficha.
+6. **Carla, reactivar.** En **Estado de la cuenta** dice «Bloqueada por falta de pago» y «Ya pagó: puedes reactivar su cuenta.», con el botón **Reactivar cuenta**. Púlsalo: aparece «Se reactivó la cuenta. Ya puede entrar sin volver a ingresar.». Pagar no la reactiva sola: alguien tiene que pulsar el botón.
+7. **Carla, de vuelta.** Entra como Carla (`20000010`) y cambia la contraseña, que hoy es su DNI. Ves su panel con su mensualidad del mes en curso. Si tenías abierta la pantalla de la cuenta bloqueada, el panel aparece al volver a la pestaña, sin volver a entrar.
+8. **Carla, fuera de la lista.** Vuelve a **Mensualidades**: Carla ya no sale en **Por reactivar**.
+9. **Joaquín, por empezar.** Joaquín Salazar Nieto (`20000007`) tiene pagado solo el mes que viene. Debajo de los totales, la lista **Por empezar (1)** lo muestra, con su plan y la fecha en que empieza (si no has creado otros casos). En su ficha, la mensualidad dice «Por empezar» en lugar de «Sin mensualidad pagada».
+10. **Lo que no cambia.** Bloquear la cuenta afecta solo a la cuenta: el QR, el carnet, el nivel y las fotos siguen igual, y el escáner responde como hoy. Sin una mensualidad pagada, responde «No tiene una mensualidad vigente.».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar el panel del alumno
 
@@ -2054,7 +2104,7 @@ Con `npm run dev` encendido:
 
 **Preparar una cuenta de alumno**
 
-1. Ninguna cuenta de ejemplo tiene ficha de alumno: la semilla no liga ninguna cuenta a un alumno (ver "Probar el carnet y el QR"). Para tener uno, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
+1. Las únicas cuentas de ejemplo con ficha de alumno son las tres de la 043a: Andrea, Bruno y Carla (ver «Probar los avisos y el bloqueo de la cuenta»). Para tener otra, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
 2. Para ver el caso de un menor con apoderado, aprueba el Yape de **AQ-SM0003**, como en "Probar el pago con Yape o transferencia" (pasos 1 a 6). El alumno es Mateo Quispe Rojas (DNI `20000003`). Su apoderada entra con el DNI de Mateo y su contraseña, porque la cuenta es la del alumno.
 
 **Entrar como el alumno**
@@ -2092,7 +2142,7 @@ Con `npm run dev` encendido:
 **Preparar el entrenador**
 
 1. La semilla (`backend/prisma/seed.ts`) tiene dos entrenadores en `delfines`: **Mario Castro Vega** (DNI `10000003`) y **Paula Fuentes Ibarra** (DNI `10000005`). Sus clases de ejemplo son estas: Mario, los lunes a las 18:00 (Básico) y a las 19:00 (Intermedio), los miércoles a las 18:00 (Avanzado) y los viernes a las 18:00 (Básico); Paula, los lunes a las 18:00 (Intermedio) y los martes, miércoles y jueves a las 18:00 (Básico). No hace falta asignarlas. Si quieres cambiar el entrenador de una clase, el administrador lo hace en **Clases y horarios** (ver "Probar planes y clases").
-2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre tu caja y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
+2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. La excepción es Carla Herrera Poma (de la 043a): su mes en curso está pagado y aparece en la clase de Paula de los martes y los jueves a las 18:00 (ver «Probar los avisos y el bloqueo de la cuenta»). Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre tu caja y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
 3. Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `10000003` y, como contraseña inicial, el mismo DNI. Sigue el paso 3 de "Entrar como usuario de una academia" para cambiarla.
 
 **Qué se ve**
@@ -2393,7 +2443,7 @@ npm run dev
 - Cambiar la de Básico (Mario) al jueves 21/01/2027 a las 10:00, con un motivo: debajo de **Hora de inicio**, la web dice «El entrenador ya tiene otra recuperación el 21/1 de 10:00 a 11:00. Elige otra hora.», porque Mario ya tiene la de Intermedio en ese horario (paso 3).
 - Registrar un cierre de mantenimiento el jueves 21/01/2027 de 10:00 a 12:00, con **Todo el día** sin marcar: debajo de **Fecha**, la web dice «El cierre se cruza con una recuperación ya asignada (jueves 21/1 de 10:00 a 11:00). Cámbiala desde el cierre de esa clase o elige otro horario.».
 
-**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene ficha de alumno (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. Desde la 039c, la inscripción de varios meses no depende de la fecha ni de una ventana (ver "Probar la inscripción de uno o varios meses"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
+**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene una matrícula **VIGENTE** de enero de 2027 con clase de los lunes (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. Desde la 039c, la inscripción de varios meses no depende de la fecha ni de una ventana (ver "Probar la inscripción de uno o varios meses"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
 
 **6. Lo que ve el entrenador.** Entra como Mario (DNI `10000003`) en la misma dirección. En **Mi horario** aparece la sección **Cierres y recuperaciones**: el cierre del 18/1 (feriado) · Todo el día, con su detalle «Feriado de ejemplo», y la clase **Lunes de 19:00 a 20:00 · Intermedio**, con **0 alumnos afectados** y **Recuperación: jueves 21/1 de 10:00 a 11:00** (o el sábado 23/1 si no seguiste el paso 3). La clase de los lunes de 18:00 (Básico) aparece solo cuando tiene recuperación, como después del paso 2. Paula (DNI `10000005`) no ve la sección: su clase de Intermedio de 18:00 no tiene alumnos ni recuperación, y la API no la lista. Si le asignas la recuperación, la ve.
 
@@ -2444,7 +2494,7 @@ npm run dev
 
 **5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el menú del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
 
-**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y ninguna cuenta de ejemplo está ligada a un alumno (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
+**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y las de ejemplo de la 043a (Andrea, Bruno y Carla) sí están ligadas a un alumno, pero no tienen clases recuperables (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
 
 **7. Otras comprobaciones**
 
