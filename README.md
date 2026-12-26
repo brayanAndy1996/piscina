@@ -870,7 +870,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** vender varios meses y los meses futuros (039b y 039c); la 039b deja listo el modelo y la venta llega con la 039c. Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 039a» en la guía local.
 
-**039b · Cobro: un pago para varios meses (modelo)** está en revisión, sin PR. Ataque adversarial: una ronda, sin críticas ni altas; deuda baja en [`rondas.md`](specs/039-cobro/rondas.md). Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
+**039b · Cobro: un pago para varios meses (modelo)** está unida a `main` (PR #83). Ataque adversarial: una ronda, sin críticas ni altas; deuda baja en [`rondas.md`](specs/039-cobro/rondas.md). Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
 
 - **Una tabla de cobros:** un cobro es lo que se paga de una vez: un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. El dinero (el precio, el monto calculado, el ajuste y la solicitud) está en el cobro; el mes, en la matrícula.
 - **Un cobro completo o no existe:** la base comprueba, al confirmar, que cada cobro tenga exactamente sus meses, seguidos, del mismo alumno y del mismo plan. Un pago es de un cobro, y como mucho hay un pago abierto por cobro.
@@ -881,7 +881,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** vender varios meses y los meses futuros (039c): el periodo elegible, la regla del día 15, las aperturas que se quitan y la liberación de meses.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 039b» en la guía local. Quien trae la 039a y la 039b juntas recrea las bases una sola vez.
 
-**039c · Cobro: varios meses y meses futuros** está en curso, sin PR. Ataque adversarial: una ronda sobre el servidor (la web todavía no existía), sin críticas ni altas; una media, corregida. Deuda, baja, en [`rondas.md`](specs/039-cobro/rondas.md). Es la tercera y última entrega de la 039 (D-43, puntos 6, 7 y 20; criterios 28 a 53). Trae:
+**039c · Cobro: varios meses y meses futuros** está en revisión. Ataque adversarial: una ronda sobre el servidor (la web todavía no existía), sin críticas ni altas; una media, corregida. Deuda, baja, en [`rondas.md`](specs/039-cobro/rondas.md). Es la tercera y última entrega de la 039 (D-43, puntos 6, 7 y 20; criterios 28 a 53). Trae:
 
 - **Varios meses, de 1 a 12, desde cualquier mes de M a M+12:** la inscripción y la renovación reciben `mes` y `meses`, y el cambio de horario puede aplicarse a ese mes y a los siguientes (`aplicarA`). El formulario pregunta «¿Desde qué mes?» y «¿Cuántos meses?», y muestra el total con su periodo, por ejemplo «3 meses · enero a marzo de 2027 · S/ 300». Todo se cobra junto, en un solo cobro y con un solo pago.
 - **Cupo en todos los meses, o en ninguno:** un lugar se aparta en cada mes de la racha, o no se aparta en ninguno (`SIN_CUPO` con los meses que están llenos). Quien pagó el mes en curso conserva su hora en los meses futuros: esa prioridad se calcula en cada lectura, y el día 1 la pierde quien no pagó el mes que empieza.
