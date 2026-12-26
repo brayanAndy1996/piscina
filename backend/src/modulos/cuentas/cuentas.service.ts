@@ -73,7 +73,7 @@ export class CuentasService {
         const hoy = hoyEnLima(ahora);
         const cuenta = await this.cuentaDe(tx, alumnoId, ahora);
         const { pagadoHasta, proximoInicio } = await leerCobertura(tx, cuenta.hechos.alumnoId, hoy);
-        // 043b (criterio 37): el permiso y las asistencias sin pago del mes en curso, solo si hay. Pagado el mes, el permiso ya no tiene efecto.
+        // 043b (criterio 37): el permiso y las asistencias sin pago del mes en curso, solo si hay. Pagado el mes, el permiso ya no tiene efecto y las que sobraron del plan no las descuenta ningún pago.
         const mes = anioYMesEnLima(ahora);
         const permiso = await leerPermisoDelMes(tx, cuenta.hechos.alumnoId, mes);
         const sinDescontar = await contarSinDescontarDelMes(tx, cuenta.hechos.alumnoId, mes);
@@ -89,7 +89,7 @@ export class CuentasService {
           ...(permiso !== null && !permiso.retirado && !permiso.mesPagado
             ? { permiso: { tope: permiso.tope, usadas: permiso.usadas } }
             : {}),
-          ...(sinDescontar > 0 ? { asistenciasSinPago: sinDescontar } : {}),
+          ...(sinDescontar > 0 && permiso?.mesPagado !== true ? { asistenciasSinPago: sinDescontar } : {}),
         });
       },
       { aislamiento: 'RepeatableRead' },
