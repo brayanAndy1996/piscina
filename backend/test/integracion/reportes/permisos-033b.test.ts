@@ -1,5 +1,6 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterios 7, 12 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 es `ajustes-de-monto` y su filtro es `ajustadoPorId` (antes el código).
+// Actualizada por la 044 (spec 044-reporte-inscripciones-en-linea, criterio 4; D-43 punto 21, aprobada por Bryan el 26/12/2026): `opciones` suma `INSCRIPCIONES_EN_LINEA` al final para el administrador (de seis a siete reportes); la secretaria no lo recibe.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -42,7 +43,7 @@ import {
 //      PATCH y DELETE, 404. Todas las respuestas, también las de error y las de archivo, llevan `Cache-Control: no-store`. Ningún reporte escribe ni audita.
 //   3. El alcance sale de la matriz (`alcanceDeCajas(rol)`): R9 y R14 exigen `TODO`; una celda distinta de TODO y SU_CAJA responde 403 SIN_PERMISO.
 //   4. Cada ruta acepta solo los parámetros de su contrato, uno por nombre: `academiaId`, uno inventado, uno repetido o uno con forma inválida responden 400 SOLICITUD_INVALIDA, sin leer nada.
-//  40. `opciones` trae en `reportes` los que puede ver quien lee, en el orden de la tabla del criterio 1 (AD, los seis; S, R1, R2, R3 y R8).
+//  40. `opciones` trae en `reportes` los que puede ver quien lee, en el orden de la tabla del criterio 1 (AD, los siete; S, R1, R2, R3 y R8).
 // Lecturas elegidas: (1) «leer» se mide con las transacciones `REPEATABLE READ` que abre la API (cada reporte abre exactamente una); (2) «no escribe ni audita» se mide con el estado de la base antes y después; (3) los
 // generadores del Excel y del PDF se reemplazan por unos falsos: aquí solo importan las cabeceras; (4) el criterio 3 se prueba cambiando la celda de la matriz en memoria y se restaura siempre; (5) los parámetros de R14
 // son meses `AAAA-MM`, así que un día `AAAA-MM-DD` es un 400 en R14 y un mes es un 400 en R8 y R9.
@@ -629,7 +630,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
       return (respuesta.body as { reportes: unknown[] }).reportes.map(nombreDeOpcion);
     };
 
-    it('criterio 40: al administrador le salen los seis reportes, en el orden de la tabla del criterio 1', async () => {
+    it('criterio 40: al administrador le salen los siete reportes, en el orden de la tabla del criterio 1 y con el de la 044 al final', async () => {
       expect(await reportesDe(cookies.admin)).toEqual([
         'INGRESOS',
         'INGRESOS_DIARIOS',
@@ -637,6 +638,7 @@ describe('R8, R9 y R14: permisos, orden de las comprobaciones y parámetros (cri
         'PAGOS_YAPE_TRANSFERENCIA',
         'AJUSTES_DE_MONTO',
         'PAGOS_ENTRENADORES',
+        'INSCRIPCIONES_EN_LINEA',
       ]);
     });
 

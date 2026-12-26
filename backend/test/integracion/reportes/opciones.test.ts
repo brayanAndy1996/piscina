@@ -1,6 +1,7 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el ajuste sembrado es del cobro. No cambia lo que se comprueba.
 // Actualizada por la 039a (spec 039-cobro, criterios 7 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): las opciones traen `ajustadores` (quien hizo algún ajuste) en lugar de `codigos`, y R9 es `AJUSTES_DE_MONTO`.
+// Actualizada por la 044 (spec 044-reporte-inscripciones-en-linea, criterio 4; D-43 punto 21, aprobada por Bryan el 26/12/2026): `opciones` suma `INSCRIPCIONES_EN_LINEA` al final para el administrador (de seis a siete reportes); la secretaria no lo recibe.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Objeto } from '../../utilidades/caja';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -21,7 +22,7 @@ import {
 } from '../../utilidades/reportes';
 
 // Criterio 40 (crítico; 2.1, D-23): `GET /api/reportes/opciones` (sin parámetros) responde a quien tiene `TODO` o `SU_CAJA`:
-//   - `reportes`: los que puede ver, en el orden de la tabla del criterio 1 (AD, los seis; S, R1, R2, R3 y R8);
+//   - `reportes`: los que puede ver, en el orden de la tabla del criterio 1 (AD, los siete; S, R1, R2, R3 y R8);
 //   - `personas`: para AD, los administradores y secretarias de A (activos o no), por apellidos y nombres; para S, solo ella;
 //   - `planes`: los planes de A (id, nombre y si está activo), por nombre;
 //   - `entrenadores` y `ajustadores`: para AD, los entrenadores de A (por apellidos) y quienes hicieron algún ajuste de monto en A (id, nombres y apellidos, por apellidos y nombres); para S, listas vacías.
@@ -37,6 +38,7 @@ const NOMBRES_DE_REPORTE = [
   'PAGOS_YAPE_TRANSFERENCIA',
   'AJUSTES_DE_MONTO',
   'PAGOS_ENTRENADORES',
+  'INSCRIPCIONES_EN_LINEA',
 ];
 
 const porApellidosYNombres = <T extends { nombres: string; apellidos: string }>(lista: readonly T[]): T[] =>
@@ -146,6 +148,7 @@ describe('las opciones de filtro según el alcance (criterio 40)', () => {
     expect(nombres.slice(0, 3)).toEqual(['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA']);
     expect(nombres).not.toContain('AJUSTES_DE_MONTO');
     expect(nombres).not.toContain('PAGOS_ENTRENADORES');
+    expect(nombres, '044, criterio 4: la secretaria nunca lo recibe').not.toContain('INSCRIPCIONES_EN_LINEA');
     for (const nombre of nombres)
       expect(['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA', 'PAGOS_YAPE_TRANSFERENCIA'], nombre).toContain(nombre);
   });
