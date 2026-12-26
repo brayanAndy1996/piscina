@@ -10,7 +10,7 @@ import { sembrarClasePagada } from '../utilidades/sembrar-clases-particulares';
 import { fotoConUbicacion, sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
 import type { DatosDeCapturas } from './pantallas';
 import { sqlMatriculaConCobro } from '../utilidades/cobros';
-import { diaDeClase, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
+import { diaDeClase, fueraDeDomingo, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
 // secretaria, entrenadores, una alumna con su cuenta y su apoderado, planes, clases, matrículas y asistencias, todo por SQL y con datos inventados) y le suma, por la API real y con
@@ -798,12 +798,16 @@ export async function sembrarCapturas(
       );
       const entrenadorId = entrenador.rows[0]?.id;
       if (!entrenadorId) throw new Error('no se encontró al entrenador');
-      const manana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
-        new Date(hoy.getTime() + 86_400_000),
-      );
-      const pasadoManana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
-        new Date(hoy.getTime() + 2 * 86_400_000),
-      );
+      // Sin particulares en domingo (038a, criterio 14).
+      const enDias = (dias: number) =>
+        fueraDeDomingo(
+          new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+            new Date(hoy.getTime() + dias * 86_400_000),
+          ),
+          1,
+        );
+      const manana = enDias(1);
+      const pasadoManana = enDias(2);
       const crear = (fecha: string, horaInicio: string, precio: string, autorizar: boolean) =>
         llamar<{ claseParticular: { id: string; precio: string } }>(
           api.post('/api/clases-particulares', {

@@ -7,7 +7,7 @@ import { sinTablas } from '../../utilidades/escenario-evaluaciones';
 import {
   archivosDeMultimedia,
   CLAVES_DE_LA_LISTA,
-  CLAVES_DE_MULTIMEDIA,
+  CLAVES_DE_MULTIMEDIA_DEL_PERSONAL,
   CLAVES_DE_SUBIDAS_DEL_MES,
   crearAlumnoDe014,
   consentimientoDe,
@@ -77,11 +77,11 @@ describe('la lista, lo que borrar no hace y la consulta del consentimiento (crit
       expect(Object.keys(lista.subidasDelMes).sort()).toEqual(CLAVES_DE_SUBIDAS_DEL_MES);
       expect(lista.subidasDelMes).toEqual({ usadas: 1, maximo: MULTIMEDIA_MAXIMO_POR_MES });
       expect(idsDe(lista)).toEqual([foto.id]);
-      expect(Object.keys(lista.multimedia[0]!).sort()).toEqual(CLAVES_DE_MULTIMEDIA);
+      expect(Object.keys(lista.multimedia[0]!).sort()).toEqual(CLAVES_DE_MULTIMEDIA_DEL_PERSONAL);
       expect(lista.multimedia[0]!.subidoPor).toEqual({ nombres: esc.E1.nombres, apellidos: esc.E1.apellidos });
     });
 
-    it('subidasDelMes cuenta las de todos los autores y las SUBIENDO, sin las eliminadas, las descartadas ni las de otro mes; el entrenador ve solo las suyas pero el uso es del alumno', async () => {
+    it('subidasDelMes cuenta las de todos los autores, las pendientes y las SUBIENDO, sin las rechazadas, eliminadas, descartadas ni las de otro mes; el entrenador ve las visibles de todos y solo lo pendiente y rechazado suyo', async () => {
       await sembrarFoto(ctx, padres(esc.E1.id));
       await sembrarFoto(ctx, padres(esc.E2.id));
       await sembrarFoto(ctx, padres(esc.e.adminA.id));
@@ -89,14 +89,23 @@ describe('la lista, lo que borrar no hace y la consulta del consentimiento (crit
       await sembrarFoto(ctx, { ...padres(esc.E1.id), estado: 'ELIMINADA' });
       await sembrarFoto(ctx, { ...padres(esc.E1.id), estado: 'DESCARTADA' });
       await sembrarFoto(ctx, { ...padres(esc.E1.id), mes: 10 });
+      await sembrarFoto(ctx, { ...padres(esc.E1.id), estado: 'PENDIENTE' });
+      await sembrarFoto(ctx, { ...padres(esc.E2.id), estado: 'PENDIENTE' });
+      await sembrarFoto(ctx, { ...padres(esc.E1.id), estado: 'RECHAZADA' });
 
       const delAdministrador = listaDe(await pedir(rutaLista(alumno.alumnoId)));
       const delEntrenador = listaDe(await pedir(rutaLista(alumno.alumnoId), 'GET', sesiones.e1));
 
-      expect(delAdministrador.subidasDelMes.usadas).toBe(4);
-      expect(delAdministrador.multimedia).toHaveLength(4);
-      expect(delEntrenador.subidasDelMes.usadas, 'el uso del mes es del alumno, de todos los autores').toBe(4);
-      expect(delEntrenador.multimedia, 'E1 ve solo las suyas visibles de todos los meses').toHaveLength(2);
+      expect(delAdministrador.subidasDelMes.usadas).toBe(6);
+      expect(delAdministrador.multimedia, 'cuatro visibles y dos pendientes').toHaveLength(6);
+      expect(delEntrenador.subidasDelMes.usadas, 'el uso del mes es del alumno, de todos los autores').toBe(6);
+      expect(delEntrenador.multimedia, 'cuatro visibles, su pendiente y su rechazada').toHaveLength(6);
+      expect(
+        delEntrenador.multimedia.filter((fila) => fila.estado !== 'VISIBLE').map((fila) => fila.subidoPor),
+      ).toEqual([
+        { nombres: esc.E1.nombres, apellidos: esc.E1.apellidos },
+        { nombres: esc.E1.nombres, apellidos: esc.E1.apellidos },
+      ]);
     });
 
     it('con el consentimiento revocado, consentimientoImagen es false; con una fila de recepción posterior que autoriza, vuelve a ser true', async () => {

@@ -218,6 +218,7 @@ model Usuario {
   comentariosAnulados            ComentarioAlumno[]     @relation("ComentarioAnuladoPor")
   multimediaSubida               Multimedia[]           @relation("MultimediaSubidaPor")
   multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
+  multimediaResuelta             Multimedia[]           @relation("MultimediaResueltaPor")
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
   cobrosAjustados                Cobro[]                @relation("CobroAjustadoPor")
   clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
@@ -1050,14 +1051,16 @@ enum EstadoMultimedia {
   VISIBLE
   ELIMINADA
   DESCARTADA
+  PENDIENTE
+  RECHAZADA
 
   @@map("estado_multimedia")
 }
 
 /// Una foto de un alumno en un mes (014a, HU-22, RN-19): quién la subió, su estado y las claves de sus dos archivos (la foto y su miniatura) en `AlmacenArchivos`. Nace
-/// `SUBIENDO` (la API reserva la fila antes de guardar los archivos), pasa a `VISIBLE` o `DESCARTADA` y de `VISIBLE` a `ELIMINADA`; los estados solo avanzan (trigger
-/// `multimedia_estados`). No se borra ninguna fila. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo del estado, de quién y cuándo la eliminó, de cuándo se borraron
-/// sus archivos y de `actualizado_en`. Los CHECK, el único parcial de la clave de idempotencia, el trigger y las políticas de RLS van a mano en la migración.
+/// `SUBIENDO` (la API reserva la fila antes de guardar los archivos), pasa a `PENDIENTE` (la sube un entrenador, 041b), `VISIBLE` o `DESCARTADA`; una `PENDIENTE` se aprueba
+/// (`VISIBLE`), se rechaza (`RECHAZADA`) o se elimina, y una `VISIBLE` se elimina; los estados solo avanzan (trigger `multimedia_estados`). No se borra ninguna fila. El rol de
+/// la API tiene `SELECT`, `INSERT` y `UPDATE` solo del estado, de la resolución, de quién y cuándo la eliminó, de cuándo se borraron sus archivos y de `actualizado_en`. Los CHECK, el único parcial de la clave de idempotencia, el trigger y las políticas de RLS van a mano en la migración.
 model Multimedia {
   id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId         String           @map("academia_id") @db.Uuid
@@ -1077,11 +1080,15 @@ model Multimedia {
   eliminadaEn        DateTime?        @map("eliminada_en") @db.Timestamptz(3)
   eliminadaPor       String?          @map("eliminada_por") @db.Uuid
   archivosBorradosEn DateTime?        @map("archivos_borrados_en") @db.Timestamptz(3)
+  resueltaPor        String?          @map("resuelta_por") @db.Uuid
+  resueltaEn         DateTime?        @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo      String?          @map("motivo_rechazo")
 
   academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   autor      Usuario  @relation("MultimediaSubidaPor", fields: [academiaId, subidoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   eliminador Usuario? @relation("MultimediaEliminadaPor", fields: [academiaId, eliminadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("MultimediaResueltaPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
   @@unique([academiaId, archivoClave], map: "multimedia_archivo_clave_key")

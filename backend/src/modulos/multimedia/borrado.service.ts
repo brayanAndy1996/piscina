@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import { anioYMesEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
@@ -9,19 +8,19 @@ import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vige
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { ArchivosEnDosPasos } from './archivos-en-dos-pasos';
 import { exigirAudiencia } from './acceso';
-import { type AudienciaDeMultimedia, puedeBorrar } from './dominio/visibilidad';
+import { type AudienciaDeMultimedia, type EstadoDeLaFila, puedeBorrar } from './dominio/visibilidad';
 import { fotoNoEncontrada } from './errores';
-import { bloquearAlumno, esAlumnoDelEntrenador } from './lectura';
+import { bloquearAlumno, esAlumnoVisible } from './lectura';
 import { textoDelMes } from './respuestas';
 
 export const ACCION_MULTIMEDIA_ELIMINADA = 'MULTIMEDIA_ELIMINADA';
 
 /**
- * Borrar una foto (spec 014, criterio 21; RN-19, RNF-05, DR-4; DT-7, DT-8, DT-17). `DELETE /api/multimedia/{id}`: una transacción de la academia de la sesión, con el orden de
- * bloqueos de DT-8: `bloquearActorVigente` → la fila de la foto sin bloqueo (para conocer su alumno; 404 si no es UUID, no existe o no está `VISIBLE`) → la fila del alumno
- * `FOR UPDATE` → la foto `FOR UPDATE` (ya con el estado confirmado por quien borró antes) → «ahora» y M → `puedeBorrar` (el administrador, cualquiera; el entrenador, las suyas
- * mientras el alumno sea suyo) → `UPDATE` a `ELIMINADA` con quién y cuándo → una sola entrada `MULTIMEDIA_ELIMINADA`, sin claves ni nombres. Lo que no puede borrar, o ya no está
- * `VISIBLE` (también un segundo `DELETE`, DT-17), es el mismo 404 de siempre, sin escribir.
+ * Borrar una foto (spec 014, criterio 21, y 041b, criterio 44; RN-19, RNF-05, DR-4; DT-7, DT-8, DT-17). `DELETE /api/multimedia/{id}`: una transacción de la academia de la sesión, con
+ * el orden de bloqueos de DT-8: `bloquearActorVigente` → la fila de la foto sin bloqueo (para conocer su alumno; 404 si no es UUID, no existe o no está `PENDIENTE` ni `VISIBLE`) → la
+ * fila del alumno `FOR UPDATE` → la foto `FOR UPDATE` (ya con el estado confirmado por quien la borró o resolvió antes) → «ahora» → `puedeBorrar` (el administrador, cualquiera; el
+ * entrenador, las suyas mientras el alumno sea visible) → `UPDATE` a `ELIMINADA` con quién y cuándo → una sola entrada `MULTIMEDIA_ELIMINADA` con el estado anterior, sin claves ni
+ * nombres. Lo que no puede borrar, o ya no está `PENDIENTE` ni `VISIBLE` (también un segundo `DELETE`, DT-17), es el mismo 404 de siempre, sin escribir.
  *
  * Después de confirmar se borran los dos archivos del almacén y se anota `archivos_borrados_en`; si el almacén falla, la respuesta no cambia y la tarea de limpieza lo reintenta.
  */
@@ -53,7 +52,7 @@ export class BorradoService {
       if (!PATRON_UUID.test(idPedido)) throw fotoNoEncontrada();
       const previas = await tx.cliente.$queryRaw<{ alumno_id: string }[]>`
         SELECT alumno_id::text AS alumno_id FROM multimedia
-         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPedido}::uuid AND estado = 'VISIBLE'`;
+         WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPedido}::uuid AND estado IN ('PENDIENTE', 'VISIBLE')`;
       const previa = previas[0];
       if (previa === undefined) throw fotoNoEncontrada();
       await bloquearAlumno(tx, previa.alumno_id);
@@ -64,7 +63,7 @@ export class BorradoService {
           subido_por: string;
           anio: number;
           mes: number;
-          estado: string;
+          estado: EstadoDeLaFila;
           archivo_clave: string;
           miniatura_clave: string;
         }[]
@@ -75,14 +74,12 @@ export class BorradoService {
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPedido}::uuid
            FOR UPDATE`;
       const foto = filas[0];
-      if (foto === undefined || foto.estado !== 'VISIBLE') throw fotoNoEncontrada();
-      // «Ahora» y M, después de los bloqueos.
+      if (foto === undefined) throw fotoNoEncontrada();
+      // «Ahora», después de los bloqueos.
       const ahora = this.reloj.ahora();
-      const suyo =
-        audiencia === 'ENTRENADOR'
-          ? await esAlumnoDelEntrenador(tx, actor.id, foto.alumno_id, anioYMesEnLima(ahora))
-          : true;
-      if (!puedeBorrar(audiencia, actor.id, { subidoPor: foto.subido_por }, suyo)) throw fotoNoEncontrada();
+      const visible = audiencia === 'ENTRENADOR' ? await esAlumnoVisible(tx, foto.alumno_id) : true;
+      const decidida = { subidoPor: foto.subido_por, estado: foto.estado };
+      if (!puedeBorrar(audiencia, actor.id, decidida, visible)) throw fotoNoEncontrada();
 
       await tx.cliente.$executeRaw`
         UPDATE multimedia
@@ -95,7 +92,7 @@ export class BorradoService {
         accion: ACCION_MULTIMEDIA_ELIMINADA,
         entidad: 'multimedia',
         entidadId: foto.id,
-        datosAntes: { estado: 'VISIBLE', alumnoId: foto.alumno_id, mes: textoDelMes(foto.anio, foto.mes) },
+        datosAntes: { estado: foto.estado, alumnoId: foto.alumno_id, mes: textoDelMes(foto.anio, foto.mes) },
         datosDespues: { estado: 'ELIMINADA' },
         ip,
       });

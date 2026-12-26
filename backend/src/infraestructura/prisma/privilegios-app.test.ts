@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la app suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
@@ -226,6 +227,8 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((c) =>
     efectivo('multimedia', c, 'UPDATE'),
   ),
+  // Historia 041b, criterio 36: aprobar y rechazar una foto escriben quién, cuándo y el motivo.
+  ...['resuelta_por', 'resuelta_en', 'motivo_rechazo'].map((c) => efectivo('multimedia', c, 'UPDATE')),
   // Historia 016, criterio 1: la lista exacta suma `clases_particulares` (la clase se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, pero su academia, quién la creó, cuándo y su clave de idempotencia no cambian: SELECT, INSERT y UPDATE solo de las
   // columnas editables y de `actualizado_en`; sin DELETE: una clase se cancela, no se borra). Los privilegios de `pagos` no cambian.
   efectivo('clases_particulares', null, 'SELECT'),

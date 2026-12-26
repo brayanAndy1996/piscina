@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 39 y 47): la subida de un entrenador que termina bien queda `PENDIENTE` y sus archivos, como los de una `VISIBLE`, se quedan.)
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -10,6 +11,7 @@ import {
   cuerpoConsentimiento,
   ejecutarLimpieza,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   fotoPorId,
   multimediaDe,
   prepararEscenarioDeMultimedia,
@@ -97,10 +99,10 @@ describe('una subida descartada no deja archivos para siempre (criterio 33)', ()
     };
   };
 
-  /** Los archivos del almacén son exactamente los de las filas VISIBLE del alumno. */
+  /** Los archivos del almacén son exactamente los de las filas VISIBLE o PENDIENTE del alumno. */
   async function soloLosDeLasVisibles(nombre: string): Promise<void> {
     const visibles = (await filas())
-      .filter((fila) => fila.estado === 'VISIBLE')
+      .filter((fila) => fila.estado === 'VISIBLE' || fila.estado === 'PENDIENTE')
       .flatMap((fila) => [fila.archivo_clave, fila.miniatura_clave]);
     expect(archivos().sort(), nombre).toEqual(visibles.sort());
   }
@@ -203,6 +205,27 @@ describe('una subida descartada no deja archivos para siempre (criterio 33)', ()
       expect(archivos(), 'los dos archivos se borraron').toEqual([]);
     });
 
+    it('041b, criterio 47: una DESCARTADA vieja no borra los de una PENDIENTE del mismo alumno', async () => {
+      const pendiente = await sembrarFoto(ctx, {
+        academiaId: A(),
+        alumnoId: alumno.alumnoId,
+        subidoPor: esc.E1.id,
+        estado: 'PENDIENTE',
+        creadaEn: T0,
+      });
+      await sembrarFoto(ctx, {
+        academiaId: A(),
+        alumnoId: alumno.alumnoId,
+        subidoPor: esc.E1.id,
+        estado: 'DESCARTADA',
+        creadaEn: T0,
+      });
+
+      await ejecutarLimpieza(ctx, despues(30, 1));
+
+      expect(archivos().sort()).toEqual([pendiente.archivoClave, pendiente.miniaturaClave].sort());
+    });
+
     it('una DESCARTADA vieja con sus archivos no borra los de una VISIBLE del mismo alumno', async () => {
       const visible = await sembrarFoto(ctx, {
         academiaId: A(),
@@ -271,7 +294,8 @@ describe('una subida descartada no deja archivos para siempre (criterio 33)', ()
       await soloLosDeLasVisibles('ningún archivo de una fila no visible');
     });
 
-    it('control: la misma subida a los 14:59 sí escribe y termina visible (201)', async () => {
+    it('control: la misma subida a los 14:59 sí escribe y termina PENDIENTE (201)', async () => {
+      await exigirModeloDe041b();
       adelantarElRelojAlConfirmarLaReserva(despues(14, 59));
 
       const respuesta = await subir();
@@ -279,7 +303,7 @@ describe('una subida descartada no deja archivos para siempre (criterio 33)', ()
       restaurarPg = undefined;
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
-      expect((await filas())[0]?.estado).toBe('VISIBLE');
+      expect((await filas())[0]?.estado).toBe('PENDIENTE');
       expect(archivos()).toHaveLength(2);
     });
   });

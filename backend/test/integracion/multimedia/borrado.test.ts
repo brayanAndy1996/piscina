@@ -1,14 +1,16 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 44; D-43): se borran también las `PENDIENTE` (auditoría con el estado anterior) y el autor borra aunque el alumno ya no sea de su clase; ese 404 se reemplaza por el del alumno `INACTIVO` o `CLIENTE`, el de la `PENDIENTE` de otro y el de la `RECHAZADA`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet, fijarQr } from '../../utilidades/escenario-carnet';
 import { AHORA_012, type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
 import { cambiarHorario } from '../../utilidades/escenario-horario';
 import {
   archivosDeMultimedia,
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   fotoPorId,
   multimediaDe,
@@ -25,7 +27,7 @@ import { AlmacenDeFallosDePrueba } from '../../utilidades/inscripciones-005b';
 
 // Criterio 21 (crítico, RN-19, RNF-05, DR-4): borrar una foto. `DELETE /api/multimedia/{id}` (sin cuerpo o `{}`), en una transacción con el orden del criterio 15: si la sesión la puede borrar (el administrador, cualquiera; el entrenador, las que ve), pasa a `ELIMINADA` con `eliminada_por` (el actor) y `eliminada_en` («ahora»), escribe una sola entrada `MULTIMEDIA_ELIMINADA` (entidad `multimedia`, `entidadId`, actor
 // `USUARIO`, IP, `datosAntes: { estado: 'VISIBLE', alumnoId, mes }`, `datosDespues: { estado: 'ELIMINADA' }`, sin claves ni nombres) y responde 204. Después de confirmar borra los dos archivos del almacén y pone `archivos_borrados_en`; si el almacén falla, la respuesta no cambia y la tarea lo reintenta (criterio 25). Lo que no puede borrar (o ya no está `VISIBLE`) responde el 404 del criterio 5, sin escribir: el entrenador con la
-// foto de otro autor (también la del administrador o de otro entrenador del mismo alumno) o de un alumno que ya no es suyo; un segundo `DELETE` de la misma foto. La secretaria y el alumno, 403 (criterio 3).
+// foto de otro autor (también la del administrador o de otro entrenador del mismo alumno) o de un alumno que ya no es visible (041b: que no sea de su clase no impide borrar; una `PENDIENTE` se borra igual que una `VISIBLE` y una `RECHAZADA` no se borra); un segundo `DELETE` de la misma foto. La secretaria y el alumno, 403 (criterio 3).
 // Lecturas estrictas elegidas: «ahora» es el instante del reloj fijo de la aplicación (`AHORA_012`); la auditoría que se cuenta es la de `MULTIMEDIA_ELIMINADA`; `datosAntes.mes` puede ser el texto `AAAA-MM` o el número del mes (la spec no lo fija) y debe nombrar noviembre; «sin claves ni nombres» es que el texto de `datosAntes` y `datosDespues` no lleva las claves del almacén, `academias/`, ni nombres ni apellidos de nadie; la IP es la de la petición (no
 // nula); «después de confirmar» es que, cuando el almacén recibe el borrado, la fila ya está `ELIMINADA` en la base (la prueba lo lee desde el aviso del almacén); los dos archivos se borran con la academia de la sesión; «lo escribe todo en una transacción» se comprueba con lo que queda: la fila, la auditoría y nada más; los rechazos no cambian ninguna tabla ni archivo (instantánea de A y B más el almacén).
 
@@ -168,6 +170,79 @@ describe('borrar una foto (criterio 21)', () => {
     });
   });
 
+  describe('041b, criterio 44: borrar una PENDIENTE', () => {
+    beforeEach(exigirModeloDe041b);
+
+    const pendienteDe = (subidoPor: string) =>
+      sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor, estado: 'PENDIENTE' });
+
+    it.each([
+      ['el administrador borra la de E1', 'admin', () => esc.E1, () => esc.e.adminA],
+      ['E1 borra la suya, sin aprobación de nadie', 'e1', () => esc.E1, () => esc.E1],
+    ] as const)(
+      '%s: 204, ELIMINADA con quién y cuándo, sin resolución, auditada con el estado anterior PENDIENTE y sin archivos',
+      async (_nombre, quien, autor, actor) => {
+        const foto = await pendienteDe(autor().id);
+
+        const respuesta = await borrar(foto.id, sesiones[quien]);
+
+        expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(204);
+        const despues = (await fotoPorId(A(), foto.id))!;
+        expect(despues).toMatchObject({ estado: 'ELIMINADA', eliminada_por: actor().id, resuelta_por: null });
+        expect(despues.eliminada_en?.getTime()).toBe(AHORA_012.getTime());
+        const filas = await auditoria();
+        expect(filas).toHaveLength(1);
+        expect(filas[0]).toMatchObject({ entidad: 'multimedia', entidad_id: foto.id, actor_id: actor().id });
+        expect(filas[0]?.datos_antes).toMatchObject({ estado: 'PENDIENTE', alumnoId: alumno.alumnoId });
+        expect(filas[0]?.datos_despues).toEqual({ estado: 'ELIMINADA' });
+        await sinArchivosDe(foto);
+        await vi.waitFor(async () => expect((await fotoPorId(A(), foto.id))?.archivos_borrados_en).not.toBeNull(), {
+          timeout: 3000,
+          interval: 25,
+        });
+      },
+    );
+
+    it('E1 con la PENDIENTE de E2: 404 NO_ENCONTRADO y nada cambia', async () => {
+      const foto = await pendienteDe(esc.E2.id);
+      const antes = await instantanea();
+
+      const respuesta = await borrar(foto.id, sesiones.e1);
+
+      expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
+      expect(await instantanea()).toEqual(antes);
+      expect(await auditoria()).toEqual([]);
+    });
+
+    it('una RECHAZADA no se borra: 404 para su autor y para el administrador, sin cambiar nada', async () => {
+      const foto = await sembrarFoto(ctx, {
+        academiaId: A(),
+        alumnoId: alumno.alumnoId,
+        subidoPor: esc.E1.id,
+        estado: 'RECHAZADA',
+      });
+      const antes = await instantanea();
+
+      for (const cookie of [sesiones.e1, sesiones.admin]) {
+        const respuesta = await borrar(foto.id, cookie);
+        expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
+      }
+
+      expect(await instantanea()).toEqual(antes);
+      expect(await auditoria()).toEqual([]);
+    });
+
+    it('la secretaria recibe 403 también con una PENDIENTE', async () => {
+      const foto = await pendienteDe(esc.E1.id);
+      const antes = await instantanea();
+
+      const respuesta = await borrar(foto.id, sesiones.secretaria);
+
+      expect([respuesta.status, codigoDe(respuesta)]).toEqual([403, 'SIN_PERMISO']);
+      expect(await instantanea()).toEqual(antes);
+    });
+  });
+
   describe('el borrado de los archivos después de confirmar', () => {
     it('cuando el almacén recibe el borrado, la fila ya está ELIMINADA en la base; se borran las dos claves de la foto, con la academia de la sesión', async () => {
       const vistas: { clave: string; academiaId: string; estado: string | undefined }[] = [];
@@ -215,23 +290,35 @@ describe('borrar una foto (criterio 21)', () => {
       expect(await auditoria()).toEqual([]);
     });
 
-    it('E1 con la foto de un alumno que ya no es suyo (cambio de horario) y que él mismo subió: 404 y la foto sigue VISIBLE para el alumno y el administrador', async () => {
+    it('041b, criterio 44: E1 borra la suya aunque el alumno ya no sea de su clase (cambio de horario): 204 y ELIMINADA a su nombre', async () => {
       const cambio = await cambiarHorario(ctx, sesiones.secretaria, alumno.matriculaId, [esc.c2.id, esc.c2b.id], {
         motivo: 'El alumno pidió otro horario',
       });
       expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-      const antes = await instantanea();
 
       const respuesta = await borrar(deE1.id, sesiones.e1);
 
-      expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
-      expect(await instantanea()).toEqual(antes);
-      expect((await fotoPorId(A(), deE1.id))?.estado).toBe('VISIBLE');
-      const delAlumno = await ctx.http.get(rutaMiArchivo(deE1.id), { cookie: alumno.cookie });
-      expect(delAlumno.status).toBe(200);
-      const delAdministrador = await borrar(deE1.id, sesiones.admin);
-      expect(delAdministrador.status, 'el administrador sí puede').toBe(204);
+      expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(204);
+      expect(await fotoPorId(A(), deE1.id)).toMatchObject({ estado: 'ELIMINADA', eliminada_por: esc.E1.id });
     });
+
+    it.each(['INACTIVO', 'CLIENTE'] as const)(
+      'E1 con la foto que subió de un alumno que pasó a %s: 404 y la foto sigue VISIBLE; el administrador sí puede',
+      async (estado) => {
+        // Un `CLIENTE` no tiene QR (restricción de la base).
+        if (estado === 'CLIENTE') await fijarQr(A(), alumno.alumnoId, { token: null });
+        await cambiarAlumno(A(), alumno.alumnoId, { estado });
+        const antes = await instantanea();
+
+        const respuesta = await borrar(deE1.id, sesiones.e1);
+
+        expect([respuesta.status, codigoDe(respuesta)]).toEqual([404, 'NO_ENCONTRADO']);
+        expect(await instantanea()).toEqual(antes);
+        expect((await fotoPorId(A(), deE1.id))?.estado).toBe('VISIBLE');
+        const delAdministrador = await borrar(deE1.id, sesiones.admin);
+        expect(delAdministrador.status, 'el administrador sí puede').toBe(204);
+      },
+    );
 
     it('un segundo DELETE de la misma foto responde 404 NO_ENCONTRADO (no 204) y no escribe otra auditoría', async () => {
       expect((await borrar(deE1.id, sesiones.e1)).status).toBe(204);

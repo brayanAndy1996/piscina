@@ -1,10 +1,10 @@
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ErrorNegocio } from '../../comun/errores';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { leerAlumnoDelEntrenador, type MesDelEntrenador } from '../alumnos';
+import { leerAlumnoVisible, type MesDelEntrenador } from '../alumnos';
 import { puedeVer } from './dominio/visibilidad';
 import { alumnoNoEncontrado } from './errores';
-import type { FilaPublicaDeMultimedia } from './respuestas';
+import type { EstadoEnLaLista, FilaDeMultimediaDelPersonal, FilaPublicaDeMultimedia } from './respuestas';
 
 /**
  * Las lecturas de `multimedia` y del consentimiento de imagen, sin Nest ni escrituras (spec 014; DT-1, DT-5, DT-12, DT-14). Cada una corre con la academia de la transacción que
@@ -23,6 +23,11 @@ interface FilaDeLista {
   apellidos: string;
 }
 
+interface FilaDeListaConEstado extends FilaDeLista {
+  estado: EstadoEnLaLista;
+  motivo_rechazo: string | null;
+}
+
 function aFilaPublica(fila: FilaDeLista): FilaPublicaDeMultimedia {
   return {
     id: fila.id,
@@ -36,50 +41,77 @@ function aFilaPublica(fila: FilaDeLista): FilaPublicaDeMultimedia {
   };
 }
 
-/** Quién ve: `subidoPor` limita a las fotos que subió esa persona (el entrenador, criterio 4); sin él, todas las del alumno (el administrador y el alumno mismo). */
-export interface FiltroDeLectura {
-  readonly subidoPor?: string;
-}
+/** Quién pide una lista o un archivo del personal: el administrador y la secretaria (`PERSONAL`) o un entrenador (con sus fotos y, en la lista, el mes en curso). */
+export type FiltroDeLectura =
+  | { readonly tipo: 'PERSONAL' }
+  | { readonly tipo: 'ENTRENADOR'; readonly entrenadorId: string; readonly mes: MesDelEntrenador };
 
 /**
- * Las fotos `VISIBLE` de un alumno, por mes descendente, `subidaEn` descendente e id (criterios 17 y 18), con el nombre de quien las subió. Nunca las `SUBIENDO`, `ELIMINADA` ni
- * `DESCARTADA`. Quien llama ya decidió que la sesión puede ver al alumno.
+ * Las fotos `VISIBLE` de un alumno para su panel (criterio 18 de la 014 y 45 de la 041b), por mes descendente, `subidaEn` descendente e id, con el nombre de quien las subió. Ningún otro
+ * estado. Quien llama ya decidió que la sesión es la de ese alumno.
  */
-export async function leerMultimediaDelAlumno(
+export async function leerMultimediaDeLaGaleria(
   tx: TransaccionAcademia,
   alumnoId: string,
-  filtro: FiltroDeLectura = {},
 ): Promise<FilaPublicaDeMultimedia[]> {
-  const subidoPor = filtro.subidoPor ?? null;
   const filas = await tx.cliente.$queryRaw<FilaDeLista[]>`
     SELECT m.id::text AS id, m.anio::int AS anio, m.mes::int AS mes, m.ancho::int AS ancho, m.alto::int AS alto, m.creado_en,
            u.nombres, u.apellidos
       FROM multimedia m
       JOIN usuarios u ON u.academia_id = m.academia_id AND u.id = m.subido_por
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid AND m.estado = 'VISIBLE'
-       AND (${subidoPor}::uuid IS NULL OR m.subido_por = ${subidoPor}::uuid)
      ORDER BY m.anio DESC, m.mes DESC, m.creado_en DESC, m.id`;
   return filas.map(aFilaPublica);
 }
 
-/** Una foto `VISIBLE` por su id (para responder la subida repetida con la misma foto, criterio 13), o `null` si no existe o no está `VISIBLE`. */
-export async function leerFotoVisible(tx: TransaccionAcademia, id: string): Promise<FilaPublicaDeMultimedia | null> {
+/**
+ * Las fotos de un alumno para el personal y el entrenador (041b, criterios 38 y 46), en el mismo orden: el personal, las `VISIBLE` y las `PENDIENTE` de cualquier autor; el entrenador,
+ * las `VISIBLE` de cualquier autor, las `PENDIENTE` que subió él y sus `RECHAZADA` del mes en curso. Nunca las `SUBIENDO`, `ELIMINADA` ni `DESCARTADA`. Quien llama ya decidió que
+ * la sesión puede ver al alumno.
+ */
+export async function leerMultimediaDelAlumno(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  filtro: FiltroDeLectura,
+): Promise<FilaDeMultimediaDelPersonal[]> {
+  const personal = filtro.tipo === 'PERSONAL';
+  const autor = filtro.tipo === 'ENTRENADOR' ? filtro.entrenadorId : null;
+  const anio = filtro.tipo === 'ENTRENADOR' ? filtro.mes.anio : null;
+  const mes = filtro.tipo === 'ENTRENADOR' ? filtro.mes.mes : null;
+  const filas = await tx.cliente.$queryRaw<FilaDeListaConEstado[]>`
+    SELECT m.id::text AS id, m.anio::int AS anio, m.mes::int AS mes, m.ancho::int AS ancho, m.alto::int AS alto, m.creado_en,
+           u.nombres, u.apellidos, m.estado::text AS estado, m.motivo_rechazo
+      FROM multimedia m
+      JOIN usuarios u ON u.academia_id = m.academia_id AND u.id = m.subido_por
+     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid
+       AND (m.estado = 'VISIBLE'
+            OR (m.estado = 'PENDIENTE' AND (${personal}::boolean OR m.subido_por = ${autor}::uuid))
+            OR (m.estado = 'RECHAZADA' AND m.subido_por = ${autor}::uuid AND m.anio = ${anio}::smallint AND m.mes = ${mes}::smallint))
+     ORDER BY m.anio DESC, m.mes DESC, m.creado_en DESC, m.id`;
+  return filas.map((fila) => ({ ...aFilaPublica(fila), estado: fila.estado, motivoRechazo: fila.motivo_rechazo }));
+}
+
+/**
+ * Una foto confirmada por su id: `PENDIENTE` (la de un entrenador) o `VISIBLE`. Para responder la subida repetida con la misma foto (criterio 13) y tras una confirmación incierta
+ * (041b, criterio 39); `null` si no existe o está en otro estado.
+ */
+export async function leerFotoConfirmada(tx: TransaccionAcademia, id: string): Promise<FilaPublicaDeMultimedia | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeLista[]>`
     SELECT m.id::text AS id, m.anio::int AS anio, m.mes::int AS mes, m.ancho::int AS ancho, m.alto::int AS alto, m.creado_en,
            u.nombres, u.apellidos
       FROM multimedia m
       JOIN usuarios u ON u.academia_id = m.academia_id AND u.id = m.subido_por
-     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ${id}::uuid AND m.estado = 'VISIBLE'`;
+     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ${id}::uuid AND m.estado IN ('PENDIENTE', 'VISIBLE')`;
   const fila = filas[0];
   return fila === undefined ? null : aFilaPublica(fila);
 }
 
-/** Cuántas fotos `SUBIENDO` o `VISIBLE` tiene el alumno en un mes, de todos los autores (el límite del mes, criterio 12). */
+/** Cuántas fotos `SUBIENDO`, `PENDIENTE` o `VISIBLE` tiene el alumno en un mes, de todos los autores (el límite del mes, criterio 12 de la 014 y 40 de la 041b). */
 export async function contarDelMes(tx: TransaccionAcademia, alumnoId: string, mes: MesDelEntrenador): Promise<number> {
   const filas = await tx.cliente.$queryRaw<{ cantidad: number }[]>`
     SELECT count(*)::int AS cantidad FROM multimedia
      WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid
-       AND anio = ${mes.anio}::smallint AND mes = ${mes.mes}::smallint AND estado IN ('SUBIENDO', 'VISIBLE')`;
+       AND anio = ${mes.anio}::smallint AND mes = ${mes.mes}::smallint AND estado IN ('SUBIENDO', 'PENDIENTE', 'VISIBLE')`;
   return filas[0]?.cantidad ?? 0;
 }
 
@@ -129,7 +161,7 @@ export async function bloquearAlumno(tx: TransaccionAcademia, alumnoId: string):
        FOR UPDATE`;
 }
 
-/** El alumno que el administrador ve en las rutas de multimedia: cualquiera de la academia que no es `CLIENTE` (también `INACTIVO`). */
+/** El alumno que el personal ve en las rutas de multimedia: cualquiera de la academia que no es `CLIENTE` (también `INACTIVO`). */
 export interface AlumnoParaMultimedia {
   readonly id: string;
   readonly nombres: string;
@@ -161,15 +193,10 @@ export async function leerAlumnoDelAdministrador(
   };
 }
 
-/** ¿El alumno es del entrenador en M? Es `leerAlumnoDelEntrenador` (012, la única fuente de «sus alumnos»): su 404 es un `false`; cualquier otro error se propaga. */
-export async function esAlumnoDelEntrenador(
-  tx: TransaccionAcademia,
-  entrenadorId: string,
-  alumnoId: string,
-  mes: MesDelEntrenador,
-): Promise<boolean> {
+/** ¿El alumno es visible para el entrenador? Es `leerAlumnoVisible` (041a): su 404 es un `false`; cualquier otro error se propaga. */
+export async function esAlumnoVisible(tx: TransaccionAcademia, alumnoId: string): Promise<boolean> {
   try {
-    await leerAlumnoDelEntrenador(tx, entrenadorId, alumnoId, mes);
+    await leerAlumnoVisible(tx, alumnoId);
     return true;
   } catch (error) {
     if (error instanceof ErrorNegocio && error.estado === 404) return false;
@@ -183,16 +210,24 @@ export interface ArchivoVisible {
   readonly miniaturaClave: string;
 }
 
-/** Quién pide el archivo: el administrador (todo), el entrenador (lo que subió, mientras el alumno sea suyo en M) o el alumno de la sesión (todo lo de su alumno). */
+/** Quién pide el archivo: el personal, el entrenador o el alumno de la sesión (solo las `VISIBLE` de su alumno). */
 export type FiltroDeArchivo =
-  | { readonly tipo: 'ADMINISTRADOR' }
-  | { readonly tipo: 'ENTRENADOR'; readonly entrenadorId: string; readonly mes: MesDelEntrenador }
+  | { readonly tipo: 'PERSONAL' }
+  | { readonly tipo: 'ENTRENADOR'; readonly entrenadorId: string }
   | { readonly tipo: 'ALUMNO'; readonly alumnoId: string };
 
+interface FilaDeArchivo {
+  alumno_id: string;
+  subido_por: string;
+  estado: 'PENDIENTE' | 'VISIBLE';
+  archivo_clave: string;
+  miniatura_clave: string;
+}
+
 /**
- * Las claves de una foto si la sesión la ve (criterios 4, 5 y 19): `id` válido, de la academia, `VISIBLE` y la regla de la sesión; si no, el mismo 404 de siempre, con cualquier
- * motivo. El administrador no recibe fotos de un `CLIENTE` (no pueden existir: sin pago confirmado no hay subida). La decisión del entrenador usa `leerAlumnoDelEntrenador` en la
- * misma transacción. Sin bloqueos ni escrituras.
+ * Las claves de una foto si la sesión la ve (criterios 5 y 19 de la 014 y 38 de la 041b): `id` válido, de la academia y la regla de la sesión; si no, el mismo 404 de siempre, con
+ * cualquier motivo. La base de todos es `VISIBLE`; `PENDIENTE` se suma solo para el personal y para su autor. El entrenador exige además que el alumno sea visible, en la misma
+ * transacción. Sin bloqueos ni escrituras.
  */
 export async function leerArchivoVisible(
   tx: TransaccionAcademia,
@@ -200,21 +235,42 @@ export async function leerArchivoVisible(
   filtro: FiltroDeArchivo,
 ): Promise<ArchivoVisible> {
   if (!PATRON_UUID.test(id)) throw alumnoNoEncontrado();
-  const alumnoDelAlumno = filtro.tipo === 'ALUMNO' ? filtro.alumnoId : null;
-  const filas = await tx.cliente.$queryRaw<
-    { alumno_id: string; subido_por: string; archivo_clave: string; miniatura_clave: string }[]
-  >`
-    SELECT alumno_id::text AS alumno_id, subido_por::text AS subido_por, archivo_clave, miniatura_clave
-      FROM multimedia
-     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid AND estado = 'VISIBLE'
-       AND (${alumnoDelAlumno}::uuid IS NULL OR alumno_id = ${alumnoDelAlumno}::uuid)`;
-  const fila = filas[0];
+  const fila =
+    filtro.tipo === 'ALUMNO'
+      ? await archivoDelAlumno(tx, id, filtro.alumnoId)
+      : await archivoDelPersonal(tx, id, filtro);
   if (fila === undefined) throw alumnoNoEncontrado();
   if (filtro.tipo === 'ENTRENADOR') {
     const actorId = filtro.entrenadorId.toLowerCase();
-    // «Suyo» solo se consulta si la foto es de él: una foto de otro autor es un 404 sin más lecturas.
-    const suyo = fila.subido_por === actorId && (await esAlumnoDelEntrenador(tx, actorId, fila.alumno_id, filtro.mes));
-    if (!puedeVer('ENTRENADOR', actorId, { subidoPor: fila.subido_por }, suyo)) throw alumnoNoEncontrado();
+    const foto = { subidoPor: fila.subido_por, estado: fila.estado };
+    if (!puedeVer('ENTRENADOR', actorId, foto, await esAlumnoVisible(tx, fila.alumno_id))) throw alumnoNoEncontrado();
   }
   return { archivoClave: fila.archivo_clave, miniaturaClave: fila.miniatura_clave };
+}
+
+async function archivoDelAlumno(
+  tx: TransaccionAcademia,
+  id: string,
+  alumnoId: string,
+): Promise<FilaDeArchivo | undefined> {
+  const filas = await tx.cliente.$queryRaw<FilaDeArchivo[]>`
+    SELECT alumno_id::text AS alumno_id, subido_por::text AS subido_por, estado::text AS estado, archivo_clave, miniatura_clave
+      FROM multimedia
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid AND estado = 'VISIBLE' AND alumno_id = ${alumnoId}::uuid`;
+  return filas[0];
+}
+
+async function archivoDelPersonal(
+  tx: TransaccionAcademia,
+  id: string,
+  filtro: Extract<FiltroDeArchivo, { tipo: 'PERSONAL' | 'ENTRENADOR' }>,
+): Promise<FilaDeArchivo | undefined> {
+  const personal = filtro.tipo === 'PERSONAL';
+  const autor = filtro.tipo === 'ENTRENADOR' ? filtro.entrenadorId : null;
+  const filas = await tx.cliente.$queryRaw<FilaDeArchivo[]>`
+    SELECT alumno_id::text AS alumno_id, subido_por::text AS subido_por, estado::text AS estado, archivo_clave, miniatura_clave
+      FROM multimedia
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid
+       AND (estado = 'VISIBLE' OR (estado = 'PENDIENTE' AND (${personal}::boolean OR subido_por = ${autor}::uuid)))`;
+  return filas[0];
 }

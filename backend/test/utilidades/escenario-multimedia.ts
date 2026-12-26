@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36, 38 y 46): la siembra llena la resolución de una foto `VISIBLE` (quien la subió, como la migración con las que ya existen) y admite `PENDIENTE` y `RECHAZADA`, con quién resolvió y el motivo. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -99,6 +100,12 @@ export async function conMensajeDe014<T>(trabajo: () => Promise<T>): Promise<T> 
   } catch (error) {
     const { code, message } = error as { code?: string; message?: string };
     if (
+      (code === '42703' && /resuelta_por|resuelta_en|motivo_rechazo/.test(message ?? '')) ||
+      (code === '22P02' && /estado_multimedia/.test(message ?? ''))
+    ) {
+      throw new Error(`${FALTA_LA_041B}.`, { cause: error });
+    }
+    if (
       code !== undefined &&
       FALTA_LO_DE_LA_014.has(code) &&
       /multimedia|registrado_por|tipo_multimedia|estado_multimedia/.test(message ?? '')
@@ -109,6 +116,67 @@ export async function conMensajeDe014<T>(trabajo: () => Promise<T>): Promise<T> 
     }
     throw error;
   }
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// La 041b: fotos con aprobación (estados `PENDIENTE` y `RECHAZADA`, columnas de la resolución y rutas de la bandeja)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const FALTA_LA_041B =
+  'Falta la funcionalidad de la 041b: las migraciones _estados_de_foto y _fotos_con_aprobacion no están aplicadas';
+
+/** Si ya existen las columnas de la resolución (`resuelta_por`, `resuelta_en` y `motivo_rechazo`) y los estados `PENDIENTE` y `RECHAZADA`. */
+export async function hayModeloDe041b(): Promise<boolean> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT (SELECT pg_catalog.count(*) FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'multimedia'
+                AND column_name IN ('resuelta_por', 'resuelta_en', 'motivo_rechazo'))::int AS columnas,
+            (SELECT pg_catalog.count(*) FROM pg_catalog.pg_enum e JOIN pg_catalog.pg_type t ON t.oid = e.enumtypid
+              WHERE t.typname = 'estado_multimedia' AND e.enumlabel IN ('PENDIENTE', 'RECHAZADA'))::int AS estados`,
+  );
+  const fila = rows[0] as { columnas: number; estados: number };
+  return fila.columnas === 3 && fila.estados === 2;
+}
+
+/** Falla con un mensaje claro si las migraciones de la 041b todavía no están. */
+export async function exigirModeloDe041b(): Promise<void> {
+  if (!(await hayModeloDe041b())) throw new Error(`${FALTA_LA_041B}.`);
+}
+
+export const rutaAprobarFoto = (id: string): string => `/api/aprobaciones/fotos/${id}/aprobacion`;
+export const rutaRechazarFoto = (id: string): string => `/api/aprobaciones/fotos/${id}/rechazo`;
+
+/** Falla con un mensaje claro si las rutas que resuelven fotos no están registradas. */
+export function exigirRutasDe041b(app: NestExpressApplication): void {
+  const registradas = rutasRegistradas(app).map(([metodo, ruta]) => `${metodo} ${ruta}`);
+  for (const accion of ['aprobacion', 'rechazo']) {
+    const patron = new RegExp(`^POST /api/aprobaciones/(fotos|:\\w+)/:\\w+/${accion}$`);
+    if (!registradas.some((ruta) => patron.test(ruta))) {
+      throw new Error(
+        `Falta la funcionalidad de la 041b: no está registrada POST /api/aprobaciones/fotos/{id}/${accion}.`,
+      );
+    }
+  }
+}
+
+/** El modelo y las dos rutas juntos: se llama DESPUÉS de sembrar lo que no depende de la 041b. */
+export async function exigirFuncionalidadDe041b(ctx: { app: NestExpressApplication }): Promise<void> {
+  await exigirModeloDe041b();
+  exigirRutasDe041b(ctx.app);
+}
+
+/** Alguien de la academia que puede resolver (AD o S): quien rechaza una foto sembrada sin `resueltaPor`. */
+async function quienResuelveFotos(academiaId: string): Promise<string> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol IN ('ADMIN', 'SECRETARIA') ORDER BY rol, id LIMIT 1`,
+    [academiaId],
+    { academiaId },
+  );
+  const fila = rows[0] as { id: string } | undefined;
+  if (fila === undefined) throw new Error('No hay quien resuelva en la academia: indica `resueltaPor`.');
+  return fila.id;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -132,6 +200,8 @@ export const MENSAJE_NO_ENCONTRADO = 'No se encontró el recurso solicitado.';
 const ordenadas = (claves: readonly string[]): string[] => [...new Set(claves)].sort();
 
 export const CLAVES_DE_MULTIMEDIA = ordenadas(['id', 'mes', 'tipo', 'ancho', 'alto', 'subidaEn', 'subidoPor']);
+/** La lista del personal y del entrenador suma `estado` y `motivoRechazo` (041b, criterio 46); la subida y la galería del alumno, no. */
+export const CLAVES_DE_MULTIMEDIA_DEL_PERSONAL = ordenadas([...CLAVES_DE_MULTIMEDIA, 'estado', 'motivoRechazo']);
 export const CLAVES_DEL_AUTOR = ordenadas(['nombres', 'apellidos']);
 export const CLAVES_DE_LA_LISTA = ordenadas([
   'mesEnCurso',
@@ -154,6 +224,9 @@ export interface MultimediaApi {
   alto: number;
   subidaEn: string;
   subidoPor: { nombres: string; apellidos: string };
+  /** Solo en la lista del personal y del entrenador (041b). */
+  estado?: string;
+  motivoRechazo?: string | null;
 }
 
 export interface ListaApi {
@@ -218,7 +291,7 @@ export function detallesDe(respuesta: { body: Objeto | null }): Record<string, u
 // ---------------------------------------------------------------------------------------------------------------------
 
 export type Columnas = Record<string, unknown>;
-export type EstadoFoto = 'SUBIENDO' | 'VISIBLE' | 'ELIMINADA' | 'DESCARTADA';
+export type EstadoFoto = 'SUBIENDO' | 'PENDIENTE' | 'VISIBLE' | 'RECHAZADA' | 'ELIMINADA' | 'DESCARTADA';
 
 export interface OpcionesDeEscritura {
   contexto?: { academiaId?: string; plataforma?: boolean | string };
@@ -247,6 +320,9 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   eliminada_en: 'timestamptz',
   eliminada_por: 'uuid',
   archivos_borrados_en: 'timestamptz',
+  resuelta_por: 'uuid',
+  resuelta_en: 'timestamptz',
+  motivo_rechazo: 'text',
 };
 
 function tipoDe(columna: string): string {
@@ -274,6 +350,9 @@ export interface FilaMultimedia {
   eliminada_en: Date | null;
   eliminada_por: string | null;
   archivos_borrados_en: Date | null;
+  resuelta_por: string | null;
+  resuelta_en: Date | null;
+  motivo_rechazo: string | null;
 }
 
 export interface PadresDeLaFoto {
@@ -359,10 +438,12 @@ export async function leerMultimedia(academiaId: string): Promise<FilaMultimedia
   const { rows } = await conMensajeDe014(() =>
     ejecutarComo(
       'propietario',
+      // Las tres columnas de la 041b se leen por `to_jsonb`: antes de su migración valen `null` y las pruebas que no dependen de ella siguen corriendo.
       `SELECT id, academia_id, alumno_id, subido_por, tipo::text AS tipo, anio::int AS anio, mes::int AS mes, estado::text AS estado, archivo_clave,
               miniatura_clave, ancho::int AS ancho, alto::int AS alto, clave_idempotencia, creado_en, actualizado_en, eliminada_en, eliminada_por,
-              archivos_borrados_en
-         FROM multimedia WHERE academia_id = $1::uuid ORDER BY anio, mes, creado_en, id`,
+              archivos_borrados_en, (to_jsonb(m) ->> 'resuelta_por')::uuid AS resuelta_por, (to_jsonb(m) ->> 'resuelta_en')::timestamptz AS resuelta_en,
+              to_jsonb(m) ->> 'motivo_rechazo' AS motivo_rechazo
+         FROM multimedia m WHERE academia_id = $1::uuid ORDER BY anio, mes, creado_en, id`,
       [academiaId],
       { academiaId },
     ),
@@ -425,10 +506,14 @@ export interface FotoSembrada {
   /** Los bytes que quedaron (o habrían quedado) en el almacén: la foto y su miniatura, distintos en cada foto sembrada. */
   bytes: Buffer;
   bytesMiniatura: Buffer;
+  /** La resolución sembrada (`null` si no tiene, o si la 041b todavía no está). */
+  resueltaPor: string | null;
+  resueltaEn: Date | null;
+  motivoRechazo: string | null;
 }
 
 export interface OpcionesFotoSembrada extends PadresDeLaFoto {
-  /** El estado final (por defecto `VISIBLE`). Siempre se pasa por `SUBIENDO`, como lo exige la base. */
+  /** El estado final (por defecto `VISIBLE`). Siempre se pasa por `SUBIENDO`, como lo exige la base; `RECHAZADA`, además, por `PENDIENTE`. */
   estado?: EstadoFoto;
   anio?: number;
   mes?: number;
@@ -439,21 +524,49 @@ export interface OpcionesFotoSembrada extends PadresDeLaFoto {
   eliminadaEn?: Date;
   /** `false`: la fila existe pero sus archivos no están en el almacén. */
   conArchivos?: boolean;
-  /** `true`: además de su estado final, la fila ya tiene `archivos_borrados_en` y sus archivos ya no están (solo `ELIMINADA` o `DESCARTADA`). */
+  /** `true`: además de su estado final, la fila ya tiene `archivos_borrados_en` y sus archivos ya no están (solo `ELIMINADA`, `DESCARTADA` o `RECHAZADA`). */
   archivosBorrados?: boolean;
   claveIdempotencia?: string;
+  /** Quién aprobó o rechazó (por defecto: en una `VISIBLE`, quien la subió; en una `RECHAZADA`, alguien de recepción o el administrador). */
+  resueltaPor?: string;
+  /** Cuándo (por defecto: en una `VISIBLE`, `creadaEn`; en una `RECHAZADA`, una hora después). */
+  resueltaEn?: Date;
+  /** El motivo de una `RECHAZADA`. */
+  motivoRechazo?: string;
+  /** Desde qué estado se borró una `ELIMINADA` (por defecto `VISIBLE`). */
+  eliminadaDesde?: 'VISIBLE' | 'PENDIENTE';
 }
+
+export const MOTIVO_DE_FOTO_RECHAZADA = 'La foto no se ve bien';
 
 let contadorDeFotos = 0;
 
 /**
  * Una foto sembrada en el estado pedido: dos JPEG de verdad (distintos en cada llamada) en el almacén, la fila `SUBIENDO` y después las transiciones que lleguen al estado
- * final (la base solo deja `SUBIENDO` → `VISIBLE` o `DESCARTADA` y `VISIBLE` → `ELIMINADA`).
+ * final (la base solo deja `SUBIENDO` → `PENDIENTE`, `VISIBLE` o `DESCARTADA`; `PENDIENTE` → `VISIBLE`, `RECHAZADA` o `ELIMINADA`; y `VISIBLE` → `ELIMINADA`). `PENDIENTE` y
+ * `RECHAZADA` piden la 041b; el resto se siembra igual antes y después de su migración (con ella, una `VISIBLE` lleva quién y cuándo la aprobó).
  */
 export async function sembrarFoto(ctx: Pick<AppCarnet, 'raiz'>, opciones: OpcionesFotoSembrada): Promise<FotoSembrada> {
   const { academiaId, alumnoId, subidoPor } = opciones;
   const estado = opciones.estado ?? 'VISIBLE';
   const creadaEn = opciones.creadaEn ?? CREADA_EN;
+  const pasaPorPendiente =
+    estado === 'PENDIENTE' ||
+    estado === 'RECHAZADA' ||
+    (estado === 'ELIMINADA' && opciones.eliminadaDesde === 'PENDIENTE');
+  if (pasaPorPendiente) await exigirModeloDe041b();
+  const pasaPorVisible = estado === 'VISIBLE' || (estado === 'ELIMINADA' && !pasaPorPendiente);
+  let resueltaPor: string | null = null;
+  let resueltaEn: Date | null = null;
+  let motivoRechazo: string | null = null;
+  if (estado === 'RECHAZADA') {
+    resueltaPor = opciones.resueltaPor ?? (await quienResuelveFotos(academiaId));
+    resueltaEn = opciones.resueltaEn ?? new Date(creadaEn.getTime() + 3_600_000);
+    motivoRechazo = opciones.motivoRechazo ?? MOTIVO_DE_FOTO_RECHAZADA;
+  } else if (pasaPorVisible && (await hayModeloDe041b())) {
+    resueltaPor = opciones.resueltaPor ?? subidoPor;
+    resueltaEn = opciones.resueltaEn ?? creadaEn;
+  }
   contadorDeFotos += 1;
   const color = {
     r: (contadorDeFotos * 53) % 256,
@@ -482,8 +595,24 @@ export async function sembrarFoto(ctx: Pick<AppCarnet, 'raiz'>, opciones: Opcion
     escribirClave(ctx.raiz, claves.miniatura, bytesMiniatura);
   }
   await insertarMultimedia('propietario', academiaId, fila);
-  if (estado === 'VISIBLE' || estado === 'ELIMINADA') {
-    await actualizarMultimedia('propietario', academiaId, id, { estado: 'VISIBLE', actualizado_en: creadaEn });
+  if (pasaPorPendiente) {
+    await actualizarMultimedia('propietario', academiaId, id, { estado: 'PENDIENTE', actualizado_en: creadaEn });
+  }
+  if (pasaPorVisible) {
+    await actualizarMultimedia('propietario', academiaId, id, {
+      estado: 'VISIBLE',
+      actualizado_en: creadaEn,
+      ...(resueltaPor === null ? {} : { resuelta_por: resueltaPor, resuelta_en: resueltaEn }),
+    });
+  }
+  if (estado === 'RECHAZADA') {
+    await actualizarMultimedia('propietario', academiaId, id, {
+      estado: 'RECHAZADA',
+      resuelta_por: resueltaPor,
+      resuelta_en: resueltaEn,
+      motivo_rechazo: motivoRechazo,
+      actualizado_en: resueltaEn,
+    });
   }
   if (estado === 'ELIMINADA') {
     const eliminadaEn = opciones.eliminadaEn ?? new Date(creadaEn.getTime() + 3_600_000);
@@ -518,10 +647,13 @@ export async function sembrarFoto(ctx: Pick<AppCarnet, 'raiz'>, opciones: Opcion
     claveIdempotencia,
     bytes,
     bytesMiniatura,
+    resueltaPor,
+    resueltaEn,
+    motivoRechazo,
   };
 }
 
-/** Siembra `cantidad` fotos `VISIBLE` del alumno en el mes dado (por defecto, noviembre de 2026), sin archivos (el límite del mes solo mira las filas). */
+/** Siembra `cantidad` fotos `VISIBLE` (u otro estado, con `sobre`) del alumno en el mes dado (por defecto, noviembre de 2026), sin archivos (el límite del mes solo mira las filas). */
 export async function sembrarFotosDelMes(
   ctx: Pick<AppCarnet, 'raiz'>,
   padres: PadresDeLaFoto,
