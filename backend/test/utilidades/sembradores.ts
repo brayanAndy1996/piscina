@@ -24,6 +24,7 @@
 // Actualizada por la 040 (spec 040-cierre-caja, «Cambios al modelo de datos»): el cierre que siembra `public.cierres_caja` llena las columnas nuevas. No se quitó ni se cambió nada más.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): se suman los sembradores de `public.propuestas_evaluacion` y `public.comentarios_alumno`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suma el sembrador de `public.bloqueos_cuenta`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suman los sembradores de `public.permisos_sin_pago` y `public.asistencias_sin_pago`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -49,6 +50,10 @@ const columnaAforo = async () =>
  * Cada historia que agregue una tabla con `academia_id` agrega aqui su sembrador, en sus pruebas protegidas.
  */
 export type Sembrador = (academiaId: string) => Promise<void>;
+
+/** 043b: un permiso de febrero de 2027 con una clase usada. Parámetros: id, academia, alumno y quién lo concedió. */
+const SQL_PERMISO_SIN_PAGO = `INSERT INTO public.permisos_sin_pago (id, academia_id, alumno_id, anio, mes, tope, usadas, concedido_por, concedido_en, actualizado_en)
+  VALUES ($1::uuid, $2::uuid, $3::uuid, 2027, 2, 4, 1, $4::uuid, TIMESTAMPTZ '2027-02-01 10:00:00-05', TIMESTAMPTZ '2027-02-01 10:00:00-05')`;
 
 /** Una clave de `configuraciones` que cumple el CHECK (`^[a-z][a-z0-9_]{0,63}$`) y no se repite. */
 const claveAleatoria = (): string => `sembrada_${randomBytes(8).toString('hex')}`;
@@ -719,5 +724,35 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       [randomUUID(), academiaId, alumnoId],
       { academiaId },
     );
+  },
+  // Historia 043b, criterio 22: un permiso para asistir sin pagar de un alumno nuevo (así no choca con «uno por alumno y mes»).
+  'public.permisos_sin_pago': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const concedidoPor = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo('propietario', SQL_PERMISO_SIN_PAGO, [randomUUID(), academiaId, alumnoId, concedidoPor], {
+      academiaId,
+    });
+  },
+  // Historia 043b, criterio 22: la asistencia `SIN_PAGO` y su fila de detalle nacen en la misma transacción (al confirmar, toda `SIN_PAGO` tiene la suya).
+  'public.asistencias_sin_pago': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    const usuarioId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const permisoId = randomUUID();
+    const asistenciaId = randomUUID();
+    await ejecutarTransaccion('propietario', { academiaId }, [
+      { sql: SQL_PERMISO_SIN_PAGO, valores: [permisoId, academiaId, alumnoId, usuarioId] },
+      {
+        sql: `INSERT INTO public.asistencias (id, academia_id, alumno_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, tipo,
+                                              estado_llegada, registrado_por, clave_idempotencia)
+              VALUES ($1::uuid, $2::uuid, $3::uuid, 'BASICO', '18:00', '2027-02-01', TIMESTAMPTZ '2027-02-01 18:05:00-05',
+                      TIMESTAMPTZ '2027-02-01 18:05:00-05', 'QR', 'SIN_PAGO', 'PUNTUAL', $4::uuid, $5::uuid)`,
+        valores: [asistenciaId, academiaId, alumnoId, usuarioId, randomUUID()],
+      },
+      {
+        sql: `INSERT INTO public.asistencias_sin_pago (academia_id, asistencia_id, alumno_id, permiso_id)
+              VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid)`,
+        valores: [academiaId, asistenciaId, alumnoId, permisoId],
+      },
+    ]);
   },
 };

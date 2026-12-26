@@ -32,6 +32,7 @@
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -318,6 +319,17 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('bloqueos_cuenta', null, 'SELECT'),
   efectivo('bloqueos_cuenta', null, 'INSERT'),
   ...['reactivada_en', 'reactivada_por'].map((c) => efectivo('bloqueos_cuenta', c, 'UPDATE')),
+  // Historia 043b, criterio 22: `permisos_sin_pago` (cambian el tope, lo usado, quién lo concedió o retiró y cuándo; nunca el alumno ni el mes) y `asistencias_sin_pago` (solo el aviso y el descuento). Sin DELETE.
+  efectivo('permisos_sin_pago', null, 'SELECT'),
+  efectivo('permisos_sin_pago', null, 'INSERT'),
+  ...['tope', 'usadas', 'concedido_por', 'concedido_en', 'retirado_por', 'retirado_en', 'actualizado_en'].map((c) =>
+    efectivo('permisos_sin_pago', c, 'UPDATE'),
+  ),
+  efectivo('asistencias_sin_pago', null, 'SELECT'),
+  efectivo('asistencias_sin_pago', null, 'INSERT'),
+  ...['avisado_por', 'avisado_en', 'matricula_id', 'descontada_en'].map((c) =>
+    efectivo('asistencias_sin_pago', c, 'UPDATE'),
+  ),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {

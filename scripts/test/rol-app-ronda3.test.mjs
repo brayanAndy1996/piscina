@@ -44,6 +44,7 @@
 //    imprimible el paso falla nombrando la variable (DATABASE_URL_APP o DATABASE_URL) sin mostrar la contrasena.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -439,6 +440,22 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'bloqueos_cuenta|*|INSERT',
       'bloqueos_cuenta|reactivada_en|UPDATE',
       'bloqueos_cuenta|reactivada_por|UPDATE',
+      // Historia 043b, criterio 22: `permisos_sin_pago` y `asistencias_sin_pago` (sin DELETE).
+      'permisos_sin_pago|*|SELECT',
+      'permisos_sin_pago|*|INSERT',
+      'permisos_sin_pago|tope|UPDATE',
+      'permisos_sin_pago|usadas|UPDATE',
+      'permisos_sin_pago|concedido_por|UPDATE',
+      'permisos_sin_pago|concedido_en|UPDATE',
+      'permisos_sin_pago|retirado_por|UPDATE',
+      'permisos_sin_pago|retirado_en|UPDATE',
+      'permisos_sin_pago|actualizado_en|UPDATE',
+      'asistencias_sin_pago|*|SELECT',
+      'asistencias_sin_pago|*|INSERT',
+      'asistencias_sin_pago|avisado_por|UPDATE',
+      'asistencias_sin_pago|avisado_en|UPDATE',
+      'asistencias_sin_pago|matricula_id|UPDATE',
+      'asistencias_sin_pago|descontada_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });
