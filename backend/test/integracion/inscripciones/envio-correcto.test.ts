@@ -2,11 +2,12 @@
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo: la matrícula nace con las clases del plan y el precio entero, y la auditoría y la cotización pierden `esProporcional`.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` ordenado (antes `claseIds`) y los cupos del formulario se leen en `horas`.
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 30 y 38; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): la auditoría suma `periodo`; diciembre ya es elegible (el mes fuera de rango es M+13); el envío del 30/11 va desde recepción.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cuposEnFormulario, horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
-import { leerUsuarios } from '../../utilidades/usuarios';
+import { cookieDeUsuario, leerUsuarios } from '../../utilidades/usuarios';
 import {
   ACCION_SOLICITUD_CREADA,
   type AppInscripciones,
@@ -337,7 +338,13 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         ctx.reloj.fijar(ahora);
         e = await crearEscenarioInscripcion();
 
-        const respuesta = await enviar(await cuerpoInscripcion(e, { ahora }));
+        // Desde el día 15 el mes en curso solo se inscribe en recepción (039, criterio 30).
+        const recepcion = instante.startsWith('2026-11-30') ? cookieDeUsuario(e.adminA, ahora) : undefined;
+        const respuesta = await ctx.http.post(
+          rutaPublica('academia-a', '/inscripcion'),
+          await cuerpoInscripcion(e, { ahora }),
+          recepcion === undefined ? {} : { cookie: recepcion },
+        );
 
         expect(respuesta.status, respuesta.texto).toBe(201);
         expect((await leerMatriculas(e.A.id))[0], instante).toMatchObject({
@@ -389,7 +396,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       expect(respuesta.status).toBe(201);
     });
 
-    it('criterio 26: datosDespues lleva exactamente codigo, planId, horario, mes, clasesTotales, montoCalculado, menorDeEdad y reservaVenceEn', async () => {
+    it('criterio 26 (039, criterio 38): datosDespues lleva exactamente codigo, planId, horario, mes, periodo, clasesTotales, montoCalculado, menorDeEdad y reservaVenceEn', async () => {
       const respuesta = await enviar(await cuerpoInscripcion(e));
 
       const [fila] = await leerAuditoriaDeAcademia(e.A.id, ACCION_SOLICITUD_CREADA);
@@ -401,6 +408,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         'menorDeEdad',
         'mes',
         'montoCalculado',
+        'periodo',
         'planId',
         'reservaVenceEn',
       ]);
@@ -408,6 +416,7 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
         codigo: solicitudDe(respuesta).codigo,
         planId: e.plan.id,
         mes: '2026-11',
+        periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
         clasesTotales: 12,
         montoCalculado: '120.00',
         menorDeEdad: false,
@@ -474,10 +483,10 @@ describe('envío correcto: lo que se crea y lo que se responde (criterios 16, 24
       await enviar(await cuerpoInscripcion(e, { sobre: { alumno: { dni: '1' } } })); // 400
       await enviar(await cuerpoInscripcion(e, { sobre: { consentimientos: { version: 'vieja' } } })); // 409 TEXTOS_ACTUALIZADOS
       await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { montoMostrado: '1.00' } } })); // 409 MONTO_CAMBIO
-      await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2026-12' } } })); // 409 MES_CAMBIO
+      await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2027-12' } } })); // 409 MES_CAMBIO (M+13)
 
       expect(await leerAuditoriaDeAcademia(e.A.id, ACCION_SOLICITUD_CREADA)).toEqual([]);
-      expect(codigoDe(await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2026-12' } } })))).toBe(
+      expect(codigoDe(await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { mes: '2027-12' } } })))).toBe(
         'MES_CAMBIO',
       );
     });

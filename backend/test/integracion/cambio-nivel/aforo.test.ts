@@ -1,5 +1,6 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 28; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo es de la hora y de todos los niveles: cambiar solo de nivel en el mismo día y hora no ocupa nada; `SIN_CUPO` informa `detalles.horas`.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): el envío de noviembre se hace desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -306,14 +307,15 @@ describe('el aforo en el cambio de nivel directo (criterio 2.6)', () => {
       );
     });
 
-    describe('un cambio de nivel y un envío de la inscripción pública (005) por el último cupo de noviembre', () => {
+    describe('un cambio de nivel y un envío de la inscripción (005, desde recepción) por el último cupo de noviembre', () => {
       const enviarInscripcion = async () => {
         const cuerpo = await cuerpoInscripcion(esc.e, {
           plan: planSabados,
           clases: [sabado18],
           ahora: INSTANTES.viernes27,
         });
-        return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+        // El 27/11 el mes en curso solo se inscribe en recepción (039, criterio 30): con la sesión del administrador, otra persona que la del cambio.
+        return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, { cookie: cookies.admin });
       };
 
       it.each([

@@ -12,7 +12,6 @@ import { avisoDeClasesCreadas } from './campos';
 import { FormularioClase } from './FormularioClase';
 import { type AlumnosPorClase, type ClaseNueva, GrillaSemanal } from './GrillaSemanal';
 import { useClasesDeLaLista } from '../alumnos/hooks';
-import { SeccionAperturas } from './SeccionAperturas';
 import { AvisoSinCupos } from '../configuracion/AvisoSinCupos';
 import { useClases, useOcupacion } from './hooks';
 
@@ -124,8 +123,6 @@ function ContenidoClases() {
       ) : (
         <Cargando texto="Cargando clases…" />
       )}
-
-      <SeccionAperturas />
 
       {dialogo?.tipo === 'nueva' ? (
         <FormularioClase

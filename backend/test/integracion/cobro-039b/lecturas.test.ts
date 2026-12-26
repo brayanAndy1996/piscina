@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): las inscripciones en línea del límite por conexión son para enero. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/caja';
 import { type CobroSembrado, sembrarPagoConfirmado, sembrarPagoPendiente, totalDeMeses } from '../../utilidades/cobros';
@@ -118,11 +119,14 @@ describe('039b, criterio 25: las lecturas con un cobro de varios meses', () => {
   });
 
   describe('el límite de 5 solicitudes por conexión cuenta solicitudes, no matrículas', () => {
-    const inscribir = async () =>
-      ctx.http.post(
+    // El 28/12 el mes en curso solo se inscribe en recepción (039, criterio 30), que no tiene este límite: la inscripción en línea es para enero.
+    const inscribir = async () => {
+      ctx.reloj.fijar(AHORA);
+      return ctx.http.post(
         rutaPublica('academia-a', '/inscripcion'),
-        await cuerpoInscripcion(esc.e, { ahora: ctx.reloj.ahora() }),
+        await cuerpoInscripcion(esc.e, { ahora: AHORA, sobre: { inscripcion: { mes: '2027-01' } } }),
       );
+    };
 
     /** La IP con la que la API ve a estas pruebas: la de una inscripción real, que después se cancela. */
     async function ipDeLasPruebas(): Promise<string> {

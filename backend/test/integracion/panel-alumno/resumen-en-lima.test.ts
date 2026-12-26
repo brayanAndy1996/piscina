@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterio 46; D-43 punto 20, aprobada por Bryan el 23/12/2026): la mensualidad del panel suma `pagadoHasta` y `proximoInicio`. Aquí solo se miran `estado`, `actual` y `siguiente`, como antes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cambiarAlumno, type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -190,7 +191,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('el resumen del panel con el proceso en TZ=
       const panel = panelDe(await resumenEn(ctx, alumno, enLima('2026-11-17', '10:00')));
 
       expect(panel.alumno.estado).toBe('INACTIVO');
-      expect(panel.mensualidad).toEqual({ estado: null, actual: null, siguiente: null });
+      expect(panel.mensualidad).toMatchObject({ estado: null, actual: null, siguiente: null });
       expect(panel.mesesDeAsistencia).toEqual(['2026-11']);
     });
   });
@@ -316,7 +317,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('el resumen del panel con el proceso en TZ=
 
       const panel = panelDe(await resumenEn(ctx, alumno, instante));
 
-      expect(panel.mensualidad).toEqual({ estado: null, actual: null, siguiente: null });
+      expect(panel.mensualidad).toMatchObject({ estado: null, actual: null, siguiente: null });
       expect(panel.alumno.estado).toBe('ALUMNO_VENCIDO');
       await comprobarContraRecepcion(alumno, instante, panel);
     });

@@ -41,6 +41,7 @@ function plan(id: string, nombre: string, veces: number, porMes: number, precio:
     diasPermitidos: [1, 2, 3, 4, 5],
     franjasPermitidas: ['18:00', '19:00'],
     nivelesAplicables: ['BASICO'],
+    meses: ['2026-12'],
   };
 }
 
@@ -54,13 +55,14 @@ const OFERTA = {
   },
   mesesPermitidos: ['2026-12'],
   mes: '2026-12',
-  ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+  pagadoHasta: null,
+  proximoInicio: null,
   mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_DEL_MES },
   planes: [plan(PLAN2, 'Plan 2 veces', 2, 8, '90.00'), plan(PLAN3, 'Plan 3 veces', 3, 12, '120.00')],
   horas: [
-    { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 1, conPrioridad: true },
-    { diaSemana: 3, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true },
-    { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 12, conPrioridad: true },
+    { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 1, conPrioridad: true, mesesSinCupo: [] },
+    { diaSemana: 3, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 3, conPrioridad: true, mesesSinCupo: [] },
+    { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 12, conPrioridad: true, mesesSinCupo: [] },
   ],
 };
 
@@ -145,7 +147,7 @@ function servidor(extra: Record<string, Manejador>) {
       cuerpo: { mes: '2026-11', matricula: null, registros: [] },
     }),
     [`GET /api/alumnos/${ID_ALUMNO}/renovacion`]: () => ({ estado: 200, cuerpo: OFERTA }),
-    [`GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-12`]: () => ({ estado: 200, cuerpo: OFERTA }),
+    [`GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-12&meses=1`]: () => ({ estado: 200, cuerpo: OFERTA }),
     [`POST /api/alumnos/${ID_ALUMNO}/renovacion/cotizacion`]: () => ({ estado: 200, cuerpo: COTIZACION }),
     'GET /api/cajas/actual': () => ({ estado: 200, cuerpo: { caja: CAJA } }),
     ...extra,

@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas` en vez de `clases`; una hora llena o apartada sale con 0.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (todos los vigentes y programados hoy, con sus `meses`); con un `mes` que no es de inscripción solo `horas` queda vacío.
+// Actualizada por la 039c (spec 039-cobro, criterios 28, 30 y 41; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): no hay ventana ni aperturas; los meses elegibles van de M a M+12 y `MES_CAMBIO` queda para lo que está fuera.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -33,7 +34,7 @@ import { contarAuditoria } from '../../utilidades/usuarios';
 // `SOLICITUD_INVALIDA` con el campo `mes`; los demás parámetros se ignoran. Ejemplo (27/11/2026, N = 5): c (sábado 10:00, aforo 20) con 16 titulares, 2 de ellos ya renovaron diciembre en c y un cliente con una reserva de 24 horas de diciembre en c: `?mes=2026-12`
 // muestra c con 3 (`20 − 3 − 14`) y sin `mes`, con 4 (`20 − 16`). Una hora con los lugares libres de diciembre todos apartados sale con 0 con `?mes=2026-12`. No escribe, no bloquea y no audita.
 
-const CLAVES_DE_LA_RESPUESTA = ['academia', 'consentimientos', 'horas', 'hoy', 'mes', 'planes'];
+const CLAVES_DE_LA_RESPUESTA = ['academia', 'consentimientos', 'horas', 'hoy', 'mes', 'mesEnCurso', 'planes'];
 
 describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
   let ctx: AppCarnet;
@@ -149,7 +150,7 @@ describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
       expect(cuposDe(despues, esc.c.id)).toBe(1);
     });
 
-    it('criterio 2 (038c, 44): con `?mes=` de M o de M+1 salen los dos planes; el que vence el 30/11 solo se puede elegir para noviembre y el que empieza el 1/12, solo para diciembre', async () => {
+    it('criterio 2 (038c, 44) y 039 criterio 28: con `?mes=` de M o de M+1 salen los dos planes; el que vence el 30/11 solo se puede elegir para noviembre y el que empieza el 1/12, desde diciembre hasta M+12', async () => {
       const venceElTreinta = await crearPlanDePrueba(A(), {
         nombre: 'Vence el 30/11',
         veces_por_semana: 3,
@@ -176,15 +177,27 @@ describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
         const mesesDe = (id: string) => planes.find((plan) => plan['id'] === id)?.['meses'];
 
         expect(mesesDe(venceElTreinta.id), `vence el 30/11, con ?mes=${mes}`).toEqual([MES_NOV]);
-        expect(mesesDe(empiezaElPrimero.id), `empieza el 1/12, con ?mes=${mes}`).toEqual([MES_DIC]);
+        expect(mesesDe(empiezaElPrimero.id), `empieza el 1/12, con ?mes=${mes}`).toEqual([
+          '2026-12',
+          '2027-01',
+          '2027-02',
+          '2027-03',
+          '2027-04',
+          '2027-05',
+          '2027-06',
+          '2027-07',
+          '2027-08',
+          '2027-09',
+          '2027-10',
+          '2027-11',
+        ]);
       }
     });
   });
 
   describe('un `mes` que no es de inscripción', () => {
     it.each([
-      ['M+1 fuera de la ventana (el 21/11)', '2026-12', new Date('2026-11-21T15:00:00.000Z')],
-      ['M+2 (enero de 2027) con la ventana abierta', '2027-01', INSTANTE.viernes27],
+      ['M+13 (diciembre de 2027)', '2027-12', INSTANTE.viernes27],
       ['un mes pasado (octubre)', '2026-10', INSTANTE.viernes27],
       ['un año lejano', '2031-11', INSTANTE.viernes27],
     ])(

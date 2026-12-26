@@ -1,6 +1,6 @@
 import { type DetallesSinCupo, detallesSinCupoSchema } from '@aquagestion/contratos';
 import { esErrorDeApi } from '../../api/cliente';
-import { formatearMes, nombreDelMes } from '../../lib/fechas';
+import { formatearListaDeMeses } from '../../lib/fechas';
 import { textoDeDiaYHora } from './horario';
 
 /** Un día y hora sin lugar; `meses` solo llega cuando lo que se paga tiene dos meses o más (039, criterio 21). */
@@ -13,19 +13,9 @@ export function horasSinCupo(error: unknown): HoraSinCupo[] {
   return detalles.success ? detalles.data.horas : [];
 }
 
-/** «febrero de 2027», «febrero y marzo de 2027» o, si cruza el año, «diciembre de 2026 y enero de 2027». Los meses pueden no ser seguidos. */
-function mesesEnLista(meses: readonly string[]): string {
-  const mismoAnio = new Set(meses.map((mes) => mes.slice(0, 4))).size === 1;
-  const textos = meses.map((mes, indice) =>
-    mismoAnio && indice < meses.length - 1 ? nombreDelMes(mes) : formatearMes(mes),
-  );
-  const ultimo = textos.pop() ?? '';
-  return textos.length > 0 ? `${textos.join(', ')} y ${ultimo}` : ultimo;
-}
-
 /** «Lunes 07:00 a 08:00», y con sus meses sin lugar si vienen: «Lunes 07:00 a 08:00 (febrero de 2027)». */
 function textoDeHoraSinCupo(hora: HoraSinCupo): string {
-  return hora.meses ? `${textoDeDiaYHora(hora)} (${mesesEnLista(hora.meses)})` : textoDeDiaYHora(hora);
+  return hora.meses ? `${textoDeDiaYHora(hora)} (${formatearListaDeMeses(hora.meses)})` : textoDeDiaYHora(hora);
 }
 
 /** Lo que se dice ante `SIN_CUPO`: qué día y hora se llenaron (criterio 42) y, en un pago de varios meses, en cuáles. */

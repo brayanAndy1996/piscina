@@ -2,6 +2,7 @@ import { type DiaSemana, type DiaYHora, NOMBRE_DIA } from '@aquagestion/contrato
 import { useId, useState } from 'react';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { CampoCasilla, Insignia } from '../../componentes/ui';
+import { nombreDelMes } from '../../lib/fechas';
 import {
   alternarDia,
   cambiarModo,
@@ -31,8 +32,17 @@ interface Propiedades {
   quitadasPorFuera?: readonly DiaYHora[];
   errorDias?: string | undefined;
   errorHoras?: string | undefined;
+  /** Con una racha de dos o más meses, una hora llena dice en cuáles: «Llena en febrero» (039, criterio 49). */
+  detallarMeses?: boolean;
   /** Para «Este plan no tiene horarios abiertos por ahora» en la inscripción. */
   telefono?: string | null;
+}
+
+/** «febrero» o «febrero, marzo y abril». */
+function nombresEnLista(meses: readonly string[]): string {
+  const nombres = meses.map(nombreDelMes);
+  const ultimo = nombres.pop() ?? '';
+  return nombres.length > 0 ? `${nombres.join(', ')} y ${ultimo}` : ultimo;
 }
 
 const ESTILO_OPCION =
@@ -53,6 +63,7 @@ export function SelectorDeHorario({
   quitadasPorFuera = [],
   errorDias,
   errorHoras,
+  detallarMeses = false,
   telefono = null,
 }: Propiedades) {
   const id = useId();
@@ -132,7 +143,11 @@ export function SelectorDeHorario({
               {opcion.horaInicio} a {opcion.horaFin}
               <span className="flex flex-wrap items-center gap-2 text-sm text-pizarra">
                 {opcion.llena ? (
-                  <Insignia color="gris">Llena</Insignia>
+                  <Insignia color="gris">
+                    {detallarMeses && opcion.mesesSinCupo.length > 0
+                      ? `Llena en ${nombresEnLista(opcion.mesesSinCupo)}`
+                      : 'Llena'}
+                  </Insignia>
                 ) : opcion.cuposRestantes !== null ? (
                   textoDeCupos(opcion.cuposRestantes)
                 ) : null}

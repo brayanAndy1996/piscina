@@ -1,5 +1,6 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 29 y 38; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`, la grilla da `clases` y `horas`, y bajar el aforo pasa a ser bajar el cupo.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): el envío de diciembre del 15/12 va con la sesión de recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import {
@@ -268,7 +269,8 @@ describe.each(ZONAS)(
 
       it('mañana (el martes 15/12 a las 10:00), con la autorizada de ayer, la inscripción de diciembre en C entra', async () => {
         await claseLlenaPorUnaAutorizada();
-        en(ctx, esc, enLima('2026-12-15', '10:00'));
+        // Desde el día 15, diciembre solo se inscribe en recepción (039, criterio 30).
+        const delQuince = en(ctx, esc, enLima('2026-12-15', '10:00'));
 
         const cupos = await cuposDelFormulario();
         const respuesta = await enviarPublico(
@@ -278,6 +280,7 @@ describe.each(ZONAS)(
             clases: [esc.lunes19],
             ahora: enLima('2026-12-15', '10:00'),
           }),
+          { cookie: delQuince.secretaria },
         );
 
         expect(cupos, 'la autorizada de ayer ya no cuenta').toBe(1);

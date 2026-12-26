@@ -1,5 +1,6 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`; las selecciones inválidas ya no usan dos horas del mismo día (sería 400).
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 39 y 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): sin ventana, se renueva de M a M+12; el mes que no se permite pasa a ser M+13.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
@@ -12,7 +13,6 @@ import {
   detallesDe,
   INSTANTES,
   instantaneaDeRenovacion,
-  MES_ENERO,
   MES_NOVIEMBRE,
   prepararEscenarioDeRenovacion,
   registrarRenovacion,
@@ -40,6 +40,8 @@ import { png } from '../../utilidades/inscripciones-005b';
 
 const VIAS: Via[] = ['EFECTIVO', 'YAPE'];
 const FIN_DE_NOVIEMBRE = enLima('2026-11-30', '20:00');
+/** Con M = noviembre de 2026, M+13: un mes que no se permite (039, criterio 29). */
+const MES_FUERA = '2027-12';
 
 describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', (via) => {
   let ctx: AppCarnet;
@@ -108,7 +110,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
 
         await rechaza(
           id,
-          { sobre: { claveIdempotencia: clave, mes: MES_ENERO }, seleccion: { mes: MES_ENERO }, total: '1.00' },
+          { sobre: { claveIdempotencia: clave, mes: MES_FUERA }, seleccion: { mes: MES_FUERA }, total: '1.00' },
           [404, 'NO_ENCONTRADO'],
         );
       },
@@ -142,7 +144,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
 
     await rechaza(
       inactivo.alumnoId,
-      { sobre: { claveIdempotencia: clave }, seleccion: { mes: MES_ENERO }, total: '1.00' },
+      { sobre: { claveIdempotencia: clave }, seleccion: { mes: MES_FUERA }, total: '1.00' },
       [409, 'CLAVE_YA_USADA'],
     );
   });
@@ -151,25 +153,39 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
     const inactivo = await crearAlumnoDeNoviembre(ctx, esc);
     await cambiarAlumno(esc.e.A.id, inactivo.alumnoId, { estado: 'INACTIVO' });
 
-    await rechaza(inactivo.alumnoId, { seleccion: { mes: MES_ENERO, claseIds: [esc.e.lunes.id] }, total: '1.00' }, [
+    await rechaza(inactivo.alumnoId, { seleccion: { mes: MES_FUERA, claseIds: [esc.e.lunes.id] }, total: '1.00' }, [
       409,
       'ALUMNO_INACTIVO',
     ]);
   });
 
-  it('criterio 8: MES_NO_PERMITIDO gana a MENSUALIDAD_YA_REGISTRADA (una matrícula de enero de 2027 ya existe y enero no se permite)', async () => {
+  it('criterio 8: MES_NO_PERMITIDO gana a MENSUALIDAD_YA_REGISTRADA (una matrícula de diciembre de 2027 ya existe y ese mes, M+13, no se permite)', async () => {
     const alumno = await crearAlumnoDeNoviembre(ctx, esc);
     await sembrarMatriculaDelMes(esc.e.A.id, esc.e.plan.id, [alumno.alumnoId], [esc.e.lunes.id], {
       anio: 2027,
-      mes: 1,
+      mes: 12,
     });
 
-    const respuesta = await rechaza(alumno.alumnoId, { seleccion: { mes: MES_ENERO }, total: '1.00' }, [
+    const respuesta = await rechaza(alumno.alumnoId, { seleccion: { mes: MES_FUERA }, total: '1.00' }, [
       409,
       'MES_NO_PERMITIDO',
     ]);
 
-    expect(detallesDe(respuesta)['mesesPermitidos']).toEqual(['2026-12']);
+    // De M a M+12 sin noviembre, que ya está registrado.
+    expect(detallesDe(respuesta)['mesesPermitidos']).toEqual([
+      '2026-12',
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+      '2027-07',
+      '2027-08',
+      '2027-09',
+      '2027-10',
+      '2027-11',
+    ]);
   });
 
   it('criterio 8: MENSUALIDAD_YA_REGISTRADA gana al plan, a la selección y al monto', async () => {
@@ -266,7 +282,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
   if (via === 'EFECTIVO') {
     it('criterio 8: MONTO_CAMBIO gana a la caja: con la caja abierta de otro día y un monto distinto, 409 MONTO_CAMBIO', async () => {
       const alumno = await crearAlumnoDeNoviembre(ctx, esc);
-      // La caja abierta por `beforeEach` es la del 27/11; el 28/11 todavía está en la ventana y esa caja es de otro día.
+      // La caja abierta por `beforeEach` es la del 27/11; el 28/11 esa caja es de otro día.
       cookies = en(ctx, esc, INSTANTES.sabado28);
 
       const respuesta = await rechaza(alumno.alumnoId, { total: '1.00' }, [409, 'MONTO_CAMBIO'], cookies.secretaria);
@@ -315,7 +331,7 @@ describe.each(VIAS)('el orden de los errores del registro por %s (criterio 8)', 
       it('criterio 8: una imagen inválida gana a un mes que no se permite, a MENSUALIDAD_YA_REGISTRADA, al plan, a la selección y al monto: 400 IMAGEN_NO_VALIDA', async () => {
         const alumno = await crearAlumnoDeNoviembre(ctx, esc);
 
-        await rechaza(alumno.alumnoId, { seleccion: { mes: MES_ENERO }, total: '1.00', imagen: BASURA }, [
+        await rechaza(alumno.alumnoId, { seleccion: { mes: MES_FUERA }, total: '1.00', imagen: BASURA }, [
           400,
           'IMAGEN_NO_VALIDA',
         ]);

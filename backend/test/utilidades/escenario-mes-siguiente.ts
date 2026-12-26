@@ -1,7 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6): salen las ayudas de `GET …/inscripcion/meses`, que se elimina.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { randomUUID } from 'node:crypto';
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { diaYHoraDeClase, horarioDeClases } from './cupos-por-hora';
 import type { AppCarnet } from './escenario-carnet';
@@ -21,7 +22,6 @@ import {
   variante,
 } from './inscripciones';
 import { type ClaseDePrueba, crearClaseDePrueba, crearPlanDePrueba, type PlanDePrueba } from './planes-clases';
-import { rutasRegistradas } from './usuarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 010d (inscripción pública al mes siguiente). Solo usan SQL, HTTP y los contratos públicos: no importan
@@ -55,28 +55,17 @@ export const INSTANTE = {
 // Rutas y contratos
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const rutaMeses = (nombreCorto = 'academia-a'): string => rutaPublica(nombreCorto, '/inscripcion/meses');
 export const rutaFormulario = (nombreCorto = 'academia-a', consulta = ''): string =>
   rutaPublica(nombreCorto, `/inscripcion${consulta}`);
 export const rutaCotizacion = (nombreCorto = 'academia-a'): string =>
   rutaPublica(nombreCorto, '/inscripcion/cotizacion');
 export const rutaEnvio = (nombreCorto = 'academia-a'): string => rutaPublica(nombreCorto, '/inscripcion');
 
-/** Falla con un mensaje claro si `GET /api/a/:nombreCorto/inscripcion/meses` no está registrada (la funcionalidad no existe todavía). */
-export function exigirRutaDeMeses(app: NestExpressApplication): void {
-  const registradas = rutasRegistradas(app).map(([metodo, ruta]) => `${metodo} ${ruta}`);
-  const patron = /^GET \/api\/a\/:\w+\/inscripcion\/meses$/;
-  if (!registradas.some((ruta) => patron.test(ruta))) {
-    throw new Error(`Falta la funcionalidad de la 010d: ninguna ruta registrada coincide con ${String(patron)}.`);
-  }
-}
-
 interface EsquemaDePrueba {
   safeParse(valor: unknown): { success: boolean; error?: unknown };
 }
 
 export interface ContratosDe010d {
-  mesesInscripcionSchema: EsquemaDePrueba;
   consultaFormularioSchema: EsquemaDePrueba;
   cotizarInscripcionSchema: EsquemaDePrueba;
   respuestaFormularioInscripcionSchema: EsquemaDePrueba;
@@ -85,7 +74,7 @@ export interface ContratosDe010d {
 /** Los esquemas de `@aquagestion/contratos` que agrega la 010d (criterio 16). Falla con un mensaje claro si faltan. */
 export async function cargarContratosDe010d(): Promise<ContratosDe010d> {
   const modulo = (await import('@aquagestion/contratos')) as Record<string, unknown>;
-  for (const nombre of ['mesesInscripcionSchema', 'consultaFormularioSchema']) {
+  for (const nombre of ['consultaFormularioSchema']) {
     if (modulo[nombre] === undefined) {
       throw new Error(`Falta la funcionalidad de la 010d: @aquagestion/contratos no exporta ${nombre}.`);
     }
@@ -198,6 +187,7 @@ export function cuerpoDeCotizacion(
     planId: opciones.planId,
     nivel: opciones.nivel ?? 'BASICO',
     horario: horarioDeClases(opciones.claseIds),
+    meses: 1,
     ...(opciones.mes === undefined ? {} : { mes: opciones.mes }),
     ...sobre,
   };
@@ -219,9 +209,6 @@ interface Cliente {
     ): Promise<RespuestaApi>;
   };
 }
-
-export const pedirMeses = (ctx: Cliente, nombreCorto = 'academia-a'): Promise<RespuestaApi> =>
-  ctx.http.get(rutaMeses(nombreCorto));
 
 export const pedirFormulario = (ctx: Cliente, consulta = '', nombreCorto = 'academia-a'): Promise<RespuestaApi> =>
   ctx.http.get(rutaFormulario(nombreCorto, consulta));
@@ -250,27 +237,6 @@ export const cambiarConfiguracion = (
 // ---------------------------------------------------------------------------------------------------------------------
 // Lecturas de las respuestas
 // ---------------------------------------------------------------------------------------------------------------------
-
-export interface MesDeInscripcion {
-  mes: string;
-  fechaInicio: string;
-  inscripcionHasta: string;
-}
-
-export interface RespuestaDeMeses {
-  hoy: string;
-  meses: MesDeInscripcion[];
-  aperturaMesSiguiente: string | null;
-}
-
-/** El cuerpo de `GET …/inscripcion/meses` (falla con el estado y el texto recibidos si no es un 200). */
-export function mesesDe(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>): RespuestaDeMeses {
-  expect(respuesta.status, `se esperaba 200 y fue HTTP ${respuesta.status}: ${respuesta.texto.slice(0, 400)}`).toBe(
-    200,
-  );
-  expect(respuesta.body, 'la respuesta no es un objeto JSON').toBeTruthy();
-  return respuesta.body as unknown as RespuestaDeMeses;
-}
 
 /** Una hora abierta del formulario público (038b, criterio 24): el cupo de una inscripción nueva en ese día y hora. */
 export interface HoraDelFormulario {

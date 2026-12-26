@@ -32,7 +32,7 @@ function cuerpoValido() {
       tipoSangre: TIPOS_SANGRE[0],
       contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
     },
-    inscripcion: { planId: ID, horario: HORARIO, mes: '2026-11', montoMostrado: '90.00' },
+    inscripcion: { planId: ID, horario: HORARIO, mes: '2026-11', meses: 1, montoMostrado: '90.00' },
     consentimientos: { version: VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
   };
 }
@@ -155,6 +155,8 @@ describe('enviarInscripcionSchema (criterios 12 a 14)', () => {
       enviarInscripcionSchema.safeParse({ ...cuerpo, inscripcion: { ...cuerpo.inscripcion, ...cambio } }).success;
 
     for (const mes of ['2026-13', '2026-1', 'noviembre', '2026-11-01']) expect(con({ mes })).toBe(false);
+    for (const meses of [0, 13, 1.5, '3', null, undefined]) expect(con({ meses })).toBe(false);
+    expect(con({ meses: 12 })).toBe(true);
     for (const montoMostrado of ['90.123', '-90.00', 90, '', '0.00']) expect(con({ montoMostrado })).toBe(false);
     expect(con({ mes: '2026-12', montoMostrado: '120' })).toBe(true);
   });
@@ -209,11 +211,11 @@ describe('enviarInscripcionSchema (criterios 12 a 14)', () => {
 
 describe('cotizarInscripcionSchema', () => {
   it('pide plan, nivel y horario, y es estricto', () => {
-    const base = { planId: ID, nivel: 'BASICO', horario: HORARIO };
+    const base = { planId: ID, nivel: 'BASICO', horario: HORARIO, meses: 1 };
     expect(cotizarInscripcionSchema.safeParse(base).success).toBe(true);
     expect(cotizarInscripcionSchema.safeParse({ ...base, nivel: 'EXPERTO' }).success).toBe(false);
     expect(cotizarInscripcionSchema.safeParse({ ...base, x: 1 }).success).toBe(false);
-    expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'BASICO' }).success).toBe(false);
+    expect(cotizarInscripcionSchema.safeParse({ planId: ID, nivel: 'BASICO', meses: 1 }).success).toBe(false);
   });
 });
 
@@ -247,12 +249,13 @@ describe('respuestas de la inscripción', () => {
   });
 
   it('respuestaFormularioInscripcionSchema no admite entrenador, cupo ni ocupación en las horas', () => {
-    const hora = { diaSemana: 1, horaInicio: '18:00', cuposRestantes: 20 };
+    const hora = { diaSemana: 1, horaInicio: '18:00', cuposRestantes: 20, mesesSinCupo: [] };
     const textos = { DATOS_PERSONALES: 'a', DESLINDE: 'b', IMAGEN: 'c' };
     const base = {
       academia: { nombre: 'Los Delfines', telefono: null },
       mes: '2026-11',
       hoy: '2026-11-11',
+      mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
       planes: [],
       horas: [hora],
       consentimientos: { version: VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },

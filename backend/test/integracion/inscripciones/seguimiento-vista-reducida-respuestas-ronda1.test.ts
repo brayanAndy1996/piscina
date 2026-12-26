@@ -1,6 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la vista reducida no trae `esProporcional`.
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el envío del 30/11 va desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -20,6 +21,7 @@ import {
   VEINTICUATRO_HORAS,
 } from '../../utilidades/inscripciones';
 import { periodoDe } from '../../utilidades/periodo';
+import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Criterio 58 (crítico, RNF-05, Ley 29733, D-05, DR-9, DR-14; criterio 32; respuesta R3, ronda 1): la vista de seguimiento lleva `nombres` (y
 // `fotoCargada`) solo si la solicitud es la vigente del cliente y su estado visible no es VENCIDA ni CANCELADA. En la 005a la vista es reducida
@@ -191,9 +193,11 @@ describe('la vista reducida de una solicitud que ya no es la vigente (criterio 5
     it('criterio 58 d: la solicitud enviada el 30 de noviembre, consultada el 1 de diciembre, muestra la vista reducida', async () => {
       const lunes30 = new Date('2026-11-30T15:00:00.000Z');
       ctx.reloj.fijar(lunes30);
+      // El 30/11 el mes en curso solo se inscribe en recepción (039, criterio 30).
       const envio = await ctx.http.post(
         rutaPublica('academia-a', '/inscripcion'),
         await cuerpoInscripcion(e, { ahora: lunes30 }),
+        { cookie: cookieDeUsuario(e.adminA, lunes30) },
       );
       expect(envio.status, envio.texto).toBe(201);
       const solicitud = solicitudDe(envio);

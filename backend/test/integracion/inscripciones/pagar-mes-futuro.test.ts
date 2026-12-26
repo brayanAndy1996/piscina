@@ -1,6 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): las aperturas se retiran y enero (M+1) se puede elegir sin abrirlo. Viene de `aperturas-inscripcion/pagar-anticipado.test.ts`: lo que comprueba sigue vigente.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { sembrarApertura, T10_DIC } from '../../utilidades/aperturas-inscripcion';
 import {
   asistenciasDe,
   clasesUsadasDe,
@@ -28,10 +28,11 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 
 // Criterio 21 (crítico, HU-04, RN-14, RN-15, RN-23, DR-2 de 010d): los criterios 9, 11 y 12 de 010d valen para todo el tiempo en que M+1 está abierto. Con `RELOJ` fijo y `TZ=Asia/Tokyo`, un cliente que pagó enero en efectivo el 10/12/2026 pasa a `ALUMNO_ACTIVO` con su usuario y su QR. Las vueltas de la tarea del cierre de mes del 10/12, del 31/12 a las 23:59:59.999 y del 01/01/2027 a las 00:00:00.000 lo dejan `ALUMNO_ACTIVO`. Su marcado en una clase de
 // diciembre responde 409 `MENSUALIDAD_NO_VIGENTE` sin descontar, la tarea de faltas no le registra faltas en diciembre y el 01/01 marca su clase de enero dentro del horario.
-// Lecturas elegidas: (1) el flujo es el real: el formulario público para enero con el plan de A (S/ 120.00, lunes, miércoles y viernes a las 18:00; enero tiene 13 ocurrencias, tope 12), la apertura de enero desde el 10/12 sembrada como dueño y el cobro en efectivo de recepción con la caja abierta de hoy (S/ 120.00); (2) «una clase de diciembre» es el lunes 14/12 a las 18:05 de Lima, dentro del horario de la clase, y la tarea de faltas corre ese día a las 19:05 y a las 23:30; (3) «el 01/01 marca su clase de enero» es la clase del viernes (el 01/01/2027
+// Lecturas elegidas: (1) el flujo es el real: el formulario público para enero con el plan de A (S/ 120.00, lunes, miércoles y viernes a las 18:00; enero tiene 13 ocurrencias, tope 12), sin apertura (039c) y el cobro en efectivo de recepción con la caja abierta de hoy (S/ 120.00); (2) «una clase de diciembre» es el lunes 14/12 a las 18:05 de Lima, dentro del horario de la clase, y la tarea de faltas corre ese día a las 19:05 y a las 23:30; (3) «el 01/01 marca su clase de enero» es la clase del viernes (el 01/01/2027
 // es viernes) a las 18:05, por las dos vías (QR y manual) y descuenta una clase de la matrícula de enero; (4) se comprueba también que el cliente no pasó a alumno antes de pagar (con la reserva sin pagar sigue `CLIENTE`, sin usuario ni QR).
 
 const ZONA_ORIGINAL = process.env['TZ'];
+const T10_DIC = enLima('2026-12-10', '10:00');
 const LUNES_14 = '2026-12-14';
 const VIERNES_1 = '2027-01-01';
 const VUELTA_DEL_10 = T10_DIC;
@@ -53,7 +54,6 @@ describe('pagar enero con semanas de anticipación (criterio 21) con el proceso 
     ctx.correo.mensajes.length = 0;
     cookies = en(ctx, esc, T10_DIC);
     await abrirCajaPara(esc, T10_DIC);
-    await sembrarApertura(esc.e.A.id, '2027-01', '2026-12-10', esc.e.adminA.id);
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();

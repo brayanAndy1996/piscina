@@ -9,7 +9,9 @@ import {
   hayAlgoEnLaFicha,
   incoherenciaDeEdad,
   mesDeLaInscripcion,
-  mesesDelPlan,
+  mesesDeLaRacha,
+  mesesPosibles,
+  textoDelMesCerrado,
   motivoNoElegible,
   nuevaClaveDeEnvio,
   pasoDeCampo,
@@ -170,7 +172,7 @@ describe('validación por paso con los esquemas compartidos', () => {
     });
   }
 
-  const ENVIO = { claveIdempotencia: 'clave-1234', mes: '2026-11', montoMostrado: '34.00', version: 'v' };
+  const ENVIO = { claveIdempotencia: 'clave-1234', mes: '2026-11', meses: 1, montoMostrado: '34.00', version: 'v' };
   const fichaDelEnvio = (valores: CamposInscripcion, menor: boolean) =>
     (construirEnvio(valores, { ...ENVIO, menor }) as { fichaMedica: Record<string, unknown> }).fichaMedica;
 
@@ -267,7 +269,7 @@ describe('validación por paso con los esquemas compartidos', () => {
     const con = (seleccion: ReturnType<typeof elegir>) =>
       campos({
         alumno: { ...campos().alumno, nivel: 'BASICO' },
-        inscripcion: { planId: PLAN.id, seleccion, mes: '' },
+        inscripcion: { planId: PLAN.id, seleccion, mes: '', meses: 1 },
       });
     expect(validarPaso('plan', con(elegir([1])), CONTEXTO)['inscripcion.dias']).toBe('Elige 2 días.');
     expect(validarPaso('plan', con(elegir([1, 3])), CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
@@ -285,6 +287,7 @@ describe('validación por paso con los esquemas compartidos', () => {
         planId: PLAN.id,
         seleccion: { dias: [1, 3], hora: '', distintas: true, porDia: { '1': '17:00', '3': '18:00' } },
         mes: '',
+        meses: 1,
       },
     });
     expect(validarPaso('plan', distintas, { ...CONTEXTO, permiteDistintas: true })).toEqual({});
@@ -310,6 +313,7 @@ describe('cuerpo del envío', () => {
     const cuerpo = construirEnvio(campos(), {
       claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
       mes: '2026-11',
+      meses: 1,
       montoMostrado: '34.00',
       version: 'v1',
       menor: false,
@@ -326,6 +330,7 @@ describe('cuerpo del envío', () => {
     const datos = {
       claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
       mes: '2026-11',
+      meses: 1,
       montoMostrado: '34.00',
       version: 'v1',
       menor: false,
@@ -366,6 +371,7 @@ describe('cuerpo del envío', () => {
       {
         claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
         mes: '2026-11',
+        meses: 1,
         montoMostrado: '34.00',
         version: 'v1',
         menor: true,
@@ -381,12 +387,19 @@ describe('cuerpo del envío', () => {
   });
 });
 
-describe('planes y meses de la oferta (038c, criterios 44 y 48)', () => {
-  const CONTEXTO_DE_OFERTA = { hoy: '2026-12-22', mesesOfrecidos: ['2026-12'], aperturaMesSiguiente: '2026-12-26' };
+describe('planes y meses de la oferta (038c, criterios 44 y 48; 039, criterios 28 a 30 y 50)', () => {
+  const EN_LINEA = { mes: '2026-12', enLinea: true, aviso: null } as const;
+  const CERRADO = { mes: '2026-12', enLinea: false, aviso: 'UNA_SEMANA' } as const;
   const plan = (extra: Partial<PlanDeInscripcion>): PlanDeInscripcion => ({ ...PLAN, meses: [], ...extra });
 
-  it('los meses del plan que están abiertos; con dos no se elige por la persona', () => {
-    expect(mesesDelPlan(plan({ meses: ['2026-12', '2027-01'] }), ['2026-12'])).toEqual(['2026-12']);
+  it('desde el día 15 el mes en curso solo se puede con sesión de recepción', () => {
+    const delPlan = plan({ meses: ['2026-12', '2027-01'] });
+    expect(mesesPosibles(delPlan, EN_LINEA, false)).toEqual(['2026-12', '2027-01']);
+    expect(mesesPosibles(delPlan, CERRADO, false)).toEqual(['2027-01']);
+    expect(mesesPosibles(delPlan, CERRADO, true)).toEqual(['2026-12', '2027-01']);
+  });
+
+  it('con varios meses no se elige por la persona y con uno solo se toma', () => {
     expect(mesDeLaInscripcion([], '')).toBeNull();
     expect(mesDeLaInscripcion(['2027-01'], '')).toBe('2027-01');
     expect(mesDeLaInscripcion(['2026-12', '2027-01'], '')).toBeNull();
@@ -394,22 +407,33 @@ describe('planes y meses de la oferta (038c, criterios 44 y 48)', () => {
     expect(mesDeLaInscripcion(['2026-12', '2027-01'], '2026-11')).toBeNull();
   });
 
+  it('la cantidad no pasa de los meses seguidos que hay desde el elegido', () => {
+    const posibles = ['2026-12', '2027-01', '2027-02', '2027-04'];
+    expect(mesesDeLaRacha(posibles, '2026-12', 2)).toBe(2);
+    expect(mesesDeLaRacha(posibles, '2026-12', 12)).toBe(3);
+    expect(mesesDeLaRacha(posibles, '2027-04', 5)).toBe(1);
+  });
+
+  it('el mensaje del día 15 dice cuánto falta y a quién llamar', () => {
+    expect(textoDelMesCerrado({ mes: '2026-12', enLinea: false, aviso: 'DOS_SEMANAS' }, '987 654 321')).toBe(
+      'Diciembre ya no se puede elegir en línea: faltan dos semanas para que termine. Si quieres empezar en diciembre, comunícate con la secretaria al 987 654 321.',
+    );
+    expect(textoDelMesCerrado(CERRADO, null)).toBe(
+      'Diciembre ya no se puede elegir en línea: falta una semana para que termine. Si quieres empezar en diciembre, comunícate con la academia.',
+    );
+  });
+
   it('un plan del nivel con meses se puede elegir', () => {
-    expect(motivoNoElegible(plan({ meses: ['2026-12'] }), 'BASICO', CONTEXTO_DE_OFERTA)).toBeNull();
+    expect(motivoNoElegible(plan({ meses: ['2026-12'] }), 'BASICO', '2026-12-22')).toBeNull();
   });
 
   it.each<[string, Partial<PlanDeInscripcion>, string]>([
     ['de otro nivel', { nivelesAplicables: ['AVANZADO'], meses: ['2026-12'] }, 'Para Avanzado'],
     ['de dos niveles más', { nivelesAplicables: ['INTERMEDIO', 'AVANZADO'] }, 'Para Intermedio y Avanzado'],
-    ['desde el 1 de enero, sin abrir', { vigenciaInicio: '2027-01-01' }, 'Se podrá elegir desde el 26/12'],
-    ['desde mediados de enero', { vigenciaInicio: '2027-01-15' }, 'Se podrá elegir desde el 15/01'],
-    ['desde antes de que abra enero', { vigenciaInicio: '2026-12-24' }, 'Se podrá elegir desde el 24/12'],
-    ['desde después de que abra enero', { vigenciaInicio: '2026-12-28' }, 'Se podrá elegir desde el 26/12'],
-    ['desde el 2 de enero', { vigenciaInicio: '2027-01-02' }, 'Se podrá elegir desde el 2/01'],
-    ['desde marzo', { vigenciaInicio: '2027-03-01' }, 'Desde marzo de 2027'],
+    ['desde después de M+12', { vigenciaInicio: '2028-03-01' }, 'Desde marzo de 2028'],
     ['sin meses y ya vigente', { vigenciaInicio: '2026-01-01' }, 'No se puede elegir por ahora'],
   ])('un plan %s dice por qué no', (_caso, extra, motivo) => {
-    expect(motivoNoElegible(plan(extra), 'BASICO', CONTEXTO_DE_OFERTA)).toBe(motivo);
+    expect(motivoNoElegible(plan(extra), 'BASICO', '2026-12-22')).toBe(motivo);
   });
 });
 

@@ -15,7 +15,7 @@ import {
 
 const clase = randomUUID();
 const HORARIO = [{ diaSemana: 1, horaInicio: '18:00' }];
-const base = { mes: '2026-12', planId: randomUUID(), horario: HORARIO };
+const base = { mes: '2026-12', meses: 1, planId: randomUUID(), horario: HORARIO };
 
 describe('los cuerpos de la renovación (spec 010a)', () => {
   it('la cabecera y su largo máximo son los del contrato', () => {
@@ -27,6 +27,8 @@ describe('los cuerpos de la renovación (spec 010a)', () => {
     expect(cotizarRenovacionSchema.safeParse(base).success).toBe(true);
     expect(cotizarRenovacionSchema.safeParse({ ...base, academiaId: randomUUID() }).success).toBe(false);
     expect(cotizarRenovacionSchema.safeParse({ ...base, mes: '12-2026' }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, meses: 13 }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, meses: 0 }).success).toBe(false);
     expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [] }).success).toBe(false);
     expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [...HORARIO, ...HORARIO] }).success).toBe(false);
   });

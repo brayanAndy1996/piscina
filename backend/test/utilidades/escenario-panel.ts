@@ -1,6 +1,7 @@
 // spec: 011-panel-alumno (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 039c (spec 039-cobro, criterio 46; D-43 punto 20, aprobada por Bryan el 23/12/2026): la mensualidad del panel suma `pagadoHasta` y `proximoInicio`.
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -70,7 +71,13 @@ const ordenadas = (claves: readonly string[]): string[] => [...claves].sort();
 
 export const CLAVES_DEL_PANEL = ordenadas(['hoy', 'mesEnCurso', 'alumno', 'mensualidad', 'mesesDeAsistencia']);
 export const CLAVES_DEL_ALUMNO_DEL_PANEL = ordenadas(['nombres', 'apellidos', 'dni', 'nivel', 'edad', 'estado']);
-export const CLAVES_DE_LA_MENSUALIDAD_DEL_PANEL = ordenadas(['estado', 'actual', 'siguiente']);
+export const CLAVES_DE_LA_MENSUALIDAD_DEL_PANEL = ordenadas([
+  'estado',
+  'actual',
+  'siguiente',
+  'pagadoHasta',
+  'proximoInicio',
+]);
 export const CLAVES_DE_UNA_MENSUALIDAD_DEL_PANEL = ordenadas([
   'mes',
   'plan',

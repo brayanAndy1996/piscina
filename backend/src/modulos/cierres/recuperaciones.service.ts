@@ -192,7 +192,7 @@ export class RecuperacionesService {
 
   /**
    * Los afectados de la clase deben caber en la hora de destino ese día (criterios 30 y 30 b, P-1, RN-33): la ocupación del día con esta recuperación puesta en el destino (y sin donde estaba), más las
-   * reservas de prioridad si el día es del mes siguiente, no puede pasar del cupo. Quiénes son los afectados y que cada uno cuente una vez lo decide `contarOcupacionDeLaHoraElDia`, en una sola lectura y
+   * reservas de prioridad si el día es de un mes posterior al mes en curso, no puede pasar del cupo. Quiénes son los afectados y que cada uno cuente una vez lo decide `contarOcupacionDeLaHoraElDia`, en una sola lectura y
    * con la hora ya bloqueada. Si no, 409 `SIN_CUPO` con el día y la hora, sin escribir nada.
    */
   private async exigirCupo(

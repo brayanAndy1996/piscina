@@ -42,27 +42,27 @@ respondidas. La 039b empieza con la 039a en `main`; la 039c, con la 039b en `mai
 
 ## 039c · Varios meses y meses futuros
 
-- [ ] T20 · test-writer · Se retiran las de aperturas, ventana y días de prioridad; las de meses siguientes pasan a meses elegibles, un
+- [x] T20 · test-writer · Se retiran las de aperturas, ventana y días de prioridad; las de meses siguientes pasan a meses elegibles, un
   commit por grupo (criterios 28, 39, 41)
-- [ ] T21 · test-writer · Protegidas nuevas en rojo: meses elegibles, racha, día 15, cupo por meses, prioridad (con la función de
+- [x] T21 · test-writer · Protegidas nuevas en rojo: meses elegibles, racha, día 15, cupo por meses, prioridad (con la función de
   referencia), día 1 y una sola lectura (criterios 28 a 35, 37)
-- [ ] T22 · test-writer · Protegidas nuevas en rojo: último cupo con rachas, envío, renovación, meses ya pagados (criterios 36, 38 a 41)
-- [ ] T23 · test-writer · Protegidas nuevas en rojo: horario, nivel, cierres, liberar, aislamiento y permisos (criterios 42 a 45, 47, 48)
-- [ ] T24 · tester · Confirma el rojo
-- [ ] T25 · backend · Contratos, migración 3, `mesesElegibles`, día 15 y aperturas fuera (criterios 28 a 30, 41)
-- [ ] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
-- [ ] T27 · backend · Envío y renovación de una racha; meses pagados por delante; cobertura (criterios 36, 38 a 40, 46)
-- [ ] T28 · backend · Horario «en adelante», nivel en meses futuros y liberar meses (criterios 42, 43, 45, 47, 48)
-- [ ] T29 · backend · Semilla y corrida de carga de la 026 con ofertas de 12 meses (criterio 53)
-- [ ] T30 · frontend · Paso del plan con mes y cantidad, mensaje del día 15, borrador versión 4 (criterios 49, 50)
-- [ ] T31 · frontend · Renovar, cambiar horario, liberar meses, «Pagado hasta», Configuración y Clases sin aperturas (criterios 41, 46, 51)
-- [ ] T32 · frontend · E2E (criterio 52)
-- [ ] Ataque adversarial de la 039c (máximo 3 rondas); revisor y tester a la vez
-- [ ] documentador · Criterio 53, y los documentos compartidos cuando estén libres
+- [x] T22 · test-writer · Protegidas nuevas en rojo: último cupo con rachas, envío, renovación, meses ya pagados (criterios 36, 38 a 41)
+- [x] T23 · test-writer · Protegidas nuevas en rojo: horario, nivel, cierres, liberar, aislamiento y permisos (criterios 42 a 45, 47, 48)
+- [x] T24 · tester · Confirma el rojo
+- [x] T25 · backend · Contratos, migración 3, `mesesElegibles`, día 15 y aperturas fuera (criterios 28 a 30, 41)
+- [x] T26 · backend · `leerLugares` por lista de meses, titulares de todo mes futuro, cupo mostrado (criterios 31 a 35, 37, 44)
+- [x] T27 · backend · Envío y renovación de una racha; meses pagados por delante; cobertura (criterios 36, 38 a 40, 46)
+- [x] T28 · backend · Horario «en adelante», nivel en meses futuros y liberar meses (criterios 42, 43, 45, 47, 48)
+- [x] T29 · backend · Semilla y corrida de carga de la 026 con ofertas de 12 meses (criterio 53)
+- [x] T30 · frontend · Paso del plan con mes y cantidad, mensaje del día 15, borrador versión 4 (criterios 49, 50)
+- [x] T31 · frontend · Renovar, cambiar horario, liberar meses, «Pagado hasta», Configuración y Clases sin aperturas (criterios 41, 46, 51)
+- [x] T32 · frontend · E2E (criterio 52)
+- [x] Ataque adversarial de la 039c (máximo 3 rondas); revisor y tester a la vez
+- [x] documentador · Criterio 53, y los documentos compartidos cuando estén libres
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas

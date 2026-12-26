@@ -94,6 +94,8 @@ Reemplazos de frases que hoy son falsas (`README.md`). Las líneas 399 y 610 son
 
 # 041b · Fotos con aprobación: textos de cierre
 
+Los textos de los apartados 1 a 3 ya se pasaron a `specs/backlog.md`, `docs/arquitectura.md` y `README.md` con la 039c. Los del apartado 4 (`CLAUDE.md` y `docs/requerimientos.md`) esperan la confirmación de Bryan.
+
 Lo de arriba (041a) no cambia. Estos son los textos de la 041b, de los mismos archivos compartidos. Los números de línea son los de `main` y de la rama de esta entrega (24/12/2026); si otra conversación cambia esos archivos antes, se busca la frase citada, no el número. Las frases marcadas «(041a)» las vuelve falsas la 041a y su apartado no las recogía; se citan aquí para que el cierre de la 041 quede completo. El criterio 49 y la tarea T26 quedan abiertos hasta que estos textos entren en `main`.
 
 Dónde va cada texto:

@@ -50,7 +50,7 @@ describe('Borrador: guardar y leer', () => {
       unknown
     >;
     expect(Object.keys(guardado).sort()).toEqual(['campos', 'claveIdempotencia', 'guardadoEn', 'paso', 'version']);
-    expect(guardado['version']).toBe(3);
+    expect(guardado['version']).toBe(4);
     expect(guardado['guardadoEn']).toBe(AHORA);
     expect(guardado['claveIdempotencia']).toBe(CLAVE);
     expect(Object.keys(guardado['campos'] as object).sort()).toEqual([
@@ -112,11 +112,12 @@ describe('Borrador: guardar y leer', () => {
   });
 
   it('la versión distinta, el JSON roto, otra forma o un campo de otro tipo se borran y se ignoran', () => {
-    const base = { version: 3, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
+    const base = { version: 4, guardadoEn: AHORA, claveIdempotencia: CLAVE, paso: 'ficha', campos: escrito() };
     const casos: unknown[] = [
       // Las versiones anteriores (038c, criterio 50).
       { ...base, version: 1 },
       { ...base, version: 2 },
+      { ...base, version: 3 },
       { ...base, paso: 'mes' },
       { ...base, campos: { ...escrito(), quien: 'OTRO' } },
       { ...base, campos: { ...escrito(), fichaMedica: { ...escrito().fichaMedica, contactoEsApoderado: 'si' } } },
@@ -264,35 +265,40 @@ describe('Borrador: el plan y el mes contra la oferta (criterio 3.3; 038c, crite
     meses: ['2026-11', '2026-12'],
     ...extra,
   });
-  const MESES = ['2026-11', '2026-12'];
   const seleccion = (planId: string, mes = ''): CamposInscripcion => ({
     ...escrito({ nivel: 'BASICO' }),
-    inscripcion: { planId, seleccion: elegir([1, 3], '18:00'), mes },
+    inscripcion: { planId, seleccion: elegir([1, 3], '18:00'), mes, meses: 1 },
   });
 
   it('sin cambios devuelve el mismo objeto, con el mes elegido o sin él', () => {
     const campos = seleccion('p1', '2026-12');
-    expect(conSeleccionVigente(campos, { planes: [plan('p1')], mesesOfrecidos: MESES })).toBe(campos);
+    expect(conSeleccionVigente(campos, { planes: [plan('p1')] })).toBe(campos);
     const sinMes = seleccion('p1');
-    expect(conSeleccionVigente(sinMes, { planes: [plan('p1')], mesesOfrecidos: MESES })).toBe(sinMes);
+    expect(conSeleccionVigente(sinMes, { planes: [plan('p1')] })).toBe(sinMes);
   });
 
   it.each<[string, PlanDeInscripcion]>([
     ['ya no está', plan('p2')],
     ['no aplica al nivel', plan('p1', { nivelesAplicables: ['AVANZADO'] })],
     ['ya no tiene meses', plan('p1', { meses: [] })],
-    ['solo tiene un mes que ya no se ofrece', plan('p1', { meses: ['2026-10'] })],
   ])('un plan que %s descarta el plan, el mes y el horario', (_caso, ofrecido) => {
-    const resultado = conSeleccionVigente(seleccion('p1', '2026-11'), { planes: [ofrecido], mesesOfrecidos: MESES });
-    expect(resultado.inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '' });
+    const resultado = conSeleccionVigente(seleccion('p1', '2026-11'), { planes: [ofrecido] });
+    expect(resultado.inscripcion).toEqual({ planId: '', seleccion: SIN_SELECCION, mes: '', meses: 1 });
     expect(resultado.alumno.nombres).toBe('Lucía');
   });
 
   it('un mes que ya no es del plan se quita solo: el plan y el horario se conservan', () => {
     const resultado = conSeleccionVigente(seleccion('p1', '2026-11'), {
       planes: [plan('p1', { meses: ['2026-12'] })],
-      mesesOfrecidos: MESES,
     });
-    expect(resultado.inscripcion).toEqual({ planId: 'p1', seleccion: elegir([1, 3], '18:00'), mes: '' });
+    expect(resultado.inscripcion).toEqual({ planId: 'p1', seleccion: elegir([1, 3], '18:00'), mes: '', meses: 1 });
+  });
+
+  it('la cantidad baja a los meses seguidos que quedan (039, criterio 49)', () => {
+    const campos = seleccion('p1', '2026-11');
+    campos.inscripcion.meses = 3;
+    const resultado = conSeleccionVigente(campos, { planes: [plan('p1')] });
+    expect(resultado.inscripcion.meses).toBe(2);
+    expect(resultado.inscripcion.mes).toBe('2026-11');
   });
 });

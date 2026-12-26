@@ -98,7 +98,7 @@ export interface ConfiguracionCalculada {
 }
 
 /**
- * Los valores efectivos a partir de las filas de la academia: los seis de siempre y, solo si tienen valor, los datos de pago. Las claves que
+ * Los valores efectivos a partir de las filas de la academia: los cinco de siempre y, solo si tienen valor, los datos de pago. Las claves que
  * no son del contrato se ignoran.
  */
 export function configuracionEfectiva(filas: readonly FilaDeConfiguracion[]): ConfiguracionCalculada {

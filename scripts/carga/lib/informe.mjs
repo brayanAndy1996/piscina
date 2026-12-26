@@ -182,7 +182,7 @@ export function resumirRecursosDePostgres(lineas) {
 export function clasificarRuta(metodo, url, escenario) {
   const ruta = String(url).split('?')[0].replace(/\/+$/, '');
   const verbo = String(metodo).toUpperCase();
-  if (escenario === 'misma-ip' && /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/.test(ruta)) return 'ingreso';
+  if (escenario === 'misma-ip' && /^\/api\/a\/[^/]+\/inscripcion$/.test(ruta)) return 'ingreso';
   for (const [metodoDeLaRegla, patron, tipo] of REGLAS_DE_RUTAS) {
     if (metodoDeLaRegla === verbo && patron.test(ruta)) return tipo;
   }
@@ -195,7 +195,7 @@ const REGLAS_DE_RUTAS = [
   ['POST', /^\/api\/sesion\/clave$/, 'ingreso'],
   ['POST', /^\/api\/asistencias\/qr$/, 'qr'],
   ['GET', /^\/api\/(?:salud|sesion|mi-academia)$/, 'lectura'],
-  ['GET', /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/, 'lectura'],
+  ['GET', /^\/api\/a\/[^/]+\/inscripcion$/, 'lectura'],
   ['POST', /^\/api\/a\/[^/]+\/inscripcion\/cotizacion$/, 'lectura'],
   ['POST', /^\/api\/a\/[^/]+\/inscripcion$/, 'escritura'],
   ['PUT', /^\/api\/a\/[^/]+\/solicitudes\/(?:foto|comprobante)$/, 'subida'],

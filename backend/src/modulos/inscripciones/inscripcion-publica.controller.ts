@@ -5,7 +5,6 @@ import {
   cotizarInscripcionSchema,
   type EnviarInscripcion,
   enviarInscripcionSchema,
-  type MesesInscripcion,
   type RespuestaCotizacion,
   type RespuestaFormularioInscripcion,
   type RespuestaInscripcionCreada,
@@ -33,26 +32,20 @@ export class InscripcionPublicaController {
   constructor(private readonly servicio: InscripcionesService) {}
 
   /**
-   * Los meses para los que se puede inscribir hoy (010d, criterio 1). Se declara antes que las demás rutas del prefijo; no choca con ellas (`cotizacion`
-   * es un `POST`).
-   */
-  @Get('meses')
-  meses(@Param('nombreCorto', ResolverAcademiaPipe) academia: AcademiaResuelta): Promise<MesesInscripcion> {
-    return this.servicio.leerMeses(academia);
-  }
-
-  /**
    * Los datos del formulario: todos los planes vigentes y programados, las horas con cupo y los textos de consentimiento (criterio 6). Con
-   * `?mes=` (010d, criterio 2) las horas son las de ese mes: solo se lee la clave `mes` (repetida o mal escrita, 400 en ese campo); las demás
-   * se ignoran (criterio 7 de 005). Se valida después de resolver la academia.
+   * `?mes=&meses=` (010d, criterio 2; 039c, criterio 37) las horas son las de esa racha: solo se leen las claves `mes` y `meses` (repetidas o mal escritas,
+   * 400 en ese campo); las demás se ignoran (criterio 7 de 005). Se valida después de resolver la academia.
    */
   @Get()
   formulario(
     @Param('nombreCorto', ResolverAcademiaPipe) academia: AcademiaResuelta,
     @Req() solicitud: Request,
   ): Promise<RespuestaFormularioInscripcion> {
-    const { mes } = this.validarConsulta.transform({ mes: parametroCrudo(solicitud, 'mes') });
-    return this.servicio.leerFormulario(academia, mes);
+    const { mes, meses } = this.validarConsulta.transform({
+      mes: parametroCrudo(solicitud, 'mes'),
+      meses: parametroCrudo(solicitud, 'meses'),
+    });
+    return this.servicio.leerFormulario(academia, mes, meses);
   }
 
   /**

@@ -54,7 +54,7 @@ function panelDe(mensualidadDelPanel: Record<string, unknown>, alumno: Record<st
       estado: 'ALUMNO_ACTIVO',
       ...alumno,
     },
-    mensualidad: mensualidadDelPanel,
+    mensualidad: { pagadoHasta: null, proximoInicio: null, ...mensualidadDelPanel },
     mesesDeAsistencia: ['2026-11', '2026-10'],
   };
 }

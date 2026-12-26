@@ -1,4 +1,5 @@
 import type { NivelNatacion } from '@aquagestion/contratos';
+import { Decimal } from '../../../infraestructura/prisma';
 
 /**
  * Validación del horario elegido (spec 005, criterio 15 b; HU-02, RN-07, RN-08, D-15, DR-2 de 004; 038b, criterios 23 y 25). Funciones puras. El horario es de día y hora: el cupo y las clases no las
@@ -60,4 +61,13 @@ export function validarHorario(
     errores.push({ campo, mensaje: MENSAJE_UNA_SOLA_HORA });
   }
   return errores;
+}
+
+/** El mayor total (en soles) de un cobro de dos meses o más (039c, DT-12): el máximo del ajuste y del comprobante. */
+export const TOTAL_MAXIMO_DE_VARIOS_MESES = 99999;
+
+/** El error de una racha de dos meses o más cuyo total pasa del máximo (criterio 29), en el campo de la cantidad de meses; con un mes no hay tope. */
+export function validarTotalDeLaRacha(total: Decimal | string, meses: number, campo: string): ErrorDeSeleccion[] {
+  if (meses < 2 || !new Decimal(total).greaterThan(TOTAL_MAXIMO_DE_VARIOS_MESES)) return [];
+  return [{ campo, mensaje: `El total de varios meses no puede pasar de S/ ${TOTAL_MAXIMO_DE_VARIOS_MESES}.` }];
 }

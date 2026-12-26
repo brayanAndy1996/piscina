@@ -2,11 +2,19 @@ import { type OfertaRenovacion, puede } from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
-import { formatearFechaCalendario, formatearMes, hoyEnLima, mesActualEnLima, mesAnterior } from '../../lib/fechas';
+import {
+  formatearFechaCalendario,
+  formatearMes,
+  mesActualEnLima,
+  mesAnterior,
+  ultimoDiaDelMes,
+} from '../../lib/fechas';
+import { mesesSeguidos } from '../../lib/meses';
 import { useAsistenciaDelMes } from '../asistencia/hooks';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
+import { DialogoLiberarMeses } from './DialogoLiberarMeses';
 import { DialogoRenovar } from './DialogoRenovar';
 import {
   COLOR_ESTADO_MENSUALIDAD,
@@ -22,13 +30,25 @@ interface Propiedades {
   alumnoId: string;
 }
 
+/** Qué se puede renovar, en una línea: desde qué mes y hasta cuántos seguidos (039, criterio 39). */
+function textoDeRenovacion({ mes, mesesPermitidos }: OfertaRenovacion): string {
+  const seguidos = mesesSeguidos(mesesPermitidos, mes);
+  return seguidos > 1
+    ? `Se puede renovar desde ${formatearMes(mes)}, de 1 a ${seguidos} meses seguidos.`
+    : `Se puede renovar ${formatearMes(mes)}.`;
+}
+
 /**
- * ¿La API permite renovar el mes siguiente (por la ventana de renovación o por la apertura anticipada, 031b)? Lo decide `mesesPermitidos`; el mes en
- * curso es el de `ventana.hasta` (su último día), no el del reloj del navegador.
+ * «Pagado hasta…» y, si hay, desde cuándo vuelve a tener meses pagados (039, criterios 46 y 51): las dos fechas las da la API.
  */
-function haySiguientePermitido(oferta: OfertaRenovacion): boolean {
-  const mesEnCurso = oferta.ventana.hasta.slice(0, 7);
-  return oferta.mesesPermitidos.some((mes) => mes > mesEnCurso);
+function CoberturaPagada({ pagadoHasta, proximoInicio }: Pick<OfertaRenovacion, 'pagadoHasta' | 'proximoInicio'>) {
+  if (pagadoHasta === null && proximoInicio === null) return null;
+  return (
+    <p className="font-medium tabular-nums text-noche">
+      {pagadoHasta !== null ? `Pagado hasta el ${formatearFechaCalendario(pagadoHasta)}.` : null}{' '}
+      {proximoInicio !== null ? `Su próximo mes pagado empieza el ${formatearFechaCalendario(proximoInicio)}.` : null}
+    </p>
+  );
 }
 
 /**
@@ -92,14 +112,16 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
 }
 
 /**
- * La sección «Mensualidad» de `/panel/alumnos/{id}` (010a, criterio 20): la mensualidad del mes en curso (plan y clases), los meses que se
- * pueden renovar ahora y el botón «Renovar». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
- * Todo lo que dice sale de la oferta de la API: la web no calcula ventanas ni montos.
+ * La sección «Mensualidad» de `/panel/alumnos/{id}` (010a, criterio 20; 039, criterio 51): la mensualidad del mes en curso (plan y clases),
+ * «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
+ * Todo lo que dice sale de la oferta de la API: la web no calcula montos.
  */
 export function SeccionMensualidad({ alumnoId }: Propiedades) {
   const idTitulo = useId();
   const usuario = useUsuario();
   const puedeCambiarHorario = puede(usuario.rol, 'MODIFICAR_HORARIO_ALUMNO');
+  const puedeLiberar = puede(usuario.rol, 'EXCEPCIONES_ADMINISTRADOR');
+  const [liberando, setLiberando] = useState(false);
   const consulta = useOfertaRenovacion(alumnoId, null);
   useAlPerderSesion(consulta.error);
   const [dialogo, setDialogo] = useState(false);
@@ -107,6 +129,11 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
   const mesEnCurso = mesActualEnLima();
   const inactivo = oferta?.alumno.estado === 'INACTIVO';
   const puedeRenovar = oferta !== undefined && oferta.mesesPermitidos.length > 0 && !inactivo;
+  // Meses pagados posteriores al mes en curso: pagado hasta después de su fin, o un mes pagado más adelante.
+  const hayMesesPorLiberar =
+    oferta !== undefined &&
+    (oferta.proximoInicio !== null ||
+      (oferta.pagadoHasta !== null && oferta.pagadoHasta > ultimoDiaDelMes(mesEnCurso)));
 
   return (
     <section aria-labelledby={idTitulo} className="seccion space-y-4 p-4 sm:p-6">
@@ -154,27 +181,20 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
           </div>
           <div className="space-y-1">
             <p className="text-etiqueta font-semibold text-pizarra">Renovación</p>
+            <CoberturaPagada pagadoHasta={oferta.pagadoHasta} proximoInicio={oferta.proximoInicio} />
             {inactivo ? (
               <p className="text-pizarra">El alumno está inactivo y no puede renovar.</p>
             ) : oferta.mesesPermitidos.length > 0 ? (
-              <p className="text-noche">
-                Se puede renovar: {oferta.mesesPermitidos.map((mes) => formatearMes(mes)).join(' y ')}.
-              </p>
+              <p className="text-noche">{textoDeRenovacion(oferta)}</p>
             ) : (
               <p className="text-pizarra">
-                No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.
+                No hay meses por renovar: el alumno ya tiene sus mensualidades registradas, pagadas o por verificar.
               </p>
             )}
-            {haySiguientePermitido(oferta) ? (
-              <p className="text-sm tabular-nums text-pizarra">
-                La renovación del mes siguiente está abierta del {formatearFechaCalendario(oferta.ventana.desde)} al{' '}
-                {formatearFechaCalendario(oferta.ventana.hasta)}: el lugar de cada alumno vigente queda apartado para él
-                hasta el día 1.
-              </p>
-            ) : hoyEnLima() < oferta.ventana.desde ? (
-              <p className="text-sm tabular-nums text-pizarra">
-                La renovación del mes siguiente se abre el {formatearFechaCalendario(oferta.ventana.desde)}.
-              </p>
+            {puedeLiberar && hayMesesPorLiberar ? (
+              <button type="button" onClick={() => setLiberando(true)} className={ESTILO_BOTON.peligro}>
+                Liberar meses
+              </button>
             ) : null}
           </div>
         </>
@@ -198,6 +218,13 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
 
       {dialogo && oferta ? (
         <DialogoRenovar alumnoId={alumnoId} ofertaInicial={oferta} alCerrar={() => setDialogo(false)} />
+      ) : null}
+      {liberando && oferta ? (
+        <DialogoLiberarMeses
+          alumnoId={alumnoId}
+          nombre={`${oferta.alumno.nombres} ${oferta.alumno.apellidos}`}
+          alCerrar={() => setLiberando(false)}
+        />
       ) : null}
     </section>
   );

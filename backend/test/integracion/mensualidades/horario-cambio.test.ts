@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 42; D-43 punto 6, aprobada por Bryan el 23/12/2026): se puede cambiar cualquier matrícula desde M, así que la de enero de 2027 (M+2) pasa del rechazo 409 a cambiarse.
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato del cambio de horario es `horario` (un `claseIds` es 400).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -226,6 +227,25 @@ describe('el cambio de horario (criterio 35)', () => {
       ).toBe(INSTANTES.viernes27.toISOString());
     });
 
+    it('criterio 35 y 039, criterio 42: la matrícula VIGENTE de enero de 2027 (M+2) también se cambia: mes 2027-01, `mesesCambiados` con ese mes, 13 ocurrencias restantes y una auditoría', async () => {
+      const alumno = await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2027, mes: 1 } });
+      const galletas = en(ctx, esc, INSTANTES.viernes27);
+
+      const cambio = cambioDe(
+        await cambiarHorario(ctx, galletas.secretaria, alumno.matriculaId, CAMBIO_LUNES_A_LUNES17(esc)),
+      );
+
+      expect(cambio.matricula).toMatchObject({ id: alumno.matriculaId, mes: '2027-01', ocurrenciasRestantes: 13 });
+      expect(cambio).toMatchObject({ mesesCambiados: ['2027-01'] });
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(ordenados(CAMBIO_LUNES_A_LUNES17(esc)));
+      expect(
+        (await filasDeClases(A(), alumno.matriculaId))
+          .find((fila) => fila.clase_id === esc.e.lunes17.id)
+          ?.agregada_en?.toISOString(),
+      ).toBe(INSTANTES.viernes27.toISOString());
+      expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toHaveLength(1);
+    });
+
     it('criterio 35: la renovación de diciembre por Yape (en verificación) también se cambia, y su pago sigue pendiente y sin cambios', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       const galletas = en(ctx, esc, INSTANTES.viernes27);
@@ -266,14 +286,12 @@ describe('el cambio de horario (criterio 35)', () => {
   });
 
   describe('las matrículas que no se pueden cambiar (409 MATRICULA_NO_MODIFICABLE)', () => {
-    type Cual = 'finalizada' | 'cancelada' | 'deOctubre' | 'deEnero' | 'reserva';
+    type Cual = 'finalizada' | 'cancelada' | 'deOctubre' | 'reserva';
 
     /** La matrícula de noviembre (o la del mes dado) de un alumno nuevo, dejada en el estado que pide el caso. */
     async function matricula(cual: Cual): Promise<string> {
       if (cual === 'deOctubre')
         return (await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2026, mes: 10 } })).matriculaId;
-      if (cual === 'deEnero')
-        return (await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2027, mes: 1 } })).matriculaId;
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       if (cual === 'reserva') {
         await cambiarMatricula(A(), alumno.matriculaId, {
@@ -289,8 +307,7 @@ describe('el cambio de horario (criterio 35)', () => {
     it.each([
       ['FINALIZADA de noviembre', 'finalizada'],
       ['CANCELADA de noviembre', 'cancelada'],
-      ['VIGENTE de octubre (un mes que ya no es M ni M+1)', 'deOctubre'],
-      ['VIGENTE de enero de 2027 (dos meses adelante: ni M ni M+1)', 'deEnero'],
+      ['VIGENTE de octubre (un mes anterior a M)', 'deOctubre'],
       ['una reserva de 24 horas (RESERVADA con vencimiento) de un alumno que no es CLIENTE', 'reserva'],
     ] as const)(
       'criterio 35: la matrícula %s responde 409 MATRICULA_NO_MODIFICABLE y no escribe ni audita',

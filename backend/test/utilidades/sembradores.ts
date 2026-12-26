@@ -17,6 +17,7 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): se suma el sembrador de `public.pagos_entrenadores` (un pago externo a un entrenador nuevo), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): se suma el sembrador de `public.logos_academia` (una fila con logo vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): se suma el sembrador de `public.aperturas_inscripcion`, que delega en `sembrarAperturaDeCatalogo` de `aperturas-inscripcion.ts`, para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6): sale el sembrador de `public.aperturas_inscripcion`, tabla que la migración borra.
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.1; D-43 punto 12, aprobado por Bryan el 22/12/2026): se suma el sembrador de `public.qrs_yape_academia` (una fila con QR vigente), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): suma el sembrador de `public.cupos_por_hora` y las clases sembradas a mano ya no dependen de `aforo`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): se suma el sembrador de `public.cambios_datos_alumno` (una entrada de auditoría y su fila de historial), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
@@ -27,7 +28,6 @@ import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
 import { crearAlumnoSolo, filaValida, insertarFila, sembrarSolicitud } from './inscripciones';
 import { insertarClase, insertarPlan } from './planes-clases';
-import { sembrarAperturaDeCatalogo } from './aperturas-inscripcion';
 import { insertarHorariosDeClases, sqlHoraDeSesion, sqlNivelDeSesion } from './horarios';
 import { asegurarCupo, hayColumnaAforo } from './cupos-por-hora';
 
@@ -645,8 +645,6 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       { academiaId },
     );
   },
-  // Historia 031b, criterio 14: una apertura de enero de 2027 que abre el 10/12/2026, programada por un administrador nuevo de la misma academia.
-  'public.aperturas_inscripcion': sembrarAperturaDeCatalogo,
   // Un cierre vigente con todos los montos en cero (las cuentas cuadran).
   'public.cierres_caja': async (academiaId) => {
     const { cajaId, usuarioId } = await sembrarCaja(academiaId);

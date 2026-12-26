@@ -3,8 +3,7 @@ import { telefonoCelularSchema } from './inscripcion';
 import { sinControles, textoVisibleSchema } from './texto';
 
 /**
- * Configuración de cada academia (spec 003): tolerancia de tardanza (D-11), días "por vencer" (HU-11), días de prioridad al renovar
- * (D-06), intentos y minutos de bloqueo del inicio de sesión (D-07) y teléfono (D-22), más, desde la 007b, los datos de pago de la academia
+ * Configuración de cada academia (spec 003): tolerancia de tardanza (D-11), días "por vencer" (HU-11), intentos y minutos de bloqueo del inicio de sesión (D-07) y teléfono (D-22), más, desde la 007b, los datos de pago de la academia
  * (Yape, transferencia y, desde la 023b, el WhatsApp para enviar comprobantes; criterio 53 de la spec 007). Los valores viven en `configuraciones`
  * (clave/valor por academia). Una clave sin fila, o con un valor que no cumple esta tabla, vale lo de por defecto. La API y la web
  * leen la misma tabla, así que los rangos se cambian en un solo lugar.
@@ -14,7 +13,6 @@ import { sinControles, textoVisibleSchema } from './texto';
 export const CAMPOS_CONFIGURACION = [
   'toleranciaTardanzaMinutos',
   'diasPorVencer',
-  'diasPrioridadRenovacion',
   'intentosInicioSesion',
   'minutosBloqueo',
   'telefono',
@@ -25,7 +23,6 @@ export type CampoConfiguracion = (typeof CAMPOS_CONFIGURACION)[number];
 export const CAMPOS_ENTEROS_CONFIGURACION = [
   'toleranciaTardanzaMinutos',
   'diasPorVencer',
-  'diasPrioridadRenovacion',
   'intentosInicioSesion',
   'minutosBloqueo',
 ] as const;
@@ -103,17 +100,6 @@ export const CLAVES_CONFIGURACION = {
     etiqueta: 'Días para marcar una mensualidad "por vencer"',
     unidad: 'días',
     ayuda: 'Una mensualidad se muestra como "por vencer" durante estos últimos días antes de su fecha de vencimiento.',
-  },
-  diasPrioridadRenovacion: {
-    clave: 'dias_prioridad_renovacion',
-    tipo: 'entero',
-    porDefecto: 5,
-    minimo: 1,
-    maximo: 15,
-    etiqueta: 'Días de prioridad para renovar',
-    unidad: 'días',
-    ayuda:
-      'Durante estos últimos días del mes, quien renueva conserva su horario antes de que se ofrezca el cupo a otras personas. No cambia solo cuando cambian los días "por vencer".',
   },
   intentosInicioSesion: {
     clave: 'intentos_inicio_sesion',
@@ -214,7 +200,6 @@ export const CLAVES_CONFIGURACION = {
 export const CONFIGURACION_POR_DEFECTO: Readonly<ConfiguracionAcademia> = {
   toleranciaTardanzaMinutos: CLAVES_CONFIGURACION.toleranciaTardanzaMinutos.porDefecto,
   diasPorVencer: CLAVES_CONFIGURACION.diasPorVencer.porDefecto,
-  diasPrioridadRenovacion: CLAVES_CONFIGURACION.diasPrioridadRenovacion.porDefecto,
   intentosInicioSesion: CLAVES_CONFIGURACION.intentosInicioSesion.porDefecto,
   minutosBloqueo: CLAVES_CONFIGURACION.minutosBloqueo.porDefecto,
   telefono: CLAVES_CONFIGURACION.telefono.porDefecto,
@@ -229,10 +214,6 @@ export const LIMITES_CONFIGURACION: Readonly<Record<CampoEnteroConfiguracion, { 
   diasPorVencer: {
     minimo: CLAVES_CONFIGURACION.diasPorVencer.minimo,
     maximo: CLAVES_CONFIGURACION.diasPorVencer.maximo,
-  },
-  diasPrioridadRenovacion: {
-    minimo: CLAVES_CONFIGURACION.diasPrioridadRenovacion.minimo,
-    maximo: CLAVES_CONFIGURACION.diasPrioridadRenovacion.maximo,
   },
   intentosInicioSesion: {
     minimo: CLAVES_CONFIGURACION.intentosInicioSesion.minimo,
@@ -319,13 +300,12 @@ export const datosDePagoSchema = z.strictObject({
 export type DatosDePago = z.infer<typeof datosDePagoSchema>;
 
 /**
- * Los valores efectivos de una academia: los seis de siempre, todos presentes, y los datos de pago solo si tienen valor (007b: la respuesta
+ * Los valores efectivos de una academia: los cinco de siempre, todos presentes, y los datos de pago solo si tienen valor (007b: la respuesta
  * no trae una clave `yapeNumero: null`; así una lectura sin datos de pago es la misma de antes de la 007b).
  */
 export const configuracionAcademiaSchema = z.strictObject({
   toleranciaTardanzaMinutos: enteroDe('toleranciaTardanzaMinutos'),
   diasPorVencer: enteroDe('diasPorVencer'),
-  diasPrioridadRenovacion: enteroDe('diasPrioridadRenovacion'),
   intentosInicioSesion: enteroDe('intentosInicioSesion'),
   minutosBloqueo: enteroDe('minutosBloqueo'),
   telefono: telefonoAcademiaSchema.nullable(),
@@ -341,7 +321,6 @@ export const actualizarConfiguracionSchema = z
   .strictObject({
     toleranciaTardanzaMinutos: enteroDe('toleranciaTardanzaMinutos').optional(),
     diasPorVencer: enteroDe('diasPorVencer').optional(),
-    diasPrioridadRenovacion: enteroDe('diasPrioridadRenovacion').optional(),
     intentosInicioSesion: enteroDe('intentosInicioSesion').optional(),
     minutosBloqueo: enteroDe('minutosBloqueo').optional(),
     telefono: telefonoAcademiaSchema.nullable().optional(),

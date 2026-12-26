@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 10; D-43, aprobada por Bryan el 23/12/2026): toda `RENOVACION_REGISTRADA` lleva `montoCalculado`, y la renovación tardía paga el precio entero con las 12 clases.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 27 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): la auditoría lleva `horario` y `conPrioridad` como día y hora (antes ids de clase).
+// Actualizada por la 039c (spec 039-cobro, criterios 29 y 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el mes que no se permite pasa a ser M+13.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -156,7 +157,7 @@ describe('la auditoría de la renovación (criterio 19)', () => {
       const intentos = [
         registrarRenovacion(ctx, esc, 'EFECTIVO', cookies.secretaria, alumno.alumnoId, { total: '1.00' }),
         registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, { total: '1.00' }),
-        registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, { seleccion: { mes: '2027-01' } }),
+        registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, { seleccion: { mes: '2027-12' } }),
         registrarRenovacion(ctx, esc, 'EFECTIVO', entrenador, alumno.alumnoId),
         registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, '00000000-0000-4000-8000-000000000000'),
         registrarRenovacion(ctx, esc, 'YAPE', cookies.secretaria, alumno.alumnoId, {

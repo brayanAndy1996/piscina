@@ -304,8 +304,9 @@ con código 2, si:
 
 - faltan menos de 45 minutos para la medianoche de Lima, porque la caja abierta sería de otro día («Faltan menos de 45
   minutos para la medianoche de Lima: la caja abierta sería de otro día. Corre más temprano.»);
-- faltan menos de 2 horas para el fin de mes de Lima, porque cambiaría la ventana de renovación («Faltan menos de 2 horas
-  para el fin de mes de Lima: cambiaría la ventana de renovación. Corre otro día.»).
+- faltan menos de 2 horas para el fin de mes de Lima, porque cambiaría el mes en curso durante la corrida («Faltan menos de 2
+  horas para el fin de mes de Lima: cambiaría el mes en curso. Corre otro día.»). Desde la 039c ya no hay ventana de
+  renovación: lo que cambia al cerrar el mes es solo el mes en curso.
 
 La regla vale para todos los escenarios de la lista, no solo para `estres`. Como `estres` dura más (16 minutos de escalones,
 sin contar el arranque), es el que más se nota: conviene lanzarlo lejos de la medianoche.

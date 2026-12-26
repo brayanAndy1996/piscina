@@ -4,6 +4,7 @@ import {
   datosRenovacionComprobanteSchema,
   type DiaYHora,
   type OfertaRenovacion,
+  periodoDeMeses,
   type PlanPublico,
   puede,
   renovarEnEfectivoSchema,
@@ -24,7 +25,16 @@ import {
 } from '../../componentes/ui';
 import { formatearSoles, normalizarMonto } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes, formatearPeriodo, hoyEnLima, rotuloDeMeses } from '../../lib/fechas';
+import { CampoCantidadDeMeses } from '../../componentes/CampoCantidadDeMeses';
+import {
+  formatearFechaCalendario,
+  formatearMes,
+  formatearPeriodo,
+  hoyEnLima,
+  mesActualEnLima,
+  rotuloDeMeses,
+} from '../../lib/fechas';
+import { mesesSeguidos } from '../../lib/meses';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
@@ -88,22 +98,33 @@ const NOMBRE_COMPROBANTE = {
   quitar: 'Quitar la imagen',
 };
 
+/** El plan y el horario elegidos en el diálogo: se conservan al cambiar el mes o la cantidad. */
+interface PlanYHorario {
+  planId: string;
+  seleccion: SeleccionDeHorario;
+}
+
 /**
- * «Renovar» la mensualidad de un alumno (HU-12, D-03, D-04, D-06; criterio 20 de 010; 038b, criterios 27 y 42). Se elige el mes (los que la API permite
- * ahora), el plan, los días y la hora (con los cupos y la marca «Su horario» en las que el alumno ya tenía), y se cobra: en efectivo (necesita la caja de hoy
- * abierta) o con el comprobante de Yape o transferencia, que queda en la bandeja de verificación. El monto sale de la cotización de la API:
- * la web no calcula nada. Quien tiene `AJUSTAR_MONTO_COBRO` puede cambiar el monto con un motivo (039, criterio 10). La `claveIdempotencia` se genera al abrir el diálogo y no cambia entre intentos; mientras el envío va en camino
- * no se manda otro, así que un doble clic o un reintento no cobra dos veces.
+ * «Renovar» la mensualidad de un alumno (HU-12, D-03, D-04, D-06; criterio 20 de 010; 038b, criterios 27 y 42; 039, criterios 39, 40 y 51). Se
+ * elige desde qué mes y cuántos meses seguidos (los que la API permite ahora, cualquier día), el plan, los días y la hora (con el menor cupo de
+ * esos meses y la marca «Su horario»), y se cobra todo junto: en efectivo (necesita la caja de hoy abierta) o con el comprobante de Yape o
+ * transferencia, que queda en la bandeja de verificación. El monto sale de la cotización de la API: la web no calcula nada. Quien tiene
+ * `AJUSTAR_MONTO_COBRO` puede cambiar el total con un motivo (039, criterio 10). La `claveIdempotencia` se genera al abrir el diálogo y no cambia
+ * entre intentos; mientras el envío va en camino no se manda otro, así que un doble clic o un reintento no cobra dos veces.
  */
 export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
-  // El mes en curso es el de `ventana.hasta` (su último día), que viene de la API: M+1 abierto por la apertura anticipada también es «mes siguiente» (031b).
-  const mesEnCurso = ofertaInicial.ventana.hasta.slice(0, 7);
-  const permitidos = ofertaInicial.mesesPermitidos;
+  // Los meses de cuando se abrió: tras cobrar, la sección vuelve a pedir su oferta y esos meses ya no están, pero el diálogo debe seguir con su racha
+  // hasta mostrar el resultado.
+  const [permitidos] = useState(() => ofertaInicial.mesesPermitidos);
   const [mes, setMes] = useState(permitidos.includes(ofertaInicial.mes) ? ofertaInicial.mes : (permitidos[0] ?? ''));
+  const [mesesPedidos, setMesesPedidos] = useState(1);
+  const [elegido, setElegido] = useState<PlanYHorario | null>(null);
   const [hecho, setHecho] = useState<RespuestaRenovacion | null>(null);
   const [enCurso, setEnCurso] = useState(false);
-  const consulta = useOfertaRenovacion(alumnoId, mes === '' ? null : mes);
+  const maximo = Math.max(1, mesesSeguidos(permitidos, mes));
+  const meses = Math.min(mesesPedidos, maximo);
+  const consulta = useOfertaRenovacion(alumnoId, mes === '' ? null : mes, meses);
   useAlPerderSesion(consulta.error);
   const oferta = consulta.data;
   const nombre = `${ofertaInicial.alumno.nombres} ${ofertaInicial.alumno.apellidos}`;
@@ -120,27 +141,31 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
         <p className="text-pizarra">
           Alumno: <strong className="break-words text-noche">{nombre}</strong>
         </p>
-        <fieldset disabled={enCurso} className="min-w-0">
-          <CampoSelect etiqueta="Mes a renovar" value={mes} onChange={(evento) => setMes(evento.target.value)}>
+        <fieldset disabled={enCurso} className="grid min-w-0 gap-4 sm:grid-cols-2">
+          <CampoSelect etiqueta="¿Desde qué mes?" value={mes} onChange={(evento) => setMes(evento.target.value)}>
             {permitidos.map((valor) => (
               <option key={valor} value={valor}>
                 {formatearMes(valor)}
               </option>
             ))}
           </CampoSelect>
+          <CampoCantidadDeMeses maximo={maximo} valor={meses} alElegir={setMesesPedidos} />
         </fieldset>
-        {mes > mesEnCurso ? (
+        {mes > mesActualEnLima() ? (
           <Aviso>
-            Estás renovando {formatearMes(mes)}, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en su
-            día y hora queda apartado para él: las horas con «Su horario» son las que este alumno ya tenía.
+            Estás renovando desde {formatearMes(mes)}, un mes que todavía no empieza. El lugar de cada alumno al día en
+            su día y hora está apartado para él: las horas con «Su horario» son las que este alumno ya tenía.
           </Aviso>
         ) : null}
 
         {oferta ? (
           <FormularioDeRenovacion
-            key={oferta.mes}
+            key={`${oferta.mes}|${meses}`}
             alumnoId={alumnoId}
             oferta={oferta}
+            meses={meses}
+            elegido={elegido}
+            alElegir={setElegido}
             clave={clave}
             alEnviando={setEnCurso}
             alCerrar={cerrar}
@@ -174,6 +199,10 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
 interface PropiedadesFormulario {
   alumnoId: string;
   oferta: OfertaRenovacion;
+  /** Cuántos meses seguidos desde `oferta.mes`. */
+  meses: number;
+  elegido: PlanYHorario | null;
+  alElegir: (elegido: PlanYHorario) => void;
   clave: string;
   alEnviando: (enCurso: boolean) => void;
   alCerrar: () => void;
@@ -191,8 +220,18 @@ function seleccionInicial(oferta: OfertaRenovacion): { planId: string; seleccion
   return { planId: plan.id, seleccion: sinHorasLlenas(partida, plan, oferta.horas).seleccion };
 }
 
-function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar, alTerminar }: PropiedadesFormulario) {
-  const inicial = useState(() => seleccionInicial(oferta))[0];
+function FormularioDeRenovacion({
+  alumnoId,
+  oferta,
+  meses,
+  elegido,
+  alElegir,
+  clave,
+  alEnviando,
+  alCerrar,
+  alTerminar,
+}: PropiedadesFormulario) {
+  const inicial = useState(() => elegido ?? seleccionInicial(oferta))[0];
   const [planId, setPlanId] = useState(inicial.planId);
   const [guardada, setElegida] = useState<SeleccionDeHorario>(inicial.seleccion);
   const [sinCupo, setSinCupo] = useState<DiaYHora[]>([]);
@@ -207,6 +246,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const [erroresAjuste, setErroresAjuste] = useState<ErroresDeAjuste>({});
   const puedeAjustar = puede(useUsuario().rol, 'AJUSTAR_MONTO_COBRO');
   const [fechaOperacion, setFechaOperacion] = useState(hoyEnLima());
+  // El mes en curso, para el mínimo de la fecha de la operación (039, criterio 39): la API lo vuelve a comprobar.
+  const mesEnCurso = mesActualEnLima();
   const [errores, setErrores] = useState<Partial<Record<CampoComprobante, string>>>({});
   const [faltaImagen, setFaltaImagen] = useState(false);
   const elegida = useFotoElegida();
@@ -224,7 +265,8 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const horarioElegido = plan ? sinHorasLlenas(guardada, plan, oferta.horas).seleccion : SIN_SELECCION;
   const horario = plan ? horarioCompleto(horarioElegido, plan.vecesPorSemana) : null;
   const completa = horario !== null;
-  const seleccion: CotizarRenovacion | null = horario ? { mes: oferta.mes, planId, horario } : null;
+  const seleccion: CotizarRenovacion | null = horario ? { mes: oferta.mes, meses, planId, horario } : null;
+  const periodo = periodoDeMeses(oferta.mes, meses);
   const cotizacion = useCotizacionDeRenovacion(alumnoId, seleccion);
   useAlPerderSesion(cotizacion.error, consultaCaja.error, efectivo.error, comprobante.error);
   const firma = seleccion ? `${seleccion.planId}|${seleccion.horario.map(claveDeHorario).sort().join(',')}` : '';
@@ -242,8 +284,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
   const monto = montoEscrito ?? total ?? '';
   const pendiente = mutacion.isPending;
   const sinSalida = mutacion.isError && esRenovacionSinSalida(mutacion.error);
-  const futuro = oferta.mes > oferta.ventana.hasta.slice(0, 7);
-  const minimaFecha = futuro ? oferta.ventana.desde : `${oferta.mes}-01`;
+  const minimaFecha = `${mesEnCurso}-01`;
   const hoy = hoyEnLima();
 
   const avisoDeMonto = metodo === 'EFECTIVO' && mutacion.isError && esCambioDeMonto(mutacion.error);
@@ -299,14 +340,17 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
 
   const elegirPlan = (id: string) => {
     const nuevo = oferta.planes.find((candidato) => candidato.id === id);
+    const horarioNuevo = nuevo ? conUnicaHora(seleccionNueva(nuevo), nuevo, oferta.horas) : SIN_SELECCION;
     setPlanId(id);
-    setElegida(nuevo ? conUnicaHora(seleccionNueva(nuevo), nuevo, oferta.horas) : SIN_SELECCION);
+    setElegida(horarioNuevo);
+    alElegir({ planId: id, seleccion: horarioNuevo });
     setSinCupo([]);
     limpiarResultado();
   };
 
   const elegirHorario = (nueva: SeleccionDeHorario) => {
     setElegida(nueva);
+    alElegir({ planId, seleccion: nueva });
     setSinCupo([]);
     limpiarResultado();
   };
@@ -437,7 +481,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
           <legend className="text-etiqueta font-semibold text-noche">Plan</legend>
           {oferta.planes.length === 0 ? (
             <p className="mt-1 text-sm text-pizarra">
-              No hay planes disponibles para este alumno en {formatearMes(oferta.mes)}.
+              No hay planes disponibles para este alumno en {formatearPeriodo(periodo)}.
             </p>
           ) : (
             <div className="mt-1 space-y-2">
@@ -467,6 +511,12 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
           )}
         </fieldset>
 
+        {planId !== '' && !plan && oferta.planes.length > 0 ? (
+          <p className="text-sm font-medium text-atencion">
+            El plan que elegiste no vale en {formatearPeriodo(periodo)}. Elige otro plan o cambia los meses.
+          </p>
+        ) : null}
+
         {plan ? (
           <SelectorDeHorario
             key={plan.id}
@@ -475,6 +525,7 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
             seleccion={horarioElegido}
             alCambiar={elegirHorario}
             permiteDistintas
+            detallarMeses={meses > 1}
             sinCupo={sinCupo}
           />
         ) : null}
@@ -486,6 +537,9 @@ function FormularioDeRenovacion({ alumnoId, oferta, clave, alEnviando, alCerrar,
                 <span className="block text-sm text-pizarra">Total a cobrar</span>
                 <span className="block text-3xl font-extrabold tabular-nums text-noche">
                   {formatearSoles(total ?? '')}
+                </span>
+                <span className="block text-sm font-semibold tabular-nums text-noche">
+                  {meses === 1 ? '1 mes' : `${meses} meses`} · {formatearPeriodo(periodo)}
                 </span>
                 <span className="block text-sm tabular-nums text-pizarra">
                   {cotizacion.data.cotizacion.clasesTotales} clases

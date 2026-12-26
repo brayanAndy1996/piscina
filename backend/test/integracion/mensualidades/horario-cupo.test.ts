@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`: el cupo es el de la hora de cada clase que entra.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): el envío de noviembre se hace desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -332,14 +333,15 @@ describe('el cupo en la clase destino (criterio 36)', () => {
       );
     });
 
-    describe('un cambio y un envío de la inscripción pública (005) por el último cupo de noviembre', () => {
+    describe('un cambio y un envío de la inscripción (005, desde recepción) por el último cupo de noviembre', () => {
       const enviarInscripcion = async () => {
         const cuerpo = await cuerpoInscripcion(esc.e, {
           plan: planSabados,
           clases: [sabado18],
           ahora: INSTANTES.viernes27,
         });
-        return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+        // El 27/11 el mes en curso solo se inscribe en recepción (039, criterio 30): con la sesión del administrador, otra persona que la del cambio.
+        return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, { cookie: cookies.admin });
       };
 
       it.each([

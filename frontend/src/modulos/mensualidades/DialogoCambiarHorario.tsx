@@ -1,4 +1,5 @@
 import {
+  type AplicarCambioA,
   cambiarHorarioSchema,
   type DiaYHora,
   type MatriculaDelHorario,
@@ -9,7 +10,7 @@ import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, CampoAreaTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
-import { formatearMes } from '../../lib/fechas';
+import { formatearListaDeMeses, formatearMes } from '../../lib/fechas';
 import {
   horarioCompleto,
   mismoHorario,
@@ -58,6 +59,8 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   const actuales: DiaYHora[] = viva.clases.map(({ diaSemana, horaInicio }) => ({ diaSemana, horaInicio }));
   const [elegida, setElegida] = useState<SeleccionDeHorario>(() => seleccionDeHorario(inicial.clases, inicial.plan));
   const [sinCupo, setSinCupo] = useState<DiaYHora[]>([]);
+  // «Solo este mes» o «Este mes y los siguientes» (039, criterio 42; P-5).
+  const [aplicarA, setAplicarA] = useState<AplicarCambioA>('SOLO_ESTE_MES');
   const [hecho, setHecho] = useState<RespuestaCambioHorario | null>(null);
   const enCurso = useRef(false);
   const cambiar = useCambiarHorario(alumnoId);
@@ -70,7 +73,13 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   // Si una hora dejó de tener lugar al volver a leer, no cuenta como elegida.
   const seleccion = sinHorasLlenas(elegida, plan, horasDelPlan, actuales).seleccion;
   const nuevo = horarioCompleto(seleccion, plan.vecesPorSemana);
-  const igualAlActual = nuevo !== null && mismoHorario(nuevo, inicial.clases);
+  const siguientes = (horario.data?.matriculas ?? []).filter((otra) => otra.mes > inicial.mes);
+  const enAdelante = aplicarA === 'DESDE_ESTE_MES' && siguientes.length > 0;
+  // Con «los siguientes», basta que alguno de esos meses tenga otro horario para que haya algo que cambiar.
+  const igualAlActual =
+    nuevo !== null &&
+    mismoHorario(nuevo, inicial.clases) &&
+    (!enAdelante || siguientes.every((otra) => mismoHorario(nuevo, otra.clases)));
   // Días u horas del horario actual que el plan de hoy ya no permite: no se pueden conservar.
   const fueraDelPlan = inicial.clases.some(
     (fila) => !plan.diasPermitidos.includes(fila.diaSemana) || !plan.franjasPermitidas.includes(fila.horaInicio),
@@ -89,7 +98,11 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
   const alEnviar = (campos: Campos) => {
     // Dos envíos en el mismo paso, antes de que el botón se pinte desactivado: el segundo no envía nada.
     if (enCurso.current || pendiente || nuevo === null) return;
-    const validado = cambiarHorarioSchema.safeParse({ horario: nuevo, motivo: campos.motivo });
+    const validado = cambiarHorarioSchema.safeParse({
+      horario: nuevo,
+      motivo: campos.motivo,
+      ...(enAdelante ? { aplicarA: 'DESDE_ESTE_MES' } : {}),
+    });
     if (!validado.success) {
       for (const problema of validado.error.issues) {
         if (problema.path[0] === 'motivo') {
@@ -164,6 +177,42 @@ export function DialogoCambiarHorario({ alumnoId, matricula: inicial, alCerrar, 
             sinCupo={sinCupo}
           />
 
+          {siguientes.length > 0 ? (
+            <fieldset className="min-w-0 space-y-2">
+              <legend className="text-etiqueta font-semibold text-noche">¿Para qué meses?</legend>
+              {(
+                [
+                  ['SOLO_ESTE_MES', 'Solo este mes'],
+                  ['DESDE_ESTE_MES', 'Este mes y los siguientes ya pagados'],
+                ] as const
+              ).map(([valor, texto]) => (
+                <label
+                  key={valor}
+                  className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo"
+                >
+                  <input
+                    type="radio"
+                    name="aplicar-a"
+                    value={valor}
+                    checked={aplicarA === valor}
+                    onChange={() => {
+                      setAplicarA(valor);
+                      cambiar.reset();
+                    }}
+                    className="size-5 shrink-0 accent-aqua-profundo"
+                  />
+                  <span>{texto}</span>
+                </label>
+              ))}
+              {enAdelante ? (
+                <p className="text-sm tabular-nums text-pizarra">
+                  También cambia {formatearListaDeMeses(siguientes.map((otra) => otra.mes).sort())}. Si en alguno no hay
+                  lugar, no cambia ninguno.
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+
           <CampoAreaTexto
             etiqueta="Motivo"
             ayuda="De 3 a 200 caracteres. Queda en la auditoría. Por ejemplo: «El alumno cambió de turno en el colegio»."
@@ -204,7 +253,9 @@ function ResultadoDelCambio({ respuesta, alCerrar }: { respuesta: RespuestaCambi
     <Modal titulo="Horario cambiado" alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
         <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          Se cambió el horario de la mensualidad de {formatearMes(matricula.mes)}.
+          {(respuesta.mesesCambiados?.length ?? 0) > 1
+            ? `Se cambió el horario de ${formatearListaDeMeses(respuesta.mesesCambiados ?? [])}.`
+            : `Se cambió el horario de la mensualidad de ${formatearMes(matricula.mes)}.`}
         </p>
         <p className="tabular-nums text-noche">
           Horario nuevo: {matricula.clases.map((clase) => textoDeClase(clase)).join(' · ')}.

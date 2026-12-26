@@ -94,7 +94,6 @@ function servidor(inicial: Clase[] = [CLASE_1, CLASE_2, CLASE_3, CLASE_4], extra
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
     'GET /api/usuarios': () => ({ estado: 200, cuerpo: { usuarios: USUARIOS } }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: estado.clases } }),
-    'GET /api/inscripciones/aperturas': () => ({ estado: 200, cuerpo: { hoy: '2026-12-18', meses: [] } }),
     'POST /api/clases/lote': (cuerpo) => {
       const { entrenadorId, diasSemana, ...datos } = cuerpo as {
         nivel: string;
@@ -192,6 +191,16 @@ describe('permiso (criterio 26)', () => {
     mostrar('/panel');
     await userEvent.setup().click(await screen.findByRole('link', { name: /Clases y horarios/ }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Clases y horarios' })).toBeInTheDocument();
+  });
+});
+
+describe('sin inscripción anticipada (039, criterio 41)', () => {
+  it('la página de clases no muestra la sección «Inscripción anticipada»', async () => {
+    const { api } = servidor();
+    mostrar('/panel/clases');
+    await botonDeClase(EDITAR_C1);
+    expect(screen.queryByText(/inscripción anticipada/i)).not.toBeInTheDocument();
+    expect(llamadas(api, 'GET /api/inscripciones/aperturas')).toHaveLength(0);
   });
 });
 

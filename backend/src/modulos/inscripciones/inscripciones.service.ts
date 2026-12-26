@@ -10,7 +10,6 @@ import {
   type EnviarInscripcion,
   type HoraConCupo,
   type HorarioElegido,
-  type MesesInscripcion,
   type NivelNatacion,
   type PlanDeInscripcion,
   type RespuestaCotizacion,
@@ -44,33 +43,30 @@ import {
   type ClaseElegida,
   claveDeDiaYHora,
   cuposParaInscripcionNueva,
-  insertarHorario,
+  insertarMatriculasDelCobro,
   LLAVE_DEL_PLAN,
   vencimientoDeReservaDelMes,
 } from '../matriculas';
 import { cotizarRenovacion } from '../mensualidades/dominio/cotizacion';
 import {
-  inicioInscripcionMesSiguiente,
-  mesDeTexto,
-  mesEnCurso,
-  mesesPermitidos,
-  mesSiguiente,
-  mesSiguienteAbierto,
-  primerDiaDelMes,
-  textoDelMes,
-  ventanaDeRenovacion,
-} from '../mensualidades/dominio/ventana';
-import { leerAperturaDelMesSiguiente } from './aperturas/lectura';
+  estaEnElRango,
+  mesEnCursoEnLinea,
+  mesesElegibles,
+  mesesSinPlan,
+  rachaDeMeses,
+} from '../mensualidades/dominio/meses';
+import { mesEnCurso, textoDelMes, type MesDeCalendario } from '../mensualidades/dominio/ventana';
 import { bloquearDnis } from './bloqueo-dni';
 import { estadoDelPlan, compararPlanes } from '../planes/dominio/plan';
 import { cotizarInscripcion } from './dominio/cotizacion';
 import { hashDeToken, nuevoCodigo, nuevoToken } from './dominio/codigos';
 import { destinatariosDelEnlace } from './dominio/destinatarios';
-import { planAplicaAlNivel, validarHorario } from './dominio/seleccion';
+import { validarHorario, validarTotalDeLaRacha } from './dominio/seleccion';
 import {
   dniYaRegistrado,
   limiteDeReservasPendientes,
   mesCambio,
+  mesSoloEnRecepcion,
   montoCambio,
   planNoDisponible,
   seleccionNoValida,
@@ -82,6 +78,7 @@ import {
 import { leerPlan, leerPlanes, type PlanLeido } from './lectura';
 import { sinCupoEnHoras } from '../../comun/errores';
 import { horarioOrdenado } from '../mensualidades/dominio/horario';
+import { mesesSinLugar } from '../mensualidades/cupo-del-horario';
 
 /** Cuántas solicitudes sin pagar puede tener a la vez una misma conexión (criterio 59) en una academia (DR-8 de 005). */
 export const LIMITE_RESERVAS_POR_CONEXION = 5;
@@ -144,59 +141,26 @@ export class InscripcionesService {
   }
 
   // -------------------------------------------------------------------------------------------------------------------------------
-  // GET /api/a/{nombreCorto}/inscripcion/meses (010d, criterio 1)
+  // GET /api/a/{nombreCorto}/inscripcion (criterio 6; con `?mes=&meses=`, 010d criterio 2 y 039c criterios 28, 30 y 37)
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Los meses para los que se puede inscribir hoy: M siempre (desde hoy) y M+1 si el mes siguiente está abierto (desde su día 1): con la ventana de renovación
-   * abierta (010d) o con la apertura anticipada de M+1 ya cumplida (031b, criterio 16). `aperturaMesSiguiente` es el inicio de la inscripción de M+1 mientras no está
-   * abierto y `null` cuando sí. La configuración y la apertura se leen en la transacción, sin caché (un cambio confirmado vale para la petición siguiente). No
-   * escribe, no bloquea y no audita.
+   * Los datos del formulario. Los planes son todos los `VIGENTE` y `PROGRAMADO` hoy, sea cual sea `mes`, cada uno con sus meses elegibles (039c, criterio 28). Las horas son las de la racha pedida
+   * (sin `mes`, M; sin `meses`, uno): cada día y hora abierta con el menor cupo libre para una inscripción nueva de la racha (en un mes futuro, con las reservas de prioridad, D-06; también con 0, 038b,
+   * criterio 24) y los meses en que no queda lugar. Una racha que no cabe entre M y M+12: `horas` vacías. No depende de la sesión.
    */
-  async leerMeses(academia: AcademiaResuelta): Promise<MesesInscripcion> {
-    const ahora = this.reloj.ahora();
-    const hoy = hoyEnLima(ahora);
-    return this.baseDatos.conAcademia(academia.id, async (tx) => {
-      const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const dias = configuracion.diasPrioridadRenovacion;
-      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-      const ventana = ventanaDeRenovacion(ahora, dias);
-      const abierto = mesSiguienteAbierto(ahora, dias, apertura);
-      const meses = [{ mes: textoDelMes(ventana.mes), fechaInicio: hoy, inscripcionHasta: ventana.hasta }];
-      if (abierto) {
-        const siguiente = mesSiguiente(ventana.mes);
-        meses.push({
-          mes: textoDelMes(siguiente),
-          fechaInicio: primerDiaDelMes(siguiente),
-          inscripcionHasta: ventana.hasta,
-        });
-      }
-      return {
-        hoy,
-        meses,
-        aperturaMesSiguiente: abierto ? null : inicioInscripcionMesSiguiente(ahora, dias, apertura),
-      };
-    });
-  }
-
-  // -------------------------------------------------------------------------------------------------------------------------------
-  // GET /api/a/{nombreCorto}/inscripcion (criterio 6; con `?mes=`, 010d criterio 2)
-  // -------------------------------------------------------------------------------------------------------------------------------
-
-  /**
-   * Los datos del formulario. Los planes son todos los `VIGENTE` y `PROGRAMADO` hoy, sea cual sea `mes`, cada uno con los meses de inscripción en que se puede elegir (038c, criterio 44).
-   * Las horas son las del `mes` pedido (sin él, M): cada día y hora abierta con el cupo libre para una inscripción nueva en ese mes (en M+1, con las reservas de prioridad, D-06; también con 0,
-   * 038b, criterio 24). Un `mes` que no es de inscripción: `horas` vacías.
-   */
-  async leerFormulario(academia: AcademiaResuelta, mesPedido?: string): Promise<RespuestaFormularioInscripcion> {
+  async leerFormulario(
+    academia: AcademiaResuelta,
+    mesPedido?: string,
+    meses = 1,
+  ): Promise<RespuestaFormularioInscripcion> {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
     const mesElegido = mesPedido ?? mesEnCurso(ahora);
+    const racha = rachaDeMeses(mesElegido, meses);
+    const enRango = racha.every((mes) => estaEnElRango(textoDelMes(mes), ahora));
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
       const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-      const mesesDeInscripcion = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
-      const permitido = mesesDeInscripcion.includes(mesElegido);
       const planes = (await leerPlanes(tx))
         .filter((plan) => {
           const estado = estadoDelPlan(plan, hoy);
@@ -204,19 +168,19 @@ export class InscripcionesService {
         })
         .sort((a, b) => compararPlanes(a, b, COMPARADOR));
       // Cada día y hora abierta, sin clases ni entrenadores (038b, criterio 24).
-      const abiertas = permitido ? await leerHorasAbiertas(tx) : new Map<string, number>();
+      const abiertas = enRango ? await leerHorasAbiertas(tx) : new Map<string, number>();
       const todas = DIAS_SEMANA.flatMap((diaSemana) =>
         [...abiertas.keys()].map((horaInicio) => ({ diaSemana, horaInicio: horaInicio as Bloque })),
       );
-      const libres = await cuposParaInscripcionNueva(
-        tx,
-        { horario: todas, meses: [mesDeTexto(mesElegido)], cupos: abiertas },
-        ahora,
-      );
-      const horas: HoraConCupo[] = todas.map((fila) => ({
-        ...fila,
-        cuposRestantes: Math.max(0, libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? 0),
-      }));
+      const libres = await cuposParaInscripcionNueva(tx, { horario: todas, meses: racha, cupos: abiertas }, ahora);
+      const horas: HoraConCupo[] = todas.map((fila) => {
+        const porMes = libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? [];
+        return {
+          ...fila,
+          cuposRestantes: Math.max(0, Math.min(...porMes)),
+          mesesSinCupo: mesesSinLugar(porMes, racha),
+        };
+      });
       const planesPublicos: PlanDeInscripcion[] = planes.map((plan) => ({
         id: plan.id,
         nombre: plan.nombre,
@@ -228,12 +192,13 @@ export class InscripcionesService {
         franjasPermitidas: plan.franjasPermitidas,
         nivelesAplicables: plan.nivelesAplicables,
         vigenciaInicio: plan.vigenciaInicio,
-        meses: mesesDeInscripcion.filter((mes) => vigenteEnElMes(plan, mes, ahora)),
+        meses: mesesElegibles(plan, ahora),
       }));
       return {
         academia: { nombre: academia.nombre, telefono: configuracion.telefono },
         mes: mesElegido,
         hoy,
+        mesEnCurso: mesEnCursoEnLinea(ahora),
         planes: planesPublicos,
         horas,
         consentimientos: {
@@ -250,21 +215,24 @@ export class InscripcionesService {
   // -------------------------------------------------------------------------------------------------------------------------------
 
   /**
-   * Las mismas validaciones de plan y de horario que el envío (criterio 15) y el mismo cálculo; no escribe, no bloquea y no exige cupo (el
-   * cupo se comprueba al enviar). No exige una sola hora (038b, criterio 25).
+   * Las mismas validaciones de mes, plan y horario que el envío (criterio 15) y el mismo cálculo; no escribe, no bloquea y no exige cupo (el cupo se comprueba al enviar) ni mira el día 15 (039c, criterio 30).
+   * No exige una sola hora (038b, criterio 25).
    */
   async cotizar(academia: AcademiaResuelta, datos: CotizarInscripcion): Promise<RespuestaCotizacion> {
     const ahora = this.reloj.ahora();
     const mesActual = mesEnCurso(ahora);
     const mesElegido = datos.mes ?? mesActual;
     return this.baseDatos.conAcademia(academia.id, async (tx) => {
-      // Un mes que no es de inscripción (010d, DT-4): `MES_CAMBIO` con el mes en curso, antes de mirar el plan.
-      await this.exigirMesDeInscripcion(tx, mesElegido, mesActual, ahora);
+      // Un primer mes fuera de M a M+12 (010d, DT-4; 039c, criterio 29): `MES_CAMBIO` con el mes en curso, antes de mirar el plan.
+      if (!estaEnElRango(mesElegido, ahora)) throw mesCambio(mesActual);
       const plan = await leerPlan(tx, datos.planId);
-      if (!plan || !planDisponible(plan, datos.nivel, mesElegido, ahora)) throw planNoDisponible();
-      const errores = validarHorario(plan, datos.horario, 'horario');
+      exigirPlanEnLaRacha(plan, datos.nivel, mesElegido, datos.meses, ahora);
+      const cotizacion = cotizarDelMes(plan, datos.horario, mesElegido, mesActual, datos.meses, ahora);
+      const errores = [
+        ...validarHorario(plan, datos.horario, 'horario'),
+        ...validarTotalDeLaRacha(cotizacion.monto, datos.meses, 'meses'),
+      ];
       if (errores.length > 0) throw seleccionNoValida(errores);
-      const cotizacion = cotizarDelMes(plan, datos.horario, mesElegido, mesActual, ahora);
       if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
       return { cotizacion };
     });
@@ -398,14 +366,17 @@ export class InscripcionesService {
     if (datos.consentimientos.version !== VERSION_CONSENTIMIENTOS) {
       throw textosActualizados(VERSION_CONSENTIMIENTOS, textosConsentimiento(academia.nombre, { menor }));
     }
-    //    Los meses de inscripción (010d, criterio 4): M siempre y M+1 con el mes siguiente abierto (ventana o apertura anticipada), con la configuración leída en esta transacción
-    //    y el «ahora» de la petición (DT-6). Cualquier otro mes es `MES_CAMBIO`, en el mismo lugar del orden de siempre.
+    //    El primer mes (039c, criterio 29): de M a M+12; cualquier otro es `MES_CAMBIO`, en el mismo lugar del orden de siempre. Desde el día 15, el mes en curso solo se inscribe en recepción (criterio 30).
     const mesElegido = datos.inscripcion.mes;
-    await this.exigirMesDeInscripcion(tx, mesElegido, mesActual, ahora);
+    const meses = datos.inscripcion.meses;
+    if (!estaEnElRango(mesElegido, ahora)) throw mesCambio(mesActual);
+    if (actor === null && mesElegido === mesActual && !mesEnCursoEnLinea(ahora).enLinea) {
+      throw mesSoloEnRecepcion(mesActual);
+    }
 
-    // 4. El plan: activo, vigente el primer día del mes elegido (hoy para M) y para el nivel elegido (un mismo error para todos los casos).
+    // 4. El plan: activo, para el nivel elegido y elegible en todos los meses de la racha (hoy para M, el día 1 para los demás).
     const plan = await leerPlan(tx, planId);
-    if (!plan || !planDisponible(plan, datos.alumno.nivel, mesElegido, ahora)) throw planNoDisponible();
+    exigirPlanEnLaRacha(plan, datos.alumno.nivel, mesElegido, meses, ahora);
 
     // 5. La persona: filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`) con `FOR UPDATE`.
     const cliente = await this.comprobarPersona(tx, dni, ahora);
@@ -425,25 +396,32 @@ export class InscripcionesService {
       tx,
       horario.map((fila) => fila.horaInicio),
     );
-    //    El formulario público sin sesión de recepción pide una sola hora para todos los días (criterio 25).
-    const errores = validarHorario(plan, horario, 'inscripcion.horario', { unaSolaHora: actor === null });
+    //    El formulario público sin sesión de recepción pide una sola hora para todos los días (criterio 25). El total de varios meses no pasa del máximo (039c, DT-12).
+    const cotizacion = cotizarDelMes(plan, horario, mesElegido, mesActual, meses, ahora);
+    const errores = [
+      ...validarHorario(plan, horario, 'inscripcion.horario', { unaSolaHora: actor === null }),
+      ...validarTotalDeLaRacha(cotizacion.monto, meses, 'inscripcion.meses'),
+    ];
     if (errores.length > 0) throw seleccionNoValida(errores);
-    const cotizacion = cotizarDelMes(plan, horario, mesElegido, mesActual, ahora);
     if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
 
-    // 8. Cupo: ningún día y hora puede pasar de su cupo. Se cuenta con las horas ya bloqueadas, así que dos envíos por el último cupo
-    //    se ordenan y exactamente uno entra. Una inscripción nueva en M+1 no toma un lugar apartado para un titular (010d, DT-8, D-06).
-    const libres = await cuposParaInscripcionNueva(tx, { horario, meses: [mesDeTexto(mesElegido)], cupos }, ahora);
-    const llenas = horario.filter((fila) => (libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? 0) < 1);
+    // 8. Cupo: ningún día y hora puede pasar de su cupo en ningún mes de la racha (039c, criterio 31). Se cuenta con las horas ya bloqueadas, así que dos envíos por el último cupo
+    //    se ordenan y exactamente uno entra. Una inscripción nueva en un mes futuro no toma un lugar apartado para un titular (010d, DT-8, D-06).
+    const racha = rachaDeMeses(mesElegido, meses);
+    const libres = await cuposParaInscripcionNueva(tx, { horario, meses: racha, cupos }, ahora);
+    const llenas = horario.flatMap((fila) => {
+      const sinLugar = mesesSinLugar(libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)) ?? [], racha);
+      return sinLugar.length === 0 ? [] : [{ ...fila, ...(meses >= 2 ? { meses: sinLugar } : {}) }];
+    });
     if (llenas.length > 0) throw sinCupoEnHoras(llenas);
 
     // 9. El monto que vio el cliente es el que se guarda (039, criterio 4).
     if (!montosIguales(datos.inscripcion.montoMostrado, cotizacion.monto)) throw montoCambio(cotizacion);
 
     // 10. Escrituras.
-    // Las 24 horas o el fin del mes de la matrícula en Lima, lo que ocurra primero (criterio 54 de 005; 010d, DT-7): nunca una reserva que cruce el
-    // mes de la matrícula. Para M+1 son siempre las 24 horas.
-    const reservaVenceEn = vencimientoDeReservaDelMes(ahora, mesDeTexto(mesElegido));
+    // Las 24 horas o el fin del primer mes de la racha en Lima, lo que ocurra primero (criterio 54 de 005; 010d, DT-7; 039c, criterio 38): nunca una reserva que cruce ese
+    // mes. Para una racha que empieza en un mes futuro son siempre las 24 horas. Todas las matrículas vencen en el mismo instante.
+    const reservaVenceEn = vencimientoDeReservaDelMes(ahora, racha[0] as MesDeCalendario);
     const alumnoId = await this.escribirPersona(tx, datos, cliente, menor, ahora);
     const token = nuevoToken();
     const { id: solicitudId, codigo } = await this.crearSolicitud(tx, {
@@ -460,6 +438,7 @@ export class InscripcionesService {
       planId,
       plan,
       cotizacion,
+      meses: racha,
       horario,
       nivel: datos.alumno.nivel,
       reservaVenceEn,
@@ -478,6 +457,7 @@ export class InscripcionesService {
         planId,
         horario: horarioOrdenado(horario),
         mes: cotizacion.periodo.desde,
+        periodo: cotizacion.periodo,
         clasesTotales: cotizacion.clasesTotales,
         montoCalculado: cotizacion.monto,
         menorDeEdad: menor,
@@ -491,24 +471,6 @@ export class InscripcionesService {
         ? {}
         : datosDePagoDelCorreo(cotizacion.monto, await leerConfiguracion(tx, { registro: this.registro }));
     return { codigo, token, reservaVenceEn, cotizacion, datosDelCorreo };
-  }
-
-  /**
-   * El mes elegido tiene que ser un mes de inscripción (010d, criterio 4): M siempre y M+1 con el mes siguiente abierto (la ventana o la apertura anticipada, 031b), con la configuración y la apertura leídas en la
-   * transacción (solo si no es M) y el «ahora» de la petición (DT-6). Cualquier otro: 409 `MES_CAMBIO` con el mes en curso.
-   */
-  private async exigirMesDeInscripcion(
-    tx: TransaccionAcademia,
-    mesElegido: string,
-    mesActual: string,
-    ahora: Date,
-  ): Promise<void> {
-    if (mesElegido === mesActual) return;
-    const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-    const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-    if (!mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).includes(mesElegido)) {
-      throw mesCambio(mesActual);
-    }
   }
 
   /**
@@ -697,7 +659,7 @@ export class InscripcionesService {
     throw new Error('No se pudo elegir un código de solicitud libre.');
   }
 
-  /** El cobro de la solicitud y su matrícula (039b): con la API de hoy, siempre de un mes. El dinero queda en el cobro; el mes, en la matrícula. */
+  /** El cobro de la solicitud y sus matrículas, una por mes de la racha (039b y 039c): el dinero queda en el cobro; el mes, en la matrícula. */
   private async crearCobro(
     tx: TransaccionAcademia,
     datos: {
@@ -706,6 +668,7 @@ export class InscripcionesService {
       planId: string;
       plan: PlanLeido;
       cotizacion: Cotizacion;
+      meses: readonly MesDeCalendario[];
       horario: HorarioElegido;
       nivel: NivelNatacion;
       reservaVenceEn: Date;
@@ -713,25 +676,27 @@ export class InscripcionesService {
     },
   ): Promise<void> {
     const { cotizacion, plan, ahora } = datos;
-    const [anio = '0', mes = '0'] = cotizacion.periodo.desde.split('-');
+    const [primero] = datos.meses;
+    if (!primero) throw new Error('Una racha sin meses.');
     const cobroId = randomUUID();
     await tx.cliente.$executeRaw`
       INSERT INTO cobros (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, meses, precio_plan, monto_calculado, creado_en,
                           actualizado_en)
       VALUES (${cobroId}::uuid, ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${datos.solicitudId}::uuid,
-              ${Number(anio)}::smallint, ${Number(mes)}::smallint, ${cotizacion.periodo.cantidad}::smallint,
+              ${primero.anio}::smallint, ${primero.mes}::smallint, ${datos.meses.length}::smallint,
               ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2), ${ahora}::timestamptz, ${ahora}::timestamptz)`;
-    const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                              clases_usadas, estado, reserva_vence_en, creado_en, actualizado_en)
-      VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${cobroId}::uuid,
-              ${Number(anio)}::smallint, ${Number(mes)}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
-              ${cotizacion.clasesTotales}::smallint, 0, 'RESERVADA'::estado_matricula, ${datos.reservaVenceEn}::timestamptz,
-              ${ahora}::timestamptz, ${ahora}::timestamptz)
-      RETURNING id::text AS id`;
-    const matricula = filas[0];
-    if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');
-    await insertarHorario(tx, matricula.id, datos.horario, datos.nivel);
+    await insertarMatriculasDelCobro(tx, {
+      cobroId,
+      alumnoId: datos.alumnoId,
+      planId: datos.planId,
+      meses: datos.meses,
+      inicioDelPrimero: cotizacion.fechaInicio,
+      clasesTotales: cotizacion.clasesTotales,
+      reservaVenceEn: datos.reservaVenceEn,
+      horario: datos.horario,
+      nivel: datos.nivel,
+      ahora,
+    });
   }
 
   /**
@@ -852,35 +817,31 @@ function datosDePagoDelCorreo(monto: string, configuracion: ConfiguracionAcademi
   return datos;
 }
 
-/**
- * La regla de vigencia por mes de la inscripción (010d): el plan está activo y vigente hoy (la fecha de Lima de `ahora`) para el mes en curso, y el día 1 del mes para el
- * siguiente (DT-5 de 010). La usan los `meses` del formulario (038c, criterio 44), la cotización y el envío.
- */
-function vigenteEnElMes(plan: PlanLeido, mes: string, ahora: Date): boolean {
-  const fecha = mes === mesEnCurso(ahora) ? hoyEnLima(ahora) : primerDiaDelMes(mesDeTexto(mes));
-  return estadoDelPlan(plan, fecha) === 'VIGENTE';
-}
-
-/** ¿Se ofrece el plan para ese nivel en ese mes de inscripción? */
-function planDisponible(
-  plan: PlanLeido,
-  nivel: Parameters<typeof planAplicaAlNivel>[1],
+/** El plan de la racha (criterio 29): `PLAN_NO_DISPONIBLE` si no se ofrece o falta algún mes (con los que faltan, en una racha de dos o más). */
+function exigirPlanEnLaRacha(
+  plan: PlanLeido | null,
+  nivel: NivelNatacion,
   mes: string,
+  meses: number,
   ahora: Date,
-): boolean {
-  return vigenteEnElMes(plan, mes, ahora) && planAplicaAlNivel(plan, nivel);
+): asserts plan is PlanLeido {
+  const faltan = mesesSinPlan(plan, nivel, rachaDeMeses(mes, meses).map(textoDelMes), ahora);
+  if (faltan === null) throw planNoDisponible();
+  if (faltan.length > 0) throw planNoDisponible(meses >= 2 ? faltan : undefined);
 }
 
 /**
- * La cotización del mes de inscripción (010d, criterio 3): la de la 005 para el mes en curso (desde «ahora») y la de la renovación para el siguiente
- * (desde las 00:00 de Lima del día 1, con el tope del plan).
+ * La cotización de la racha (010d, criterio 3; 039c): la de la 005 si empieza en el mes en curso (desde «ahora») y la de la renovación si no (desde las 00:00 de Lima del día 1 del primer mes).
  */
 function cotizarDelMes(
   plan: PlanLeido,
   clases: readonly ClaseElegida[],
   mes: string,
   mesActual: string,
+  meses: number,
   ahora: Date,
 ): Cotizacion {
-  return mes === mesActual ? cotizarInscripcion(plan, clases, ahora) : cotizarRenovacion(plan, clases, mes, ahora);
+  return mes === mesActual
+    ? cotizarInscripcion(plan, clases, ahora, meses)
+    : cotizarRenovacion(plan, clases, mes, ahora, meses);
 }

@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas`, el cupo bajado es el de la hora y una hora llena sale con 0 en el formulario.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): desde el día 15 el envío para el mes en curso se hace desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
@@ -266,9 +267,11 @@ describe('solo los cupos libres para el mes siguiente (criterio 6)', () => {
       const deNoviembre = () =>
         cuerpoInscripcion(esc.e, { plan: esc.planUnDia, clases: [esc.c], ahora: INSTANTE.viernes27 });
 
-      const primero = await enviarPublico(ctx, await deNoviembre());
-      const segundo = await enviarPublico(ctx, await deNoviembre());
-      const tercero = await enviarPublico(ctx, await deNoviembre());
+      // Es el 27/11: noviembre solo se inscribe desde recepción.
+      const cookie = en(ctx, esc, INSTANTE.viernes27).secretaria;
+      const primero = await enviarPublico(ctx, await deNoviembre(), { cookie });
+      const segundo = await enviarPublico(ctx, await deNoviembre(), { cookie });
+      const tercero = await enviarPublico(ctx, await deNoviembre(), { cookie });
 
       expect([primero.status, segundo.status]).toEqual([201, 201]);
       expect([tercero.status, codigoDe(tercero)], tercero.texto).toEqual([409, 'SIN_CUPO']);

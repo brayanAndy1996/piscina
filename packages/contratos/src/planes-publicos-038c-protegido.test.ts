@@ -1,4 +1,5 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): los cuerpos piden `meses` y el formulario trae `mesEnCurso` y `horas[].mesesSinCupo`.
 import { describe, expect, it } from 'vitest';
 import { respuestaFormularioInscripcionSchema } from './inscripcion';
 import { VERSION_CONSENTIMIENTOS } from './index';
@@ -28,6 +29,7 @@ const acepta = (plan: Record<string, unknown>): boolean =>
     academia: { nombre: 'Los Delfines', telefono: null },
     mes: '2026-12',
     hoy: '2026-12-22',
+    mesEnCurso: { mes: '2026-12', enLinea: false, aviso: 'UNA_SEMANA' },
     planes: [plan],
     horas: [],
     consentimientos: { version: VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },

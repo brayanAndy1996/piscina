@@ -1,5 +1,6 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27): el horario es de días y horas (igual para todos los niveles) y las ofertas traen horas, no clases.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, enLima, marcarManual } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, RUTA_MI_CARNET } from '../../utilidades/escenario-carnet';
@@ -202,16 +203,19 @@ describe('después del cambio de nivel (criterio 20)', () => {
 
     const conPlanDeAvanzados = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
+      meses: 1,
       planId: soloAvanzado.id,
       horario: horarioDeClases([nuevas.lunes.id, nuevas.miercoles.id]),
     });
     const conUnSoloDia = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
+      meses: 1,
       planId: esc.planDos.id,
       horario: horarioDeClases([nuevas.lunes.id]),
     });
     const conLoNuevo = await cotizarRenovacion(ctx, ventana.secretaria, alumno.alumnoId, {
       mes: MES_DICIEMBRE,
+      meses: 1,
       planId: esc.planDos.id,
       horario: horarioDeClases([nuevas.lunes.id, nuevas.miercoles.id]),
     });

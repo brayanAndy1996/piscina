@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 42; D-43 punto 6 y P-5, aprobada por Bryan el 23/12/2026): la respuesta del cambio de horario suma `mesesCambiados`.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { horarioDeClases } from './cupos-por-hora';
@@ -217,7 +218,7 @@ export function cambiarHorario(
   return ctx.http.post(rutaHorario(matriculaId), cuerpoHorario(claseIds, sobre), { cookie });
 }
 
-export const CLAVES_DE_LA_RESPUESTA = ['matricula'];
+export const CLAVES_DE_LA_RESPUESTA = ['matricula', 'mesesCambiados'];
 export const CLAVES_DE_LA_MATRICULA = ['clases', 'clasesTotales', 'clasesUsadas', 'id', 'mes', 'ocurrenciasRestantes'];
 
 export interface RespuestaDelCambio {

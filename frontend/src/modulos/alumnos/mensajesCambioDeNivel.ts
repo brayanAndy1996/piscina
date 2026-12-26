@@ -10,7 +10,7 @@ export function mensajeDeCambioDeNivel(error: unknown): string {
   }
   if (esErrorDeApi(error, 409, 'ALUMNO_INACTIVO')) return 'El alumno está inactivo: no se le puede cambiar el nivel.';
   if (esErrorDeApi(error, 409, 'MATRICULA_NO_MODIFICABLE')) {
-    return 'Esa mensualidad ya no se puede cambiar: terminó, se canceló o no es del mes en curso ni del siguiente. Actualizamos las opciones: elige otra vez.';
+    return 'Esa mensualidad ya no se puede cambiar: terminó, se canceló o es de un mes pasado. Actualizamos las opciones: elige otra vez.';
   }
   if (esErrorDeApi(error, 409, 'PLAN_NO_APLICA_AL_NIVEL')) {
     return 'El plan de esa mensualidad no es para el nivel elegido: sus clases se cambian al renovar. Actualizamos las opciones.';

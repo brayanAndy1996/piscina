@@ -1,7 +1,7 @@
 import {
   type DiaYHora,
   type HoraConCupo,
-  type MesInscripcion,
+  type MesEnCurso,
   NIVELES,
   NOMBRE_NIVEL,
   type PlanDeInscripcion,
@@ -14,7 +14,13 @@ import { Alerta, CampoSelect, Cargando, ESTILO_BOTON } from '../../../componente
 import { formatearSoles } from '../../../lib/dinero';
 import { type SeleccionDeHorario, seleccionNueva, SIN_SELECCION } from '../../horario/horario';
 import { SelectorDeHorario } from '../../horario/SelectorDeHorario';
-import { type CamposInscripcion, type ContextoDeOferta, motivoNoElegible } from '../campos';
+import {
+  type CamposInscripcion,
+  mesCerradoEnLinea,
+  mesesPosibles,
+  motivoNoElegible,
+  textoDelMesCerrado,
+} from '../campos';
 import { CampoMes } from './CampoMes';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
@@ -22,14 +28,18 @@ interface Propiedades {
   form: FormularioInscripcion;
   planes: readonly PlanDeInscripcion[];
   telefono: string | null;
-  /** Lo que decide por qué un plan no se puede elegir. */
-  contexto: ContextoDeOferta;
-  /** Los meses del plan elegido; vacío sin plan. */
-  meses: readonly MesInscripcion[];
-  /** El mes de la inscripción, o `null` si todavía falta. */
+  /** La fecha de hoy de la API y lo que dice del mes en curso (039, criterio 30). */
+  hoy: string;
+  mesEnCurso: MesEnCurso;
+  /** El primer mes de la inscripción, o `null` si todavía falta. */
   mes: string | null;
   alElegirMes: (mes: string) => void;
-  /** Las horas de la oferta del mes, o `undefined` mientras cargan o si fallaron. */
+  /** Cuántos meses seguidos se pagan. */
+  cantidad: number;
+  alElegirCantidad: (meses: number) => void;
+  /** El monto de la cotización de lo elegido, o `null` mientras falte algo. */
+  total: string | null;
+  /** Las horas de la oferta de los meses elegidos, o `undefined` mientras cargan o si fallaron. */
   horas: readonly HoraConCupo[] | undefined;
   /** El motivo si las horas del mes no cargaron, y la forma de pedirlas otra vez. */
   errorDeHoras: string | null;
@@ -45,6 +55,7 @@ interface Propiedades {
 /** Los errores del horario no son de un campo registrado: se limpian por su ruta. */
 const ERRORES_DEL_HORARIO = [
   'inscripcion.mes',
+  'inscripcion.meses',
   'inscripcion.dias',
   'inscripcion.horario',
 ] as unknown as Path<CamposInscripcion>[];
@@ -53,17 +64,20 @@ const ESTILO_PLAN =
   'flex min-h-11 items-start gap-3 rounded-control border border-borde-suave p-3 text-base has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo';
 
 /**
- * Paso del plan (HU-02, RN-08, D-15, D-43; 038c, criterio 48): nivel, plan, mes, días y hora, en ese orden. Todos los planes se ven; los que no se
+ * Paso del plan (HU-02, RN-08, D-15, D-43; 038c, criterio 48; 039, criterio 49): nivel, plan, desde qué mes y cuántos, días y hora, en ese orden. Todos los planes se ven; los que no se
  * pueden elegir salen desactivados con su motivo.
  */
 export function PasoPlan({
   form,
   planes,
   telefono,
-  contexto,
-  meses,
+  hoy,
+  mesEnCurso,
   mes,
   alElegirMes,
+  cantidad,
+  alElegirCantidad,
+  total,
   horas,
   errorDeHoras,
   reintentarHoras,
@@ -80,7 +94,7 @@ export function PasoPlan({
   const plan = planes.find((candidato) => candidato.id === planId);
   const errorNivel = mensajeDeError(formState.errors, 'alumno.nivel');
   const errorPlan = mensajeDeError(formState.errors, 'inscripcion.planId');
-  const ninguno = planes.every((candidato) => motivoNoElegible(candidato, nivel, contexto) !== null);
+  const ninguno = planes.every((candidato) => motivoNoElegible(candidato, nivel, hoy) !== null);
 
   const elegirHorario = (nueva: SeleccionDeHorario) => {
     setValue('inscripcion.seleccion', nueva, { shouldDirty: true });
@@ -118,7 +132,7 @@ export function PasoPlan({
           ) : (
             <div className="mt-1 space-y-2">
               {planes.map((candidato) => {
-                const motivo = motivoNoElegible(candidato, nivel, contexto);
+                const motivo = motivoNoElegible(candidato, nivel, hoy);
                 return (
                   <label
                     key={candidato.id}
@@ -183,11 +197,23 @@ export function PasoPlan({
 
       {plan ? (
         <CampoMes
-          meses={meses}
-          mesEnCurso={contexto.hoy.slice(0, 7)}
+          meses={plan.meses}
+          posibles={mesesPosibles(plan, mesEnCurso, permiteDistintas)}
+          mesEnCurso={mesEnCurso.mes}
+          hoy={hoy}
           valor={mes}
-          alElegir={alElegirMes}
+          cantidad={cantidad}
+          alElegirMes={alElegirMes}
+          alElegirCantidad={alElegirCantidad}
+          mensajeDelMesCerrado={
+            plan.meses.some((ofrecido) => mesCerradoEnLinea(ofrecido, mesEnCurso, permiteDistintas))
+              ? textoDelMesCerrado(mesEnCurso, telefono)
+              : null
+          }
+          avisoDeRecepcion={permiteDistintas && !mesEnCurso.enLinea && mes === mesEnCurso.mes}
+          total={total}
           error={mensajeDeError(formState.errors, 'inscripcion.mes')}
+          errorDeMeses={mensajeDeError(formState.errors, 'inscripcion.meses')}
         />
       ) : null}
 
@@ -200,7 +226,7 @@ export function PasoPlan({
             </button>
           </div>
         ) : horas === undefined ? (
-          <Cargando texto="Cargando los cupos de ese mes…" textoVisible />
+          <Cargando texto="Cargando los cupos de esos meses…" textoVisible />
         ) : (
           <SelectorDeHorario
             key={plan.id}
@@ -209,6 +235,7 @@ export function PasoPlan({
             seleccion={seleccion}
             alCambiar={elegirHorario}
             permiteDistintas={permiteDistintas}
+            detallarMeses={cantidad > 1}
             quitadasPorFuera={horasQuitadas}
             errorDias={mensajeDeError(formState.errors, 'inscripcion.dias')}
             errorHoras={mensajeDeError(formState.errors, 'inscripcion.horario')}

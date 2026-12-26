@@ -1,5 +1,6 @@
 // spec: 039-cobro (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): los cuerpos piden `meses` y el formulario trae `mesEnCurso` y `horas[].mesesSinCupo`.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { cotizacionSchema, cotizarInscripcionSchema, enviarInscripcionSchema, TIPOS_SANGRE } from './inscripcion';
@@ -15,7 +16,7 @@ import { VERSION_CONSENTIMIENTOS } from './consentimientos';
 // ajuste de una solicitud (entero de 1 a 99999 y motivo de 3 a 200 caracteres). La cabecera del comprobante admite 4096 bytes (plan 1).
 
 const horario = [{ diaSemana: 1, horaInicio: '18:00' }];
-const renovacion = { mes: '2026-12', planId: randomUUID(), horario };
+const renovacion = { mes: '2026-12', meses: 1, planId: randomUUID(), horario };
 const efectivo = { claveIdempotencia: randomUUID(), ...renovacion, montoMostrado: '180.00' };
 const comprobante = {
   claveIdempotencia: randomUUID(),
@@ -36,7 +37,7 @@ const envio = {
     nivel: 'BASICO',
   },
   fichaMedica: { tipoSangre: TIPOS_SANGRE[0], contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' } },
-  inscripcion: { planId: randomUUID(), horario, mes: '2026-12', montoMostrado: '180.00' },
+  inscripcion: { planId: randomUUID(), horario, mes: '2026-12', meses: 1, montoMostrado: '180.00' },
   consentimientos: { version: VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
 };
 const AJUSTE = { montoAjustado: '180', motivo: 'Rebaja por hermanos' };
@@ -62,7 +63,7 @@ describe('039: contratos sin códigos ni cobro proporcional', () => {
     [
       'la cotización de la inscripción',
       cotizarInscripcionSchema,
-      { planId: randomUUID(), nivel: 'BASICO', horario, mes: '2026-12' },
+      { planId: randomUUID(), nivel: 'BASICO', horario, mes: '2026-12', meses: 1 },
     ],
     ['la cotización de la renovación', cotizarRenovacionSchema, renovacion],
     ['la renovación en efectivo', renovarEnEfectivoSchema, efectivo],

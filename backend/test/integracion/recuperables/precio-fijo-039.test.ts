@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el envío del 29/12 va desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/caja';
 import { abrirCajaDelDia, en, type EscenarioDeAsistencia, marcarManual } from '../../utilidades/escenario-asistencia';
@@ -12,6 +13,7 @@ import {
 } from '../../utilidades/escenario-recuperables';
 import { cuerpoInscripcion, leerAlumnos, leerMatriculas, rutaPublica } from '../../utilidades/inscripciones';
 import { crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Spec 039, criterio 3 (prueba obligatoria, no protegida; P11, HU-35): quien se inscribe a fin de mes paga el precio entero y nace con todas las clases del plan; lo que no usa se
 // recupera como hoy (018a). Con el plan de 12 clases y 1 usada, tras el cierre de diciembre se le pueden habilitar hasta 11, desde el día 1 del mes siguiente.
@@ -46,6 +48,8 @@ describe('039, criterio 3: lo no usado del mes se recupera como hoy', () => {
     const envio = await ctx.http.post(
       rutaPublica('academia-a', '/inscripcion'),
       await cuerpoInscripcion(esc.e, { plan: plan100, ahora: ctx.reloj.ahora() }),
+      // El 29/12 el mes en curso solo se inscribe en recepción (039, criterio 30).
+      { cookie: cookieDeUsuario(esc.e.adminA, ctx.reloj.ahora()) },
     );
     expect(envio.status, envio.texto).toBe(201);
     const [alumno] = (await leerAlumnos(esc.e.A.id)).filter((a) => a.nombres === 'Camila');

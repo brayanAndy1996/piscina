@@ -11,6 +11,7 @@
 // (la fila ya no tiene solicitud, así que no puede tener reserva) y `sqlLlenarClase`, cuando llena con matrículas `RESERVADA` con vencimiento, siembra también la solicitud de cada una. No cambia lo que comprueban las pruebas
 // que usan estas utilidades.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -453,6 +454,7 @@ export async function cuerpoInscripcion(e: EscenarioInscripcion, opciones: Opcio
       planId: plan.id,
       horario: clases.map((clase) => ({ diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio })),
       mes: cotizacion.periodo.desde,
+      meses: 1,
       montoMostrado: cotizacion.monto,
     },
     consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
@@ -490,6 +492,7 @@ export function cuerpoCotizacion(
     planId: opciones.planId ?? e.plan.id,
     nivel: opciones.nivel ?? 'BASICO',
     horario: horarioDeClases(opciones.claseIds ?? [e.lunes.id, e.miercoles.id, e.viernes.id]),
+    meses: 1,
   };
 }
 

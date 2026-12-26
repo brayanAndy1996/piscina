@@ -61,7 +61,7 @@ function planesDe(mesesDelPlan: string[]) {
 
 /** Los lugares de un día y una hora abiertos (038b): el cupo es de toda la piscina, sin nivel ni clase. */
 function hora(diaSemana: number, horaInicio: string, cuposRestantes = 12) {
-  return { diaSemana, horaInicio, cuposRestantes };
+  return { diaSemana, horaInicio, cuposRestantes, mesesSinCupo: [] as string[] };
 }
 
 const HORAS = [
@@ -87,6 +87,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     academia: { nombre: NOMBRE, telefono: TELEFONO },
     mes: '2026-11',
     hoy: '2026-11-20',
+    mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
     planes: [PLAN_2, PLAN_3],
     horas: HORAS,
     consentimientos: {
@@ -136,26 +137,15 @@ const CREADA_DICIEMBRE = {
 };
 
 const GET_ACADEMIA = 'GET /api/a/delfines';
-const GET_MESES = 'GET /api/a/delfines/inscripcion/meses';
-const GET_OFERTA = 'GET /api/a/delfines/inscripcion?mes=2026-11';
-const GET_OFERTA_DICIEMBRE = 'GET /api/a/delfines/inscripcion?mes=2026-12';
+const GET_OFERTA = 'GET /api/a/delfines/inscripcion';
+/** La oferta de una racha distinta de «el mes en curso, un mes»: el primer mes y cuántos (039, criterio 37). */
+const ofertaDe = (mes: string, meses = 1) => `GET /api/a/delfines/inscripcion?mes=${mes}&meses=${meses}`;
 const POST_COTIZACION = 'POST /api/a/delfines/inscripcion/cotizacion';
 const POST_ENVIO = 'POST /api/a/delfines/inscripcion';
 const PUT_FOTO = 'PUT /api/a/delfines/solicitudes/foto';
 
-/** Los meses de inscripción: con la ventana cerrada, solo el mes en curso; el 26/11 de 2026 con 5 días, también diciembre. */
-function meses(extra: Record<string, unknown> = {}) {
-  return {
-    hoy: '2026-11-20',
-    meses: [{ mes: '2026-11', fechaInicio: '2026-11-20', inscripcionHasta: '2026-11-30' }],
-    aperturaMesSiguiente: '2026-11-26',
-    ...extra,
-  };
-}
-
 function servidor(extra: Record<string, Manejador> = {}) {
   return simularApi({
-    [GET_MESES]: () => ({ estado: 200, cuerpo: meses() }),
     [GET_ACADEMIA]: () => ({
       estado: 200,
       cuerpo: { nombreCorto: 'delfines', nombre: NOMBRE, telefono: TELEFONO },
@@ -507,7 +497,14 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
     const user = await abrir();
     await llegarAlResumen(user);
 
-    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-11' }]);
+    // La primera es la del total del paso del plan y la segunda la de «Siguiente»: las dos piden lo mismo.
+    expect(llamadas(api, POST_COTIZACION).at(-1)).toEqual({
+      planId: P2,
+      nivel: 'BASICO',
+      horario: HORARIO,
+      mes: '2026-11',
+      meses: 1,
+    });
     const monto = screen.getByRole('region', { name: 'Monto a pagar' });
     expect(within(monto).getByText('S/ 34.00')).toBeInTheDocument();
     expect(within(monto).getByText('El precio ya incluye IGV.')).toBeInTheDocument();
@@ -632,6 +629,7 @@ describe('Formulario de inscripción: cotización y envío (criterio 43)', () =>
       planId: P2,
       horario: HORARIO,
       mes: '2026-11',
+      meses: 1,
       montoMostrado: '34.00',
     });
     expect(cuerpo['consentimientos']).toEqual({
@@ -759,8 +757,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(screen.queryByRole('radio', { name: /a 1[89]:00/, checked: true })).not.toBeInTheDocument();
     await user.click(radioDeHora(/18:00 a 19:00/));
     await pasarPorLaFotoAlResumen(user);
-    expect(llamadas(api, POST_COTIZACION)).toHaveLength(2);
-    expect(llamadas(api, POST_COTIZACION)[1]).toEqual({
+    expect(llamadas(api, POST_COTIZACION).at(-1)).toEqual({
       planId: P2,
       nivel: 'BASICO',
       horario: [
@@ -768,6 +765,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
         { diaSemana: 3, horaInicio: '18:00' },
       ],
       mes: '2026-11',
+      meses: 1,
     });
   });
 
@@ -782,7 +780,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
       within(screen.getByRole('group', { name: 'Hora del miércoles' })).getByRole('radio', { name: /18:00 a 19:00/ }),
     );
     await pasarPorLaFotoAlResumen(user);
-    expect(llamadas(api, POST_COTIZACION)[0]).toMatchObject({
+    expect(llamadas(api, POST_COTIZACION).at(-1)).toMatchObject({
       horario: [
         { diaSemana: 1, horaInicio: '17:00' },
         { diaSemana: 3, horaInicio: '18:00' },
@@ -834,28 +832,21 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(cuerpoDeEnvio(api, 1)['claveIdempotencia']).toBe(cuerpoDeEnvio(api, 0)['claveIdempotencia']);
   });
 
-  it('MES_CAMBIO con un solo mes: pide los meses y la oferta otra vez y pide elegir el plan y el horario de nuevo', async () => {
-    let pedidosDeMeses = 0;
+  it('MES_CAMBIO con un solo mes: pide la oferta otra vez y pide elegir el plan y el horario de nuevo', async () => {
+    let pedidos = 0;
     let envios = 0;
+    const deDiciembre = () =>
+      oferta({
+        mes: '2026-12',
+        hoy: '2026-12-01',
+        mesEnCurso: { mes: '2026-12', enLinea: true, aviso: null },
+        planes: planesDe(['2026-12']),
+      });
     const api = servidor({
-      [GET_MESES]: () => {
-        pedidosDeMeses += 1;
-        return {
-          estado: 200,
-          cuerpo:
-            pedidosDeMeses === 1
-              ? meses()
-              : meses({
-                  hoy: '2026-12-01',
-                  meses: [{ mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-12-31' }],
-                  aperturaMesSiguiente: '2026-12-27',
-                }),
-        };
+      [GET_OFERTA]: () => {
+        pedidos += 1;
+        return { estado: 200, cuerpo: envios === 0 ? oferta() : deDiciembre() };
       },
-      [GET_OFERTA_DICIEMBRE]: () => ({
-        estado: 200,
-        cuerpo: oferta({ mes: '2026-12', hoy: '2026-12-01', planes: planesDe(['2026-12']) }),
-      }),
       [POST_COTIZACION]: (cuerpo) => ({
         estado: 200,
         cuerpo: { cotizacion: (cuerpo as { mes?: string }).mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION },
@@ -867,6 +858,7 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     });
     const user = await abrir();
     await llegarAlResumen(user);
+    const antes = pedidos;
     await aceptarYEnviar(user);
 
     // Sin mes que elegir (un solo mes), vuelve al plan con la oferta de diciembre y nada elegido.
@@ -874,22 +866,22 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.',
     );
-    expect(llamadas(api, GET_MESES)).toHaveLength(2);
-    await waitFor(() => expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(1));
+    expect(pedidos).toBeGreaterThan(antes);
     expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument();
     expect(llamadas(api, POST_ENVIO)).toHaveLength(1);
 
     await user.click(await screen.findByLabelText(/Plan 2 veces/));
+    expect(screen.getByText('Diciembre, desde hoy')).toBeInTheDocument();
     await marcarDia(user, 'Lunes');
     await marcarDia(user, 'Miércoles');
     await user.click(radioDeHora(/17:00 a 18:00/));
     await pasarPorLaFotoAlResumen(user);
-    expect(llamadas(api, POST_COTIZACION)[1]).toMatchObject({ mes: '2026-12' });
+    expect(llamadas(api, POST_COTIZACION).at(-1)).toMatchObject({ mes: '2026-12', meses: 1 });
     expect(screen.getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
     // Los consentimientos que ya aceptó siguen aceptados: solo falta enviar.
     await user.click(screen.getByRole('button', { name: 'Enviar inscripción' }));
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
-    expect(cuerpoDeEnvio(api, 1)['inscripcion']).toMatchObject({ mes: '2026-12', montoMostrado: '90.00' });
+    expect(cuerpoDeEnvio(api, 1)['inscripcion']).toMatchObject({ mes: '2026-12', meses: 1, montoMostrado: '90.00' });
   });
 
   it('TEXTOS_ACTUALIZADOS: muestra los textos nuevos, pide aceptarlos otra vez y envía con la versión nueva', async () => {
@@ -968,31 +960,15 @@ describe('Formulario de inscripción: respuestas de la API que piden otra decisi
     await waitFor(() => expect(llamadas(api, GET_OFERTA)).toHaveLength(2));
   });
 
-  it('SIN_CLASES_EN_EL_MES: avisa desde qué fecha se abre el mes siguiente y no pasa al resumen (DR-4)', async () => {
+  it('SIN_CLASES_EN_EL_MES sin mes siguiente en el plan: muestra el mensaje de la API y no pasa al resumen (DR-4)', async () => {
     servidor({ [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409) });
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
     await llenarFicha(user, 'Plan y horario');
     await elegirPlanDeDos(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con los días elegidos.');
-    expect(alerta).toHaveTextContent('Las inscripciones para diciembre se abren el 26/11.');
-    expect(alerta).not.toHaveTextContent('Vuelve el primer día');
-    expect(screen.queryByRole('heading', { name: 'Resumen y confirmación' })).not.toBeInTheDocument();
-  });
-
-  it('SIN_CLASES_EN_EL_MES sin mes siguiente a la vista ni fecha de apertura: muestra el mensaje de la API', async () => {
-    servidor({
-      [GET_MESES]: () => ({ estado: 200, cuerpo: meses({ aperturaMesSiguiente: null }) }),
-      [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409),
-    });
-    const user = await abrir();
-    await llenarDatos(user, '2000-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Plan y horario');
-    await elegirPlanDeDos(user);
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Mensaje de SIN_CLASES_EN_EL_MES');
+    expect(screen.queryByRole('heading', { name: 'Resumen y confirmación' })).not.toBeInTheDocument();
   });
 });
 
@@ -1207,46 +1183,50 @@ describe('Formulario de inscripción: paso de la foto (criterio 43, 005b)', () =
 
 // --- Spec 010d, criterio 17, y 038c, criterio 48: la inscripción al mes siguiente, dentro del paso del plan ---------------------------
 
-const MES_DE_NOVIEMBRE = /^Noviembre, desde hoy/;
-const MES_DE_DICIEMBRE = /^Diciembre completo/;
+// --- Spec 039, criterios 28 a 30, 37, 49 y 50: desde qué mes y cuántos ------------------------------------------------------------
 
-describe('Formulario de inscripción: el mes con la ventana abierta (010d, criterio 17; 038c, criterio 48)', () => {
-  const MESES_DOS = {
-    hoy: '2026-11-27',
-    meses: [
-      { mes: '2026-11', fechaInicio: '2026-11-27', inscripcionHasta: '2026-11-30' },
-      { mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-11-30' },
-    ],
-    aperturaMesSiguiente: null,
-  };
-  const PLANES = planesDe(['2026-11', '2026-12']);
-  // Los cupos de diciembre son otros (los lugares apartados de quienes ya renovaron no se ofrecen).
-  const HORAS_DICIEMBRE = [hora(1, '17:00', 3), hora(1, '18:00', 1), hora(3, '17:00', 4), hora(3, '18:00', 2)];
+describe('Formulario de inscripción: desde qué mes y cuántos (039, criterios 49 y 50)', () => {
+  const MESES = ['2026-11', '2026-12', '2027-01', '2027-02'];
+  const PLANES = planesDe(MESES);
+  const DICIEMBRE = /^Diciembre completo/;
+  const NOVIEMBRE = /^Noviembre, desde hoy/;
+  const CERRADO = { mes: '2026-11', enLinea: false, aviso: 'DOS_SEMANAS' };
+  const MENSAJE_CERRADO =
+    'Noviembre ya no se puede elegir en línea: faltan dos semanas para que termine. Si quieres empezar en noviembre, comunícate con la secretaria al 987654321.';
 
-  // Con `hoy` el 27/11, la cotización de este mes empieza el 27/11.
-  const COTIZACION_HOY_27 = { ...COTIZACION, fechaInicio: '2026-11-27' };
-
-  const ofertaDeDiciembre = (horas = HORAS_DICIEMBRE) =>
-    oferta({ mes: '2026-12', hoy: '2026-11-27', planes: PLANES, horas });
-
-  function servidorConDosMeses(extra: Record<string, Manejador> = {}) {
-    return servidor({
-      [GET_MESES]: () => ({ estado: 200, cuerpo: MESES_DOS }),
-      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy: '2026-11-27', planes: PLANES }) }),
-      [GET_OFERTA_DICIEMBRE]: () => ({ estado: 200, cuerpo: ofertaDeDiciembre() }),
-      [POST_COTIZACION]: (cuerpo) => ({
-        estado: 200,
-        cuerpo: {
-          cotizacion: (cuerpo as { mes?: string }).mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION_HOY_27,
+  const laOferta = (extra: Record<string, unknown> = {}) => oferta({ planes: PLANES, ...extra });
+  /** La cotización del mes y la cantidad pedidos, con el total que diría la API. */
+  const cotizar = (cuerpo: unknown) => {
+    const { mes, meses } = cuerpo as { mes: string; meses: number };
+    return {
+      estado: 200,
+      cuerpo: {
+        cotizacion: {
+          ...COTIZACION_DICIEMBRE,
+          periodo: periodoDeMeses(mes, meses),
+          fechaInicio: `${mes}-01`,
+          monto: `${90 * meses}.00`,
         },
-      }),
+      },
+    };
+  };
+  const conMeses = (extra: Record<string, Manejador> = {}, campos: Record<string, unknown> = {}) =>
+    servidor({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: laOferta(campos) }),
+      [ofertaDe('2026-12')]: () => ({ estado: 200, cuerpo: laOferta({ ...campos, mes: '2026-12' }) }),
+      [ofertaDe('2026-12', 3)]: () => ({ estado: 200, cuerpo: laOferta({ ...campos, mes: '2026-12' }) }),
+      [POST_COTIZACION]: cotizar,
       [POST_ENVIO]: (cuerpo) => ({
         estado: 201,
-        cuerpo: (cuerpo as { inscripcion: { mes: string } }).inscripcion.mes === '2026-12' ? CREADA_DICIEMBRE : CREADA,
+        cuerpo: {
+          solicitud: {
+            ...CREADA.solicitud,
+            cotizacion: cotizar((cuerpo as { inscripcion: unknown }).inscripcion).cuerpo.cotizacion,
+          },
+        },
       }),
       ...extra,
     });
-  }
 
   /** Un mayor hasta el paso del plan, con el nivel y el plan de 2 veces elegidos. */
   async function hastaElPlanDeDos() {
@@ -1264,182 +1244,214 @@ describe('Formulario de inscripción: el mes con la ventana abierta (010d, crite
     await user.click(radioDeHora(/17:00 a 18:00/));
   }
 
-  it('con dos meses se pregunta dentro del plan, sin marcar ninguno ni sugerirlo (DR-5); sin mes no hay días', async () => {
-    const api = servidorConDosMeses();
+  it('con varios meses no marca ninguno (DR-5); sin mes no hay cantidad, horas ni total', async () => {
+    const api = conMeses();
     const user = await hastaElPlanDeDos();
-    expect(screen.getByRole('radio', { name: MES_DE_NOVIEMBRE })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: MES_DE_DICIEMBRE })).not.toBeChecked();
-    expect(screen.getByText('Puedes elegir diciembre hasta el 30/11.')).toBeInTheDocument();
-    expect(screen.queryByText(/recomend|último día|aprovech|prioridad/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: '¿Desde qué mes?' })).toBeInTheDocument();
+    for (const radio of within(screen.getByRole('group', { name: '¿Desde qué mes?' })).getAllByRole('radio')) {
+      expect(radio).not.toBeChecked();
+    }
+    expect(screen.queryByLabelText('¿Cuántos meses?')).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getByText('Elige el mes.')).toBeInTheDocument();
     expect(llamadas(api, POST_COTIZACION)).toHaveLength(0);
   });
 
-  it('con diciembre elegido, los cupos, la cotización y el envío son de diciembre, y el resumen y la confirmación dicen el mes', async () => {
-    const api = servidorConDosMeses();
+  it('elegir diciembre y tres meses pide la oferta de la racha, muestra el total de la API y lo envía', async () => {
+    const api = conMeses();
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_DICIEMBRE }));
-    await screen.findByRole('checkbox', { name: 'Lunes' });
-    expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(1);
-    await elegirDiasYHora(user);
-    // Los cupos son los de diciembre.
-    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/3 cupos/);
-    await pasarPorLaFotoAlResumen(user);
-
-    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-12' }]);
-    const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
-    expect(within(resumen).getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    const cantidad = screen.getByLabelText('¿Cuántos meses?');
     expect(
-      within(screen.getByRole('region', { name: 'Monto a pagar' })).getByText('Monto a pagar por diciembre de 2026'),
-    ).toBeInTheDocument();
-
+      within(cantidad)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['1 mes', '2 meses', '3 meses']);
+    await user.selectOptions(cantidad, '3');
+    await screen.findByRole('checkbox', { name: 'Lunes' });
+    expect(llamadas(api, ofertaDe('2026-12', 3))).toHaveLength(1);
+    expect(screen.getByText('3 meses · diciembre de 2026 a febrero de 2027')).toBeInTheDocument();
+    expect(screen.getByText('El total sale al elegir tus días y tu hora.')).toBeInTheDocument();
+    await elegirDiasYHora(user);
+    expect(await screen.findByText('3 meses · diciembre de 2026 a febrero de 2027 · S/ 270.00')).toBeInTheDocument();
+    await pasarPorLaFotoAlResumen(user);
+    expect(llamadas(api, POST_COTIZACION).at(-1)).toEqual({
+      planId: P2,
+      nivel: 'BASICO',
+      horario: HORARIO,
+      mes: '2026-12',
+      meses: 3,
+    });
+    const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
+    expect(within(resumen).getByText('Diciembre de 2026 a febrero de 2027, desde el 1/12')).toBeInTheDocument();
     await aceptarYEnviar(user);
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
-    expect(cuerpoDeEnvio(api)['inscripcion']).toMatchObject({ mes: '2026-12', montoMostrado: '90.00' });
-    expect(screen.getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
+    expect(cuerpoDeEnvio(api)['inscripcion']).toMatchObject({ mes: '2026-12', meses: 3, montoMostrado: '270.00' });
   });
 
-  it('con este mes elegido no pide la oferta de diciembre y el resumen dice la fecha de hoy', async () => {
-    const api = servidorConDosMeses();
+  it('volver enseguida a la misma selección no vuelve a pedir el total (límite de cotizaciones por minuto)', async () => {
+    const api = conMeses();
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_NOVIEMBRE }));
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
     await elegirDiasYHora(user);
-    await pasarPorLaFotoAlResumen(user);
-    expect(llamadas(api, GET_OFERTA_DICIEMBRE)).toHaveLength(0);
-    expect(llamadas(api, POST_COTIZACION)[0]).toMatchObject({ mes: '2026-11' });
-    const resumen = screen.getByRole('region', { name: 'Lo que elegiste' });
-    expect(within(resumen).getByText('Noviembre de 2026, desde el 27/11')).toBeInTheDocument();
+    await screen.findByText('1 mes · noviembre de 2026 · S/ 90.00');
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await screen.findByText('1 mes · diciembre de 2026 · S/ 90.00');
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
+    await screen.findByText('1 mes · noviembre de 2026 · S/ 90.00');
+    expect(llamadas(api, POST_COTIZACION)).toHaveLength(2);
   });
 
-  it('cambiar de mes conserva el plan, los días y la hora si siguen libres, y muestra los cupos del otro mes', async () => {
-    const api = servidorConDosMeses();
+  it('cambiar de mes conserva el plan, los días y la hora si siguen libres', async () => {
+    conMeses();
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_NOVIEMBRE }));
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
     await elegirDiasYHora(user);
-    await user.click(screen.getByRole('radio', { name: MES_DE_DICIEMBRE }));
-    await waitFor(() => expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/3 cupos/));
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await screen.findByRole('checkbox', { name: 'Lunes' });
     expect(screen.getByRole('radio', { name: /Plan 2 veces/ })).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
     expect(radioDeHora(/17:00 a 18:00/)).toBeChecked();
     expect(screen.queryByText(/Quitamos la hora/)).not.toBeInTheDocument();
-    await pasarPorLaFotoAlResumen(user);
-    expect(llamadas(api, POST_COTIZACION)).toEqual([{ planId: P2, nivel: 'BASICO', horario: HORARIO, mes: '2026-12' }]);
   });
 
-  it('si en el otro mes la hora está llena, la quita, lo dice y conserva el plan y los días', async () => {
-    servidorConDosMeses({
-      [GET_OFERTA_DICIEMBRE]: () => ({
+  it('una hora sin lugar en un mes de la racha sale desactivada con «Llena en …», se quita y se dice', async () => {
+    conMeses({
+      [ofertaDe('2026-12', 3)]: () => ({
         estado: 200,
-        cuerpo: ofertaDeDiciembre([hora(1, '17:00', 0), hora(3, '17:00', 4), hora(1, '18:00'), hora(3, '18:00')]),
+        cuerpo: laOferta({
+          mes: '2026-12',
+          horas: [
+            { ...hora(1, '17:00', 0), mesesSinCupo: ['2027-02'] },
+            hora(3, '17:00', 4),
+            hora(1, '18:00'),
+            hora(3, '18:00'),
+          ],
+        }),
       }),
     });
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_NOVIEMBRE }));
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
     await elegirDiasYHora(user);
-    await user.click(screen.getByRole('radio', { name: MES_DE_DICIEMBRE }));
+    await user.selectOptions(screen.getByLabelText('¿Cuántos meses?'), '3');
     expect(await screen.findByText(/Quitamos la hora porque ya no hay lugar: Lunes 17:00 a 18:00/)).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Miércoles' })).toBeChecked();
-    expect(radioDeHora(/17:00 a 18:00/)).not.toBeChecked();
-    await user.click(radioDeHora(/18:00 a 19:00/));
-    expect(screen.queryByText(/Quitamos la hora/)).not.toBeInTheDocument();
+    expect(radioDeHora(/17:00 a 18:00/)).toBeDisabled();
+    expect(radioDeHora(/17:00 a 18:00/)).toHaveAccessibleName(/Llena en febrero/);
   });
 
-  it('si los cupos del mes elegido no cargan, ofrece reintentar y no deja seguir', async () => {
-    let intentos = 0;
-    servidorConDosMeses({
-      [GET_OFERTA_DICIEMBRE]: () => {
-        intentos += 1;
-        return intentos === 1 ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: ofertaDeDiciembre() };
-      },
-    });
+  it.each([
+    ['DOS_SEMANAS', 'faltan dos semanas'],
+    ['UNA_SEMANA', 'falta una semana'],
+  ])('desde el día 15 (%s) el mes en curso sale desactivado con su mensaje', async (aviso, falta) => {
+    conMeses({}, { mesEnCurso: { ...CERRADO, aviso } });
+    await hastaElPlanDeDos();
+    expect(screen.getByRole('radio', { name: NOVIEMBRE })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: DICIEMBRE })).toBeEnabled();
+    expect(screen.getByText(new RegExp(`Noviembre ya no se puede elegir en línea: ${falta}`))).toHaveTextContent(
+      'comunícate con la secretaria al 987654321.',
+    );
+  });
+
+  it('sin teléfono configurado, el mensaje dice «comunícate con la academia»', async () => {
+    conMeses({}, { mesEnCurso: CERRADO, academia: { nombre: NOMBRE, telefono: null } });
+    await hastaElPlanDeDos();
+    expect(screen.getByText(/ya no se puede elegir en línea/)).toHaveTextContent('comunícate con la academia.');
+  });
+
+  it('con sesión de recepción el mes en curso se elige y dice «Precio completo del mes»', async () => {
+    conMeses({ 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }) }, { mesEnCurso: CERRADO });
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_DICIEMBRE }));
-    const reintentar = await screen.findByRole('button', { name: 'Reintentar' });
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
-    await user.click(reintentar);
-    expect(await screen.findByRole('checkbox', { name: 'Lunes' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
+    expect(screen.queryByText(/ya no se puede elegir en línea/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
+    expect(screen.getByText('Precio completo del mes')).toBeInTheDocument();
   });
 
-  it('MES_CAMBIO pide la oferta otra vez aunque no se puedan recargar los meses', async () => {
-    let pedidosDeMeses = 0;
-    let envios = 0;
-    const api = servidor({
-      [GET_MESES]: () => {
-        pedidosDeMeses += 1;
-        return pedidosDeMeses === 1 ? { estado: 200, cuerpo: meses() } : error('ERROR_INTERNO', 500);
-      },
+  it('MES_SOLO_EN_RECEPCION (llegó el día 15) vuelve al plan sin perder lo escrito', async () => {
+    let cerrado = false;
+    conMeses({
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: laOferta(cerrado ? { mesEnCurso: CERRADO } : {}) }),
       [POST_ENVIO]: () => {
-        envios += 1;
-        return error('MES_CAMBIO', 409, { mes: '2026-12' });
+        cerrado = true;
+        return error('MES_SOLO_EN_RECEPCION', 409);
       },
-    });
-    const user = await abrir();
-    await llegarAlResumen(user);
-    const ofertasAntes = llamadas(api, GET_OFERTA).length;
-    await aceptarYEnviar(user);
-    await screen.findByRole('heading', { name: 'Plan y horario' });
-    expect(pedidosDeMeses).toBe(2);
-    expect(envios).toBe(1);
-    await waitFor(() => expect(llamadas(api, GET_OFERTA).length).toBeGreaterThan(ofertasAntes));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Cambió el mes desde que empezaste la inscripción.');
-  });
-
-  it('MES_CAMBIO con dos meses: pide los meses y la oferta otra vez y vuelve al plan sin mes, plan ni horario', async () => {
-    let pedidosDeMeses = 0;
-    const api = servidorConDosMeses({
-      [GET_MESES]: () => {
-        pedidosDeMeses += 1;
-        return { estado: 200, cuerpo: MESES_DOS };
-      },
-      [POST_ENVIO]: () => error('MES_CAMBIO', 409, { mes: '2026-11' }),
     });
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_DICIEMBRE }));
-    await screen.findByRole('checkbox', { name: 'Lunes' });
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
     await elegirDiasYHora(user);
     await pasarPorLaFotoAlResumen(user);
     await aceptarYEnviar(user);
 
     await screen.findByRole('heading', { name: 'Plan y horario' });
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.',
-    );
-    expect(pedidosDeMeses).toBe(2);
-    expect(screen.queryByRole('radio', { checked: true })).not.toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Lunes' })).not.toBeInTheDocument();
-    expect(llamadas(api, POST_ENVIO)).toHaveLength(1);
-    // Al elegir otra vez el plan, el mes vuelve a preguntarse.
-    await user.click(screen.getByLabelText(/Plan 2 veces/));
-    expect(screen.getByRole('radio', { name: MES_DE_DICIEMBRE })).not.toBeChecked();
+    expect(await screen.findByText(MENSAJE_CERRADO)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('Mensaje de MES_SOLO_EN_RECEPCION');
+    expect(screen.getByRole('radio', { name: /Plan 2 veces/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: NOVIEMBRE })).toBeDisabled();
+    // Al elegir diciembre, los días y la hora siguen marcados.
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await screen.findByRole('checkbox', { name: 'Lunes' });
+    expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+    expect(radioDeHora(/17:00 a 18:00/)).toBeChecked();
   });
 
-  it('SIN_CLASES_EN_EL_MES con la ventana abierta: dice que se puede elegir el mes siguiente ahí mismo', async () => {
-    servidorConDosMeses({ [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409) });
+  it('PLAN_NO_DISPONIBLE de una racha dice en qué meses, conserva el plan y pide elegir los meses', async () => {
+    conMeses({ [POST_ENVIO]: () => error('PLAN_NO_DISPONIBLE', 409, { meses: ['2027-01', '2027-02'] }) });
     const user = await hastaElPlanDeDos();
-    await user.click(screen.getByRole('radio', { name: MES_DE_NOVIEMBRE }));
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await elegirDiasYHora(user);
+    await pasarPorLaFotoAlResumen(user);
+    await aceptarYEnviar(user);
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Ese plan no se puede elegir en enero y febrero de 2027. Elige otros meses.',
+    );
+    expect(screen.getByRole('radio', { name: /Plan 2 veces/ })).toBeChecked();
+    expect(screen.getByRole('radio', { name: DICIEMBRE })).not.toBeChecked();
+  });
+
+  it('SELECCION_NO_VALIDA por el total de varios meses muestra su mensaje y conserva el horario', async () => {
+    const mensaje = 'El total de varios meses no puede pasar de S/ 99999.';
+    conMeses({
+      [POST_ENVIO]: () => error('SELECCION_NO_VALIDA', 409, { errores: [{ campo: 'inscripcion.meses', mensaje }] }),
+    });
+    const user = await hastaElPlanDeDos();
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    await user.selectOptions(screen.getByLabelText('¿Cuántos meses?'), '3');
+    await elegirDiasYHora(user);
+    await pasarPorLaFotoAlResumen(user);
+    await aceptarYEnviar(user);
+    await screen.findByRole('heading', { name: 'Plan y horario' });
+    expect(screen.getByRole('alert')).toHaveTextContent(mensaje);
+    expect(screen.getByLabelText('¿Cuántos meses?')).toHaveValue('1');
+    expect(screen.getByRole('checkbox', { name: 'Lunes' })).toBeChecked();
+  });
+
+  it('SIN_CLASES_EN_EL_MES con un mes siguiente en el plan dice que se puede elegir ahí mismo', async () => {
+    conMeses({ [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409) });
+    const user = await hastaElPlanDeDos();
+    await user.click(screen.getByRole('radio', { name: NOVIEMBRE }));
     await elegirDiasYHora(user);
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ya no quedan clases este mes con los días elegidos. Puedes elegir diciembre completo aquí mismo.',
     );
-    expect(screen.getByRole('radio', { name: MES_DE_DICIEMBRE })).toBeInTheDocument();
   });
 
-  it('si no cargan los meses, ofrece reintentar', async () => {
+  it('si los cupos de esos meses no cargan, ofrece reintentar y no deja seguir', async () => {
     let intentos = 0;
-    servidor({
-      [GET_MESES]: () => {
+    conMeses({
+      [ofertaDe('2026-12')]: () => {
         intentos += 1;
-        return intentos === 1 ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: meses() };
+        return intentos === 1 ? error('ERROR_INTERNO', 500) : { estado: 200, cuerpo: laOferta({ mes: '2026-12' }) };
       },
     });
-    const user = userEvent.setup();
-    mostrar('/a/delfines/inscripcion');
-    await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
-    expect(await screen.findByRole('heading', { name: PRIMER_PASO })).toBeInTheDocument();
+    const user = await hastaElPlanDeDos();
+    await user.click(screen.getByRole('radio', { name: DICIEMBRE }));
+    const reintentar = await screen.findByRole('button', { name: 'Reintentar' });
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeDisabled();
+    await user.click(reintentar);
+    expect(await screen.findByRole('checkbox', { name: 'Lunes' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Siguiente' })).toBeEnabled();
   });
 });
 
@@ -1496,65 +1508,6 @@ describe('Formulario de inscripción: contacto de emergencia opcional y grado de
     await aceptarYEnviar(user);
     await screen.findByRole('heading', { name: 'Tu solicitud quedó registrada' });
     expect((cuerpoDeEnvio(api)['alumno'] as Record<string, unknown>)['gradoColegio']).toBe('UNIVERSIDAD');
-  });
-});
-
-// --- Spec 031b, criterio 26: el mes siguiente abierto por la apertura anticipada ------------------------------------------------------
-
-describe('Formulario de inscripción con la apertura anticipada (031b, criterio 26)', () => {
-  // El 10/12/2026 la ventana (del 27 al 31) aún no abre, pero el administrador abrió enero desde el 10/12: la API ofrece los dos meses.
-  const MESES_APERTURA = {
-    hoy: '2026-12-10',
-    meses: [
-      { mes: '2026-12', fechaInicio: '2026-12-10', inscripcionHasta: '2026-12-31' },
-      { mes: '2027-01', fechaInicio: '2027-01-01', inscripcionHasta: '2026-12-31' },
-    ],
-    aperturaMesSiguiente: null,
-  };
-
-  it('ofrece enero dentro del plan, con su fecha límite, tal como lo dice la API', async () => {
-    servidor({
-      [GET_MESES]: () => ({ estado: 200, cuerpo: MESES_APERTURA }),
-      [GET_OFERTA_DICIEMBRE]: () => ({
-        estado: 200,
-        cuerpo: oferta({ mes: '2026-12', hoy: '2026-12-10', planes: planesDe(['2026-12', '2027-01']) }),
-      }),
-    });
-    const user = await abrir();
-    await llenarDatos(user, '2000-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Plan y horario');
-    await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
-    await user.click(screen.getByLabelText(/Plan 2 veces/));
-    expect(screen.getByRole('radio', { name: /^Diciembre, desde hoy/ })).not.toBeChecked();
-    expect(screen.getByRole('radio', { name: /^Enero completo/ })).not.toBeChecked();
-    expect(screen.getByText('Puedes elegir enero hasta el 31/12.')).toBeInTheDocument();
-    expect(screen.getByText(/Empiezas el 1\/01 con el mes entero/)).toBeInTheDocument();
-  });
-
-  it('SIN_CLASES_EN_EL_MES usa la fecha de apertura que da la API, aunque sea anterior a la ventana', async () => {
-    servidor({
-      [GET_MESES]: () => ({
-        estado: 200,
-        cuerpo: {
-          hoy: '2026-12-05',
-          meses: [{ mes: '2026-12', fechaInicio: '2026-12-05', inscripcionHasta: '2026-12-31' }],
-          aperturaMesSiguiente: '2026-12-10',
-        },
-      }),
-      [GET_OFERTA_DICIEMBRE]: () => ({
-        estado: 200,
-        cuerpo: oferta({ mes: '2026-12', hoy: '2026-12-05', planes: planesDe(['2026-12']) }),
-      }),
-      [POST_COTIZACION]: () => error('SIN_CLASES_EN_EL_MES', 409),
-    });
-    const user = await abrir();
-    await llenarDatos(user, '2000-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Plan y horario');
-    await elegirPlanDeDos(user);
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    const alerta = await screen.findByRole('alert');
-    expect(alerta).toHaveTextContent('Ya no quedan clases este mes con los días elegidos.');
-    expect(alerta).toHaveTextContent('Las inscripciones para enero se abren el 10/12.');
   });
 });
 
@@ -1830,33 +1783,23 @@ describe('Formulario de inscripción: ¿A quién inscribes? (038c, criterios 45 
 });
 
 describe('Formulario de inscripción: todos los planes (038c, criterios 48 y 49)', () => {
-  const PLAN_DE_DICIEMBRE = {
-    ...PLAN_2,
-    id: 'a3333333-3333-4333-8333-333333333333',
-    nombre: 'Plan de verano',
-    vigenciaInicio: '2026-12-01',
-    meses: [],
-  };
   const PLAN_DE_MARZO = {
-    ...PLAN_DE_DICIEMBRE,
+    ...PLAN_2,
     id: 'a4444444-4444-4444-8444-444444444444',
     nombre: 'Plan de otoño',
-    vigenciaInicio: '2027-03-01',
+    vigenciaInicio: '2028-03-01',
+    meses: [],
   };
 
-  it('los que todavía no tienen meses se ven desactivados con desde cuándo', async () => {
+  it('los que no tienen ningún mes elegible se ven desactivados con desde cuándo', async () => {
     servidor({
-      [GET_OFERTA]: () => ({
-        estado: 200,
-        cuerpo: oferta({ planes: [PLAN_2, PLAN_DE_DICIEMBRE, PLAN_DE_MARZO] }),
-      }),
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ planes: [PLAN_2, PLAN_DE_MARZO] }) }),
     });
     const user = await abrir();
     await llenarDatos(user, '2000-05-10', 'Ficha médica');
     await llenarFicha(user, 'Plan y horario');
     await user.selectOptions(screen.getByLabelText('Nivel'), 'BASICO');
-    expect(screen.getByRole('radio', { name: /Plan de verano.*Se podrá elegir desde el 26\/11/ })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: /Plan de otoño.*Desde marzo de 2027/ })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: /Plan de otoño.*Desde marzo de 2028/ })).toBeDisabled();
     expect(screen.getByRole('radio', { name: /Plan 2 veces/ })).toBeEnabled();
   });
 
@@ -1892,6 +1835,7 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     const api = servidor({ [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ horas }) }) });
     const user = await abrir();
     await llegarAlResumen(user);
+    const cotizadas = llamadas(api, POST_COTIZACION).length;
     horas = SIN_LAS_17;
     await reconectar();
 
@@ -1903,7 +1847,7 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(screen.getByText('Elige la hora.')).toBeInTheDocument();
     expect(llamadas(api, POST_ENVIO)).toHaveLength(0);
-    expect(llamadas(api, POST_COTIZACION)).toHaveLength(1);
+    expect(llamadas(api, POST_COTIZACION)).toHaveLength(cotizadas);
   });
 
   it('si lo elegido sigue valiendo, no pasa nada', async () => {
@@ -1976,27 +1920,13 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     expect(screen.getByRole('radio', { name: /Plan 3 veces/ })).not.toBeChecked();
   });
 
-  const DOS_MESES = [
-    { mes: '2026-11', fechaInicio: '2026-11-27', inscripcionHasta: '2026-11-30' },
-    { mes: '2026-12', fechaInicio: '2026-12-01', inscripcionHasta: '2026-11-30' },
-  ];
   /** Diciembre se puede cerrar y abrir mientras la persona está en el formulario. */
   function conDiciembre(abierto: () => boolean, extra: Record<string, Manejador> = {}) {
     const planes = () => planesDe(abierto() ? ['2026-11', '2026-12'] : ['2026-11']);
+    const laOferta = (mes: string) => oferta({ mes, hoy: '2026-11-10', planes: planes() });
     return servidor({
-      [GET_MESES]: () => ({
-        estado: 200,
-        cuerpo: {
-          hoy: '2026-11-27',
-          meses: abierto() ? DOS_MESES : DOS_MESES.slice(0, 1),
-          aperturaMesSiguiente: abierto() ? null : '2026-11-29',
-        },
-      }),
-      [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ hoy: '2026-11-27', planes: planes() }) }),
-      [GET_OFERTA_DICIEMBRE]: () => ({
-        estado: 200,
-        cuerpo: oferta({ mes: '2026-12', hoy: '2026-11-27', planes: planes() }),
-      }),
+      [GET_OFERTA]: () => ({ estado: 200, cuerpo: laOferta('2026-11') }),
+      [ofertaDe('2026-12')]: () => ({ estado: 200, cuerpo: laOferta('2026-12') }),
       [POST_COTIZACION]: (cuerpo) => {
         const cotizacion = (cuerpo as { mes: string }).mes === '2026-12' ? COTIZACION_DICIEMBRE : COTIZACION;
         return { estado: 200, cuerpo: { cotizacion } };
@@ -2020,6 +1950,7 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     await user.click(radioDeHora(/17:00 a 18:00/));
     await pasarPorLaFotoAlResumen(user);
 
+    const cotizadas = llamadas(api, POST_COTIZACION).length;
     abierto = false;
     await reconectar();
     await screen.findByRole('heading', { name: 'Plan y horario' });
@@ -2027,7 +1958,10 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
       screen.getByText('El mes que elegiste ya no está disponible. Revisa el mes y el horario.'),
     ).toBeInTheDocument();
     expect(screen.getByText('Noviembre, desde hoy')).toBeInTheDocument();
-    expect(llamadas(api, POST_COTIZACION)).toHaveLength(1);
+    // No se cotiza diciembre por la persona: la única cotización nueva sería la del total, de noviembre.
+    expect(llamadas(api, POST_COTIZACION).slice(cotizadas)).not.toContainEqual(
+      expect.objectContaining({ mes: '2026-12' }),
+    );
   });
 
   it('un 400 en el apoderado pide la oferta otra vez, y con la fecha de hoy nueva sale el aviso de edad (criterio 46)', async () => {
@@ -2052,27 +1986,6 @@ describe('Formulario de inscripción: una oferta nueva no elige por la persona (
     await siguiente(user, 'Datos personales del alumno');
     await user.click(screen.getByRole('button', { name: 'Siguiente' }));
     expect(await screen.findByText('Según la fecha de nacimiento, es mayor de edad.')).toBeInTheDocument();
-  });
-
-  it('al volver a elegir se piden también los meses, y el aviso de sin clases los usa', async () => {
-    let abierto = false;
-    const api = conDiciembre(() => abierto, {
-      // La ventana se abre justo cuando la persona intenta seguir.
-      [POST_COTIZACION]: () => {
-        abierto = true;
-        return error('SIN_CLASES_EN_EL_MES', 409);
-      },
-    });
-    const user = await abrir();
-    await llenarDatos(user, '2000-05-10', 'Ficha médica');
-    await llenarFicha(user, 'Plan y horario');
-    await elegirPlanDeDos(user);
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }));
-    await waitFor(() =>
-      expect(screen.getByRole('alert')).toHaveTextContent('Puedes elegir diciembre completo aquí mismo.'),
-    );
-    expect(screen.getByRole('radio', { name: /^Diciembre completo/ })).not.toBeChecked();
-    expect(llamadas(api, GET_MESES).length).toBeGreaterThan(1);
   });
 
   it('«Inscribir como mayor de edad» revisa los datos, quita los consentimientos y no guarda el apoderado', async () => {

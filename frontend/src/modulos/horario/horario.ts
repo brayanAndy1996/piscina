@@ -32,6 +32,8 @@ export interface HoraDisponible {
   horaInicio: Bloque;
   cuposRestantes: number;
   conPrioridad?: boolean;
+  /** Con una racha de varios meses (039, criterio 37): en cuáles no queda lugar. */
+  mesesSinCupo?: readonly string[];
 }
 
 export interface OpcionDeHora {
@@ -41,6 +43,8 @@ export interface OpcionDeHora {
   cuposRestantes: number | null;
   /** Algún día pedido no tiene lugar (o la hora está cerrada ese día). */
   llena: boolean;
+  /** Los meses sin lugar en alguno de los días pedidos, en orden. */
+  mesesSinCupo: string[];
   /** Es su horario, o tiene el lugar apartado, en todos los días pedidos. */
   suya: boolean;
 }
@@ -85,6 +89,7 @@ export function horasParaDias(
       return {
         actual: propias.has(clave),
         cupos: oferta?.cuposRestantes ?? 0,
+        sinCupo: oferta?.mesesSinCupo ?? [],
         suya: propias.has(clave) || oferta?.conPrioridad === true,
       };
     });
@@ -95,6 +100,7 @@ export function horasParaDias(
       horaFin: horaFinDe(hora),
       cuposRestantes: menor,
       llena: menor === 0,
+      mesesSinCupo: [...new Set(delDia.filter((dia) => !dia.actual).flatMap((dia) => dia.sinCupo))].sort(),
       suya: delDia.length > 0 && delDia.every((dia) => dia.suya),
     };
   });

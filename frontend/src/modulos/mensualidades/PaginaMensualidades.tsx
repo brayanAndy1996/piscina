@@ -332,6 +332,15 @@ function TarjetaDeMensualidad({ fila }: { fila: FilaDelListadoMensualidades }) {
         {fila.siguiente ? (
           <span className="mt-1 block text-sm text-noche">Mes siguiente, {textoDeSiguiente(fila.siguiente)}</span>
         ) : null}
+        {fila.pagadoHasta !== null || fila.proximoInicio !== null ? (
+          <span className="mt-1 block text-sm font-medium tabular-nums text-noche">
+            {fila.pagadoHasta !== null ? `Pagado hasta el ${formatearFechaCalendario(fila.pagadoHasta)}` : null}
+            {fila.pagadoHasta !== null && fila.proximoInicio !== null ? ' · ' : null}
+            {fila.proximoInicio !== null
+              ? `Próximo mes pagado desde el ${formatearFechaCalendario(fila.proximoInicio)}`
+              : null}
+          </span>
+        ) : null}
       </span>
       <span className="mt-1 block text-sm font-semibold text-aqua-profundo lg:col-start-3 lg:row-start-2 lg:mt-0 lg:justify-self-end">
         Ver alumno y renovar →

@@ -25,6 +25,11 @@ const CONDICION_POR_ALIAS = {
 
 export type AliasDeClases = keyof typeof CONDICION_POR_ALIAS;
 
+/** La misma regla para quien tiene el día 1 del mes como expresión de la consulta (un mes distinto por fila): `claseVigenteElDiaSql('c', sql\`make_date(…)\`)`. */
+export function claseVigenteElDiaSql(dia1: Fragmento): Fragmento {
+  return sql`(c.activo AND (c.vigencia_inicio IS NULL OR c.vigencia_inicio <= ${dia1}) AND (c.vigencia_fin IS NULL OR c.vigencia_fin >= ${dia1}))`;
+}
+
 /** El fragmento SQL de «la clase `alias` está vigente en el mes»: la misma regla que `claseVigenteEnMes`, probada con los mismos casos. */
 export function claseVigenteEnMesSql(alias: AliasDeClases, mes: MesDeVigencia): Fragmento {
   if (!Object.hasOwn(CONDICION_POR_ALIAS, alias)) {

@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23, 24 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `clasesDelPlan` pasa a `horasDelPlan` (día y hora, sin nivel ni clase) y los cupos y la prioridad son por hora.
+// Actualizada por la 039c (spec 039-cobro, criterio 42; D-43 punto 6 y P-5, aprobada por Bryan el 23/12/2026): se puede cambiar cualquier matrícula desde M, no solo M y M+1.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { diaYHoraDeClase, ponerCupo } from '../../utilidades/cupos-por-hora';
@@ -444,14 +445,9 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       ['FINALIZADA de noviembre', 'finalizada'],
       ['CANCELADA de noviembre', 'cancelada'],
       ['una reserva de 24 horas (RESERVADA con vencimiento) de un alumno que no es CLIENTE', 'reserva'],
-      ['VIGENTE de octubre (ni M ni M+1)', 'octubre'],
-      ['VIGENTE de enero de 2027 (dos meses adelante: ni M ni M+1)', 'enero'],
+      ['VIGENTE de octubre (anterior a M)', 'octubre'],
     ] as const)('criterio 46: la matrícula %s no aparece: matriculas: []', async (_nombre, cual) => {
-      const alumno = await crearAlumnoDeHorario(
-        ctx,
-        esc,
-        cual === 'octubre' ? { mes: { anio: 2026, mes: 10 } } : cual === 'enero' ? { mes: { anio: 2027, mes: 1 } } : {},
-      );
+      const alumno = await crearAlumnoDeHorario(ctx, esc, cual === 'octubre' ? { mes: { anio: 2026, mes: 10 } } : {});
       if (cual === 'finalizada' || cual === 'cancelada') {
         await cambiarMatricula(A(), alumno.matriculaId, { estado: cual === 'finalizada' ? 'FINALIZADA' : 'CANCELADA' });
       }
@@ -467,22 +463,23 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       expect(lecturaDe(respuesta).matriculas, respuesta.texto.slice(0, 300)).toEqual([]);
     });
 
-    it('criterio 46: con una de noviembre y varias que no se pueden cambiar (octubre finalizada, diciembre cancelada, enero), solo sale la de noviembre; y con una de diciembre cancelada y otra vigente, la vigente', async () => {
+    it('criterio 46 y 039, criterio 42: no salen las que no se pueden cambiar (octubre finalizada, diciembre cancelada); la de enero de 2027 (M+2) sí; y con una de diciembre cancelada y otra vigente, la vigente', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await sembrarMes(alumno.alumnoId, { anio: 2026, mes: 10 }, 'FINALIZADA');
       await sembrarMes(alumno.alumnoId, DICIEMBRE, 'CANCELADA');
-      await sembrarMes(alumno.alumnoId, { anio: 2027, mes: 1 });
-      expect((await leerBien(alumno.alumnoId)).matriculas.map((m) => m.id)).toEqual([alumno.matriculaId]);
+      const enero = await sembrarMes(alumno.alumnoId, { anio: 2027, mes: 1 });
+      expect((await leerBien(alumno.alumnoId)).matriculas.map((m) => m.id)).toEqual([alumno.matriculaId, enero]);
 
       const diciembreVigente = await sembrarMes(alumno.alumnoId, DICIEMBRE);
 
       expect((await leerBien(alumno.alumnoId)).matriculas.map((m) => m.id)).toEqual([
         alumno.matriculaId,
         diciembreVigente,
+        enero,
       ]);
     });
 
-    it('criterio 46: M se calcula en Lima con «ahora» de RELOJ: a las 23:59:59.999 del 30/11 (ya es 1/12 en UTC) M es noviembre; a las 00:00:00.000 del 1/12 M es diciembre y M+1 enero', async () => {
+    it('criterio 46: M se calcula en Lima con «ahora» de RELOJ: a las 23:59:59.999 del 30/11 (ya es 1/12 en UTC) M es noviembre; a las 00:00:00.000 del 1/12 M es diciembre y noviembre ya no sale', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await sembrarMes(alumno.alumnoId, DICIEMBRE);
       await sembrarMes(alumno.alumnoId, { anio: 2027, mes: 1 });
@@ -492,11 +489,11 @@ describe('la lectura del horario para el cambio (criterio 46)', () => {
       const primero = en(ctx, esc, INSTANTES.primeroDeDiciembre);
       const delPrimero = lecturaDe(await leer(alumno.alumnoId, primero.secretaria));
 
-      expect(delUltimo.matriculas.map((m) => m.mes)).toEqual(['2026-11', '2026-12']);
+      expect(delUltimo.matriculas.map((m) => m.mes)).toEqual(['2026-11', '2026-12', '2027-01']);
       expect(delPrimero.matriculas.map((m) => m.mes)).toEqual(['2026-12', '2027-01']);
     });
 
-    it('criterio 46: en diciembre, M+1 es enero del año siguiente: aparecen la de diciembre y la de enero de 2027, no la de noviembre', async () => {
+    it('criterio 46: en diciembre aparecen la de diciembre y la de enero de 2027 (año siguiente), no la de noviembre', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await sembrarMes(alumno.alumnoId, DICIEMBRE);
       const enero = await sembrarMes(alumno.alumnoId, { anio: 2027, mes: 1 });

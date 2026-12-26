@@ -46,6 +46,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
 - **Mes elegible para un plan:** de M a M+12 (P-3), con el plan activo y vigente ese mes: hoy, para M; el día 1, para los demás.
 - **Base de la prioridad de un alumno para el mes X** (X > M): su última matrícula `VIGENTE` anterior a X, si además tiene M
   `VIGENTE` (P-2). Sin M pagado no hay prioridad en ningún mes.
+  Tampoco la hay en X si un mes posterior a esa base, y no después de X, se liberó (criterio 45) después de crearse la base: quien
+  se retira suelta su hora (P-4). Una renovación posterior a la liberación vuelve a dar prioridad. Un rechazo no la quita.
 - **Titular de (d, h) en X:** un alumno (no `CLIENTE`) cuya base para X tiene (d, h) en su horario y el plan de esa base es
   elegible en X. Para X = M+1 el plan no se mira (P-1).
 - **Reservas de (d, h) en X:** los titulares de (d, h) en X que no tienen una matrícula de X que ocupe. Reemplaza a «reservas
@@ -292,14 +294,16 @@ Los criterios 19 a 26 siembran C3: un cobro de Ana, plan de S/ 100, lunes 07:00,
     (RN-33, P-1 de 038)
 45. **[c] Liberar meses pagados.** `POST /api/alumnos/{id}/meses-pagados/liberacion` con `{ desde, motivo }` (P-4): el administrador
     (`EXCEPCIONES_ADMINISTRADOR`) deja `CANCELADA` cada matrícula `VIGENTE` desde el mes `desde`, que debe ser posterior a M (400 si
-    no). El lugar se libera en esos meses. El pago, el ticket, la caja y los reportes de dinero no cambian: si se devuelve dinero,
+    no). El lugar se libera en esos meses y en los siguientes: tampoco queda apartado como reserva, aunque M siga
+    pagado, hasta que vuelva a renovar. El pago, el ticket, la caja y los reportes de dinero no cambian: si se devuelve dinero,
     es un egreso aparte. Los meses en verificación no se tocan. Repetirlo: 200 con `mesesLiberados: []`, sin escribir ni auditar.
     Sin ningún mes pagado que liberar, 409 `SIN_MESES_PAGADOS`. Auditoría `MESES_PAGADOS_LIBERADOS` con los meses y el motivo.
     Después, esos meses se pueden volver a renovar. La secretaria: 403. _(crítico)_
 46. **[c] Pagado hasta.** `coberturaPagada(mesesPagados, hoy)` (pura) da `pagadoHasta` y `proximoInicio`. Con hoy 10/01/2027:
     enero a marzo pagados, `2027-03-31` y nulo; enero y marzo, `2027-01-31` y `2027-03-01`; solo marzo, nulo y `2027-03-01`; solo
     diciembre, `2026-12-31` y nulo. Un mes liberado o en verificación no cuenta. Lo muestran la oferta de la renovación, el
-    listado de mensualidades y el panel del alumno («Pagado hasta el 31/03/2027»). Es lo que la 043 usará para contar los días
+    listado de mensualidades (de quien ya sale en él: la 010b no lista a quien solo tiene meses futuros) y el panel del alumno («Pagado
+    hasta el 31/03/2027»). Es lo que la 043 usará para contar los días
     desde `pagadoHasta` y no bloquear a quien espera su `proximoInicio`. _(prueba obligatoria)_ (D-43 punto 20)
 
 #### Seguridad, web y cierre
@@ -390,7 +394,8 @@ Los criterios 19 a 26 siembran C3: un cobro de Ana, plan de S/ 100, lunes 07:00,
   primero), `meses`, `precio_plan`, `monto_calculado`, `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en`, `creado_en`,
   `actualizado_en`. `matriculas` gana `cobro_id` (obligatorio) y pierde `solicitud_id`, `precio_plan`, `monto_calculado` y las del
   ajuste. `pagos.cobro_id` reemplaza a `matricula_id`.
-- **039c:** se borra `aperturas_inscripcion` y la clave `diasPrioridadRenovacion` de `configuraciones`.
+- **039c:** se borra `aperturas_inscripcion` y la clave `diasPrioridadRenovacion` de `configuraciones`. `matriculas` gana `liberada_en`
+  (nula; solo en una `CANCELADA` por «Liberar meses»).
 - El sistema no está lanzado: las migraciones a y b no convierten datos y se detienen si hay matrículas, con «Recrea la base de
   desarrollo» (DT-9).
 

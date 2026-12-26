@@ -165,10 +165,11 @@ const OFERTA = {
   academia: { nombre: NOMBRE, telefono: null },
   mes: '2026-11',
   hoy: '2026-11-20',
+  mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
   planes: [PLAN],
   horas: [
-    { diaSemana: 1, horaInicio: '17:00', cuposRestantes: 5 },
-    { diaSemana: 3, horaInicio: '17:00', cuposRestantes: 5 },
+    { diaSemana: 1, horaInicio: '17:00', cuposRestantes: 5, mesesSinCupo: [] },
+    { diaSemana: 3, horaInicio: '17:00', cuposRestantes: 5, mesesSinCupo: [] },
   ],
   consentimientos: {
     version: VERSION_CONSENTIMIENTOS,
@@ -190,19 +191,11 @@ const COTIZACION = {
 
 function servidor(extra: Record<string, Manejador> = {}) {
   return simularApi({
-    'GET /api/a/delfines/inscripcion/meses': () => ({
-      estado: 200,
-      cuerpo: {
-        hoy: '2026-11-20',
-        meses: [{ mes: '2026-11', fechaInicio: '2026-11-20', inscripcionHasta: '2026-11-30' }],
-        aperturaMesSiguiente: '2026-11-26',
-      },
-    }),
     'GET /api/a/delfines': () => ({
       estado: 200,
       cuerpo: { nombreCorto: 'delfines', nombre: NOMBRE, telefono: null },
     }),
-    'GET /api/a/delfines/inscripcion?mes=2026-11': () => ({ estado: 200, cuerpo: OFERTA }),
+    'GET /api/a/delfines/inscripcion': () => ({ estado: 200, cuerpo: OFERTA }),
     'POST /api/a/delfines/inscripcion/cotizacion': () => ({ estado: 200, cuerpo: { cotizacion: COTIZACION } }),
     ...extra,
   });

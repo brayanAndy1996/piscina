@@ -66,7 +66,6 @@ describe('«Cupos por hora» en Configuración', () => {
       configuracion: {
         toleranciaTardanzaMinutos: 10,
         diasPorVencer: 5,
-        diasPrioridadRenovacion: 5,
         intentosInicioSesion: 5,
         minutosBloqueo: 15,
         telefono: null,

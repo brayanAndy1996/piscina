@@ -25,7 +25,6 @@ import {
   marcarClasesNoVigentes,
 } from '../clases';
 import { claveDeDiaYHora, leerDiasYHorasDeMatriculas, leerOcupacionDelDia } from '../matriculas';
-import { mesSiguiente } from '../mensualidades/dominio/ventana';
 import {
   claseEnLaOferta,
   cuposRestantesDelDia,
@@ -188,7 +187,7 @@ export class AgendaService {
     return ofertaDeRecuperacionSchema.parse({ fecha, clases });
   }
 
-  /** Lo que cuenta para el cupo de cada hora en `fecha` (criterio 21; 038b, criterio 29): matrículas del mes con ese día y hora, extras del día y, si es del mes siguiente, las reservas de prioridad. Cuenta sin bloquear. */
+  /** Lo que cuenta para el cupo de cada hora en `fecha` (criterio 21; 038b, criterio 29): matrículas del mes con ese día y hora, extras del día y, si es de un mes futuro, las reservas de prioridad. Cuenta sin bloquear. */
   private async ocupacionesDelDia(
     tx: TransaccionAcademia,
     horas: readonly string[],
@@ -196,10 +195,10 @@ export class AgendaService {
     ahora: Date,
   ): Promise<Map<string, OcupacionDelDia>> {
     // Matrículas, extras y reservas salen de una sola sentencia (criterio 30 b).
-    const { esMesSiguiente } = vacia(fecha, ahora);
+    const { esMesFuturo } = vacia(fecha, ahora);
     const lugares = await leerOcupacionDelDia(tx, horas, fecha, ahora);
     const resultado = new Map<string, OcupacionDelDia>();
-    for (const [hora, lugar] of lugares) resultado.set(hora, { ...lugar, esMesSiguiente });
+    for (const [hora, lugar] of lugares) resultado.set(hora, { ...lugar, esMesFuturo });
     return resultado;
   }
 
@@ -410,13 +409,13 @@ function esElMismoPedido(previa: FilaDeAgendada, habilitacionId: string, claseId
 
 /** Una ocupación sin matrículas ni extras (una hora de la oferta sin conteos, que no ocurre: `ocupacionesDelDia` llena todas). */
 function vacia(fecha: string, ahora: Date): OcupacionDelDia {
-  const siguiente = mesSiguiente(anioYMesEnLima(ahora));
+  const enCurso = anioYMesEnLima(ahora);
   const mes = mesDeLaFecha(fecha);
   return {
     matriculas: 0,
     extras: 0,
     reservas: 0,
-    esMesSiguiente: mes.anio === siguiente.anio && mes.mes === siguiente.mes,
+    esMesFuturo: mes.anio * 12 + mes.mes > enCurso.anio * 12 + enCurso.mes,
   };
 }
 

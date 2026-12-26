@@ -3,7 +3,7 @@ import { cupoLibre, cuposParaMostrar, hayCupo } from './cupo';
 
 // Criterio 9 de la 010a (D-06, RN-11, DT-4): el cupo libre con los números ya contados.
 
-const base = { cupo: 20, ocupacion: 0, reservas: 0, esTitular: false, esMesSiguiente: true };
+const base = { cupo: 20, ocupacion: 0, reservas: 0, esTitular: false, esMesFuturo: true };
 
 describe('cupoLibre', () => {
   it('mes siguiente: cupo − ocupación − reservas', () => {
@@ -26,7 +26,7 @@ describe('cupoLibre', () => {
   });
 
   it('mes en curso: cupo − ocupación; ni las reservas ni la titularidad cuentan', () => {
-    const enCurso = { ...base, esMesSiguiente: false };
+    const enCurso = { ...base, esMesFuturo: false };
     expect(cupoLibre({ ...enCurso, ocupacion: 19, reservas: 19 })).toBe(1);
     expect(cupoLibre({ ...enCurso, ocupacion: 19, reservas: 19, esTitular: true })).toBe(1);
     expect(cupoLibre({ ...enCurso, ocupacion: 20 })).toBe(0);

@@ -25,8 +25,8 @@ import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const RUTA_CARNET = `GET /api/alumnos/${ID_ALUMNO}/carnet`;
 const RUTA_OFERTA = `GET /api/alumnos/${ID_ALUMNO}/renovacion`;
-const RUTA_OFERTA_DIC = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-12`;
-const RUTA_OFERTA_NOV = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-11`;
+const RUTA_OFERTA_DIC = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-12&meses=1`;
+const RUTA_OFERTA_NOV = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2026-11&meses=1`;
 const RUTA_COTIZACION = `POST /api/alumnos/${ID_ALUMNO}/renovacion/cotizacion`;
 const RUTA_EFECTIVO = `POST /api/alumnos/${ID_ALUMNO}/renovacion/efectivo`;
 const RUTA_COMPROBANTE = `PUT /api/alumnos/${ID_ALUMNO}/renovacion/comprobante`;
@@ -52,7 +52,7 @@ const HORARIO_DEL_MES = [1, 3, 5].map((diaSemana) => ({ diaSemana, horaInicio: '
 
 function hora(diaSemana: number, horaInicio: string, cuposRestantes: number, conPrioridad = false) {
   const horaFin = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
-  return { diaSemana, horaInicio, horaFin, cuposRestantes, conPrioridad };
+  return { diaSemana, horaInicio, horaFin, cuposRestantes, conPrioridad, mesesSinCupo: [] as string[] };
 }
 
 function plan(id: string, nombre: string, veces: number, porMes: number, precio: string, dias: number[]) {
@@ -66,6 +66,7 @@ function plan(id: string, nombre: string, veces: number, porMes: number, precio:
     diasPermitidos: dias,
     franjasPermitidas: ['18:00', '19:00'],
     nivelesAplicables: ['BASICO'],
+    meses: ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03'],
   };
 }
 
@@ -80,7 +81,8 @@ function oferta(extra: Record<string, unknown> = {}) {
     },
     mesesPermitidos: ['2026-12'],
     mes: '2026-12',
-    ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+    pagadoHasta: null,
+    proximoInicio: null,
     mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_DEL_MES },
     planes: [
       plan(PLAN2, 'Plan 2 veces', 2, 8, '90.00', [1, 2, 3, 4, 5]),
@@ -237,7 +239,7 @@ async function esperarCotizacion(dialogo: HTMLElement, total = 'S/ 120.00') {
 
 describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)(
-    'el rol %s ve el estado, la mensualidad del mes, los meses por renovar y la ventana',
+    'el rol %s ve el estado, la mensualidad del mes y desde qué mes se puede renovar',
     async (rol) => {
       const api = servidor({ rol });
       mostrar(`/panel/alumnos/${ID_ALUMNO}`);
@@ -252,8 +254,8 @@ describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
           .getAllByRole('listitem')
           .map((fila) => fila.textContent),
       ).toEqual(['Lunes 18:00 a 19:00', 'Miércoles 18:00 a 19:00', 'Viernes 18:00 a 19:00']);
-      expect(within(region).getByText('Se puede renovar: diciembre de 2026.')).toBeInTheDocument();
-      expect(within(region).getByText(/abierta del 26\/11\/2026 al 30\/11\/2026/)).toBeInTheDocument();
+      expect(within(region).getByText('Se puede renovar diciembre de 2026.')).toBeInTheDocument();
+      expect(within(region).queryByText(/ventana|se abre el|abierta del/i)).not.toBeInTheDocument();
       expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
       // La oferta se pide sin mes (la API decide) y sin ningún dato de la academia en la dirección.
       expect(llamadas(api, RUTA_OFERTA)).toHaveLength(1);
@@ -268,21 +270,22 @@ describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
     expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
   });
 
-  it('antes de la ventana avisa cuándo se abre y no ofrece el mes siguiente', async () => {
-    servidor({
-      oferta: oferta({
-        mesesPermitidos: [],
-        mes: '2026-11',
-        ventana: { desde: '2026-11-27', hasta: '2026-11-30' },
-        planes: [],
-        horas: [],
-      }),
-    });
+  it('sin meses por renovar lo dice y desactiva «Renovar» (039, criterio 39)', async () => {
+    servidor({ oferta: oferta({ mesesPermitidos: [], mes: '2026-11', planes: [], horas: [] }) });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const region = await seccion();
-    expect(await within(region).findByText(/se abre el 27\/11\/2026/)).toBeInTheDocument();
-    expect(within(region).getByText(/No hay meses por renovar/)).toBeInTheDocument();
+    expect(await within(region).findByText(/No hay meses por renovar/)).toBeInTheDocument();
     expect(within(region).getByRole('button', { name: 'Renovar' })).toBeDisabled();
+    expect(within(region).queryByText(/Pagado hasta/)).not.toBeInTheDocument();
+  });
+
+  it('dice «Pagado hasta» y el próximo mes pagado con las fechas de la API (039, criterios 46 y 51)', async () => {
+    servidor({ oferta: oferta({ pagadoHasta: '2026-12-31', proximoInicio: '2027-02-01' }) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const region = await seccion();
+    expect(await within(region).findByText(/Pagado hasta el 31\/12\/2026\./)).toHaveTextContent(
+      'Su próximo mes pagado empieza el 01/02/2027.',
+    );
   });
 
   it('un alumno inactivo no se renueva', async () => {
@@ -304,57 +307,231 @@ describe('/panel/alumnos/{id}: sección «Mensualidad» (criterio 20)', () => {
   });
 });
 
-// Spec 031b, criterio 26: con la apertura anticipada de enero, la renovación sale de lo que dice la API (`mesesPermitidos` y `ventana`), no del reloj.
-describe('renovación anticipada con la apertura de enero (031b, criterio 26)', () => {
-  const RUTA_OFERTA_ENE = `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=2027-01`;
-  // El 05/12/2026 la ventana de renovación (del 27 al 31) aún no abre; la apertura de enero desde el 01/12 sí: la API da `desde` 2026-12-01.
-  const ofertaEnero = () =>
-    oferta({
-      mesesPermitidos: ['2027-01'],
-      mes: '2027-01',
-      ventana: { desde: '2026-12-01', hasta: '2026-12-31' },
-      mensualidadActual: { mes: '2026-12', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_DEL_MES },
-    });
-  const servidorEnero = () =>
+// Spec 039, criterios 39, 40 y 51: varios meses, sin ventana ni aperturas. La web ofrece meses seguidos de los que da la API y pide todos juntos.
+describe('diálogo «Renovar»: varios meses (039, criterios 39, 40 y 51)', () => {
+  const PERMITIDOS = ['2026-12', '2027-01', '2027-02', '2027-04'];
+  const ofertaVarios = (mes = '2026-12') => oferta({ mesesPermitidos: PERMITIDOS, mes });
+  const ruta = (mes: string, meses: number) => `GET /api/alumnos/${ID_ALUMNO}/renovacion?mes=${mes}&meses=${meses}`;
+  const cotizado = (cuerpo: unknown) => {
+    const { mes, meses } = cuerpo as { mes: string; meses: number };
+    return {
+      estado: 200,
+      cuerpo: cotizacion({ periodo: periodoDeMeses(mes, meses), monto: `${120 * meses}.00` }),
+    };
+  };
+  const servidorVarios = (extra: Record<string, Manejador> = {}) =>
     servidor({
-      oferta: ofertaEnero(),
+      oferta: ofertaVarios(),
       extra: {
-        [RUTA_OFERTA_ENE]: () => ({ estado: 200, cuerpo: ofertaEnero() }),
-        [RUTA_COTIZACION]: () => ({
-          estado: 200,
-          cuerpo: cotizacion({ periodo: periodoDeMeses('2027-01'), fechaInicio: '2027-01-01', fechaFin: '2027-01-31' }),
-        }),
-        [`GET /api/alumnos/${ID_ALUMNO}/asistencias?mes=2026-12`]: () => ({
-          estado: 200,
-          cuerpo: { mes: '2026-12', matricula: null, registros: [] },
-        }),
+        [ruta('2026-12', 3)]: () => ({ estado: 200, cuerpo: ofertaVarios() }),
+        [ruta('2027-04', 1)]: () => ({ estado: 200, cuerpo: ofertaVarios('2027-04') }),
+        [RUTA_COTIZACION]: cotizado,
+        ...extra,
       },
     });
 
-  beforeEach(() => {
-    vi.setSystemTime(new Date('2026-12-05T15:00:00.000Z'));
-  });
-
-  it('la sección ofrece enero y dice desde cuándo está abierta, con las fechas de la API', async () => {
-    servidorEnero();
+  it('la sección dice desde qué mes y cuántos meses seguidos se pueden renovar', async () => {
+    servidorVarios();
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const region = await seccion();
-    expect(await within(region).findByText('Se puede renovar: enero de 2027.')).toBeInTheDocument();
-    expect(within(region).getByText(/abierta del 01\/12\/2026 al 31\/12\/2026/)).toBeInTheDocument();
-    expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
+    expect(
+      await within(region).findByText('Se puede renovar desde diciembre de 2026, de 1 a 3 meses seguidos.'),
+    ).toBeInTheDocument();
   });
 
-  it('el diálogo avisa que enero es el mes siguiente y la fecha de la operación no admite días antes de la apertura', async () => {
-    servidorEnero();
+  it('con tres meses pide la oferta y la cotización de la racha y cobra el total, sin calcularlo', async () => {
+    const api = servidorVarios({
+      [RUTA_EFECTIVO]: () => ({
+        estado: 201,
+        cuerpo: respuestaRenovacion({ renovacion: { periodo: periodoDeMeses('2026-12', 3), total: '360.00' } }),
+      }),
+    });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    expect(within(dialogo).getByLabelText('Mes a renovar')).toHaveValue('2027-01');
-    expect(within(dialogo).getByText(/Estás renovando enero de 2027, el mes siguiente/)).toBeInTheDocument();
-    await usuario.selectOptions(within(dialogo).getByLabelText('Método de pago'), 'YAPE');
-    const fecha = within(dialogo).getByLabelText('Fecha de la operación');
-    expect(fecha).toHaveAttribute('min', '2026-12-01');
-    expect(fecha).toHaveAttribute('max', '2026-12-05');
+    const cantidad = within(dialogo).getByLabelText('¿Cuántos meses?');
+    expect(
+      within(cantidad)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['1 mes', '2 meses', '3 meses']);
+    await usuario.selectOptions(cantidad, '3');
+    await esperarCotizacion(dialogo, 'S/ 360.00');
+    expect(within(dialogo).getByText('3 meses · diciembre de 2026 a febrero de 2027')).toBeInTheDocument();
+    expect(llamadas(api, ruta('2026-12', 3))).toHaveLength(1);
+    expect(llamadas(api, RUTA_COTIZACION).at(-1)).toEqual({
+      mes: '2026-12',
+      meses: 3,
+      planId: PLAN3,
+      horario: HORARIO_DEL_MES,
+    });
+    const cobrar = await within(dialogo).findByRole('button', { name: 'Cobrar S/ 360.00' });
+    await waitFor(() => expect(cobrar).toBeEnabled());
+    await usuario.click(cobrar);
+    await screen.findByRole('dialog', { name: 'Renovación registrada' });
+    expect(llamadas(api, RUTA_EFECTIVO)).toEqual([
+      expect.objectContaining({ mes: '2026-12', meses: 3, montoMostrado: '360.00' }),
+    ]);
+  });
+
+  it('tras cobrar, aunque la sección ya no ofrezca esos meses, muestra el resultado', async () => {
+    let cobrada = false;
+    const despues = (mes: string) =>
+      oferta({ mesesPermitidos: ['2027-04'], mes, pagadoHasta: '2027-02-28', planes: [], horas: [] });
+    const segunLoCobrado = (mes: string) => () => ({ estado: 200, cuerpo: cobrada ? despues(mes) : ofertaVarios() });
+    servidorVarios({
+      [RUTA_OFERTA]: segunLoCobrado('2027-04'),
+      [RUTA_OFERTA_DIC]: segunLoCobrado('2026-12'),
+      [ruta('2026-12', 3)]: segunLoCobrado('2026-12'),
+      // Lo demás que se vuelve a pedir al cobrar tarda más que la oferta, como en el sistema real.
+      [RUTA_CARNET]: async () => {
+        if (cobrada) await new Promise((resolver) => setTimeout(resolver, 200));
+        return { estado: 200, cuerpo: carnetDePrueba() };
+      },
+      [RUTA_EFECTIVO]: () => {
+        cobrada = true;
+        return {
+          estado: 201,
+          cuerpo: respuestaRenovacion({ renovacion: { periodo: periodoDeMeses('2026-12', 3), total: '360.00' } }),
+        };
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(await within(dialogo).findByLabelText('¿Cuántos meses?'), '3');
+    const cobrar = await within(dialogo).findByRole('button', { name: 'Cobrar S/ 360.00' });
+    await waitFor(() => expect(cobrar).toBeEnabled());
+    await usuario.click(cobrar);
+    expect(await screen.findByRole('dialog', { name: 'Renovación registrada' })).toBeInTheDocument();
+  });
+
+  it('un mes suelto después de un hueco solo deja pedir un mes', async () => {
+    servidorVarios();
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(within(dialogo).getByLabelText('¿Desde qué mes?'), '2027-04');
+    expect(await within(dialogo).findByRole('option', { name: '1 mes' })).toBeInTheDocument();
+    expect(within(dialogo).queryByRole('option', { name: '2 meses' })).not.toBeInTheDocument();
+  });
+
+  it('una hora sin lugar en un mes de la racha dice en cuál', async () => {
+    servidorVarios({
+      [ruta('2026-12', 3)]: () => ({
+        estado: 200,
+        cuerpo: oferta({
+          mesesPermitidos: PERMITIDOS,
+          horas: [{ ...hora(1, '18:00', 0), mesesSinCupo: ['2027-02'] }, hora(3, '18:00', 2), hora(5, '18:00', 2)],
+        }),
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.selectOptions(await within(dialogo).findByLabelText('¿Cuántos meses?'), '3');
+    expect(await within(dialogo).findByText('Llena en febrero')).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'MENSUALIDAD_YA_REGISTRADA',
+      { meses: ['2027-01', '2027-02'] },
+      'El alumno ya tiene la mensualidad de enero y febrero de 2027, pagada o por verificar. Actualizamos la sección.',
+    ],
+    [
+      'PLAN_NO_DISPONIBLE',
+      { meses: ['2027-02'] },
+      'Ese plan no se puede elegir en febrero de 2027. Elige otro plan o menos meses.',
+    ],
+  ])('un 409 %s dice en qué meses', async (codigo, detalles, texto) => {
+    servidorVarios({ [RUTA_EFECTIVO]: () => error(codigo, 409, detalles) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await esperarCotizacion(dialogo);
+    const cobrar = await within(dialogo).findByRole('button', { name: 'Cobrar S/ 120.00' });
+    await waitFor(() => expect(cobrar).toBeEnabled());
+    await usuario.click(cobrar);
+    expect(await within(dialogo).findByText(texto)).toBeInTheDocument();
+  });
+});
+
+// Spec 039, criterio 45 (P-4) y 51: «Liberar meses», solo del administrador.
+describe('«Liberar meses» (039, criterios 45 y 51)', () => {
+  const RUTA_HORARIO = `GET /api/alumnos/${ID_ALUMNO}/horario`;
+  const RUTA_LIBERAR = `POST /api/alumnos/${ID_ALUMNO}/meses-pagados/liberacion`;
+  const matricula = (id: string, mes: string, estado: 'VIGENTE' | 'EN_VERIFICACION' = 'VIGENTE') => ({
+    id,
+    mes,
+    estado,
+    plan: {
+      id: PLAN3,
+      nombre: 'Plan 3 veces',
+      vecesPorSemana: 3,
+      diasPermitidos: [1, 2, 3, 4, 5],
+      franjasPermitidas: ['18:00', '19:00'],
+    },
+    clases: CLASES_DEL_MES,
+    clasesTotales: 12,
+    clasesUsadas: 0,
+    horasDelPlan: [],
+  });
+  const conMesesPagados = (extra: Record<string, Manejador> = {}) => ({
+    [RUTA_HORARIO]: () => ({
+      estado: 200,
+      cuerpo: {
+        alumno: { id: ID_ALUMNO, nivel: 'BASICO' },
+        matriculas: [
+          matricula('d1111111-1111-4111-8111-111111111111', '2026-11'),
+          matricula('d2222222-2222-4222-8222-222222222222', '2026-12'),
+          matricula('d3333333-3333-4333-8333-333333333333', '2027-01'),
+          matricula('d4444444-4444-4444-8444-444444444444', '2027-02', 'EN_VERIFICACION'),
+        ],
+      },
+    }),
+    ...extra,
+  });
+  const ofertaPagada = () => oferta({ pagadoHasta: '2027-01-31' });
+
+  it('la secretaria no lo ve y sin meses futuros pagados tampoco el administrador', async () => {
+    servidor({ rol: 'SECRETARIA', oferta: ofertaPagada(), extra: conMesesPagados() });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    expect(await screen.findByText(/Pagado hasta el 31\/01\/2027/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Liberar meses' })).not.toBeInTheDocument();
+  });
+
+  it('el administrador sin meses futuros pagados no tiene el botón', async () => {
+    servidor({ rol: 'ADMIN', oferta: oferta({ pagadoHasta: '2026-11-30' }) });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    expect(await screen.findByText(/Pagado hasta el 30\/11\/2026/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Liberar meses' })).not.toBeInTheDocument();
+  });
+
+  it('avisa que no devuelve dinero, pide el motivo y envía desde qué mes', async () => {
+    const api = servidor({
+      rol: 'ADMIN',
+      oferta: ofertaPagada(),
+      extra: conMesesPagados({
+        [RUTA_LIBERAR]: () => ({ estado: 200, cuerpo: { mesesLiberados: ['2027-01'] } }),
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Liberar meses' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Liberar meses' });
+    expect(within(dialogo).getByText(/No devuelve dinero ni cambia la caja/)).toBeInTheDocument();
+    const desde = await within(dialogo).findByLabelText('Liberar desde');
+    // Solo los meses pagados posteriores al mes en curso: ni el de hoy ni el que está en verificación.
+    expect(
+      within(desde)
+        .getAllByRole('option')
+        .map((opcion) => opcion.textContent),
+    ).toEqual(['diciembre de 2026', 'enero de 2027']);
+    await usuario.selectOptions(desde, '2027-01');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Liberar meses' }));
+    expect(await within(dialogo).findByText(/El motivo/)).toBeInTheDocument();
+    expect(llamadas(api, RUTA_LIBERAR)).toHaveLength(0);
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Se muda de ciudad');
+    await usuario.dblClick(within(dialogo).getByRole('button', { name: 'Liberar meses' }));
+    expect(await screen.findByText(/Se liberaron enero de 2027/)).toBeInTheDocument();
+    expect(llamadas(api, RUTA_LIBERAR)).toEqual([{ desde: '2027-01', motivo: 'Se muda de ciudad' }]);
   });
 });
 
@@ -388,8 +565,8 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    expect(within(dialogo).getByLabelText('Mes a renovar')).toHaveValue('2026-12');
-    expect(within(dialogo).getByText(/Estás renovando diciembre de 2026, el mes siguiente/)).toBeInTheDocument();
+    expect(within(dialogo).getByLabelText('¿Desde qué mes?')).toHaveValue('2026-12');
+    expect(within(dialogo).getByText(/Estás renovando desde diciembre de 2026/)).toBeInTheDocument();
     expect(within(dialogo).getByRole('radio', { name: /Plan 3 veces/ })).toBeChecked();
     expect(within(dialogo).getByRole('radio', { name: /Plan 2 veces/ })).not.toBeChecked();
     for (const dia of ['Lunes', 'Miércoles', 'Viernes']) {
@@ -405,7 +582,9 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     expect(llena).toHaveAccessibleName(/Llena/);
     expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
     // La web no calcula el monto: lo pide a la API con el mes, el plan y el horario.
-    expect(llamadas(api, RUTA_COTIZACION)).toEqual([{ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES }]);
+    expect(llamadas(api, RUTA_COTIZACION)).toEqual([
+      { mes: '2026-12', meses: 1, planId: PLAN3, horario: HORARIO_DEL_MES },
+    ]);
     expect(within(dialogo).getByRole('button', { name: 'Cobrar S/ 120.00' })).toBeEnabled();
 
     // En recepción se pueden poner horas distintas por día.
@@ -466,6 +645,7 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     await esperarCotizacion(dialogo, 'S/ 90.00');
     expect(llamadas(api, RUTA_COTIZACION).at(-1)).toEqual({
       mes: '2026-12',
+      meses: 1,
       planId: PLAN2,
       horario: [
         { diaSemana: 2, horaInicio: '18:00' },
@@ -505,7 +685,7 @@ describe('diálogo «Renovar»: mes, plan, clases y cotización (criterio 20)', 
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo } = await abrirDialogo();
     await esperarCotizacion(dialogo);
-    await usuario.selectOptions(within(dialogo).getByLabelText('Mes a renovar'), '2026-11');
+    await usuario.selectOptions(within(dialogo).getByLabelText('¿Desde qué mes?'), '2026-11');
     // El mes en curso no lleva el aviso del mes siguiente, y sin mensualidad actual no hay plan ni horario elegidos de antemano.
     await waitFor(() => expect(llamadas(api, RUTA_OFERTA_NOV)).toHaveLength(1));
     await waitFor(() => expect(within(dialogo).queryByText(/Cargando los planes/)).not.toBeInTheDocument());
@@ -563,6 +743,7 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     expect(cuerpos[0]).toEqual({
       claveIdempotencia: expect.stringMatching(UUID) as unknown,
       mes: '2026-12',
+      meses: 1,
       planId: PLAN3,
       horario: HORARIO_DEL_MES,
       montoMostrado: '120.00',
@@ -680,7 +861,7 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const { usuario, dialogo, cobrar } = await abrirYCobrar();
     await usuario.click(cobrar);
-    expect(await within(dialogo).findByText(/Se puede renovar: noviembre de 2026\./)).toBeInTheDocument();
+    expect(await within(dialogo).findByText(/Se puede renovar desde noviembre de 2026\./)).toBeInTheDocument();
   });
 
   it('una clave nueva por diálogo abierto: reintentar usa la misma y reabrir genera otra', async () => {
@@ -752,8 +933,8 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
     expect(within(dialogo).getByLabelText('Monto pagado (S/)')).toHaveValue('120.00');
     const fecha = within(dialogo).getByLabelText('Fecha de la operación');
     expect(fecha).toHaveValue('2026-11-26');
-    // Para el mes siguiente, la fecha no puede ser anterior al inicio de la ventana.
-    expect(fecha).toHaveAttribute('min', '2026-11-26');
+    // La fecha de la operación va del día 1 del mes en curso a hoy, también para un mes futuro (039, criterio 39).
+    expect(fecha).toHaveAttribute('min', '2026-11-01');
     expect(fecha).toHaveAttribute('max', '2026-11-26');
     expect(within(dialogo).getByLabelText(/Imagen del comprobante/)).toBeInTheDocument();
     expect(within(dialogo).queryByText(/Abre tu caja/)).not.toBeInTheDocument();
@@ -809,6 +990,7 @@ describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
     expect(JSON.parse(cabeceras['X-Renovacion-Datos'] ?? '{}')).toEqual({
       claveIdempotencia: expect.stringMatching(UUID) as unknown,
       mes: '2026-12',
+      meses: 1,
       planId: PLAN3,
       horario: HORARIO_DEL_MES,
       metodo: 'YAPE',
@@ -909,7 +1091,9 @@ describe('horarios sin entrenador en «Mensualidad» y «Renovar» (038a, criter
     await esperarCotizacion(dialogo);
     expect(within(dialogo).queryByText(/se puede elegir porque/)).not.toBeInTheDocument();
     expect(within(dialogo).getByText('Elegiste 3 de 3.')).toBeInTheDocument();
-    expect(llamadas(api, RUTA_COTIZACION)).toEqual([{ mes: '2026-12', planId: PLAN3, horario: HORARIO_DEL_MES }]);
+    expect(llamadas(api, RUTA_COTIZACION)).toEqual([
+      { mes: '2026-12', meses: 1, planId: PLAN3, horario: HORARIO_DEL_MES },
+    ]);
   });
 });
 

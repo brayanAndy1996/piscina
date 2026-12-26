@@ -99,6 +99,7 @@ export class RenovacionComprobanteService {
       ip,
       alumnoIdPedido,
       mes: datos.mes,
+      meses: datos.meses,
       planId: datos.planId,
       horario: datos.horario,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },

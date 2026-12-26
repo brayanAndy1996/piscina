@@ -1,6 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterio 1; D-43 punto 10): el monto que se manda es el precio fijo del plan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío manda `horario` y `SIN_CUPO` informa `detalles.horas`; el nivel, la actividad y el id de las clases dejan de decidir la selección (antes criterios 15 b y 17).
+// Actualizada por la 039c (spec 039-cobro, criterios 29 y 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): los envíos del último día del mes van desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { actualizarFila, crearClaseDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
@@ -63,7 +64,10 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
     await ctx?.http.cerrar();
   });
 
-  const enviar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+  const enviar = (cuerpo: unknown, cookie?: string) =>
+    ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, cookie === undefined ? {} : { cookie });
+  /** La sesión de recepción: desde el día 15 el mes en curso solo se inscribe en ella (039, criterio 30). */
+  const deRecepcion = () => cookieDeUsuario(e.adminA, ctx.reloj.ahora());
   const estado = async () => ({
     filas: await instantaneaDeInscripciones(e.A.id),
     filasB: await instantaneaDeInscripciones(e.B.id),
@@ -237,6 +241,7 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
 
       const respuesta = await enviar(
         await cuerpoInscripcion(e, { ahora: ctx.reloj.ahora(), sobre: { inscripcion: { montoMostrado: '120.00' } } }),
+        deRecepcion(),
       );
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'SIN_CLASES_EN_EL_MES']);
@@ -266,12 +271,12 @@ describe('envío: plan y clases válidos (criterio 15) y cupo (criterio 17)', ()
 
       const despues = new Date('2026-12-01T00:00:00.000Z'); // 19:00:00 del lunes 30 de noviembre en Lima
       ctx.reloj.fijar(despues);
-      const yaEmpezo = await enviar(await cuerpo(despues));
+      const yaEmpezo = await enviar(await cuerpo(despues), deRecepcion());
       expect([yaEmpezo.status, codigoDe(yaEmpezo)], yaEmpezo.texto).toEqual([409, 'SIN_CLASES_EN_EL_MES']);
 
       const antes = new Date('2026-11-30T23:59:59.000Z'); // 18:59:59 del lunes 30 de noviembre en Lima
       ctx.reloj.fijar(antes);
-      const todaviaNo = await enviar(await cuerpo(antes));
+      const todaviaNo = await enviar(await cuerpo(antes), deRecepcion());
       expect(todaviaNo.status, todaviaNo.texto).toBe(201);
     });
   });

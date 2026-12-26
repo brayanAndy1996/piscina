@@ -1,9 +1,10 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo: el monto ya no baja cuando empieza una clase de hoy (ese caso pasa a decir que se acepta) y la cotización no trae `esProporcional`.
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el envío del 30/11 va desde recepción y los meses fuera de rango son anteriores a M o posteriores a M+12.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { actualizarFila } from '../../utilidades/planes-clases';
-import { contarAuditoria } from '../../utilidades/usuarios';
+import { contarAuditoria, cookieDeUsuario } from '../../utilidades/usuarios';
 import {
   type AppInscripciones,
   AHORA_005,
@@ -49,7 +50,8 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
     await ctx?.http.cerrar();
   });
 
-  const enviar = (cuerpo: unknown) => ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+  const enviar = (cuerpo: unknown, cookie?: string) =>
+    ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, cookie === undefined ? {} : { cookie });
   const cotizar = (cuerpo: unknown = cuerpoCotizacion(e)) =>
     ctx.http.post(rutaPublica('academia-a', '/inscripcion/cotizacion'), cuerpo);
   const estado = async () => ({
@@ -78,18 +80,20 @@ describe('envío: el monto que se ve es el que se guarda (criterio 19)', () => {
     it('criterio 19: a las 23:59:59 del 30 en Lima el mes en curso sigue siendo noviembre (no hay MES_CAMBIO, aunque en UTC ya sea diciembre)', async () => {
       ctx.reloj.fijar(new Date('2026-12-01T04:59:59.000Z'));
 
+      // El 30/11 el mes en curso solo se inscribe en recepción (039, criterio 30).
       const respuesta = await enviar(
         await cuerpoInscripcion(e, { ahora: ctx.reloj.ahora(), sobre: { inscripcion: { montoMostrado: '120.00' } } }),
+        cookieDeUsuario(e.adminA, ctx.reloj.ahora()),
       );
 
       expect(codigoDe(respuesta), respuesta.texto).not.toBe('MES_CAMBIO');
       expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'SIN_CLASES_EN_EL_MES']);
     });
 
-    it('criterio 19: el mes en curso se acepta y el mes siguiente o el anterior no (11 de noviembre: 2026-11 sí; 2026-12 y 2026-10 no)', async () => {
+    it('criterio 19 (039, criterio 29): el mes en curso se acepta y uno anterior o pasado M+12 no (11 de noviembre: 2026-11 sí; 2027-12 y 2026-10 no)', async () => {
       const antes = await estado();
 
-      for (const mes of ['2026-12', '2026-10', '2025-11', '2027-11']) {
+      for (const mes of ['2027-12', '2026-10', '2025-11']) {
         const respuesta = await enviar(await cuerpoInscripcion(e, { sobre: { inscripcion: { mes } } }));
         expect([respuesta.status, codigoDe(respuesta)], mes).toEqual([409, 'MES_CAMBIO']);
       }

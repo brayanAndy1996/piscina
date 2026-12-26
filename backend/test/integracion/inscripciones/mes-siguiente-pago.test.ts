@@ -1,12 +1,12 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale la prueba de `diasPrioridadRenovacion`, que se elimina.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos } from '../../utilidades/caja';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet, leerQr } from '../../utilidades/escenario-carnet';
 import {
   consultarSolicitud,
-  cambiarConfiguracion,
   cuerpoParaMes,
   enviarPublico,
   type EscenarioMesSiguiente,
@@ -288,20 +288,7 @@ describe('el pago de una solicitud del mes siguiente (criterio 9)', () => {
     });
   });
 
-  describe('la configuración y el día 1 no impiden pagar una solicitud ya creada', () => {
-    it('criterio 9: si el administrador baja `diasPrioridadRenovacion` y la ventana se cierra, la solicitud de diciembre ya creada todavía se cobra en efectivo (201)', async () => {
-      const cliente = await solicitarDiciembre();
-      const patch = await cambiarConfiguracion(ctx, cookies.admin, { diasPrioridadRenovacion: 3 });
-      expect(patch.status, patch.texto).toBe(200);
-
-      const respuesta = await ctx.http.post(rutaCobro(cliente.solicitudId), cuerpoCobro('120.00'), {
-        cookie: cookies.secretaria,
-      });
-
-      expect(respuesta.status, respuesta.texto).toBe(201);
-      await comprobarConfirmada(cliente);
-    });
-
+  describe('el día 1 no impide pagar una solicitud ya creada', () => {
     it('criterio 9: una solicitud de diciembre creada el 30/11 a las 22:00 se cobra el 1/12 a las 10:00 (la reserva cruza el día 1): 201 por S/ 120.00, el monto fijo, con el ingreso en la caja del 1/12', async () => {
       const cliente = await solicitarDiciembre(INSTANTE.lunes30a22);
       const el1 = en(ctx, esc, enLima('2026-12-01', '10:00'));
