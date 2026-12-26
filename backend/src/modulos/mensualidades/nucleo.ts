@@ -17,6 +17,7 @@ import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { sinPermiso } from '../autenticacion/errores-de-acceso';
 import { bloquearHorasParaCupo } from '../clases';
+import { guardarBloqueoSiCorresponde } from '../cuentas/bloqueo';
 import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import { claveDeDiaYHora, insertarMatriculasDelCobro, totalDelCobro } from '../matriculas';
 import { confirmarPagoEnTransaccion, type CreadorDeCuentas } from '../pagos';
@@ -293,6 +294,10 @@ export async function registrarRenovacion(
        LIMIT 1`;
     if (usados.length > 0) throw numeroOperacionYaUsado();
   }
+
+  // Pagar no reactiva (043a, criterio 11): el comprobante deja el pago en revisión, que por sí solo abriría la cuenta; si a esta persona le toca estar bloqueada, el bloqueo se guarda antes. El efectivo lo
+  // guarda la confirmación del pago (`confirmarPagoEnTransaccion`).
+  if (via.tipo === 'COMPROBANTE') await guardarBloqueoSiCorresponde(tx, alumno.id, ahora);
 
   // Escrituras: el cobro (sin solicitud), sus matrículas `RESERVADA` sin vencimiento, una por mes (DT-2, RN-28), y su horario. El dinero y el ajuste son del cobro (039b).
   const cobroId = randomUUID();
