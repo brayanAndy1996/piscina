@@ -312,6 +312,11 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       'motivo_anulacion',
       'actualizado_en',
     ].map((columna) => ({ tabla: 'comentarios_alumno', columna, privilegio: 'UPDATE' })),
+    // Historia 043a (criterio 13): `bloqueos_cuenta` (un bloqueo se guarda cuando alguien bloqueado paga y se cierra una vez: `UPDATE` solo de las columnas del cierre; sin `DELETE`).
+    { tabla: 'bloqueos_cuenta', columna: null, privilegio: 'SELECT' },
+    { tabla: 'bloqueos_cuenta', columna: null, privilegio: 'INSERT' },
+    { tabla: 'bloqueos_cuenta', columna: 'reactivada_en', privilegio: 'UPDATE' },
+    { tabla: 'bloqueos_cuenta', columna: 'reactivada_por', privilegio: 'UPDATE' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

@@ -252,6 +252,41 @@ export const listadoMensualidadesSchema = z.strictObject({
 export type ListadoMensualidades = z.infer<typeof listadoMensualidadesSchema>;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
+// 043a · «Por empezar» y «Por reactivar» (criterio 19, P-1)
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Un alumno que no tiene ninguno de los cuatro estados en el mes en curso y sí un mes pagado que todavía no empieza. */
+export const alumnoPorEmpezarSchema = z.strictObject({
+  alumnoId: z.uuid(),
+  nombres: z.string(),
+  apellidos: z.string(),
+  nivel: nivelNatacionSchema,
+  plan: z.strictObject({ id: z.uuid(), nombre: z.string() }),
+  /** El día 1 del primer mes pagado que viene (el `proximoInicio` de la 039). */
+  fechaInicio: fechaSchema,
+});
+export type AlumnoPorEmpezar = z.infer<typeof alumnoPorEmpezarSchema>;
+
+/** Un alumno bloqueado que ya pagó y espera que recepción reactive su cuenta. */
+export const alumnoPorReactivarSchema = z.strictObject({
+  alumnoId: z.uuid(),
+  nombres: z.string(),
+  apellidos: z.string(),
+  nivel: nivelNatacionSchema,
+  bloqueadaDesde: fechaSchema,
+  pagadoHasta: fechaSchema.nullable(),
+});
+export type AlumnoPorReactivar = z.infer<typeof alumnoPorReactivarSchema>;
+
+/** `GET /api/mensualidades/aparte`: las dos listas, por apellidos y nombres, con como mucho 500 alumnos cada una y `hayMas`. */
+export const mensualidadesAparteSchema = z.strictObject({
+  hoy: fechaSchema,
+  porEmpezar: z.strictObject({ alumnos: z.array(alumnoPorEmpezarSchema), hayMas: z.boolean() }),
+  porReactivar: z.strictObject({ alumnos: z.array(alumnoPorReactivarSchema), hayMas: z.boolean() }),
+});
+export type MensualidadesAparte = z.infer<typeof mensualidadesAparteSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
 // 010c · Cambio de horario (HU-03, RN-08)
 // ---------------------------------------------------------------------------------------------------------------------------------
 

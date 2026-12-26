@@ -101,6 +101,7 @@ model Academia {
   qrYape                  QrYapeAcademia?
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
+  bloqueosCuenta          BloqueoCuenta[]
 
   @@map("academias")
 }
@@ -219,6 +220,7 @@ model Usuario {
   multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
   cobrosAjustados                Cobro[]                @relation("CobroAjustadoPor")
+  cuentasReactivadas             BloqueoCuenta[]        @relation("CuentaReactivadaPor")
   clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
   clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
   clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
@@ -442,6 +444,7 @@ model Alumno {
   clasesParticulares     ClaseParticular[]
   clasesRecuperables     ClaseRecuperable[]
   cambiosDeDatos         CambioDatosAlumno[]
+  bloqueosCuenta         BloqueoCuenta[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -1540,4 +1543,25 @@ model ComentarioAlumno {
   @@index([academiaId, alumnoId, creadoEn])
   @@index([academiaId, entrenadorId, creadoEn])
   @@map("comentarios_alumno")
+}
+
+/// El bloqueo de una cuenta por falta de pago que se guarda cuando alguien bloqueado paga (043a, criterios 11 y 13): como mucho uno abierto por alumno; se cierra una sola vez, al
+/// reactivar, con quién y cuándo, y uno cerrado no cambia (trigger `bloqueos_cuenta_cerrado`). El CHECK del cierre, el índice parcial `bloqueos_cuenta_abierto_key`, las políticas y los privilegios van a mano.
+model BloqueoCuenta {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String    @map("academia_id") @db.Uuid
+  alumnoId       String    @map("alumno_id") @db.Uuid
+  bloqueadaDesde DateTime  @map("bloqueada_desde") @db.Date
+  pagadoHasta    DateTime? @map("pagado_hasta") @db.Date
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  reactivadaEn   DateTime? @map("reactivada_en") @db.Timestamptz(3)
+  reactivadaPor  String?   @map("reactivada_por") @db.Uuid
+
+  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  reactivador Usuario? @relation("CuentaReactivadaPor", fields: [academiaId, reactivadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@index([academiaId, alumnoId])
+  @@map("bloqueos_cuenta")
 }

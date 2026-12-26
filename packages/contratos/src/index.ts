@@ -70,6 +70,19 @@ export {
   type UsuarioSesion,
 } from './sesion';
 export {
+  cuentaDelAlumnoSchema,
+  ESTADOS_DE_CUENTA,
+  estadoDeCuentaSchema,
+  miCuentaSchema,
+  MOTIVOS_SIN_REACTIVACION,
+  reactivacionDeCuentaSchema,
+  type CuentaDelAlumno,
+  type EstadoDeCuenta,
+  type MiCuenta,
+  type MotivoSinReactivacion,
+  type ReactivacionDeCuenta,
+} from './cuenta';
+export {
   administradorResumenSchema,
   buscarUsuarioPorDniSchema,
   crearAdministradorSchema,
@@ -556,6 +569,12 @@ export {
   type MotivoClaseNoEnCurso,
 } from './asistencia-fuera-de-horario';
 export {
+  alumnoPorEmpezarSchema,
+  alumnoPorReactivarSchema,
+  mensualidadesAparteSchema,
+  type AlumnoPorEmpezar,
+  type AlumnoPorReactivar,
+  type MensualidadesAparte,
   APLICAR_CAMBIO_A,
   cambiarHorarioSchema,
   cambiarNivelSchema,

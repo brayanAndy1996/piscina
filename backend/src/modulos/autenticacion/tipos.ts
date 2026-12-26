@@ -18,6 +18,8 @@ export interface SesionVerificada {
   /** `version_token` actual del usuario; coincide con el `ver` del token. */
   readonly versionToken: number;
   readonly academia: { readonly nombreCorto: string; readonly nombre: string };
+  /** `true` si es la sesión de un `ALUMNO` con la cuenta bloqueada por falta de pago en el instante de la petición (spec 043a). Para el personal, ausente o `false`. */
+  readonly cuentaBloqueada?: boolean;
 }
 
 /** Petición de Express con la sesión de academia que dejó el middleware de las rutas de academia. */

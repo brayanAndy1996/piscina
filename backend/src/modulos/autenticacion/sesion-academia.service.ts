@@ -17,6 +17,8 @@ import {
   type AcademiaResuelta,
   BaseDatos,
   ErrorAcademiaNoEncontrada,
+  type Fragmento,
+  sql,
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
@@ -29,10 +31,11 @@ import {
   verificarClave,
 } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
+import { evaluarCuenta, type FilaDeHechos, hechosDeCuentaSql, hechosDeLaFila } from '../cuentas/lectura';
 import { estaBloqueado, evaluarIntentoFallido } from '../academias/dominio/bloqueo';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { bloquearActorVigente, noAutenticado } from './actor-vigente';
-import { cambioDeClaveObligatorio, sinPermiso } from './errores-de-acceso';
+import { cambioDeClaveObligatorio, cuentaBloqueadaPorPago, sinPermiso } from './errores-de-acceso';
 import { duracionSesionSegundos } from './dominio/duracion-sesion';
 import { minutosRestantes, reglasBloqueoDe } from './dominio/reglas-bloqueo';
 import { type SesionVerificada, TIPO_TOKEN_ACADEMIA } from './tipos';
@@ -79,7 +82,7 @@ interface FilaIngreso {
   ultimo_acceso: Date | null;
 }
 
-interface FilaSesion {
+interface FilaSesion extends FilaDeHechos {
   id: string;
   nombres: string;
   apellidos: string;
@@ -90,6 +93,10 @@ interface FilaSesion {
   academia_nombre: string;
   academia_nombre_corto: string;
 }
+
+/** Los hechos de la cuenta del alumno de un usuario (como mucho uno: `alumnos_academia_id_usuario_id_key`). Un `CLIENTE` no tiene cuenta. */
+const cuentaDelUsuarioSql = (academiaId: Fragmento, usuarioId: Fragmento, soloSi: Fragmento): Fragmento =>
+  sql`${hechosDeCuentaSql(sql`al.academia_id = ${academiaId} AND al.usuario_id = ${usuarioId} AND al.estado <> 'CLIENTE'::estado_alumno AND ${soloSi}`)} LIMIT 1`;
 
 interface FilaCambio extends FilaIngreso {
   dni: string;
@@ -104,7 +111,7 @@ interface ClaveVerificada {
 /** `BLOQUEADA` lleva el `bloqueado_hasta` que se acaba de escribir o el que la fila ya tenía (para decir cuántos minutos faltan). */
 type ResultadoFallo = { tipo: 'FALLO' } | { tipo: 'BLOQUEADA'; bloqueadoHasta: Date | null } | { tipo: 'DESAPARECIDO' };
 type ResultadoAcierto =
-  | { tipo: 'ACIERTO'; fila: FilaIngreso }
+  | { tipo: 'ACIERTO'; fila: FilaIngreso; bloqueadaPorPago: boolean }
   | { tipo: 'BLOQUEADA'; bloqueadoHasta: Date | null }
   | { tipo: 'INACTIVO' }
   | { tipo: 'DESAPARECIDO' }
@@ -225,12 +232,13 @@ export class SesionAcademiaService {
    * Vuelve a comprobar la sesión de una petición que ya empezó (spec 006b, criterio 53), por ejemplo después de esperar un turno largo. Hace
    * lo mismo que una petición nueva con la misma cookie, en el mismo orden y con los mismos errores: la sesión sin el recuerdo por petición de
    * `autenticar` (401 `NO_AUTENTICADO`, 403 `ACADEMIA_SUSPENDIDA`), el cambio de contraseña pendiente (403 `CAMBIO_DE_CLAVE_OBLIGATORIO`, la regla
-   * del middleware de las rutas de academia) y el permiso del rol vigente (403 `SIN_PERMISO`, la regla de `PermisosGuard`). Es una lectura:
+   * del middleware de las rutas de academia), la cuenta bloqueada por falta de pago (spec 043a) y el permiso del rol vigente (403 `SIN_PERMISO`, la regla de `PermisosGuard`). Es una lectura:
    * no bloquea ninguna fila, no escribe ni audita. Devuelve la sesión recién leída, con el rol y el nombre de la academia vigentes.
    */
   async volverAVerificar(solicitud: Request, permiso: Permiso): Promise<SesionVerificada> {
     const sesion = await this.verificarSesion(solicitud);
     if (sesion.usuario.debeCambiarClave) throw cambioDeClaveObligatorio();
+    if (sesion.cuentaBloqueada) throw cuentaBloqueadaPorPago();
     if (!puede(sesion.usuario.rol, permiso)) throw sinPermiso();
     return sesion;
   }
@@ -342,6 +350,7 @@ export class SesionAcademiaService {
       usuario: { ...usuario, debeCambiarClave: false },
       versionToken: resultado.versionNueva,
       academia: sesion.academia,
+      cuentaBloqueada: sesion.cuentaBloqueada,
     };
     return this.emitir(nueva);
   }
@@ -375,6 +384,8 @@ export class SesionAcademiaService {
         rol: usuario.rol,
         debeCambiarClave: usuario.debeCambiarClave,
         academia: { nombreCorto: academia.nombreCorto, nombre: academia.nombre },
+        // La clave solo viaja si está bloqueada (spec 043a, criterio 8): las demás respuestas no cambian.
+        ...(sesion.cuentaBloqueada ? { cuentaBloqueada: true as const } : {}),
       },
     };
   }
@@ -406,11 +417,13 @@ export class SesionAcademiaService {
     let fila: FilaSesion | undefined;
     try {
       fila = await this.baseDatos.conAcademia(aca, async (tx) => {
+        // Una sola sentencia: la del usuario y, solo si es un `ALUMNO`, los hechos de su cuenta (spec 043a, criterio 7). El filtro por rol va dentro del `LATERAL`: el personal no lee alumnos.
         const filas = await tx.cliente.$queryRaw<FilaSesion[]>`
           SELECT u.id::text AS id, u.nombres, u.apellidos, u.rol::text AS rol, u.estado::text AS estado,
                  u.debe_cambiar_clave, u.version_token, a.nombre AS academia_nombre,
-                 a.nombre_corto AS academia_nombre_corto
+                 a.nombre_corto AS academia_nombre_corto, c.*
             FROM usuarios u JOIN academias a ON a.id = u.academia_id
+            LEFT JOIN LATERAL (${cuentaDelUsuarioSql(sql`u.academia_id`, sql`u.id`, sql`u.rol = 'ALUMNO'::rol_usuario`)}) c ON true
            WHERE u.academia_id = ${tx.academiaId}::uuid AND u.id = ${sub}::uuid`;
         return filas[0];
       });
@@ -431,7 +444,16 @@ export class SesionAcademiaService {
       },
       versionToken: Number(fila.version_token),
       academia: { nombreCorto: fila.academia_nombre_corto, nombre: fila.academia_nombre },
+      cuentaBloqueada: this.estaBloqueadaPorPago(fila),
     };
+  }
+
+  /**
+   * ¿Está bloqueada la cuenta, por falta de pago, en este instante? Se decide en cada petición con el reloj (DT-1). Solo hay hechos para un `ALUMNO` con alumno: el reloj se lee solo entonces.
+   */
+  private estaBloqueadaPorPago(fila: FilaDeHechos | undefined): boolean {
+    const hechos = hechosDeLaFila(fila);
+    return hechos !== null && evaluarCuenta(hechos, this.reloj.ahora()).estado === 'BLOQUEADA';
   }
 
   private leerParaCambio(academiaId: string, id: string): Promise<FilaCambio | undefined> {
@@ -568,7 +590,14 @@ export class SesionAcademiaService {
            SET intentos_fallidos = 0, bloqueado_hasta = NULL,
                ultimo_acceso = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
-      return { tipo: 'ACIERTO', fila: actual };
+      // La cuenta se lee solo con la contraseña ya aceptada (criterio 8): un ingreso fallido no envía ni una sentencia más.
+      let bloqueadaPorPago = false;
+      if (actual.rol === 'ALUMNO') {
+        const hechos = await tx.cliente.$queryRaw<FilaDeHechos[]>`
+          ${cuentaDelUsuarioSql(sql`${tx.academiaId}::uuid`, sql`${id}::uuid`, sql`true`)}`;
+        bloqueadaPorPago = this.estaBloqueadaPorPago(hechos[0]);
+      }
+      return { tipo: 'ACIERTO', fila: actual, bloqueadaPorPago };
     });
     const contexto = { usuarioId: id, academiaId: academia.id, ip };
     if (resultado.tipo === 'BLOQUEADA') {
@@ -587,7 +616,7 @@ export class SesionAcademiaService {
       );
       throw credencialesInvalidas();
     }
-    const { fila } = resultado;
+    const { fila, bloqueadaPorPago } = resultado;
     this.registro.info(contexto, 'Inicio de sesión correcto');
     return this.emitir({
       usuario: {
@@ -600,6 +629,7 @@ export class SesionAcademiaService {
       },
       versionToken: Number(fila.version_token),
       academia: { nombreCorto: academia.nombreCorto, nombre: academia.nombre },
+      cuentaBloqueada: bloqueadaPorPago,
     });
   }
 }
