@@ -16,10 +16,11 @@ export function CuentaTrasElPago({ alumnoId, enRevision = false }: { alumnoId: s
   if (!vistaBloqueada || !cuenta) return null;
   const bloqueada = cuenta.estado === 'BLOQUEADA';
 
+  // Ya reactivada queda solo el resultado, sin el recuadro de atención; el elemento es el mismo para no perder ese resultado.
   return (
     <section
       aria-label="Cuenta del alumno"
-      className="space-y-2 rounded-tarjeta border border-atencion/30 bg-atencion-fondo p-4"
+      className={bloqueada ? 'space-y-2 rounded-tarjeta border border-atencion/30 bg-atencion-fondo p-4' : undefined}
     >
       {bloqueada ? (
         <p className="text-sm font-semibold text-atencion">
