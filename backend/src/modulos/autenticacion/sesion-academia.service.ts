@@ -17,7 +17,6 @@ import {
   type AcademiaResuelta,
   BaseDatos,
   ErrorAcademiaNoEncontrada,
-  type Fragmento,
   sql,
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
@@ -82,7 +81,7 @@ interface FilaIngreso {
   ultimo_acceso: Date | null;
 }
 
-interface FilaSesion extends FilaDeHechos {
+interface FilaSesion {
   id: string;
   nombres: string;
   apellidos: string;
@@ -94,9 +93,18 @@ interface FilaSesion extends FilaDeHechos {
   academia_nombre_corto: string;
 }
 
-/** Los hechos de la cuenta del alumno de un usuario (como mucho uno: `alumnos_academia_id_usuario_id_key`). Un `CLIENTE` no tiene cuenta. */
-const cuentaDelUsuarioSql = (academiaId: Fragmento, usuarioId: Fragmento, soloSi: Fragmento): Fragmento =>
-  sql`${hechosDeCuentaSql(sql`al.academia_id = ${academiaId} AND al.usuario_id = ${usuarioId} AND al.estado <> 'CLIENTE'::estado_alumno AND ${soloSi}`)} LIMIT 1`;
+/**
+ * Los hechos de la cuenta del alumno de un usuario (como mucho uno: `alumnos_academia_id_usuario_id_key`), o `undefined` si no tiene alumno. Un `CLIENTE` no tiene cuenta. La usan la sesión y el ingreso.
+ */
+async function leerHechosDeLaSesion(tx: TransaccionAcademia, usuarioId: string): Promise<FilaDeHechos | undefined> {
+  const delUsuario = sql`al.academia_id = u.academia_id AND al.usuario_id = u.id AND al.estado <> 'CLIENTE'::estado_alumno`;
+  const filas = await tx.cliente.$queryRaw<FilaDeHechos[]>`
+    SELECT c.*
+      FROM usuarios u
+     CROSS JOIN LATERAL (${hechosDeCuentaSql(delUsuario)} LIMIT 1) c
+     WHERE u.academia_id = ${tx.academiaId}::uuid AND u.id = ${usuarioId}::uuid`;
+  return filas[0];
+}
 
 interface FilaCambio extends FilaIngreso {
   dni: string;
@@ -415,18 +423,22 @@ export class SesionAcademiaService {
     }
     const { sub, aca, ver } = claims;
     let fila: FilaSesion | undefined;
+    let cuenta: FilaDeHechos | undefined;
     try {
-      fila = await this.baseDatos.conAcademia(aca, async (tx) => {
-        // Una sola sentencia: la del usuario y, solo si es un `ALUMNO`, los hechos de su cuenta (spec 043a, criterio 7). El filtro por rol va dentro del `LATERAL`: el personal no lee alumnos.
+      ({ usuario: fila, cuenta } = await this.baseDatos.conAcademia(aca, async (tx) => {
         const filas = await tx.cliente.$queryRaw<FilaSesion[]>`
           SELECT u.id::text AS id, u.nombres, u.apellidos, u.rol::text AS rol, u.estado::text AS estado,
                  u.debe_cambiar_clave, u.version_token, a.nombre AS academia_nombre,
-                 a.nombre_corto AS academia_nombre_corto, c.*
+                 a.nombre_corto AS academia_nombre_corto
             FROM usuarios u JOIN academias a ON a.id = u.academia_id
-            LEFT JOIN LATERAL (${cuentaDelUsuarioSql(sql`u.academia_id`, sql`u.id`, sql`u.rol = 'ALUMNO'::rol_usuario`)}) c ON true
            WHERE u.academia_id = ${tx.academiaId}::uuid AND u.id = ${sub}::uuid`;
-        return filas[0];
-      });
+        const usuario = filas[0];
+        // Solo la sesión de un `ALUMNO` vigente mira su cuenta (spec 043a, criterio 7), con una segunda sentencia: el personal no suma nada y su sesión no nombra las tablas del negocio.
+        if (usuario?.rol !== 'ALUMNO' || usuario.estado !== 'ACTIVO' || Number(usuario.version_token) !== ver) {
+          return { usuario, cuenta: undefined };
+        }
+        return { usuario, cuenta: await leerHechosDeLaSesion(tx, sub) };
+      }));
     } catch (error) {
       // Un token firmado con una academia que ya no existe no es una sesión; una academia suspendida sí responde 403.
       if (error instanceof ErrorAcademiaNoEncontrada) throw noAutenticado();
@@ -444,7 +456,7 @@ export class SesionAcademiaService {
       },
       versionToken: Number(fila.version_token),
       academia: { nombreCorto: fila.academia_nombre_corto, nombre: fila.academia_nombre },
-      cuentaBloqueada: this.estaBloqueadaPorPago(fila),
+      cuentaBloqueada: this.estaBloqueadaPorPago(cuenta),
     };
   }
 
@@ -591,12 +603,7 @@ export class SesionAcademiaService {
                ultimo_acceso = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
       // La cuenta se lee solo con la contraseña ya aceptada (criterio 8): un ingreso fallido no envía ni una sentencia más.
-      let bloqueadaPorPago = false;
-      if (actual.rol === 'ALUMNO') {
-        const hechos = await tx.cliente.$queryRaw<FilaDeHechos[]>`
-          ${cuentaDelUsuarioSql(sql`${tx.academiaId}::uuid`, sql`${id}::uuid`, sql`true`)}`;
-        bloqueadaPorPago = this.estaBloqueadaPorPago(hechos[0]);
-      }
+      const bloqueadaPorPago = actual.rol === 'ALUMNO' && this.estaBloqueadaPorPago(await leerHechosDeLaSesion(tx, id));
       return { tipo: 'ACIERTO', fila: actual, bloqueadaPorPago };
     });
     const contexto = { usuarioId: id, academiaId: academia.id, ip };

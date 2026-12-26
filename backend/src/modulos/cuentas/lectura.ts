@@ -8,7 +8,7 @@ import { type CuentaEvaluada, estadoDeLaCuenta, puedeReactivarse } from './domin
  * La lectura de la cuenta de un alumno (spec 043a, criterios 1, 6, 12 y 18; DT-1 y DT-2). Sin Nest y sin bloqueos; la usan la sesión, `mi-cuenta`, la ficha, las listas aparte, el pago y la
  * reactivación, así que no pueden separarse. Los meses pagados son los de `coberturaPagada` (039): matrículas `VIGENTE` o `FINALIZADA`.
  *
- * La comprobación corre en cada petición de un alumno: son búsquedas por llave (una por dato) con `LIMIT` o agregados sobre las filas de un solo alumno, con índices que empiezan por
+ * La sesión de un `ALUMNO` la lee con una segunda sentencia de su misma transacción (la del personal no cambia ni nombra las tablas del negocio). La comprobación corre en cada petición de un alumno: son búsquedas por llave (una por dato) con `LIMIT` o agregados sobre las filas de un solo alumno, con índices que empiezan por
  * `(academia_id, alumno_id)`. No depende de las estadísticas de PostgreSQL.
  */
 
