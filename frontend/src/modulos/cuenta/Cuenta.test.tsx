@@ -1,6 +1,6 @@
 import { periodoDeMeses } from '@aquagestion/contratos';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -195,6 +195,21 @@ describe('la cuenta bloqueada', () => {
     mostrar('/panel');
     expect(await screen.findByText(PAGO_RECIBIDO)).toBeInTheDocument();
     expect(screen.queryByText(PARA_VOLVER)).not.toBeInTheDocument();
+  });
+
+  it('si en otra pestaña entra una alumna bloqueada, se ve también hasta cuándo pagó', async () => {
+    let sesion: unknown = sesionDe('SECRETARIA', { id: 'b2222222-2222-4222-8222-222222222222' });
+    servidorDelAlumno({
+      'GET /api/sesion': () => ({ estado: 200, cuerpo: sesion }),
+      'GET /api/mi-cuenta': () => ({ estado: 200, cuerpo: miCuenta('BLOQUEADA', { pagoRecibido: true }) }),
+    });
+    mostrar('/panel');
+    expect(await screen.findByRole('navigation', { name: 'Menú principal' })).toBeInTheDocument();
+    sesion = sesionBloqueada();
+    fireEvent.focus(window);
+    expect(await screen.findByRole('heading', { name: TITULO_BLOQUEO })).toBeInTheDocument();
+    expect(await screen.findByText('Pagado hasta el 31/01/2027.')).toBeInTheDocument();
+    expect(screen.getByText(PAGO_RECIBIDO)).toBeInTheDocument();
   });
 
   it('el mensaje se ve aunque mi-cuenta falle', async () => {
@@ -413,6 +428,7 @@ function caja() {
 }
 
 describe('al aprobar un pago de una cuenta bloqueada', () => {
+  const SIN_CONSULTAR = 'No pudimos consultar si su cuenta está bloqueada. Revísala en su ficha.';
   const PENDIENTE = {
     id: ID_PAGO,
     metodo: 'YAPE',
@@ -439,7 +455,7 @@ describe('al aprobar un pago de una cuenta bloqueada', () => {
     numeroTicket: 7,
   };
 
-  async function aprobar(cuenta: unknown) {
+  async function aprobar(cuenta: unknown, rutas: Record<string, Manejador> = {}) {
     const api = simularApi({
       'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA', { id: ID_YO }) }),
       'GET /api/mi-academia': () => ({ estado: 200, cuerpo: { academia: ACADEMIA } }),
@@ -465,6 +481,7 @@ describe('al aprobar un pago de una cuenta bloqueada', () => {
       }),
       [RUTA_CUENTA_ALUMNO]: () => ({ estado: 200, cuerpo: cuenta }),
       [RUTA_REACTIVACION]: () => ({ estado: 200, cuerpo: { reactivada: true } }),
+      ...rutas,
     });
     mostrar('/panel/pagos');
     const usuario = userEvent.setup();
@@ -489,6 +506,16 @@ describe('al aprobar un pago de una cuenta bloqueada', () => {
     const { api } = await aprobar(cuentaDeAlumno('SIN_AVISO'));
     await waitFor(() => expect(llamadas(api, RUTA_CUENTA_ALUMNO)).toHaveLength(1));
     expect(screen.queryByRole('region', { name: 'Cuenta del alumno' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reactivar cuenta' })).not.toBeInTheDocument();
+    expect(screen.queryByText(SIN_CONSULTAR)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['POST /api/alumnos/buscar', 'la búsqueda del alumno'],
+    [RUTA_CUENTA_ALUMNO, 'la lectura de la cuenta'],
+  ])('si falla %s (%s), lo dice en lugar de callar', async (ruta) => {
+    await aprobar(BLOQUEADA_PAGADA, { [ruta]: () => error('ERROR_INTERNO', 500) });
+    expect(await screen.findByText(SIN_CONSULTAR)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Reactivar cuenta' })).not.toBeInTheDocument();
   });
 });

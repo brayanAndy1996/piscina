@@ -1,8 +1,3 @@
 // Contrato público del módulo de cuentas (spec 043a):
-//   estadoDeLaCuenta / puedeReactivarse   la regla pura del aviso, el bloqueo y la reactivación.
-//   leerCuentaDelAlumno(tx, alumnoId, ahora)   la cuenta de un alumno, sin bloqueos.
-//   guardarBloqueoSiCorresponde(tx, alumnoId, ahora)   la llama quien va a escribir un pago de un alumno ya bloqueado con `FOR UPDATE`.
-export { guardarBloqueoSiCorresponde } from './bloqueo';
+// La sesión, los pagos y las mensualidades importan las funciones sueltas de su archivo (`dominio/cuenta`, `lectura` y `bloqueo`), para no crear un ciclo.
 export { CuentasModule } from './cuentas.module';
-export { estadoDeLaCuenta, puedeReactivarse } from './dominio/cuenta';
-export { evaluarCuenta, hechosDeCuentaSql, hechosDeLaFila, leerCuentaDelAlumno } from './lectura';
