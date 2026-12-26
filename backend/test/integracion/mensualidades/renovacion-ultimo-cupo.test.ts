@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero del plan (S/ 40.00).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -176,7 +177,7 @@ describe('el último cupo simultáneo (criterio 10)', () => {
         const hacerRenovacion = () =>
           delSabado('YAPE', alumno.alumnoId, {
             seleccion: { mes: MES_NOVIEMBRE },
-            total: '10.00',
+            total: '40.00',
             fechaOperacion: '2026-11-26',
           });
 
@@ -206,7 +207,7 @@ describe('el último cupo simultáneo (criterio 10)', () => {
         const [renovacion, inscripcion] = await Promise.all([
           delSabado('YAPE', alumno.alumnoId, {
             seleccion: { mes: MES_NOVIEMBRE },
-            total: '10.00',
+            total: '40.00',
             fechaOperacion: '2026-11-26',
           }),
           enviarInscripcion(),

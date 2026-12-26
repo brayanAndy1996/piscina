@@ -42,7 +42,6 @@
         <li><a href="#planes">Planes</a></li>
         <li><a href="#clases">Clases y horarios</a></li>
         <li><a href="#inscripcion-anticipada">Inscripción anticipada</a></li>
-        <li><a href="#descuentos">Códigos de descuento</a></li>
       </ul>
 
       <h2>Inscripción y cobros</h2>
@@ -215,7 +214,7 @@
   <ul class="lista">
     <li>La web en <code>http://localhost:5173</code> con el mensaje <strong>Sistema en línea</strong>.</li>
     <li>
-      Dos academias de ejemplo, <strong>Los Delfines</strong> (con planes, clases, clientes, descuentos y más) y
+      Dos academias de ejemplo, <strong>Los Delfines</strong> (con planes, clases, clientes, ajustes de monto y más) y
       <strong>Tiburones</strong> (vacía, para comprobar que una academia no ve los datos de otra).
     </li>
     <li>Un usuario de ejemplo por cada rol: administrador, secretaria, entrenador y alumno.</li>
@@ -554,14 +553,6 @@ docker compose ps</code></pre>
         <td><strong>Datos de pago</strong></td>
         <td>Un Yape de ejemplo (<code>987000333</code>), una cuenta bancaria de ejemplo y un WhatsApp de ejemplo para comprobantes (<code>987000444</code>). Si la base ya tenía los datos de pago de ejemplo de la 007b, el WhatsApp no se agrega. Desde la 037b, también un QR de Yape de ejemplo, que no sirve para pagar.</td>
         <td><a href="#configuracion">Configuración</a></td>
-      </tr>
-      <tr>
-        <td><strong>Códigos de descuento</strong></td>
-        <td>
-          <code>BIENVENIDA10</code> (10 %, todo 2026 y 2027) y <code>VERANO20</code> (S/ 20, de enero a marzo de 2027,
-          solo el plan de 3 veces por semana)
-        </td>
-        <td><a href="#descuentos">Descuentos</a></td>
       </tr>
       <tr>
         <td><strong>Caja</strong></td>
@@ -1184,12 +1175,11 @@ npm ci</code></pre>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Tarea</th><th>Administrador</th><th>Secretaria</th><th>Entrenador</th><th>Alumno / apoderado</th></tr>
     <tr><td>Planes, clases, horarios y cupos por hora (<a href="#planes">Planes</a>, <a href="#clases">Clases</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Códigos de descuento (<a href="#descuentos">Descuentos</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Configurar la academia (<a href="#configuracion">Configuración</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Crear, desactivar y reactivar personal (<a href="#usuarios">Usuarios</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Restablecer contraseñas</td><td class="si">✔ (a todos, menos a sí mismo)</td><td class="si">✔ (solo alumnos)</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar inscripciones y cobrar (<a href="#solicitudes">Solicitudes</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Ajustar el monto de un cobro</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ajustar el monto de un cobro (solicitudes y renovaciones)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Verificar pagos de Yape y transferencia (<a href="#pagos">Pagos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Abrir y cerrar la caja (<a href="#caja">Caja</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar un ajuste sobre una caja cerrada (solo administrador)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1298,12 +1288,11 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, el uso de descuentos y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
-    <tr><td>Códigos de descuento</td><td>Crear y controlar los códigos: valor, fechas, usos, planes y cuánto se descontó.</td><td><span class="rol admin">Administrador</span></td><td><a href="#descuentos">Descuentos</a></td></tr>
     <tr><td>Clases y horarios</td><td>Armar la semana: nivel, día, hora y entrenador de cada clase, y ver el cupo y los lugares libres de cada hora.</td><td><span class="rol admin">Administrador</span></td><td><a href="#clases">Clases</a></td></tr>
   </table></div>
   <div class="consejo"><p>La opción «Nueva inscripción» abre el formulario que usan los clientes desde su casa, en una pestaña nueva. Úsala en el mostrador para inscribir a alguien que llega en persona.</p></div>
@@ -1763,7 +1752,7 @@ npm ci</code></pre>
       </tbody>
     </table>
   </div>
-  <div class="regla"><p>Los precios ya incluyen IGV: el precio del plan es el monto final que paga el cliente. El sistema no le suma ni le resta nada. Un plan de S/ 100.00 se cobra S/ 100.00 (salvo descuentos o inscripción a mitad de mes, mira <a href="#descuentos">Códigos de descuento</a> e <a href="#inscripcion">Inscripción</a>).</p></div>
+  <div class="regla"><p>Los precios ya incluyen IGV: el precio del plan es el monto final que paga el cliente. El sistema no le suma ni le resta nada. Un plan de S/ 100.00 se cobra S/ 100.00 (salvo un ajuste a mano de la academia: mira <a href="#solicitudes">Solicitudes de inscripción</a> y <a href="#mensualidades">Mensualidades y renovación</a>).</p></div>
 
   <h3>Crear un plan</h3>
   <ol class="pasos">
@@ -2017,115 +2006,6 @@ npm ci</code></pre>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
-<section class="modulo" id="descuentos">
-  <h2><span class="icono">🎟️</span> Códigos de descuento</h2>
-  <p class="resumen">Aquí creas los códigos de promoción que los clientes escriben al inscribirse o renovar, controlas cuánto valen, hasta cuándo y cuántas veces se pueden usar, y ves cuánto se descontó con cada uno.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (crea y edita los códigos). <span class="rol secretaria">Secretaria</span> y <span class="rol cliente">Cliente</span> solo los escriben al cobrar o inscribirse.</div>
-
-  <h3>Ver los códigos</h3>
-  <ol class="pasos">
-    <li>Elige <kbd>Códigos de descuento</kbd> (<span class="ruta">Menú → Códigos de descuento</span>). Solo el administrador la ve.</li>
-    <li>Cada código aparece en una tarjeta con su texto, su estado, la descripción, el valor («10 % de descuento» o «S/ 20.00 de descuento fijo»), sus fechas, los planes donde vale, «N de M usados», los usos con pago confirmado y lo descontado hasta ahora.</li>
-    <li>Si hay más de 500 códigos, se muestran los 500 más recientes.</li>
-  </ol>
-  <div class="tabla-envoltura">
-    <table class="tabla">
-      <thead><tr><th>Estado</th><th>Qué significa</th></tr></thead>
-      <tbody>
-        <tr><td><span class="m-estado ok">Vigente</span></td><td>Activo, dentro de sus fechas y con usos disponibles.</td></tr>
-        <tr><td><span class="m-estado pend">Programado</span></td><td>Todavía no llega su fecha «Vale desde».</td></tr>
-        <tr><td><span class="m-estado pend">Vencido</span></td><td>Ya pasó su fecha «Vale hasta».</td></tr>
-        <tr><td><span class="m-estado err">Agotado</span></td><td>Ya se usó el máximo de veces.</td></tr>
-        <tr><td><span class="m-estado gris">Inactivo</span></td><td>Lo desactivaste.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <h3>Crear un código</h3>
-  <ol class="pasos">
-    <li>Haz clic en <kbd>Nuevo código</kbd>.</li>
-    <li>Escribe el <strong>Código</strong>: de 4 a 20 letras o números, sin tildes ni símbolos. Los espacios y guiones se quitan y las minúsculas pasan a mayúsculas. Debajo verás «Se guardará como …».</li>
-    <li>Si quieres, escribe una <strong>Descripción (opcional)</strong>: una nota para ti, hasta 200 caracteres. El cliente no la ve.</li>
-    <li>Elige el <strong>Tipo de descuento</strong>: <em>Porcentaje (%)</em> o <em>Monto fijo (S/)</em>, y escribe el valor. Porcentaje: un número entero de 1 a 99. Monto fijo: soles con hasta dos decimales, por ejemplo <code>20.00</code>.</li>
-    <li>Pon las fechas <strong>Vale desde</strong> (viene con la fecha de hoy) y <strong>Vale hasta</strong>. Las dos fechas cuentan completas, en hora de Lima: el último día todavía vale.</li>
-    <li>Escribe los <strong>Usos máximos</strong> (de 1 a 10000, en total) y, si quieres, los <strong>Usos por alumno (opcional)</strong> (de 1 a 100; vacío significa sin límite por alumno).</li>
-    <li>Deja marcada <strong>Todos los planes</strong> (incluye también los planes que crees después) o desmárcala y elige uno por uno en «Planes donde vale el código».</li>
-    <li>Deja marcada <strong>Código activo</strong> y haz clic en <kbd>Crear código</kbd>. Verás: «Código «NOMBRE» creado.»</li>
-  </ol>
-
-  <figure class="maqueta">
-    <div class="maqueta-barra">Menú → Códigos de descuento → Nuevo código</div>
-    <div class="maqueta-cuerpo">
-      <h5>Nuevo código</h5>
-      <div class="m-fila">
-        <label class="m-campo"><span>Código</span><span>verano 10</span></label>
-        <label class="m-campo"><span>Descripción (opcional)</span><span>Promo de verano</span></label>
-      </div>
-      <div class="m-aviso">Se guardará como VERANO10.</div>
-      <div class="m-fila">
-        <label class="m-campo"><span>Tipo de descuento</span><span>Porcentaje (%)</span></label>
-        <label class="m-campo"><span>Porcentaje</span><span>10</span></label>
-      </div>
-      <div class="m-fila">
-        <label class="m-campo"><span>Vale desde</span><span>01/12/2026</span></label>
-        <label class="m-campo"><span>Vale hasta</span><span>31/01/2027</span></label>
-      </div>
-      <div class="m-fila">
-        <label class="m-campo"><span>Usos máximos</span><span>50</span></label>
-        <label class="m-campo"><span>Usos por alumno (opcional)</span><span>1</span></label>
-        <label class="m-campo"><span>Todos los planes</span><span>Sí</span></label>
-      </div>
-      <div class="m-fila"><span class="m-boton">Crear código</span> <span class="m-boton suave">Cancelar</span></div>
-    </div>
-    <figcaption>El sistema te muestra cómo quedará el código. Datos de ejemplo.</figcaption>
-  </figure>
-
-  <h3>Editar un código</h3>
-  <ol class="pasos">
-    <li>En la tarjeta del código, haz clic en <kbd>Editar</kbd>.</li>
-    <li>El texto del <strong>Código</strong> sale de solo lectura: no se puede cambiar. Para usar otro texto, crea un código nuevo.</li>
-    <li>Cambia lo que necesites (descripción, tipo y valor, fechas, usos, planes o estado) y haz clic en <kbd>Guardar cambios</kbd>. Verás: «Código «NOMBRE» guardado.»</li>
-  </ol>
-  <div class="regla"><p>Lo que cambies en un código vale solo para lo que se aplique después. Lo que ya se aplicó a una inscripción o renovación conserva su tipo y su valor.</p></div>
-
-  <h3>Desactivar o reactivar un código</h3>
-  <ol class="pasos">
-    <li>En la tarjeta, haz clic en <kbd>Desactivar</kbd> (o <kbd>Reactivar</kbd> si ya estaba inactivo). No pide confirmación.</li>
-    <li>Saldrá «Código «NOMBRE» desactivado.» (o «reactivado.»).</li>
-  </ol>
-  <div class="consejo"><p>Un código desactivado se informa al cliente como «Ese código no existe». Si quieres una promo que se termine sola, mejor usa la fecha «Vale hasta» o los usos máximos.</p></div>
-
-  <h3>Cómo se aplica el descuento en el cobro</h3>
-  <p>Esto ayuda a explicar los montos a quien pregunta. El sistema calcula en este orden:</p>
-  <ol class="pasos">
-    <li>Parte del <strong>precio del plan</strong> (ya incluye IGV).</li>
-    <li>Si la inscripción es a mitad de mes, calcula el monto proporcional: precio del plan ÷ clases por mes × clases que quedan. Todavía no redondea.</li>
-    <li>Si el administrador ajusta el monto (con un motivo), ese monto reemplaza al calculado.</li>
-    <li>Aplica el <strong>código de descuento</strong> sobre ese monto. Un descuento de monto fijo también es un monto final, con IGV incluido.</li>
-    <li><strong>Redondea hacia arriba al sol entero</strong>. Se redondea una sola vez, al final.</li>
-  </ol>
-  <div class="regla"><p>Ejemplo: un plan de S/ 100.00 con un código del 10 % queda en S/ 90.00. Con un monto de S/ 87.50 y un descuento que lo deja en S/ 78.75, el total es S/ 79.00 (se redondea hacia arriba al sol entero, una sola vez, al final). Los números son de ejemplo.</p></div>
-  <div class="atencion"><p>La pantalla avisa que nunca se cobra menos de S/ 1.00: si un descuento deja el total en cero, se cobra S/ 1.00.</p></div>
-  <p>Al cobrar o inscribirse, el cliente ve las líneas «Precio», «Descuento CÓDIGO (valor)» con el monto restado, y «Total». El botón <kbd>Aplicar</kbd> valida el código y <kbd>Quitar</kbd> lo retira. Mira <a href="#inscripcion">Inscripción</a> y <a href="#pagos">Pagos</a> para el paso a paso.</p>
-
-  <h3>Cuándo cuenta un uso del código</h3>
-  <div class="regla"><p>Un uso cuenta desde que la persona aplica el código a una inscripción o renovación, aunque su pago todavía esté pendiente: así los usos máximos no se pasan. Si el pago se rechaza, la solicitud se cancela o la reserva vence sin pagar, el uso se libera y otra persona puede usar ese lugar. En la tarjeta, «usos con pago confirmado» y «descontado» cuentan solo lo ya confirmado.</p></div>
-
-  <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Ya hay un código con ese texto en tu academia (también cuenta entre los desactivados, y no importan mayúsculas, espacios ni guiones).»?</summary><div><p>«verano-10», «VERANO 10» y «Verano10» son el mismo código. Elige otro texto, o reactiva el que ya existe.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El código debe tener de 4 a 20 letras o números, sin tildes ni símbolos.»?</summary><div><p>Quita la «ñ», las tildes y los símbolos, y revisa el largo (de 4 a 20).</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El porcentaje debe ser un entero de 1 a 99.»?</summary><div><p>Escribe un número entero sin decimales ni el signo %, por ejemplo <code>10</code>. Para descontar el 100 %, no uses un porcentaje.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El monto fijo debe tener hasta dos decimales y estar entre 0.01 y 99999.99.»?</summary><div><p>Escribe el monto con punto y hasta dos decimales, sin «S/», por ejemplo <code>20.00</code>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La fecha final no puede ser anterior a la fecha inicial.»?</summary><div><p>«Vale hasta» es anterior a «Vale desde». Corrige las fechas.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El código ya tiene N usos: los usos máximos no pueden ser menos.»?</summary><div><p>No puedes poner menos usos máximos que los que ya se usaron. Sube el número o desactiva el código.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Elige al menos un plan, o todos.»?</summary><div><p>Desmarcaste «Todos los planes» y no elegiste ninguno. Marca al menos un plan, o vuelve a marcar «Todos los planes».</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Alguno de los planes elegidos ya no existe. Vuelve a elegirlos.»?</summary><div><p>Cambió la lista de planes mientras editabas. Cierra, vuelve a abrir el código y elige los planes otra vez.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No hay cambios que guardar.»?</summary><div><p>Hiciste clic en <kbd>Guardar cambios</kbd> sin modificar nada. Cambia algo o cierra con <kbd>Cancelar</kbd>.</p></div></details>
-  <details class="faq"><summary>El cliente dice que su código no funciona, ¿qué mensaje le sale?</summary><div><p>Según el caso: «Ese código no existe. Revisa que esté bien escrito.» (mal escrito o desactivado), «Ese código está fuera de su fecha de vigencia.», «Ese código no aplica al plan elegido.», «Ese código ya no tiene usos disponibles.» o «Este alumno ya usó ese código el máximo de veces.» Revisa la tarjeta del código para saber cuál es.</p></div></details>
-  <details class="faq"><summary>Veo «Todavía no hay códigos de descuento. Crea el primero con «Nuevo código».»</summary><div><p>Aún no creaste ninguno. Haz clic en <kbd>Nuevo código</kbd>.</p></div></details>
-  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
-</section>
-
 <section class="modulo" id="inscripcion">
   <h2><span class="icono">📝</span> Inscripción en línea</h2>
   <p class="resumen">Es el formulario donde una persona se inscribe en la academia desde el celular o en recepción. Al terminar recibe un código y un enlace para seguir su solicitud, y su cupo queda reservado mientras paga.</p>
@@ -2152,7 +2032,7 @@ npm ci</code></pre>
     <tr><td>Apoderado</td><td>Solo si la persona es menor de 18 años. Para un menor va antes de los datos del alumno.</td><td>Datos del padre, madre o apoderado.</td></tr>
     <tr><td>Plan y horario</td><td>Siempre.</td><td>Nivel, plan, mes (si el plan tiene dos) y días y hora.</td></tr>
     <tr><td>Foto (opcional)</td><td>Siempre.</td><td>Foto del alumno para su carnet; se puede omitir. No es el comprobante de pago.</td></tr>
-    <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, código de descuento, consentimientos y enviar.</td></tr>
+    <tr><td>Resumen y confirmación</td><td>Siempre.</td><td>Revisar, los consentimientos y enviar.</td></tr>
   </table></div>
 
   <h3>Si recargas la página</h3>
@@ -2227,7 +2107,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado). Si no sabes cuál es, pregunta en recepción.</li>
     <li>Aparecen <strong>todos los planes</strong>. Cada uno dice cuántas veces por semana, cuántas clases al mes y su precio, por ejemplo «2 veces por semana · 8 clases al mes · S/ 120.00 al mes». Los que no son de tu nivel salen desactivados, con su motivo («Para Intermedio y Avanzado», por ejemplo). Los que todavía no se pueden elegir también salen desactivados, con la fecha desde la que se podrán («Desde marzo de 2027», por ejemplo). Elige uno que esté activo.</li>
-    <li>Si el plan tiene dos meses, aparece <strong>Mes</strong> con dos opciones: «Diciembre, desde hoy» (empiezas hoy y pagas lo que queda del mes) o «Enero completo» (empiezas el 1 con el mes entero). Ninguna viene marcada: elige tú. Si el plan tiene un solo mes, aparece ese mes y no hay que elegir.</li>
+    <li>Si el plan tiene dos meses, aparece <strong>Mes</strong> con dos opciones: «Diciembre, desde hoy» (empiezas hoy y pagas el mes completo, con todas las clases del plan) o «Enero completo» (empiezas el 1 con el mes entero). Ninguna viene marcada: elige tú. Si el plan tiene un solo mes, aparece ese mes y no hay que elegir.</li>
     <li>En <strong>Días</strong> marca los días que pide el plan: uno por cada vez por semana (la página dice «Días (elige 2)», por ejemplo). Hasta que los marques todos, las horas dicen «Elige primero tus 2 días.». Después elige una sola hora, la misma para todos los días. Cada hora muestra sus cupos («3 cupos», «1 cupo») o «Llena».</li>
     <li>Pulsa <kbd>Siguiente</kbd>. El sistema calcula el monto en ese momento.</li>
   </ol>
@@ -2264,7 +2144,6 @@ npm ci</code></pre>
   <h3>Paso «Resumen y confirmación»</h3>
   <ol class="pasos">
     <li>Revisa «Persona que se inscribe», «Nivel», «Plan», «Mes» y «Horario».</li>
-    <li>Si tienes un código de descuento, escríbelo en <strong>Código de descuento</strong> (bajo «¿Tienes un código de descuento?») y pulsa <kbd>Aplicar</kbd>. Se muestra «Código … aplicado.» y puedes usar <kbd>Quitar</kbd>. Hay más sobre los códigos en <a href="#descuentos">Códigos de descuento</a>.</li>
     <li>Revisa el cuadro <strong>Monto a pagar</strong> (ver más abajo cómo se calcula).</li>
     <li>Lee los textos de <strong>Consentimientos</strong> y marca las casillas. Las dos primeras son obligatorias: tratamiento de datos personales y deslinde de responsabilidad. La tercera, «Autorizo el uso de imagen (opcional)», se puede dejar sin marcar.
       <p>Si la persona es menor, las casillas dicen «Acepto, como padre, madre o apoderado, …».</p>
@@ -2281,11 +2160,7 @@ npm ci</code></pre>
         <tr><td>Plan</td><td>Plan Delfín 2x</td></tr>
         <tr><td>Horario</td><td>Martes 17:00 a 18:00; Jueves 17:00 a 18:00</td></tr>
       </table>
-      <div class="m-fila">
-        <label class="m-campo"><span>Código de descuento</span><span>VERANO10</span></label>
-        <span class="m-boton suave">Aplicar</span>
-      </div>
-      <div class="m-aviso">Monto a pagar por diciembre de 2026: S/ 120.00. Mes completo: 8 clases. El precio ya incluye IGV.</div>
+      <div class="m-aviso">Monto a pagar por diciembre de 2026: S/ 120.00. Pagas el mes completo y recibes las 8 clases del plan. El precio ya incluye IGV.</div>
       <div class="m-fila"><span>☐ Acepto el tratamiento de datos personales</span></div>
       <div class="m-fila"><span>☐ Acepto el deslinde de responsabilidad</span></div>
       <div class="m-fila"><span>☐ Autorizo el uso de imagen (opcional)</span></div>
@@ -2295,20 +2170,20 @@ npm ci</code></pre>
   </figure>
 
   <h3>Cómo se calcula el monto</h3>
-  <p>El cuadro «Monto a pagar» sale del plan, de las clases elegidas y del día de hoy en Lima. No hay matrícula: solo se paga la mensualidad. El precio de los planes ya incluye IGV, así que el sistema no suma nada más.</p>
+  <p>El cuadro «Monto a pagar» sale del plan y del mes que eliges. No hay matrícula: solo se paga la mensualidad. El precio de los planes ya incluye IGV, así que el sistema no suma nada más.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Caso</th><th>Qué se cobra</th><th>Ejemplo</th></tr>
     <tr><td>Mes completo</td><td>El precio del plan.</td><td>Plan de S/ 100: se cobra S/ 100.00.</td></tr>
-    <tr><td>A mitad de mes (proporcional)</td><td>Precio del plan ÷ clases del mes × clases que quedan, redondeado hacia arriba al sol entero. Sale como «Proporcional: 5 de 12 clases».</td><td>Plan de S/ 100 y 12 clases, quedan 5: 100 ÷ 12 × 5 = 41.67, se cobra S/ 42.00.</td></tr>
-    <tr><td>Con código de descuento</td><td>El descuento se aplica sobre el monto proporcional y el redondeo se hace una sola vez, al final. Se ven las líneas «Precio», «Descuento» y «Total».</td><td>Lo anterior con 10 %: 41.67 × 0.90 = 37.50, se cobra S/ 38.00.</td></tr>
+    <tr><td>Inscribirse a mitad de mes</td><td>El mismo precio del plan, sea cual sea el día. Pagas el mes completo y recibes todas las clases del plan, aunque ya no queden fechas de tu horario para todas.</td><td>Plan de S/ 100 con 12 clases y 5 fechas de tu horario por delante: se cobra S/ 100.00 y recibes las 12 clases.</td></tr>
+    <tr><td>Monto cambiado por la academia</td><td>La secretaria o el administrador pueden cambiar el monto con un motivo. El monto nuevo reemplaza al del plan y queda en la auditoría.</td><td>Plan de S/ 100 con un monto de S/ 90: se cobra S/ 90.00.</td></tr>
   </table></div>
-  <div class="regla"><p>Las clases que quedan se cuentan desde el día de hoy hasta fin de mes, según los días elegidos, sin pasar de las clases del plan. El redondeo siempre es hacia arriba y ocurre una sola vez, al final, para que nadie pague de menos por un céntimo.</p></div>
-  <div class="atencion"><p>Si el monto cambió mientras llenabas el formulario (por ejemplo, se venció el descuento), el sistema te muestra el aviso con el monto de antes y el de ahora, y el botón pasa a decir <kbd>Confirmar el nuevo monto y enviar</kbd>. Revisa el monto antes de confirmar.</p></div>
+  <div class="regla"><p>El total se redondea hacia arriba al sol entero, una sola vez. Un plan de S/ 120.50 se cobra S/ 121.00.</p></div>
+  <div class="atencion"><p>Si el monto cambió mientras llenabas el formulario (por ejemplo, la academia cambió el precio del plan), el sistema te muestra el aviso con el monto de antes y el de ahora, y el botón pasa a decir <kbd>Confirmar el nuevo monto y enviar</kbd>. Revisa el monto antes de confirmar.</p></div>
 
   <h3>Inscribirse para el mes siguiente</h3>
   <p>Cuando el mes siguiente está abierto, el paso <strong>Plan y horario</strong> pregunta el <strong>Mes</strong>, con dos opciones: «Diciembre, desde hoy» o «Enero completo». Está abierto en los últimos días del mes (por defecto, los últimos 5) o desde la fecha que la academia abrió en <a href="#inscripcion-anticipada">Inscripción anticipada</a>. Las dos opciones se muestran con el mismo peso y ninguna viene marcada: el sistema no elige por ti.</p>
   <ol class="pasos">
-    <li><strong>El mes en curso, desde hoy</strong> (por ejemplo, «Diciembre, desde hoy»): empiezas hoy y pagas solo las clases que quedan del mes.</li>
+    <li><strong>El mes en curso, desde hoy</strong> (por ejemplo, «Diciembre, desde hoy»): empiezas hoy y pagas el mes completo: recibes todas las clases del plan.</li>
     <li><strong>El mes siguiente completo</strong> (por ejemplo, «Enero completo»): empiezas el día 1 con el mes entero. Debajo dice hasta qué día se puede elegir, por ejemplo «Puedes elegir enero hasta el 31/12.».</li>
   </ol>
   <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes para lo elegido, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
@@ -2362,7 +2237,6 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tu solicitud ya se registró. Tu código es …»?</summary><div><p>Ya hay una solicitud para ese DNI esperando el pago. Usa el código y el DNI en <a href="#seguimiento">Consulta tu solicitud</a>. No hace falta inscribirse otra vez.</p></div></details>
   <details class="faq"><summary>¿Qué hago si el sistema dice que el DNI ya está registrado?</summary><div><p>Esa persona ya existe en la academia. Debajo del mensaje hay un enlace «Consultar mi solicitud con el código y mi DNI» y el teléfono de la academia. Si ya es alumno, entra con su DNI desde el <a href="#acceso">acceso</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hiciste demasiados envíos desde esta conexión»?</summary><div><p>Desde una misma conexión de internet hay un límite de envíos y de solicitudes sin pagar. Espera un rato e inténtalo otra vez, o llama a la academia. La secretaria que inscribe desde «Nueva inscripción» no tiene este límite.</p></div></details>
-  <details class="faq"><summary>El código de descuento dice «Ese código no existe. Revisa que esté bien escrito.»</summary><div><p>Revisa las letras. Otros avisos posibles son «Ese código está fuera de su fecha de vigencia.», «Ese código no aplica al plan elegido.» y «Ese código ya no tiene usos disponibles.». Si falla al enviar, aparece el botón <kbd>Continuar sin el código</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué se me desmarcaron las casillas de consentimiento?</summary><div><p>Pasa si cambiaste la fecha de nacimiento, o si la academia actualizó los textos mientras llenabas el formulario (en ese caso aparece un aviso arriba). Lee los textos y marca las casillas de nuevo antes de enviar.</p></div></details>
   <details class="faq"><summary>Se cortó internet justo al enviar. ¿Se envió dos veces?</summary><div><p>No. Cada envío lleva una clave propia, así que un doble clic o un reintento no duplica la solicitud.</p></div></details>
   <details class="faq"><summary>¿Y si pierdo mi código o mi enlace?</summary><div><p>Puedes volver a entrar con el código y el DNI desde «Consulta tu solicitud». Si perdiste también el código, llama a la academia.</p></div></details>
@@ -2397,7 +2271,7 @@ npm ci</code></pre>
   <div class="atencion"><p>El enlace es privado: quien lo tenga ve los datos de la solicitud. No lo compartas. Tampoco se puede adivinar cambiando letras del enlace.</p></div>
 
   <h3>Qué muestra la página</h3>
-  <p>Arriba está el código, el nombre de pila (en casi todos los estados) y una etiqueta con el estado. Debajo, una explicación y los datos: plan, días y horas, mes, clases (con «proporcional al resto del mes» si corresponde), monto («el precio ya incluye IGV») y, si hay, el descuento y la hora hasta la que el cupo está reservado.</p>
+  <p>Arriba está el código, el nombre de pila (en casi todos los estados) y una etiqueta con el estado. Debajo, una explicación y los datos: plan, días y horas, mes, clases, monto («el precio ya incluye IGV») y la hora hasta la que el cupo está reservado.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado</th><th>Qué significa</th><th>Qué hacer</th></tr>
     <tr><td><span class="m-estado pend">Pendiente de pago</span></td><td>El cupo está reservado hasta la hora indicada.</td><td>Paga en recepción o con Yape o transferencia desde esta página, antes de esa hora. Si no, el cupo se libera.</td></tr>
@@ -2474,14 +2348,14 @@ npm ci</code></pre>
 <section class="modulo" id="solicitudes">
   <h2><span class="icono">📋</span> Solicitudes de inscripción</h2>
   <p class="resumen">Es la lista de todo lo que enviaron los clientes. Desde aquí puedes buscar una solicitud por código, DNI o nombre, y la secretaria cobra en efectivo o registra el Yape o la transferencia de quien paga con Yape o transferencia, aplica códigos, agrega la foto, cancela solicitudes y, si es administrador, ajusta el monto.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador (además puede ajustar el monto)</span></div>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol secretaria">Secretaria</span> <span class="rol admin">Administrador</span></div>
   <p>Se abre con <span class="ruta">Menú → Solicitudes de inscripción</span>.</p>
 
   <h3>Ver y filtrar la lista</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Solicitudes de inscripción</span>.</li>
     <li>Elige un filtro: <kbd>Activas</kbd> (la que aparece al entrar), <kbd>Vencidas</kbd>, <kbd>Canceladas</kbd>, <kbd>Confirmadas</kbd> o <kbd>Todas</kbd>.</li>
-    <li>Cada solicitud es una tarjeta con código, nombre, DNI, teléfono (se puede tocar para llamar), plan, mes y clases, días y horas, total, hasta cuándo está reservada, descuento, ajuste, pago y cuándo se creó.</li>
+    <li>Cada solicitud es una tarjeta con código, nombre, DNI, teléfono (se puede tocar para llamar), plan, mes y clases, días y horas, total, hasta cuándo está reservada, ajuste, pago y cuándo se creó.</li>
     <li>Para buscar, escribe en <kbd>Buscar por código, DNI o nombre</kbd> y pulsa <kbd>Buscar</kbd> (o Enter). Puedes escribir el código (<code>AQ-XXXXXX</code>, con o sin el guion), el DNI completo (8 dígitos) o parte del nombre o de los apellidos, en cualquier orden. No distingue mayúsculas ni tildes: «jose» encuentra a «José». Usa hasta 5 palabras; las demás no cuentan. Para volver a ver la lista, pulsa <kbd>Quitar búsqueda</kbd>. La búsqueda se hace dentro del filtro que elijas: con <kbd>Activas</kbd> no aparecen las vencidas, así que prueba con <kbd>Todas</kbd>.</li>
   </ol>
   <p>Si no hay solicitudes en el filtro, la pantalla dice «No hay solicitudes activas.» (o vencidas, canceladas, confirmadas) o «Todavía no hay solicitudes.». Si buscas algo y no aparece, dice «No hay solicitudes que coincidan con «…».». Si hay muchas, se muestran las más recientes (hasta 200).</p>
@@ -2495,15 +2369,15 @@ npm ci</code></pre>
         <tr><th>Código</th><th>Cliente</th><th>Plan</th><th>Total</th><th>Estado</th></tr>
         <tr><td>AQ-7F3K9X</td><td>Mateo Rojas <span class="m-estado pend">Menor de edad</span></td><td>Plan Delfín 2x</td><td>S/ 120.00</td><td><span class="m-estado pend">Pendiente de pago</span></td></tr>
       </table>
-      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Aplicar un código</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span> <span class="m-boton suave">Registrar el Yape o la transferencia</span></div>
+      <div class="m-fila"><span class="m-boton suave">Cancelar</span> <span class="m-boton suave">Agregar la foto</span> <span class="m-boton suave">Ajustar el monto</span> <span class="m-boton">Cobrar en efectivo</span> <span class="m-boton suave">Registrar el Yape o la transferencia</span></div>
     </div>
-    <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar el monto» solo lo ve el administrador.</figcaption>
+    <figcaption>Los botones de cada tarjeta dependen del estado de la solicitud. «Ajustar el monto» lo ven la secretaria y el administrador, en las solicitudes pendientes de pago.</figcaption>
   </figure>
 
   <h3>Qué botones hay en cada estado</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado de la solicitud</th><th>Botones que aparecen</th></tr>
-    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Ajustar el monto</kbd> (solo administrador), <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
+    <tr><td>Pendiente de pago</td><td><kbd>Cancelar</kbd>, <kbd>Agregar la foto</kbd>, <kbd>Ajustar el monto</kbd>, <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Comprobante en revisión</td><td><kbd>Agregar la foto</kbd> y <kbd>Verificar el comprobante</kbd> (lleva a <a href="#pagos">Pagos por verificar</a>)</td></tr>
     <tr><td>Pago rechazado</td><td><kbd>Agregar la foto</kbd>, <kbd>Quitar el código</kbd> (si tiene uno), <kbd>Aplicar un código</kbd>, <kbd>Cobrar en efectivo</kbd> y <kbd>Registrar el Yape o la transferencia</kbd></td></tr>
     <tr><td>Pago confirmado</td><td><kbd>Agregar la foto</kbd> e <kbd>Imprimir el ticket</kbd></td></tr>
@@ -2515,7 +2389,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Antes de cobrar, la <a href="#caja">caja</a> de hoy debe estar abierta.</li>
     <li>En la tarjeta de la solicitud pulsa <kbd>Cobrar en efectivo</kbd>.</li>
-    <li>Se abre «Cobrar en efectivo: AQ-…». Revisa el cliente, el plan y el <strong>Total a cobrar</strong> («En efectivo. El precio ya incluye IGV.»). Si tiene descuento, se ven las líneas del descuento.</li>
+    <li>Se abre «Cobrar en efectivo: AQ-…». Revisa el cliente, el plan y el <strong>Total a cobrar</strong> («En efectivo. El precio ya incluye IGV.»).</li>
     <li>Recibe el dinero y pulsa <kbd>Cobrar S/ 120.00</kbd> (con el total real).</li>
     <li>Aparece «Cobro registrado» con el monto y el número de ticket. Pulsa <kbd>Imprimir ticket</kbd> para darle el comprobante al cliente, o <kbd>Cerrar</kbd>.</li>
   </ol>
@@ -2537,7 +2411,7 @@ npm ci</code></pre>
   <p>Sirve para quien paga con Yape o transferencia y no puede subir el comprobante desde su enlace de seguimiento. Recepción registra el comprobante aquí y después se aprueba en <a href="#pagos">Pagos por verificar</a>. Si la persona te envía la foto del comprobante por WhatsApp, regístralo aquí con esa imagen: lo que llega por WhatsApp no entra solo al sistema.</p>
   <ol class="pasos">
     <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Registrar el Yape o la transferencia</kbd>.</li>
-    <li>Se abre «Registrar Yape o transferencia: AQ-…». Revisa el cliente, el plan y el <strong>Total a pagar</strong> («El precio ya incluye IGV.»). Si tiene descuento, se ven las líneas del descuento.</li>
+    <li>Se abre «Registrar Yape o transferencia: AQ-…». Revisa el cliente, el plan y el <strong>Total a pagar</strong> («El precio ya incluye IGV.»).</li>
     <li>Completa los datos del comprobante: el <strong>Método de pago</strong> (Yape o Transferencia bancaria), el <strong>Número de operación</strong> (el que aparece en el comprobante), el <strong>Monto pagado (S/)</strong>, la <strong>Fecha de la operación</strong> y la <strong>Imagen del comprobante</strong> (cámara o galería), que debe ser JPG o PNG de hasta 5 MB.</li>
     <li>Pulsa <kbd>Registrar comprobante</kbd>. Aparece «Comprobante registrado. Queda en Pagos por verificar.», con el método, el monto y el número de operación.</li>
     <li>Pulsa <kbd>Verificar ahora</kbd> para ir a <a href="#pagos">Pagos por verificar</a>, o <kbd>Cerrar</kbd>.</li>
@@ -2566,23 +2440,15 @@ npm ci</code></pre>
   <div class="regla"><p>El botón no aparece en las solicitudes <strong>Vencidas</strong> ni en las <strong>Canceladas</strong>. Si la reserva vence o alguien cancela la solicitud mientras el diálogo está abierto, la web lo dice («venció la reserva» o «se canceló») y la persona debe volver a inscribirse. Tampoco se registra si el DNI de la persona es de alguien del personal de la academia: consulta con el administrador.</p></div>
   <div class="consejo"><p>Un doble clic en <kbd>Registrar comprobante</kbd> no registra dos veces. Si un reintento llega cuando el comprobante ya estaba registrado, la pantalla dice «Este comprobante ya estaba registrado con la misma clave: no se registró otra vez.».</p></div>
 
-  <h3>Aplicar o quitar un código de descuento</h3>
+  <h3>Ajustar el monto</h3>
+  <p>La secretaria y el administrador pueden ajustar el monto de una solicitud que todavía no está pagada. El botón aparece solo en las solicitudes «Pendiente de pago». El ajuste no toca la caja ni el cupo.</p>
   <ol class="pasos">
-    <li>En una solicitud «Pendiente de pago» o «Pago rechazado», pulsa <kbd>Aplicar un código</kbd>.</li>
-    <li>Escribe el <strong>Código de descuento</strong> y pulsa <kbd>Aplicar código</kbd>. El sistema revisa que exista, esté vigente, aplique al plan y tenga usos. El total se redondea hacia arriba al sol entero.</li>
-    <li>La pantalla confirma «Código … aplicado a la solicitud …. El total es …». Si ya tenía uno, el nuevo lo reemplaza.</li>
-    <li>Para quitarlo, pulsa <kbd>Quitar el código</kbd> y confírmalo con <kbd>Quitar código</kbd>. El total vuelve al monto sin descuento y el uso del código queda libre.</li>
-  </ol>
-  <p>Los códigos los crea el administrador en <a href="#descuentos">Códigos de descuento</a>.</p>
-
-  <h3>Ajustar el monto (solo administrador)</h3>
-  <ol class="pasos">
-    <li>En una solicitud «Pendiente de pago», pulsa <kbd>Ajustar el monto</kbd>. La secretaria no ve este botón.</li>
+    <li>En una solicitud «Pendiente de pago», pulsa <kbd>Ajustar el monto</kbd>.</li>
     <li>Escribe el <strong>Nuevo monto (S/)</strong>, en soles enteros de 1 a 99999 (por ejemplo, <code>35</code>).</li>
     <li>Escribe el <strong>Motivo del ajuste</strong>, de 3 a 200 caracteres.</li>
     <li>Pulsa <kbd>Guardar ajuste</kbd>. Aparece «Monto de la solicitud … ajustado a S/ 35.00.»</li>
   </ol>
-  <div class="regla"><p>El nuevo monto reemplaza al calculado. No cambia el cupo ni las clases del mes. Queda registrado en la auditoría con quién lo hizo y por qué. En la tarjeta se ve «Monto ajustado por el administrador (calculado: …). Motivo: …».</p></div>
+  <div class="regla"><p>El nuevo monto reemplaza al calculado. No cambia el cupo ni las clases del mes. Queda registrado en la auditoría con quién lo hizo y por qué. En la tarjeta aparece la línea <strong>Ajuste</strong>: «Monto ajustado (calculado: …). Motivo: …».</p></div>
   <div class="peligro"><p>Cambiar el monto afecta cuánto paga el cliente y cuánto entra a caja. Úsalo solo con un motivo real y escríbelo con claridad: queda guardado para siempre.</p></div>
 
   <h3>Agregar la foto de la solicitud</h3>
@@ -2608,18 +2474,18 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar.»?</summary><div><p>No hay caja abierta. Usa el botón <kbd>Ir a tu caja</kbd> y ábrela. Mira <a href="#caja">Caja</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del …. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Quedó abierta tu caja de otro día. Ciérrala y abre la de hoy: no se puede cobrar en una caja de otra fecha.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Abre tu caja antes de cobrar. Tu caja de hoy ya se cerró: abre una caja nueva para seguir cobrando.»?</summary><div><p>Tu caja de hoy ya tuvo su cierre. Abre otra caja con «Abrir otra caja» en Menú → Caja: nadie tiene que reabrirla.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El monto cambió desde que lo viste: ahora es S/ …»?</summary><div><p>Mientras mirabas la solicitud, le aplicaron un código o un ajuste. El total en pantalla ya se actualizó: revísalo con el cliente y pulsa de nuevo el botón de cobrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El monto cambió desde que lo viste: ahora es S/ …»?</summary><div><p>Mientras mirabas la solicitud, le hicieron un ajuste. El total en pantalla ya se actualizó: revísalo con el cliente y pulsa de nuevo el botón de cobrar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cobrar: venció o se canceló. La persona debe volver a inscribirse.»?</summary><div><p>La reserva terminó o alguien la canceló. Pide a la persona que llene el formulario otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Hay un comprobante en revisión: apruébalo o recházalo antes de cobrar.»?</summary><div><p>El cliente ya mandó un comprobante de Yape o transferencia. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya no hay cupo en alguna de las clases de esta solicitud.»?</summary><div><p>La solicitud estaba rechazada o vencida y alguien tomó el cupo. Busca otro horario con el cliente y créale una solicitud nueva.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya existe un usuario de la academia con el DNI de esta persona.»?</summary><div><p>Ese DNI ya es de otro usuario (por ejemplo, de una persona del personal). El sistema no deja crear al alumno ni registrar su pago. Consulta con el administrador antes de cobrar o de registrar el pago.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Solo el administrador puede ajustar el monto.»?</summary><div><p>Tu rol no tiene ese permiso. Pídele al administrador que haga el ajuste.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No tienes permiso para ajustar el monto.»?</summary><div><p>Tu rol no puede ajustar montos: solo la secretaria y el administrador. Pídele a una de ellas que haga el ajuste.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El monto ajustado debe ser un número entero de soles, de 1 a 99999.»?</summary><div><p>Escribe solo números enteros, sin decimales, ceros al inicio ni el símbolo S/. El ajuste a S/ 0 no existe.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud ya no se puede cancelar: ya no está esperando el pago.»?</summary><div><p>Mientras mirabas, la solicitud cambió (por ejemplo, ya se pagó). La lista se actualiza sola.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La solicitud ya no existe o no es de tu academia.»?</summary><div><p>La lista estaba desactualizada. Se actualiza sola; revisa de nuevo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese código no aplica al plan elegido.»?</summary><div><p>El código no sirve para ese plan. Otros avisos: «Ese código no existe. Revisa que esté bien escrito.», «Ese código está fuera de su fecha de vigencia.», «Ese código ya no tiene usos disponibles.» y «Este alumno ya usó ese código el máximo de veces.»</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número ya está en otro pago abierto del mismo método, pendiente de verificar. Los espacios, los guiones, las mayúsculas y los ceros al inicio no lo hacen distinto. Revisa el número en el comprobante. Un número de un pago rechazado sí se puede volver a usar.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El monto debe ser igual al total de la solicitud: ahora es S/ …»?</summary><div><p>El total cambió mientras el diálogo estaba abierto, porque le aplicaron un código o un ajuste. El diálogo ya muestra el total nuevo: revísalo con el cliente y vuelve a registrar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El monto debe ser igual al total de la solicitud: ahora es S/ …»?</summary><div><p>El total cambió mientras el diálogo estaba abierto, porque le hicieron un ajuste. El diálogo ya muestra el total nuevo: revísalo con el cliente y vuelve a registrar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya hay un comprobante en revisión: apruébalo o recházalo en «Pagos por verificar».»?</summary><div><p>La solicitud ya tiene un comprobante pendiente de revisión. Resuélvelo primero en <a href="#pagos">Pagos por verificar</a>; después, si hace falta, registra el otro.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.» o «No pudimos usar esa imagen…»?</summary><div><p>La foto debe ser JPG o PNG de hasta 5 MB, y tener entre 100 y 8000 píxeles por lado. Elige otra captura del comprobante.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta solicitud se canceló.» o «…venció la reserva.» al registrar?</summary><div><p>La reserva terminó o alguien canceló la solicitud. No se registra el comprobante: la persona debe volver a inscribirse.</p></div></details>
@@ -2640,7 +2506,7 @@ npm ci</code></pre>
   <h3>Revisar la bandeja</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Pagos por verificar</span>. Pulsa <kbd>Actualizar</kbd> para traer lo más reciente.</li>
-    <li>Cada tarjeta muestra: el código de la solicitud (o «Renovación de …» o «Clase particular …»), el nombre, el método (Yape o Transferencia), el <strong>Monto</strong>, el descuento si lo hay, el <strong>N.º de operación</strong>, el DNI, el mes, la <strong>Fecha de la operación</strong> y cuándo se <strong>Enviado</strong>.</li>
+    <li>Cada tarjeta muestra: el código de la solicitud (o «Renovación de …» o «Clase particular …»), el nombre, el método (Yape o Transferencia), el <strong>Monto</strong>, el <strong>N.º de operación</strong>, el DNI, el mes, la <strong>Fecha de la operación</strong> y cuándo se <strong>Enviado</strong>.</li>
     <li>Si no hay nada, dice «No hay comprobantes por verificar.»</li>
   </ol>
   <figure class="maqueta">
@@ -2726,7 +2592,7 @@ npm ci</code></pre>
       </table>
       <div class="m-aviso">El precio ya incluye IGV. Comprobante interno de pago. No es un comprobante electrónico SUNAT.</div>
     </div>
-    <figcaption>El ticket trae el logo de la academia (si tiene), encima de su nombre; el nombre de la academia, la hora de Lima y, si hubo descuento, las líneas «Precio» y «Descuento». Al imprimir solo sale el ticket, con su logo.</figcaption>
+    <figcaption>El ticket trae el logo de la academia (si tiene), encima de su nombre; el nombre de la academia, la hora de Lima. Al imprimir solo sale el ticket, con su logo.</figcaption>
   </figure>
   <div class="atencion"><p>El ticket es un comprobante interno: no es una boleta ni una factura electrónica SUNAT. Solo los pagos confirmados tienen ticket.</p></div>
   <div class="consejo"><p>Si cierras la pantalla sin imprimir, no se pierde: vuelve a abrir la solicitud confirmada y pulsa <kbd>Imprimir el ticket</kbd>.</p></div>
@@ -3160,7 +3026,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se descontó con códigos y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se rebajó o recargó en los cobros con monto ajustado y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
 
   <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones son solo del administrador: la secretaria no los ve.</p></div>
@@ -3169,11 +3035,11 @@ npm ci</code></pre>
   <p>Los reportes están en dos grupos del selector: <strong>Dinero</strong>, con los de dinero, y <strong>Asistencia y operación</strong>, con los de asistencia y mensualidades.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Reporte</th><th>Qué responde</th></tr>
-    <tr><td><strong>Ingresos y finanzas</strong></td><td>Cuánto entró por día, por semana y por mes, por método (efectivo, Yape o transferencia) y por concepto. También los descuentos otorgados con código, los egresos (lo que salió de la caja) y el neto: ingresos menos egresos.</td></tr>
+    <tr><td><strong>Ingresos y finanzas</strong></td><td>Cuánto entró por día, por semana y por mes, por método (efectivo, Yape o transferencia) y por concepto. También los ajustes de monto (rebajas y recargos), los egresos (lo que salió de la caja) y el neto: ingresos menos egresos.</td></tr>
     <tr><td><strong>Ingresos diarios</strong></td><td>Cada cobro del periodo, con su fecha, su hora, la persona cuya caja lo recibió, el concepto, el método, el alumno, el plan, el mes, el número de operación y el detalle. Al final, el total de cada día.</td></tr>
     <tr><td><strong>Cierres de caja</strong></td><td>Una fila por caja: quién la abrió y con cuánto, lo que entró y lo que salió, lo que se esperaba en efectivo, Yape y transferencia, lo que se declaró al cerrar por cada uno, y la diferencia. El Excel y el PDF suman quién recibió el efectivo y la diferencia de cada método.</td></tr>
     <tr><td><strong>Pagos por Yape y transferencia</strong></td><td>Los pagos que todavía no están confirmados: los pendientes de verificar y los rechazados, con la fecha de envío, el monto, el número de operación y, si fue rechazado, quién lo rechazó y el motivo. Los pagos confirmados no salen aquí: están en «Ingresos y finanzas».</td></tr>
-    <tr><td><strong>Uso de descuentos</strong></td><td>Cuánto se descontó con cada código y cada vez que se usó: el total sin descuento, lo descontado y lo cobrado. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Ajustes de monto</strong></td><td>Los cobros en los que se cambió el monto: cuánto se rebajó o recargó, lo calculado, lo cobrado, quién lo hizo y por qué. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Pagos a entrenadores</strong></td><td>Los pagos ya cancelados a los entrenadores, por mes de trabajo, con su origen (desde la caja o externo) y su monto. Los anulados no salen. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Asistencia general</strong></td><td>Cuántos alumnos asistieron a cada clase, a cada hora y en cada día, cuántos faltaron, y qué tan llena estuvo cada clase y cada hora frente a su cupo. No trae nombres de alumnos.</td></tr>
     <tr><td><strong>Asistencia por alumno</strong></td><td>La asistencia de un alumno mes por mes: cada clase a la que vino, cada falta, su hora de llegada y sus totales, con las clases que le quedan de su matrícula.</td></tr>
@@ -3187,7 +3053,7 @@ npm ci</code></pre>
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Uso de descuentos», «Pagos a entrenadores», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Ajustes de monto», «Pagos a entrenadores», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
     <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación por hora» no tiene fechas: siempre es el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
@@ -3218,7 +3084,7 @@ npm ci</code></pre>
 
   <h3>Ingresos y finanzas</h3>
   <ul>
-    <li>Arriba ves los totales: los ingresos por método, los <strong>egresos</strong> (lo que salió de la caja en efectivo), los <strong>descuentos otorgados</strong> con código y el <strong>neto</strong>: ingresos menos egresos, con su signo.</li>
+    <li>Arriba ves los totales: los ingresos por método, los <strong>egresos</strong> (lo que salió de la caja en efectivo), los <strong>ajustes de monto</strong> (rebajas y recargos) y el <strong>neto</strong>: ingresos menos egresos, con su signo.</li>
     <li>Debajo, el desglose: los ingresos por concepto (Inscripción, Mensualidad, Clase particular y Ajuste) y los egresos por concepto (Egreso menor, Pago a entrenador y Ajuste).</li>
     <li>Para ver el dinero por periodo, elige <kbd>Por día</kbd>, <kbd>Por semana</kbd> o <kbd>Por mes</kbd>. Las semanas van de lunes a domingo y se recortan al periodo que elegiste.</li>
   </ul>
@@ -3244,11 +3110,11 @@ npm ci</code></pre>
   </ul>
   <div class="consejo"><p>Los pagos en efectivo y los ya confirmados no salen aquí: los confirmados están en «Ingresos y finanzas» y en «Ingresos diarios».</p></div>
 
-  <h3>Uso de descuentos</h3>
+  <h3>Ajustes de monto</h3>
   <ul>
-    <li>Arriba están los totales del periodo: cuántos usos hubo, el total sin descuento, lo descontado y lo cobrado.</li>
-    <li>Luego sale una fila por código, con su tipo, su valor, cuántas veces se usó y los tres montos. Debajo, cada uso: la fecha, el alumno, el plan, el mes, el método y los montos.</li>
-    <li>Un uso es un cobro ya confirmado que llevó un código, en el día de la caja en la que entró. Una matrícula reservada o con el pago todavía en verificación no cuenta. Con el filtro <strong>Código de descuento</strong> ves solo ese código.</li>
+    <li>Solo lo ve el administrador. Arriba están los totales del periodo: cuántos cobros tienen ajuste, el monto calculado, las rebajas, los recargos y lo cobrado.</li>
+    <li>Debajo, una fila por cada persona que hizo ajustes, con sus cobros y sus totales. Después, cada cobro ajustado, con su fecha, alumno, plan, mes, concepto, método, monto calculado, monto cobrado, diferencia, motivo y quién lo ajustó.</li>
+    <li>Un cobro entra según el día en que llegó a la caja, y solo si su pago está confirmado. Una matrícula reservada o con el pago todavía en verificación no cuenta. Con el filtro <strong>Quién ajustó</strong> ves solo a una persona.</li>
   </ul>
 
   <h3>Pagos a entrenadores</h3>
@@ -3326,7 +3192,7 @@ npm ci</code></pre>
     <tr><td><strong>Concepto</strong></td><td>Ingresos y finanzas</td><td>Solo ese tipo de movimiento: Inscripción, Mensualidad, Clase particular, Ajuste, Egreso menor o Pago a entrenador.</td></tr>
     <tr><td><strong>Plan</strong></td><td>Ingresos y finanzas, y Mensualidades</td><td>Solo los cobros de ese plan, o en Mensualidades, los alumnos de ese plan. Los planes desactivados salen con «(inactivo)».</td></tr>
     <tr><td><strong>Persona de la caja</strong></td><td>Ingresos y finanzas, Ingresos diarios y Cierres de caja</td><td>Solo lo ve el administrador. Muestra las cajas de esa persona; si no eliges ninguna, salen todas.</td></tr>
-    <tr><td><strong>Código de descuento</strong></td><td>Ingresos y finanzas, y Uso de descuentos</td><td>Solo los cobros que llevaron ese código. El administrador lo elige de una lista; la secretaria lo escribe (de 4 a 20 letras o números). Da igual si escribes en minúsculas o con espacios.</td></tr>
+    <tr><td><strong>Quién ajustó</strong></td><td>Ajustes de monto</td><td>Solo los ajustes que hizo esa persona. Por omisión, todas.</td></tr>
     <tr><td><strong>Desde el mes</strong> y <strong>Hasta el mes</strong></td><td>Pagos a entrenadores y Asistencia por alumno</td><td>Los meses que incluye, los dos. Son como mucho 12 meses, contando el primero y el último. «Hasta el mes» no puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado del pago</strong></td><td>Pagos por Yape y transferencia</td><td>Pendientes y rechazados (por omisión), solo los pendientes de verificar o solo los rechazados.</td></tr>
     <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general y Clases particulares</td><td>En pagos, solo los de ese entrenador. En asistencia y en clases particulares, solo sus clases. Por omisión, todos.</td></tr>
@@ -3343,7 +3209,7 @@ npm ci</code></pre>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
   <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación por hora», siempre el mes de hoy.</p>
-  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Uso de descuentos» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3357,7 +3223,7 @@ npm ci</code></pre>
     <li><strong>Ingresos diarios</strong>: las hojas «Cobros» y «Por día».</li>
     <li><strong>Cierres de caja</strong>: las hojas «Cajas», con una fila por caja y la fila «Total», y «Cierres», con una fila por cierre y su fila «Total».</li>
     <li><strong>Pagos por Yape y transferencia</strong>: las hojas «Pagos» y «Totales».</li>
-    <li><strong>Uso de descuentos</strong>: las hojas «Códigos» y «Usos».</li>
+    <li><strong>Ajustes de monto</strong>: las hojas «Por persona» y «Ajustes».</li>
     <li><strong>Pagos a entrenadores</strong>: las hojas «Pagos» y «Por entrenador».</li>
     <li><strong>Asistencia general</strong>: las hojas «Por clase», «Por hora» (si hay horas con cupo) y «Sesiones».</li>
     <li><strong>Asistencia por alumno</strong>: las hojas «Resumen» y «Registros».</li>
@@ -3375,7 +3241,7 @@ npm ci</code></pre>
     <tr><th>Acción</th><th>Administrador</th><th>Secretaria</th></tr>
     <tr><td>Ver «Ingresos y finanzas», «Ingresos diarios» y «Cierres de caja»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (solo su caja)</td></tr>
     <tr><td>Ver «Pagos por Yape y transferencia»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (todos los pendientes y solo sus rechazados)</td></tr>
-    <tr><td>Ver «Uso de descuentos» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Ver «Ajustes de monto» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Ver «Asistencia general», «Asistencia por alumno» y «Mensualidades»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
     <tr><td>Ver «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
@@ -3385,7 +3251,7 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué no veo todas las cajas, si soy secretaria?</summary><div><p>Ves solo las cajas que abriste o cerraste tú, igual que en el historial de caja. Para ver las de otra persona, pídele al administrador el reporte.</p></div></details>
   <details class="faq"><summary>¿Por qué veo pagos pendientes que no cobré yo?</summary><div><p>Los pagos pendientes de verificar son de toda la academia, porque el administrador y la secretaria los pueden aprobar o rechazar. Los rechazados solo salen si los rechazaste tú.</p></div></details>
-  <details class="faq"><summary>¿Por qué no veo «Uso de descuentos» ni «Pagos a entrenadores»?</summary><div><p>Solo los ve el administrador, porque los códigos de descuento y los pagos a entrenadores los maneja él. Pídele el reporte si lo necesitas.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo «Ajustes de monto» ni «Pagos a entrenadores»?</summary><div><p>Solo los ve el administrador, porque son los ajustes de monto de toda la academia y los pagos a entrenadores. Pídele el reporte si lo necesitas.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.»?</summary><div><p>Pediste más de 12 meses. Divide el periodo: por ejemplo, de enero a junio y de julio a diciembre.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.»?</summary><div><p>Ese periodo tiene más de 5 000 cobros o cajas. Elige fechas más cortas, por ejemplo un mes, y revisa cada parte por separado.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «Sin datos en el periodo»?</summary><div><p>No hubo movimientos en esas fechas con esos filtros. Revisa las fechas y quita algún filtro.</p></div></details>
@@ -3475,10 +3341,10 @@ npm ci</code></pre>
     <li>Elige los <strong>Días y horario</strong>: marca los días que pide el plan y después una sola hora para todos los días. Hasta que marques todos, la página dice «Elige primero tus 3 días.». Cada hora muestra sus cupos («5 cupos», «1 cupo») o «Llena». La hora que el alumno ya tenía lleva la etiqueta «Su horario».
       <p>Si el alumno ya tenía una mensualidad, el plan y las clases vienen marcados de antemano.</p>
     </li>
-    <li>Si tiene un código, escríbelo en «Código de descuento (opcional)» y aplícalo. El total se actualiza.</li>
-    <li>Revisa el cuadro con el «Total a cobrar». Dice cuántas clases, de qué fecha a qué fecha, y «El precio ya incluye IGV». Si se renueva a mitad de mes, dice «Monto proporcional: … de … clases del mes (precio del plan S/ …)».</li>
+    <li>Si quieres otro monto, pulsa <kbd>Cambiar el monto</kbd> (debajo de la cotización; solo lo ven la secretaria y el administrador), escribe el <strong>Monto a cobrar (S/)</strong> y el <strong>Motivo del cambio</strong>, de 3 a 200 caracteres. El total se actualiza. <kbd>No cambiar el monto</kbd> vuelve al precio del plan.</li>
+    <li>Revisa el cuadro con el «Total a cobrar». Dice cuántas clases recibe, de qué fecha a qué fecha, y «El precio ya incluye IGV». Con un cambio de monto, dice «Precio S/ … · Rebaja S/ … · Total S/ …» (o «Recargo», si el monto es mayor). Renovar a mitad de mes cuesta el precio del plan completo y da todas las clases del plan.</li>
     <li>Elige el <strong>Método de pago</strong>: Efectivo, Yape o Transferencia bancaria.</li>
-    <li>Si es efectivo, haz clic en <kbd>Cobrar S/ 88.00</kbd>. Requiere <a href="#caja">tu caja abierta</a>.</li>
+    <li>Si es efectivo, haz clic en <kbd>Cobrar S/ 120.00</kbd>. Requiere <a href="#caja">tu caja abierta</a>.</li>
     <li>Si es Yape o transferencia, completa <strong>Número de operación</strong>, <strong>Monto pagado (S/)</strong> (igual al total), <strong>Fecha de la operación</strong> y la <strong>Imagen del comprobante (cámara o galería)</strong> (JPG o PNG de hasta 5 MB). Luego haz clic en <kbd>Enviar a verificación</kbd>.</li>
   </ol>
   <p>Con Yape elegido, si la academia tiene QR de Yape, aparece <kbd>Mostrar QR de Yape</kbd>, igual que al registrar un Yape (ver «Registrar el Yape o la transferencia»).</p>

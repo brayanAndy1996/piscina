@@ -1,4 +1,4 @@
-import type { FiltroEstadoSolicitudes, SolicitudPanel } from '@aquagestion/contratos';
+import type { FiltroEstadoSolicitudes } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useClavesCaja } from '../caja/hooks';
 import { useClavesClases } from '../clases/hooks';
@@ -118,7 +118,7 @@ export function useRegistrarComprobante() {
   });
 }
 
-/** Ajusta el monto de una solicitud sin pagar (RN-25, HU-34, criterio 11). Solo `ADMIN`: la API vuelve a comprobarlo. */
+/** Ajusta el monto de una solicitud sin pagar (RN-25, HU-34, criterio 11 de 007; 039, criterio 9). `ADMIN` y `SECRETARIA`: la API vuelve a comprobarlo. */
 export function useAjustarMonto() {
   const confirmarSesion = useConfirmarSesion();
   const refrescar = useRefrescarTrasUnPago();
@@ -129,29 +129,4 @@ export function useAjustarMonto() {
     },
     onSettled: refrescar,
   });
-}
-
-/**
- * Aplica o quita el código de descuento de una solicitud (015, criterio 21). Antes confirma que la sesión sigue siendo la de la página. Vuelve a pedir
- * las listas pase lo que pase: un 409 significa que la solicitud ya no estaba como se veía, y el total lo decide siempre la API.
- */
-function useCambiarDescuento<Entrada>(escribir: (entrada: Entrada) => Promise<SolicitudPanel>) {
-  const cliente = useQueryClient();
-  const claves = useClavesSolicitudes();
-  const confirmarSesion = useConfirmarSesion();
-  return useMutation({
-    mutationFn: async (entrada: Entrada) => {
-      await confirmarSesion();
-      return escribir(entrada);
-    },
-    onSettled: () => cliente.invalidateQueries({ queryKey: claves.todas }),
-  });
-}
-
-export function useAplicarDescuento() {
-  return useCambiarDescuento(api.aplicarDescuento);
-}
-
-export function useQuitarDescuento() {
-  return useCambiarDescuento(api.quitarDescuento);
 }

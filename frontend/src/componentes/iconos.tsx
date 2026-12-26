@@ -30,7 +30,6 @@ export {
   LogOut,
   Medal,
   Menu,
-  Percent,
   Receipt,
   ScanLine,
   Search,

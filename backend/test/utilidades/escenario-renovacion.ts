@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -48,9 +49,9 @@ import { CLAVE_COMUN, cookieDeUsuario, crearUsuarioDePrueba, dniInventado, rutas
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const ACCION_RENOVACION = 'RENOVACION_REGISTRADA';
-/** La cabecera con los datos del comprobante de la renovación (criterio 7): JSON ASCII de hasta 2048 bytes. */
+/** La cabecera con los datos del comprobante de la renovación (criterio 7): JSON ASCII de hasta 4096 bytes (039: el motivo del ajuste viaja en ella). */
 export const CABECERA_DATOS_RENOVACION = 'x-renovacion-datos';
-export const LARGO_MAXIMO_DE_LA_CABECERA = 2048;
+export const LARGO_MAXIMO_DE_LA_CABECERA = 4096;
 
 export const rutaOferta = (alumnoId: string, mes?: string): string =>
   `/api/alumnos/${alumnoId}/renovacion${mes === undefined ? '' : `?mes=${mes}`}`;
@@ -541,10 +542,10 @@ async function sembrarAlumnosYMatriculas(
        RETURNING id),
      m AS (
        INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en,
+                               precio_plan, monto_calculado, estado, reserva_vence_en,
                                creado_en, actualizado_en)
        SELECT gen_random_uuid(), $1::uuid, a.id, $5::uuid, $6::smallint, $7::smallint, $8::date, $9::date, 12, 0,
-              false, 120.00, 12, 120.00, $10::estado_matricula, NULL, now(), now()
+              120.00, 120.00, $10::estado_matricula, NULL, now(), now()
          FROM a
        RETURNING id)
      INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
@@ -583,10 +584,10 @@ export async function sembrarMatriculaDelMes(
     'propietario',
     `WITH m AS (
        INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en,
+                               precio_plan, monto_calculado, estado, reserva_vence_en,
                                creado_en, actualizado_en)
        SELECT gen_random_uuid(), $1::uuid, a, $2::uuid, $3::smallint, $4::smallint, $5::date, $6::date, 12, 0,
-              false, 120.00, 12, 120.00, $7::estado_matricula, NULL, now(), now()
+              120.00, 120.00, $7::estado_matricula, NULL, now(), now()
          FROM unnest($8::uuid[]) AS a
        RETURNING id)
      INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)

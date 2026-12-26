@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero con todas las clases del plan; la matrícula ya no guarda `es_proporcional` ni `clases_por_mes_plan`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): `conPrioridad` es una lista de día y hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
@@ -39,7 +40,7 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 // `confirmarPagoEnTransaccion` (concepto `MENSUALIDAD`, método `EFECTIVO`): el ingreso en la caja abierta de hoy, el ticket, la matrícula `VIGENTE` y la auditoría `PAGO_REGISTRADO`. No crea cuenta ni cambia el QR. Si la matrícula es de M y el alumno está
 // `ALUMNO_VENCIDO`, pasa a `ALUMNO_ACTIVO` en la misma transacción (8.8). Responde 201 con `respuestaRenovacionSchema`. Si `montoMostrado` no es el total, 409 `MONTO_CAMBIO` con `detalles.total`. Sin caja abierta, 409 `SIN_CAJA_ABIERTA`; con la caja
 // abierta de otro día, 409 `CAJA_DE_OTRO_DIA`; en los dos casos no queda nada escrito.
-// Criterio 5 (parte del guardado): la matrícula guarda `precio_plan`, `clases_por_mes_plan`, `clases_totales`, `monto_calculado` y `es_proporcional`, y el pago y la caja usan el total de lo guardado (HU-19).
+// Criterio 5 (parte del guardado): la matrícula guarda `precio_plan`, `clases_totales` (las del plan) y `monto_calculado`, y el pago y la caja usan el total de lo guardado (HU-19).
 // Lecturas estrictas elegidas: (1) «No crea cuenta ni cambia el QR»: ningún usuario nuevo, `alumnos.usuario_id`, `qr_token` y `qr_generado_en` quedan como estaban; (2) el paso a `ALUMNO_ACTIVO` es solo para la matrícula de M: un `ALUMNO_VENCIDO` que renueva M+1 en la
 // ventana sigue `ALUMNO_VENCIDO` hasta que el cierre de mes (010b) lo decida el 1/12; (3) el ticket de la 007a (`GET /api/pagos/{id}/ticket`) sirve para la renovación: concepto `MENSUALIDAD` y mes `2026-12`; (4) el cobro de efectivo registra el ingreso por el
 // total y con el alumno; (5) `conPrioridad` de la respuesta lista (038b) los días y horas en los que el alumno era titular (aquí, las tres de noviembre).
@@ -129,10 +130,8 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
         clases_totales: 12,
         clases_usadas: 0,
         precio_plan: '120.00',
-        clases_por_mes_plan: 12,
         monto_calculado: '120.00',
         monto_ajustado: null,
-        es_proporcional: false,
       });
       expect(matricula.clases).toEqual(clasesDeNoviembre());
 
@@ -220,10 +219,8 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
       expect(await matriculaDelMes(esc.e.A.id, alumno.alumnoId, DICIEMBRE)).toMatchObject({
         plan_id: plan100.id,
         precio_plan: '100.00',
-        clases_por_mes_plan: 12,
         clases_totales: 12,
         monto_calculado: '100.00',
-        es_proporcional: false,
       });
       expect((await leerMovimientos(esc.e.A.id)).find((m) => m.pago_id === resultado.pago.id)?.monto).toBe('100.00');
     });
@@ -246,13 +243,13 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
         total,
       });
 
-      expect(total).toBe('20.00');
+      expect(total).toBe('120.00');
       expect(renovacionDe(respuesta, 201).pago.monto).toBe(total);
     });
   });
 
   describe('el estado del alumno (8.8)', () => {
-    it('criterio 6: la renovación de M de un ALUMNO_VENCIDO (renovación tardía, S/ 20.00 proporcional) lo pasa a ALUMNO_ACTIVO en la misma transacción; la matrícula empieza hoy', async () => {
+    it('criterio 6: la renovación de M de un ALUMNO_VENCIDO (renovación tardía, precio entero) lo pasa a ALUMNO_ACTIVO en la misma transacción; la matrícula empieza hoy', async () => {
       const alumno = await crearAlumnoVencido(ctx, esc);
       await abrirCajaPara(esc, INSTANTES.jueves26);
       const cookies = en(ctx, esc, INSTANTES.jueves26);
@@ -260,7 +257,7 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
 
       const { respuesta } = await registrarRenovacion(ctx, esc, 'EFECTIVO', cookies.secretaria, alumno.alumnoId, {
         seleccion: { mes: MES_NOVIEMBRE },
-        total: '20.00',
+        total: '120.00',
       });
 
       const resultado = renovacionDe(respuesta, 201);
@@ -269,8 +266,8 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
         estado: 'VIGENTE',
         fechaInicio: '2026-11-26',
         fechaFin: '2026-11-30',
-        clasesTotales: 2,
-        total: '20.00',
+        clasesTotales: 12,
+        total: '120.00',
         conPrioridad: [],
       });
       expect(await estadoDelAlumno(esc.e.A.id, alumno.alumnoId)).toBe('ALUMNO_ACTIVO');
@@ -278,11 +275,9 @@ describe('la renovación en efectivo (criterios 5 y 6)', () => {
         estado: 'VIGENTE',
         fecha_inicio: '2026-11-26',
         fecha_fin: '2026-11-30',
-        clases_totales: 2,
-        clases_por_mes_plan: 12,
+        clases_totales: 12,
         precio_plan: '120.00',
-        monto_calculado: '20.00',
-        es_proporcional: true,
+        monto_calculado: '120.00',
       });
     });
 

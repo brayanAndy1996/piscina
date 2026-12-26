@@ -24,7 +24,6 @@ const SOLICITUD = {
     clasesPorMes: 12,
     precioPlan: '210.00',
     monto: '88.00',
-    esProporcional: true,
   },
 };
 

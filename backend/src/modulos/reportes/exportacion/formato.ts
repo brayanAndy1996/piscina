@@ -12,7 +12,6 @@ import type {
   MotivoCierre,
   ResultadoCierre,
   TipoDeExcepcion,
-  TipoDescuento,
 } from '@aquagestion/contratos';
 import { fechaDeBase, hoyEnLima, horaEnLima } from '../../../comun/fechas';
 
@@ -51,11 +50,6 @@ export const NOMBRE_DE_ESTADO_DE_CAJA: Readonly<Record<EstadoCaja, string>> = {
 export const NOMBRE_DE_ESTADO_DE_PAGO: Readonly<Record<EstadoDePagoDeReporte, string>> = {
   PENDIENTE_VERIFICACION: 'Pendiente de verificación',
   RECHAZADO: 'Rechazado',
-};
-
-export const NOMBRE_DE_TIPO_DE_DESCUENTO: Readonly<Record<TipoDescuento, string>> = {
-  PORCENTAJE: 'Porcentaje',
-  MONTO_FIJO: 'Monto fijo',
 };
 
 export const NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR: Readonly<Record<'DESDE_CAJA' | 'EXTERNO', string>> = {

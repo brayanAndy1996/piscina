@@ -7,7 +7,6 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useAprobarPago, useCajaDeHoyAbierta } from './hooks';
 import {
@@ -115,7 +114,6 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             Entra a tu caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
           </span>
         </p>
-        {pago.descuento ? <LineasDeDescuento descuento={pago.descuento} className="tarjeta p-3" /> : null}
         <p className="text-sm text-pizarra">
           {clase
             ? 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la clase particular queda pagada. No se crea ningún usuario ni se cambia el estado de la persona.'

@@ -27,7 +27,6 @@ import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
 import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
-import { DescuentosModule } from './modulos/descuentos';
 import { PagosEntrenadoresModule } from './modulos/pagos-entrenadores';
 import { PagosModule } from './modulos/pagos';
 import { PanelAlumnoModule } from './modulos/panel-alumno';
@@ -71,7 +70,6 @@ export class AppModule {
         ConfiguracionModule,
         PlanesModule,
         ClasesModule,
-        DescuentosModule,
         InscripcionesModule,
         CajaModule,
         PagosModule,

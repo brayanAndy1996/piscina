@@ -9,7 +9,7 @@ import type { Recepcion } from './sembrar-recepcion';
 
 // Siembra y ayudas de la E2E de la 021d (`pruebas/diseno.spec.ts`, criterios 152 a 156 y 158; DT-69). Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las
 // capturas): ya trae una solicitud en cada estado del seguimiento (pendiente, en revisión, rechazada, confirmada, cancelada y vencida), con su token, su código y su DNI; los datos
-// de Yape y de transferencia; el código de descuento VERANO10 y una cuenta recién creada que conserva el cambio de contraseña obligatorio. Lo único que le suma es la academia
+// de Yape y de transferencia; y una cuenta recién creada que conserva el cambio de contraseña obligatorio. Lo único que le suma es la academia
 // suspendida de la plataforma (el sembrado de recepción no recibe la sesión del Superadmin).
 //
 // Los límites de la API pública (por IP y sumando todas las academias: 10 envíos de inscripción por hora, 10 consultas de seguimiento por minuto, 30 cotizaciones y 60 lecturas por
@@ -39,7 +39,7 @@ export const TITULO_DEL_ESTADO: Readonly<Record<EstadoDeSeguimiento, string>> = 
 };
 
 /**
- * Lo que la E2E de la 021d exige del sembrado de las capturas: sin una solicitud en cada estado, sin los datos de pago, sin el código de descuento o sin la cuenta nueva las
+ * Lo que la E2E de la 021d exige del sembrado de las capturas: sin una solicitud en cada estado, sin los datos de pago o sin la cuenta nueva las
  * comprobaciones no serían sobre las pantallas que dicen. Si falta algo falla con el motivo, en vez de medir pantallas vacías o sin estado.
  */
 export function exigirDatosDeLa021d(recepcion: Recepcion): void {
@@ -48,7 +48,6 @@ export function exigirDatosDeLa021d(recepcion: Recepcion): void {
     'solicitud cancelada',
     'solicitud vencida',
     'cuenta con cambio de contraseña obligatorio',
-    'código de descuento',
     'comprobante de Yape por verificar',
     'rechazar un comprobante',
     'cobro en efectivo',

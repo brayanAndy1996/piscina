@@ -20,7 +20,6 @@ import {
   formatearMesDeInscripcion,
 } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -199,14 +198,6 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
         <dt className="font-semibold text-pizarra">Monto</dt>
         <dd className="text-2xl font-extrabold tabular-nums text-noche">{formatearSoles(pago.monto)}</dd>
-        {pago.descuento ? (
-          <>
-            <dt className="font-semibold text-pizarra">Descuento</dt>
-            <dd>
-              <LineasDeDescuento descuento={pago.descuento} className="max-w-xs" />
-            </dd>
-          </>
-        ) : null}
         <dt className="font-semibold text-pizarra">N.º de operación</dt>
         <dd className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</dd>
         <dt className="font-semibold text-pizarra">DNI</dt>

@@ -100,9 +100,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Aislamiento entre academias:** el sistema atiende a varias academias (D-23). Ningún usuario, consulta, archivo,
   tarea programada o enlace público puede leer ni modificar datos de otra academia. Se aplica en la API y se refuerza
   con seguridad a nivel de fila (RLS) en PostgreSQL.
-- **Cálculo del cobro:** monto proporcional por inscripción a mitad de mes, ajuste del administrador, código de
-  descuento y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
-  HU-34, D-03).
+- **Cálculo del cobro:** precio fijo del plan por mes, ajuste del monto con motivo por la secretaria o el
+  administrador, y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
+  D-03, D-43).
 - **Pagos y verificación:** efectivo confirmado al instante; Yape o transferencia con comprobante, pendiente hasta
   que la secretaria lo apruebe o rechace; número de operación sin duplicados; paso de cliente a alumno con usuario
   y carnet solo con el pago confirmado (RN-01 a RN-05, RN-28, HU-04, HU-07 a HU-09, D-04).
@@ -118,8 +118,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
   después; cada asistencia descuenta una clase; registro de faltas (RN-06, RN-14 a RN-16, HU-13 a HU-15, D-11,
   D-16).
 - **Permisos y datos sensibles:** cada rol solo hace lo que permite la matriz de permisos (sección 2.1 de los
-  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador solo
-  ve a sus alumnos; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
+  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador
+  ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que
+  recepción lo confirme; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
   muestra solo a ese alumno y en solo lectura; la multimedia solo la ven el alumno, el administrador y el
   entrenador que la subió; auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06,
   D-14).
@@ -145,7 +146,8 @@ Además de la lista general de su rol:
   academia en la dirección, un token de seguimiento o un QR; listados, reportes, archivos y tareas programadas que
   mezclen academias; consultas que se salten la seguridad a nivel de fila.
 - **Aislamiento entre alumnos:** un alumno o apoderado que pide datos, asistencia, evaluaciones o multimedia de otro
-  alumno cambiando el id; un entrenador que pide la ficha de un alumno que no es suyo.
+  alumno cambiando el id; un entrenador que pide la ficha de un alumno de otra academia, un
+  cliente o un inactivo, o la asistencia de un alumno que no es de sus clases.
 - **Enlace de seguimiento y QR:** tokens adivinables, enumerables o reutilizados después de regenerar el QR.
 
 ## Arquitectura y convenciones

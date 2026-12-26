@@ -1,10 +1,10 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 12; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 pasa de «Uso de descuentos» a «Ajustes de monto».
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
 import { crearAlumnoDeCaja, crearCajaDePrueba, enLima, type Objeto } from './caja';
-import { type CodigoSembrado, sembrarDescuento } from './escenario-descuentos';
 import type { EscenarioPagos } from './escenario-pagos';
 import { normalizadoDeReferencia, sembrarEnVerificacion, sembrarRechazada } from './escenario-pagos-007b';
 import {
@@ -28,45 +28,48 @@ import {
   RANGO_DE_NOVIEMBRE,
   sembrarCajasDe,
   sumarTextos,
+  type TotalesDeAjustes,
+  totalesDeAjustes,
   textoDeLaFila,
   montosDeLaFila,
+  type AjusteDeCobro,
 } from './reportes';
 import { type Alcance, comprobarHojas, comprobarQueLosMontosSonNumeros, sinTildes } from './reportes-comprobaciones';
 import { rutasRegistradas, type UsuarioDePrueba } from './usuarios';
 
 /**
- * Utilidades de las pruebas protegidas de la 033b (spec 033-reportes-dinero, criterios 1, 2, 5, 6, 8, 9, 34 y 35 de R8 «Pagos por Yape y transferencia», R9 «Uso de descuentos» y R14 «Pagos a entrenadores»): las
+ * Utilidades de las pruebas protegidas de la 033b (spec 033-reportes-dinero, criterios 1, 2, 5, 6, 8, 9, 34 y 35 de R8 «Pagos por Yape y transferencia», R9 «Ajustes de monto» (039, criterio 12; reemplaza a «Uso de descuentos») y R14 «Pagos a entrenadores»): las
  * direcciones, el sembrado de A y B, un modelo de referencia (en céntimos enteros, escrito aparte a partir de lo sembrado y de las definiciones de la spec) y las comprobaciones del JSON y del Excel contra ese modelo.
  *
  * Solo usan SQL, HTTP y los contratos públicos de la sección «Contrato» de `spec.md`. «Ahora» es el miércoles 11/11/2026 a las 10:00 de Lima: hoy es `2026-11-11` y el mes de hoy, `2026-11`.
  *
  * Suposiciones (no están fijadas en `spec.md` ni en `plan.md`): (1) las personas (el alumno, el entrenador, quien rechazó, quien registró) viajan como `{ nombres, apellidos }`; (2) los instantes (`enviadoEn`, `verificadoEn`) son
- * ISO 8601 y se comparan como instantes; (3) `valor` de un código es el texto de la 015 (`"10"`, `"20.00"`) y se compara como número; (4) `desdeCaja` y `externo` de los totales de R14 son montos (se prueban aparte).
+ * ISO 8601 y se comparan como instantes; (3) el contrato de R9 lo fija `spec.md` (039, criterio 12) salvo el nombre de la lista (`cobros`), la forma de cada fila de `porPersona` (`ajustadoPor` y las cinco cifras) y los nombres de las hojas del Excel; (4) `desdeCaja` y `externo` de los totales de R14 son montos (se prueban aparte).
  */
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Direcciones
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const REPORTES_033B = ['pagos-yape-transferencia', 'descuentos', 'pagos-entrenadores'] as const;
+export const REPORTES_033B = ['pagos-yape-transferencia', 'ajustes-de-monto', 'pagos-entrenadores'] as const;
 export type ReporteDe033b = (typeof REPORTES_033B)[number];
 
 export const NOMBRE_DE_REPORTE_033B: Readonly<Record<ReporteDe033b, string>> = {
   'pagos-yape-transferencia': 'PAGOS_YAPE_TRANSFERENCIA',
-  descuentos: 'DESCUENTOS',
+  'ajustes-de-monto': 'AJUSTES_DE_MONTO',
   'pagos-entrenadores': 'PAGOS_ENTRENADORES',
 };
 
 export const TITULO_DE_REPORTE_033B: Readonly<Record<ReporteDe033b, string>> = {
   'pagos-yape-transferencia': 'Pagos por Yape y transferencia',
-  descuentos: 'Uso de descuentos',
+  'ajustes-de-monto': 'Ajustes de monto',
   'pagos-entrenadores': 'Pagos a entrenadores',
 };
 
 /** Las hojas del Excel de cada reporte (criterio 34), en orden. */
 export const HOJAS_033B: Readonly<Record<ReporteDe033b, readonly string[]>> = {
   'pagos-yape-transferencia': ['Pagos', 'Totales'],
-  descuentos: ['Códigos', 'Usos'],
+  'ajustes-de-monto': ['Por persona', 'Ajustes'],
   'pagos-entrenadores': ['Pagos', 'Por entrenador'],
 };
 
@@ -99,7 +102,7 @@ export function exigirRutasDe033b(app: NestExpressApplication): void {
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const CLAVES_R8 = [...CLAVES_DE_CABECERA, 'pagos', 'totales'].sort();
-export const CLAVES_R9 = [...CLAVES_DE_CABECERA, 'codigos', 'totales', 'usos'].sort();
+export const CLAVES_R9 = [...CLAVES_DE_CABECERA, 'cobros', 'porPersona', 'totales'].sort();
 export const CLAVES_R14 = [...CLAVES_DE_CABECERA, 'pagos', 'porEntrenador', 'totales'].sort();
 export const CLAVES_DE_PAGO_R8 = [
   'concepto',
@@ -117,27 +120,21 @@ export const CLAVES_DE_PAGO_R8 = [
 ];
 export const CLAVES_DE_TOTALES_R8 = ['pendientes', 'rechazados'];
 export const CLAVES_DE_CANTIDAD_Y_MONTO = ['cantidad', 'monto'];
-export const CLAVES_DE_CODIGO_R9 = [
-  'codigo',
-  'montoDescontado',
-  'tipo',
-  'totalCobrado',
-  'totalSinDescuento',
-  'usos',
-  'valor',
-];
-export const CLAVES_DE_USO_R9 = [
+export const CLAVES_DE_AJUSTE_R9 = [
+  'ajustadoPor',
   'alumno',
-  'codigo',
+  'concepto',
+  'diferencia',
   'fecha',
   'mes',
   'metodo',
-  'montoDescontado',
+  'montoCalculado',
+  'montoCobrado',
+  'motivo',
   'plan',
-  'totalCobrado',
-  'totalSinDescuento',
 ];
-export const CLAVES_DE_TOTALES_R9 = ['montoDescontado', 'totalCobrado', 'totalSinDescuento', 'usos'];
+export const CLAVES_DE_TOTALES_R9 = ['cantidad', 'montoCalculado', 'montoCobrado', 'rebajas', 'recargos'];
+export const CLAVES_DE_PERSONA_R9 = ['ajustadoPor', ...CLAVES_DE_TOTALES_R9].sort();
 export const CLAVES_DE_PAGO_R14 = [
   'cajaFecha',
   'concepto',
@@ -201,7 +198,6 @@ export interface Academia033b {
   academiaId: string;
   alumnoDeCajas: { id: string; nombres: string; apellidos: string; dni: string };
   movimientos: MovimientoModelo[];
-  codigos: Record<string, CodigoSembrado>;
   pagos: PagoModelo[];
   entrenadores: Record<string, PersonaModelo & { dni: string }>;
   pagosEntrenadores: PagoEntrenadorModelo[];
@@ -307,32 +303,17 @@ const fechaDeMes = (mes: string): string => `${mes}-01`;
  * Siembra, en A y en B, lo que leen R8, R9 y R14. «Hoy» es el 11/11/2026.
  *
  * A: R8 con dos pendientes (`PA1` Yape de 42.00 el 05/11 y `PA2` transferencia de 55.00 el 08/11) y uno fuera del rango (octubre), y tres rechazados: uno por S (`RA1`), uno por S2 (`RA2`) y uno por AD (`RA3`); R9 con
- * `VERANO26` (15 %) usado dos veces y `INVIERNO26` (S/ 20) una vez en noviembre y una vez más en octubre; R14 con cuatro pagos cancelados de dos entrenadores (uno desde caja) y uno anulado.
- * B: lo mismo con cifras distintas de las de A, con **el mismo texto de código `VERANO26`** (al 20 %) y otro código que solo existe en B.
+ * tres rebajas y un recargo (por AD y por S) en noviembre y dos rebajas más en octubre; R14 con cuatro pagos cancelados de dos entrenadores (uno desde caja) y uno anulado.
+ * B: lo mismo con cifras distintas de las de A, con sus propios ajustes (de su administrador y su secretaria).
  */
 export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
   const alumnoA = await crearAlumnoDeCaja(e.A.id, 'Cajera', 'Del cobro');
   const alumnoB = await crearAlumnoDeCaja(e.B.id, 'Cajero', 'Del bazar');
-  const verano26A = await sembrarDescuento(e.A.id, e.adminA.id, {
-    codigo: 'VERANO26',
-    tipo: 'PORCENTAJE',
-    valor: '15',
-  });
-  const invierno26A = await sembrarDescuento(e.A.id, e.adminA.id, {
-    codigo: 'INVIERNO26',
-    tipo: 'MONTO_FIJO',
-    valor: '20.00',
-  });
-  const verano26B = await sembrarDescuento(e.B.id, e.adminB.id, {
-    codigo: 'VERANO26',
-    tipo: 'PORCENTAJE',
-    valor: '20',
-  });
-  const soloEnB = await sembrarDescuento(e.B.id, e.adminB.id, {
-    codigo: 'SOLOENB26',
-    tipo: 'MONTO_FIJO',
-    valor: '30.00',
-  });
+  const deAD: AjusteDeCobro = { por: e.adminA, motivo: 'Rebaja por hermanos en A' };
+  const deS: AjusteDeCobro = { por: e.secretariaA, motivo: 'Rebaja acordada en recepcion de A' };
+  const recargoA: AjusteDeCobro = { por: e.adminA, motivo: 'Recargo por horario especial en A' };
+  const deADB: AjusteDeCobro = { por: e.adminB, motivo: 'Rebaja acordada solo en B' };
+  const deSB: AjusteDeCobro = { por: e.secretariaB, motivo: 'Rebaja de verano solo en B' };
 
   // R9 y de paso los Yape, transferencias y efectivos confirmados que R8 no debe traer.
   const cajasA = await sembrarCajasDe(e.A.id, alumnoA, [
@@ -341,7 +322,11 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       persona: e.adminA.id,
       fecha: '2026-11-03',
       abiertaA: '08:00',
-      ingresos: [ingreso('102.00', 'EFECTIVO', 'MENSUALIDAD', verano26A), ingreso('60.00', 'YAPE', 'MENSUALIDAD')],
+      ingresos: [
+        ingreso('102.00', 'EFECTIVO', 'MENSUALIDAD', deAD),
+        ingreso('60.00', 'YAPE', 'MENSUALIDAD'),
+        ingreso('130.00', 'TRANSFERENCIA', 'MENSUALIDAD', recargoA),
+      ],
       cierre: { por: e.adminA.id },
     },
     {
@@ -349,10 +334,7 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       persona: e.secretariaA.id,
       fecha: '2026-11-04',
       abiertaA: '08:00',
-      ingresos: [
-        ingreso('102.00', 'YAPE', 'MENSUALIDAD', verano26A),
-        ingreso('100.00', 'EFECTIVO', 'INSCRIPCION', invierno26A),
-      ],
+      ingresos: [ingreso('102.00', 'YAPE', 'MENSUALIDAD', deS), ingreso('100.00', 'EFECTIVO', 'INSCRIPCION', deS)],
       cierre: { por: e.secretariaA.id },
     },
     {
@@ -361,8 +343,8 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       fecha: '2026-10-20',
       abiertaA: '08:00',
       ingresos: [
-        ingreso('102.00', 'EFECTIVO', 'MENSUALIDAD', verano26A),
-        ingreso('100.00', 'TRANSFERENCIA', 'INSCRIPCION', invierno26A),
+        ingreso('102.00', 'EFECTIVO', 'MENSUALIDAD', deAD),
+        ingreso('100.00', 'TRANSFERENCIA', 'INSCRIPCION', deS),
       ],
       cierre: { por: e.adminA.id },
     },
@@ -374,8 +356,8 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       fecha: '2026-11-04',
       abiertaA: '08:00',
       ingresos: [
-        ingreso('96.00', 'EFECTIVO', 'MENSUALIDAD', verano26B),
-        ingreso('90.00', 'YAPE', 'MENSUALIDAD', soloEnB),
+        ingreso('96.00', 'EFECTIVO', 'MENSUALIDAD', deADB),
+        ingreso('90.00', 'YAPE', 'MENSUALIDAD', deSB),
         ingreso('50.00', 'TRANSFERENCIA', 'INSCRIPCION'),
       ],
       cierre: { por: e.adminB.id },
@@ -648,14 +630,14 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
     pagos: PagoModelo[],
     entrenadores: UsuarioDePrueba[],
     usuariosDe: UsuarioDePrueba[],
-    codigos: CodigoSembrado[],
+    motivos: string[],
     pagosDeEntrenadores: PagoEntrenadorModelo[],
   ): string[] => [
     academiaId,
     ...pagos.flatMap((p) => [p.pagoId, p.alumno.id, p.alumno.dni, p.comprobanteClave, p.token, p.codigoDeSeguimiento]),
     ...entrenadores.flatMap((u) => [u.id, u.dni]),
     ...usuariosDe.flatMap((u) => [u.id, u.dni]),
-    ...codigos.map((c) => c.id),
+    ...motivos,
     ...pagosDeEntrenadores.map((p) => p.id),
   ];
 
@@ -665,7 +647,6 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       academiaId: e.A.id,
       alumnoDeCajas: alumnoA,
       movimientos: cajasA.movimientos,
-      codigos: { VERANO26: verano26A, INVIERNO26: invierno26A },
       pagos: pagosA,
       entrenadores: {
         ent1: { ...persona(ent1), dni: ent1.dni },
@@ -677,7 +658,7 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
         pagosA,
         [ent1, ent2],
         [e.adminA, e.adminA2, e.secretariaA, e.secretariaA2, e.entrenadorA, e.alumnoA],
-        [verano26A, invierno26A],
+        [deAD.motivo, deS.motivo, recargoA.motivo],
         pagosEntrenadoresA,
       ),
     },
@@ -685,21 +666,17 @@ export async function sembrar033b(e: EscenarioPagos): Promise<Sembrado033b> {
       academiaId: e.B.id,
       alumnoDeCajas: alumnoB,
       movimientos: cajasB.movimientos,
-      codigos: { VERANO26: verano26B, SOLOENB26: soloEnB },
       pagos: pagosB,
       entrenadores: { entB: { ...persona(entB), dni: entB.dni } },
       pagosEntrenadores: pagosEntrenadoresB,
-      huellas: [
-        ...huellasDe(
-          e.B.id,
-          pagosB,
-          [entB],
-          [e.adminB, e.secretariaB, e.alumnoB],
-          [verano26B, soloEnB],
-          pagosEntrenadoresB,
-        ),
-        'SOLOENB26',
-      ],
+      huellas: huellasDe(
+        e.B.id,
+        pagosB,
+        [entB],
+        [e.adminB, e.secretariaB, e.alumnoB],
+        [deADB.motivo, deSB.motivo],
+        pagosEntrenadoresB,
+      ),
     },
   };
 }
@@ -733,7 +710,8 @@ export const NOMBRES_DE_A_033B = [
   'Imagen borrosa de S',
   'Operacion no figura S2',
   'Monto no coincide AD',
-  'INVIERNO26',
+  'Rebaja por hermanos en A',
+  'Recargo por horario especial en A',
   'Sueldo de noviembre',
 ];
 export const NOMBRES_DE_B_033B = [
@@ -753,7 +731,8 @@ export const NOMBRES_DE_B_033B = [
   'Tapia Ugaz',
   'Academia B',
   'Rechazo de B',
-  'SOLOENB26',
+  'Rebaja acordada solo en B',
+  'Rebaja de verano solo en B',
   'Sueldo de B',
 ];
 
@@ -785,62 +764,80 @@ export function pagosEsperadosR8(a: Academia033b, f: FiltroR8): PagoModelo[] {
 
 export const sumaDe = (montos: readonly string[]): string => (montos.length === 0 ? '0.00' : sumarTextos(...montos));
 
-export interface UsoModelo {
+export interface AjusteModelo {
   fecha: string;
-  codigo: string;
   alumno: { nombres: string; apellidos: string };
+  concepto: string;
   metodo: string;
-  totalSinDescuento: string;
-  montoDescontado: string;
-  totalCobrado: string;
+  montoCalculado: string;
+  montoCobrado: string;
+  diferencia: string;
+  motivo: string;
+  ajustadoPor: { id: string; nombres: string; apellidos: string };
 }
 
-/** El total sin descuento de toda matrícula de apoyo del sembrado: S/ 120.00 de 12 clases de 12 (criterio 19). */
-export const TOTAL_SIN_DESCUENTO_DE_APOYO = '120.00';
+/** `cobrado − calculado` con signo, como texto de dos decimales (`"-18.00"`, `"10.00"`). */
+const diferenciaDe = (cobrado: string, calculado: string): string => {
+  const centimos = BigInt(Math.round(Number(cobrado) * 100)) - BigInt(Math.round(Number(calculado) * 100));
+  const absoluto = centimos < 0n ? -centimos : centimos;
+  return `${centimos < 0n ? '-' : ''}${absoluto / 100n}.${String(absoluto % 100n).padStart(2, '0')}`;
+};
 
-/** R9 (criterio 29): los usos del rango (ingresos con código de cajas con fecha en el rango), por fecha, hora y número. */
-export function usosEsperadosR9(a: Academia033b, f: { desde: string; hasta: string; codigo?: string }): UsoModelo[] {
+export interface FiltroR9 {
+  desde: string;
+  hasta: string;
+  ajustadoPorId?: string;
+}
+
+/** R9 (039, criterio 12): los cobros ajustados del rango (ingresos de cajas con fecha en el rango), por fecha, hora y número. */
+export function ajustesEsperadosR9(a: Academia033b, f: FiltroR9): AjusteModelo[] {
   return cobrosOrdenados(a.movimientos)
-    .filter((m) => m.codigo !== null && enRango(m.fecha, f) && (f.codigo === undefined || m.codigo === f.codigo))
-    .map((m) => ({
-      fecha: m.fecha,
-      codigo: m.codigo as string,
-      alumno: {
-        nombres: (m.alumno as { nombres: string }).nombres,
-        apellidos: (m.alumno as { apellidos: string }).apellidos,
-      },
-      metodo: m.metodo,
-      totalSinDescuento: TOTAL_SIN_DESCUENTO_DE_APOYO,
-      montoDescontado: sumarTextos(TOTAL_SIN_DESCUENTO_DE_APOYO, `-${m.monto}`),
-      totalCobrado: m.monto,
+    .filter(
+      (m) =>
+        m.ajuste !== null &&
+        enRango(m.fecha, f) &&
+        (f.ajustadoPorId === undefined || m.ajuste.por.id === f.ajustadoPorId),
+    )
+    .map((m) => {
+      const ajuste = m.ajuste as NonNullable<MovimientoModelo['ajuste']>;
+      return {
+        fecha: m.fecha,
+        alumno: {
+          nombres: (m.alumno as { nombres: string }).nombres,
+          apellidos: (m.alumno as { apellidos: string }).apellidos,
+        },
+        concepto: m.concepto,
+        metodo: m.metodo,
+        montoCalculado: ajuste.montoCalculado,
+        montoCobrado: m.monto,
+        diferencia: diferenciaDe(m.monto, ajuste.montoCalculado),
+        motivo: ajuste.motivo,
+        ajustadoPor: ajuste.por,
+      };
+    });
+}
+
+/** Los totales de R9 para esos filtros (los mismos que R1 trae en `ajustes`). */
+export function totalesEsperadosR9(a: Academia033b, f: FiltroR9): TotalesDeAjustes {
+  return totalesDeAjustes(
+    a.movimientos.filter(
+      (m) =>
+        m.ajuste !== null &&
+        enRango(m.fecha, f) &&
+        (f.ajustadoPorId === undefined || m.ajuste.por.id === f.ajustadoPorId),
+    ),
+  );
+}
+
+/** Una fila por persona que ajustó, por apellidos y nombres. */
+export function porPersonaEsperadoR9(a: Academia033b, f: FiltroR9) {
+  const personas = new Map(ajustesEsperadosR9(a, f).map((u) => [u.ajustadoPor.id, u.ajustadoPor]));
+  return [...personas.values()]
+    .sort((x, y) => clavePorPersona(x).localeCompare(clavePorPersona(y)))
+    .map((p) => ({
+      ajustadoPor: { nombres: p.nombres, apellidos: p.apellidos },
+      ...totalesEsperadosR9(a, { ...f, ajustadoPorId: p.id }),
     }));
-}
-
-export interface CodigoModelo {
-  codigo: string;
-  tipo: string;
-  valor: string;
-  usos: number;
-  totalSinDescuento: string;
-  montoDescontado: string;
-  totalCobrado: string;
-}
-
-export function codigosEsperadosR9(a: Academia033b, usos: readonly UsoModelo[]): CodigoModelo[] {
-  const textos = [...new Set(usos.map((u) => u.codigo))].sort();
-  return textos.map((codigo) => {
-    const propios = usos.filter((u) => u.codigo === codigo);
-    const sembrado = a.codigos[codigo] as CodigoSembrado;
-    return {
-      codigo,
-      tipo: sembrado.tipo,
-      valor: sembrado.valor,
-      usos: propios.length,
-      totalSinDescuento: sumaDe(propios.map((u) => u.totalSinDescuento)),
-      montoDescontado: sumaDe(propios.map((u) => u.montoDescontado)),
-      totalCobrado: sumaDe(propios.map((u) => u.totalCobrado)),
-    };
-  });
 }
 
 /** R14 (criterio 31): los pagos `CANCELADO` con periodo en el rango de meses (y del entrenador, si se pide). */
@@ -925,57 +922,38 @@ export function comprobarR8(cuerpo: Objeto, a: Academia033b, f: FiltroR8, alcanc
   }
 }
 
-/** R9 contra el modelo: forma exacta, los usos, una fila por código y los totales. */
-export function comprobarR9(
-  cuerpo: Objeto,
-  a: Academia033b,
-  f: { desde: string; hasta: string; codigo?: string },
-  alcance: Alcance,
-  contexto = 'R9',
-): void {
+/** R9 contra el modelo: forma exacta, los cobros ajustados, una fila por persona y los totales. */
+export function comprobarR9(cuerpo: Objeto, a: Academia033b, f: FiltroR9, alcance: Alcance, contexto = 'R9'): void {
   expect(claves(cuerpo), contexto).toEqual(CLAVES_R9);
-  comprobarCabecera(cuerpo, { reporte: 'descuentos', desde: f.desde, hasta: f.hasta, alcance }, contexto);
-  if (f.codigo === undefined) expect(cuerpo['filtros'], `${contexto}: sin filtros`).toBeNull();
-  const usos = usosEsperadosR9(a, f);
-  const filas = cuerpo['usos'] as Objeto[];
+  comprobarCabecera(cuerpo, { reporte: 'ajustes-de-monto', desde: f.desde, hasta: f.hasta, alcance }, contexto);
+  if (f.ajustadoPorId === undefined) expect(cuerpo['filtros'], `${contexto}: sin filtros`).toBeNull();
+  const esperados = ajustesEsperadosR9(a, f);
+  const filas = cuerpo['cobros'] as Objeto[];
   expect(
-    filas.map((u) => [u['fecha'], u['codigo'], u['metodo']]),
-    `${contexto}: los usos, por fecha, hora y número`,
-  ).toEqual(usos.map((u) => [u.fecha, u.codigo, u.metodo]));
-  for (const [i, uso] of usos.entries()) {
+    filas.map((c) => [c['fecha'], c['motivo'], c['metodo'], c['montoCobrado']]),
+    `${contexto}: los cobros ajustados, por fecha, hora y número`,
+  ).toEqual(esperados.map((c) => [c.fecha, c.motivo, c.metodo, c.montoCobrado]));
+  for (const [i, ajuste] of esperados.entries()) {
     const fila = filas[i] as Objeto;
-    const donde = `${contexto}: uso ${i + 1} (${uso.codigo})`;
-    expect(claves(fila), donde).toEqual(CLAVES_DE_USO_R9);
-    expect(fila['alumno'], donde).toEqual(uso.alumno);
+    const donde = `${contexto}: cobro ${i + 1} (${ajuste.motivo})`;
+    expect(claves(fila), donde).toEqual(CLAVES_DE_AJUSTE_R9);
+    expect(fila['alumno'], donde).toEqual(ajuste.alumno);
     expect(typeof fila['plan'], `${donde}: plan`).toBe('string');
     expect(fila['mes'], donde).toBe('2026-11');
-    expect(fila['totalSinDescuento'], donde).toBe(uso.totalSinDescuento);
-    expect(fila['montoDescontado'], donde).toBe(uso.montoDescontado);
-    expect(fila['totalCobrado'], donde).toBe(uso.totalCobrado);
+    expect(fila['concepto'], donde).toBe(ajuste.concepto);
+    expect(fila['montoCalculado'], donde).toBe(ajuste.montoCalculado);
+    expect(fila['diferencia'], donde).toBe(ajuste.diferencia);
+    expect(fila['ajustadoPor'], donde).toEqual({
+      nombres: ajuste.ajustadoPor.nombres,
+      apellidos: ajuste.ajustadoPor.apellidos,
+    });
   }
-  const codigos = codigosEsperadosR9(a, usos);
-  const resumen = cuerpo['codigos'] as Objeto[];
-  expect(
-    resumen.map((c) => c['codigo']),
-    `${contexto}: una fila por código, por código`,
-  ).toEqual(codigos.map((c) => c.codigo));
-  for (const [i, codigo] of codigos.entries()) {
-    const fila = resumen[i] as Objeto;
-    const donde = `${contexto}: código ${codigo.codigo}`;
-    expect(claves(fila), donde).toEqual(CLAVES_DE_CODIGO_R9);
-    expect(fila['tipo'], donde).toBe(codigo.tipo);
-    expect(numeroDe(fila['valor']), `${donde}: valor`).toBe(numeroDe(codigo.valor));
-    expect(fila['usos'], donde).toBe(codigo.usos);
-    expect(fila['totalSinDescuento'], donde).toBe(codigo.totalSinDescuento);
-    expect(fila['montoDescontado'], donde).toBe(codigo.montoDescontado);
-    expect(fila['totalCobrado'], donde).toBe(codigo.totalCobrado);
-  }
-  expect(cuerpo['totales'], `${contexto}: totales`).toEqual({
-    usos: usos.length,
-    totalSinDescuento: sumaDe(usos.map((u) => u.totalSinDescuento)),
-    montoDescontado: sumaDe(usos.map((u) => u.montoDescontado)),
-    totalCobrado: sumaDe(usos.map((u) => u.totalCobrado)),
-  });
+  const porPersona = [...(cuerpo['porPersona'] as Objeto[])].sort((x, y) =>
+    clavePorPersona(x['ajustadoPor'] as never).localeCompare(clavePorPersona(y['ajustadoPor'] as never)),
+  );
+  for (const fila of porPersona) expect(claves(fila), `${contexto}: porPersona`).toEqual(CLAVES_DE_PERSONA_R9);
+  expect(porPersona, `${contexto}: una fila por quien ajustó`).toEqual(porPersonaEsperadoR9(a, f));
+  expect(cuerpo['totales'], `${contexto}: totales`).toEqual(totalesEsperadosR9(a, f));
 }
 
 /** R14 contra el modelo: los pagos (sin fijar el orden de la 019), una fila por entrenador y los totales de cantidad y monto. */
@@ -1053,13 +1031,14 @@ export function comprobarR8EnCero(cuerpo: Objeto | null, contexto: string): void
 export function comprobarR9EnCero(cuerpo: Objeto | null, contexto: string): void {
   expect(cuerpo, contexto).not.toBeNull();
   const r9 = cuerpo as Objeto;
-  expect(r9['usos'], contexto).toEqual([]);
-  expect(r9['codigos'], contexto).toEqual([]);
+  expect(r9['cobros'], contexto).toEqual([]);
+  expect(r9['porPersona'], contexto).toEqual([]);
   expect(r9['totales'], contexto).toEqual({
-    usos: 0,
-    totalSinDescuento: '0.00',
-    montoDescontado: '0.00',
-    totalCobrado: '0.00',
+    cantidad: 0,
+    montoCalculado: '0.00',
+    rebajas: '0.00',
+    recargos: '0.00',
+    montoCobrado: '0.00',
   });
 }
 
@@ -1082,6 +1061,7 @@ export function comprobarR14EnCero(cuerpo: Objeto | null, contexto: string): voi
 const PALABRAS: Readonly<Record<string, string>> = {
   YAPE: 'yape',
   TRANSFERENCIA: 'transferencia',
+  EFECTIVO: 'efectivo',
   INSCRIPCION: 'inscripcion',
   PENDIENTE_VERIFICACION: 'pendiente',
   RECHAZADO: 'rechazad',
@@ -1168,40 +1148,44 @@ export function comprobarExcelDeR8(libro: ExcelJS.Workbook, json: Objeto): void 
 }
 
 export function comprobarExcelDeR9(libro: ExcelJS.Workbook, json: Objeto): void {
-  comprobarHojas(libro, HOJAS_033B.descuentos);
+  comprobarHojas(libro, HOJAS_033B['ajustes-de-monto']);
   comprobarQueLosMontosSonNumeros(libro);
-  const codigos = json['codigos'] as Objeto[];
-  const filasDeCodigos = filasDeDatos(hojaDe(libro, 'Códigos'), 3);
-  expect(filasDeCodigos, 'Códigos: una fila por código, sin filas de más ni de menos').toHaveLength(codigos.length);
-  for (const [i, codigo] of codigos.entries()) {
-    const fila = filasDeCodigos[i] as (typeof filasDeCodigos)[number];
-    const contexto = `Códigos, ${String(codigo['codigo'])}`;
-    const esperados = ordenados([
-      numeroDe(codigo['totalSinDescuento']),
-      numeroDe(codigo['montoDescontado']),
-      numeroDe(codigo['totalCobrado']),
-    ]);
-    expect(contieneNumeros(montosDeLaFila(fila), esperados).falta, `${contexto}: las tres sumas`).toEqual([]);
-    filaConTodo(textoDeLaFila(fila), [String(codigo['codigo'])], contexto);
+  const porPersona = json['porPersona'] as Objeto[];
+  const filasDePersonas = filasDeDatos(hojaDe(libro, 'Por persona'), 3);
+  expect(filasDePersonas, 'Por persona: una fila por quien ajustó, sin filas de más ni de menos').toHaveLength(
+    porPersona.length,
+  );
+  for (const [i, persona] of porPersona.entries()) {
+    const fila = filasDePersonas[i] as (typeof filasDePersonas)[number];
+    const quien = persona['ajustadoPor'] as Objeto;
+    const contexto = `Por persona, fila ${i + 1}`;
+    const esperados = ordenados(
+      ['montoCalculado', 'rebajas', 'recargos', 'montoCobrado'].map((campo) => numeroDe(persona[campo])),
+    );
+    expect(contieneNumeros(montosDeLaFila(fila), esperados).falta, `${contexto}: las cuatro sumas`).toEqual([]);
+    filaConTodo(textoDeLaFila(fila), [String(quien['nombres']), String(quien['apellidos'])], contexto);
     sinCodigosCrudos(fila, contexto);
   }
-  const usos = json['usos'] as Objeto[];
-  const filasDeUsos = filasDeDatos(hojaDe(libro, 'Usos'), 3);
-  expect(filasDeUsos, 'Usos: una fila por uso, sin filas de más ni de menos').toHaveLength(usos.length);
-  for (const [i, uso] of usos.entries()) {
-    const fila = filasDeUsos[i] as (typeof filasDeUsos)[number];
-    const contexto = `Usos, fila ${i + 1}`;
-    const esperados = [
-      numeroDe(uso['totalSinDescuento']),
-      numeroDe(uso['montoDescontado']),
-      numeroDe(uso['totalCobrado']),
-    ];
-    expect(contieneNumeros(montosDeLaFila(fila), esperados).falta, `${contexto}: las tres sumas`).toEqual([]);
-    expect(fechasDeLaFila(fila), `${contexto}: la fecha de la caja`).toContain(String(uso['fecha']));
-    const alumno = uso['alumno'] as Objeto;
+  const cobros = json['cobros'] as Objeto[];
+  const filasDeAjustes = filasDeDatos(hojaDe(libro, 'Ajustes'), 3);
+  expect(filasDeAjustes, 'Ajustes: una fila por cobro, sin filas de más ni de menos').toHaveLength(cobros.length);
+  for (const [i, cobro] of cobros.entries()) {
+    const fila = filasDeAjustes[i] as (typeof filasDeAjustes)[number];
+    const contexto = `Ajustes, fila ${i + 1}`;
+    const esperados = [numeroDe(cobro['montoCalculado']), numeroDe(cobro['montoCobrado'])];
+    expect(contieneNumeros(montosDeLaFila(fila), esperados).falta, `${contexto}: calculado y cobrado`).toEqual([]);
+    expect(fechasDeLaFila(fila), `${contexto}: la fecha de la caja`).toContain(String(cobro['fecha']));
+    const alumno = cobro['alumno'] as Objeto;
+    const quien = cobro['ajustadoPor'] as Objeto;
     filaConTodo(
       textoDeLaFila(fila),
-      [String(uso['codigo']), String(alumno['nombres']), String(alumno['apellidos']), PALABRAS[String(uso['metodo'])]],
+      [
+        String(cobro['motivo']),
+        String(alumno['nombres']),
+        String(alumno['apellidos']),
+        String(quien['apellidos']),
+        PALABRAS[String(cobro['metodo'])],
+      ],
       contexto,
     );
     sinCodigosCrudos(fila, contexto);
@@ -1253,6 +1237,6 @@ export function comprobarExcelDeR14(libro: ExcelJS.Workbook, json: Objeto): void
 
 export function comprobarExcelDe033b(reporte: ReporteDe033b, libro: ExcelJS.Workbook, json: Objeto): void {
   if (reporte === 'pagos-yape-transferencia') comprobarExcelDeR8(libro, json);
-  if (reporte === 'descuentos') comprobarExcelDeR9(libro, json);
+  if (reporte === 'ajustes-de-monto') comprobarExcelDeR9(libro, json);
   if (reporte === 'pagos-entrenadores') comprobarExcelDeR14(libro, json);
 }

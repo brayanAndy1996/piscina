@@ -13,7 +13,7 @@ import {
   respuestaOpcionesDeReportesSchema,
   respuestaPagosEntrenadoresSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
 } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { pedirArchivoConNombre, pedirJson } from '../../api/cliente';
@@ -28,7 +28,7 @@ export const respuestaDeReporteSchema = z.discriminatedUnion('reporte', [
   respuestaIngresosDiariosSchema,
   respuestaCierresCajaSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
   respuestaPagosEntrenadoresSchema,
   respuestaAsistenciaGeneralSchema,
   respuestaAsistenciaAlumnoSchema,

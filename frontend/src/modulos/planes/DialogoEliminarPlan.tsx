@@ -25,7 +25,7 @@ export function DialogoEliminarPlan({ plan, alCerrar, alTerminar }: Propiedades)
 
   const conMatriculas = esErrorDeApi(eliminar.error, 409, 'PLAN_CON_MATRICULAS');
   // Con un 409 no hay nada que reintentar: la ventana solo se cierra (o desactiva).
-  const rechazado = conMatriculas || esErrorDeApi(eliminar.error, 409, 'PLAN_EN_CODIGO_DE_DESCUENTO');
+  const rechazado = conMatriculas;
   const fallo = desactivar.error ?? eliminar.error;
   const mensaje =
     fallo === null || esErrorDeApi(fallo, 401) || esErrorDeCambioDeSesion(fallo) ? null : mensajeGeneral(fallo);

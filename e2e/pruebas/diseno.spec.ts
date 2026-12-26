@@ -668,7 +668,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     const page = await paginaDe('ADMIN');
     await abrirInicio(page, 1024);
     const enlaces = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-    await expect(enlaces).toHaveCount(20);
+    await expect(enlaces).toHaveCount(19);
     const solicitudes = page.getByRole('link', { name: 'Solicitudes de inscripción' });
     expect((await solicitudes.boundingBox())!.width).toBeGreaterThanOrEqual(200);
     // El texto completo se ve (no solo está para el lector): ocupa más que un ícono.
@@ -686,7 +686,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     for (const ancho of [640, 1023]) {
       await abrirInicio(page, ancho);
       const opciones = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-      await expect(opciones).toHaveCount(20);
+      await expect(opciones).toHaveCount(19);
       await expect(page.getByRole('link', { name: 'Historial de caja' })).toBeVisible();
       expect(
         (await page.getByRole('link', { name: 'Solicitudes de inscripción' }).boundingBox())!.width,
@@ -2552,7 +2552,7 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Entrega 021d (spec-021d, criterios 152 a 156 y 158; DT-69): páginas públicas, ingreso, cambiar contraseña, inscripción, seguimiento y plataforma.
 //
-// Parte de la academia de recepción (la misma de las 021b y 021c, que ya trae una solicitud en cada estado del seguimiento, los datos de pago, el código VERANO10 y una cuenta
+// Parte de la academia de recepción (la misma de las 021b y 021c, que ya trae una solicitud en cada estado del seguimiento, los datos de pago y una cuenta
 // recién creada con el cambio de contraseña obligatorio) y le suma una academia suspendida. Los límites de la API pública (por conexión: 10 envíos de inscripción por hora y
 // 10 consultas de seguimiento por minuto, entre otros) no dan para medir cada pantalla en tres anchos, así que las páginas públicas mandan sus peticiones de `/api/a/**` con la
 // cookie de recepción (`conCookieDeRecepcion`): la página sigue sin sesión y la API no las cuenta. El ingreso con error no usa esa cookie.
@@ -3001,7 +3001,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // La inscripción: cada paso, el resumen con código y la confirmación, en los tres anchos, y el recorrido con Tab a 360 px.
+  // La inscripción: cada paso, el resumen y la confirmación, en los tres anchos, y el recorrido con Tab a 360 px.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
   /** Recorre los pasos llenándolos y llama a `alLlegar` en cada uno antes de pasar al siguiente; termina en `hasta` (sin pasar de él). */
@@ -3033,17 +3033,9 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     dniDelApoderado: dniInventado(),
   });
 
-  async function aplicarElCodigo(page: Page) {
-    const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
-    await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
-    await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
-    await expect(seccion.getByText('Código VERANO10 aplicado.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByLabel('Descuento aplicado').first()).toBeVisible({ timeout: 5000 });
-  }
-
-  test.describe('inscripción: pasos, resumen con código y confirmación', () => {
+  test.describe('inscripción: pasos, resumen y confirmación', () => {
     for (const ancho of ANCHOS) {
-      test(`adulto a ${ancho} px: «¿A quién inscribes?», datos (con errores), ficha, plan, foto, resumen, resumen con código y confirmación`, async ({
+      test(`adulto a ${ancho} px: «¿A quién inscribes?», datos (con errores), ficha, plan, foto, resumen y confirmación`, async ({
         browser,
         baseURL,
       }) => {
@@ -3071,8 +3063,6 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
           },
           'resumen',
         );
-        await aplicarElCodigo(page);
-        await medir(page, 'main', `inscripción · resumen con código · ${ancho} px`);
         await page
           .getByRole('checkbox', { name: 'Acepto el tratamiento de datos personales' })
           .check({ timeout: 5000 });
@@ -3354,7 +3344,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     { nombre: 'configuración', roles: ['ADMIN'], ruta: () => '/panel/configuracion' },
     { nombre: 'planes', roles: ['ADMIN'], ruta: () => '/panel/planes' },
     { nombre: 'clases y horarios', roles: ['ADMIN'], ruta: () => '/panel/clases' },
-    { nombre: 'códigos de descuento', roles: ['ADMIN'], ruta: () => '/panel/descuentos' },
     { nombre: 'días de cierre', roles: ['ADMIN'], ruta: () => '/panel/cierres' },
     {
       nombre: 'días de cierre con «Registrar un cierre» abierto',
@@ -3418,12 +3407,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     { nombre: 'editar plan', ruta: () => '/panel/planes', abrir: (p) => abrirConElBoton(/^Editar el plan /)(p) },
     { nombre: 'nueva clase', ruta: () => '/panel/clases', abrir: (p) => abrirConElBoton('Nueva clase')(p) },
     { nombre: 'editar clase', ruta: () => '/panel/clases', abrir: (p) => abrirEditarClase(p) },
-    { nombre: 'nuevo código', ruta: () => '/panel/descuentos', abrir: (p) => abrirConElBoton('Nuevo código')(p) },
-    {
-      nombre: 'editar código',
-      ruta: () => '/panel/descuentos',
-      abrir: (p) => abrirConElBoton(/^Editar el código /)(p),
-    },
     { nombre: 'anular cierre', ruta: RUTA_DEL_CIERRE, abrir: (p) => abrirConElBoton('Anular cierre')(p) },
     {
       nombre: 'recuperación del cierre',
@@ -3662,7 +3645,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   const PANTALLAS_CON_DATOS_LARGOS: readonly PantallaConDatosLargos[] = [
     { nombre: 'usuarios', ruta: '/panel/usuarios', texto: () => new RegExp(propios.largos.usuario.apellidos) },
     { nombre: 'planes', ruta: '/panel/planes', texto: () => propios.largos.plan },
-    { nombre: 'códigos de descuento', ruta: '/panel/descuentos', texto: () => propios.largos.codigo },
     { nombre: 'días de cierre', ruta: '/panel/cierres', texto: () => propios.largos.detalleDeCierre },
   ];
 

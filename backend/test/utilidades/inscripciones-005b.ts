@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
@@ -592,9 +593,9 @@ export async function sembrarEnMasa(
        RETURNING id),
      m AS (
        INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
+                               precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
        SELECT x.matricula, $1::uuid, x.alumno, $10::uuid, x.solicitud, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0,
-              false, 120.00, 12, 120.00, CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
+              120.00, 120.00, CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
               CASE WHEN $9::text = 'PENDIENTE_PAGO' THEN $12::timestamptz ELSE NULL END,
               $8::timestamptz + make_interval(secs => x.n), $8::timestamptz + make_interval(secs => x.n)
          FROM unnest($2::uuid[], $4::uuid[], $7::uuid[], $6::int[]) AS x(alumno, solicitud, matricula, n)

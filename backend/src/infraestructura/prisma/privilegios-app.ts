@@ -142,7 +142,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'cierres_caja', columna: null, privilegio: 'INSERT' },
     // Historia 030 (criterio 1; D-39): sin UPDATE de la reapertura; las columnas se quedan con su historia, la app ya no las cambia.
     // Historia 007 (criterio 2): `pagos` (sin DELETE; solo cambian al resolverse el estado, quién y cuándo, el motivo y el ticket). La
-    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del administrador cambia
+    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del monto cambia
     // `matriculas.monto_ajustado` y `motivo_ajuste`.
     { tabla: 'pagos', columna: null, privilegio: 'SELECT' },
     { tabla: 'pagos', columna: null, privilegio: 'INSERT' },
@@ -198,27 +198,11 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
-    // Historia 015 (criterios 1 y 2): `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién lo creó: `UPDATE` solo de sus campos editables y de `actualizado_en`; sin
-    // `DELETE`: un código se desactiva, no se borra) y el `UPDATE` de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la
-    // solicitud no está pagada).
-    { tabla: 'descuentos', columna: null, privilegio: 'SELECT' },
-    { tabla: 'descuentos', columna: null, privilegio: 'INSERT' },
-    ...[
-      'descripcion',
-      'tipo',
-      'valor',
-      'fecha_inicio',
-      'fecha_fin',
-      'usos_maximos',
-      'usos_por_alumno',
-      'plan_ids',
-      'activo',
-      'actualizado_en',
-    ].map((columna) => ({ tabla: 'descuentos', columna, privilegio: 'UPDATE' })),
-    ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((columna) => ({
+    // Historia 039a (criterio 6): quién hizo el ajuste del monto y cuándo. Los códigos de descuento (015) ya no existen: ni su tabla ni sus columnas de `matriculas`.
+    ...['ajustado_por', 'ajustado_en'].map((columna) => ({
       tabla: 'matriculas',
       columna,
-      privilegio: 'UPDATE',
+      privilegio: 'UPDATE' as const,
     })),
     // Historia 016 (criterio 1): `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni
     // su clave de idempotencia: `SELECT`, `INSERT` y `UPDATE` solo de las columnas editables y de `actualizado_en`; sin `DELETE`: una clase se cancela, no se borra). Los privilegios de

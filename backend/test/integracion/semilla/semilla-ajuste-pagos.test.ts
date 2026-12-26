@@ -5,8 +5,9 @@ import { leerAcademias } from '../../utilidades/datos';
 import { leerAlumnos, leerMatriculas } from '../../utilidades/inscripciones';
 
 // Spec 007, criterio 57 (parte de la 007a; tarea T24; prueba no protegida): la semilla deja en `delfines` un ajuste de monto con su motivo
-// en la solicitud de ejemplo del DNI 20000001; repetirla no lo duplica ni pisa un ajuste editado; no se siembran pagos confirmados (con la
-// 007b se siembra un único Yape pendiente, en otra solicitud: ver `semilla-pago-007b.test.ts`) y `tiburones` queda sin pagos.
+// en la solicitud de ejemplo del DNI 20000001; repetirla no lo duplica ni pisa un ajuste editado; `tiburones` queda sin pagos (el Yape pendiente
+// de la 007b está en otra solicitud: ver `semilla-pago-007b.test.ts`). Desde la 039a (criterio 14) la semilla trae además una renovación con rebaja,
+// la de la alumna de ejemplo sin entrenador (DNI 20000005), cobrada en efectivo: es el único pago confirmado.
 
 const TIMEOUT = 120_000;
 const VARIABLES = {
@@ -16,6 +17,12 @@ const VARIABLES = {
 };
 const DNI_CON_AJUSTE = '20000001';
 const MOTIVO_DE_EJEMPLO = 'Descuento de ejemplo autorizado por la dirección';
+const RENOVACION_CON_REBAJA = {
+  dni: '20000005',
+  monto: '100.00',
+  motivo: 'Rebaja de ejemplo por hermanos',
+  estado: 'VIGENTE',
+};
 
 async function idDe(nombreCorto: string): Promise<string> {
   const academia = (await leerAcademias()).find((fila) => fila.nombre_corto === nombreCorto);
@@ -43,14 +50,15 @@ async function matriculasConAjuste(academiaId: string) {
       monto: matricula.monto_ajustado,
       motivo: matricula.motivo_ajuste,
       estado: matricula.estado,
-    }));
+    }))
+    .sort((a, b) => String(a.dni).localeCompare(String(b.dni)));
 }
 
-describe('semilla: ajuste de ejemplo y sin pagos (criterio 57, 007a)', () => {
+describe('semilla: ajustes de ejemplo y pagos (criterio 57, 007a; 039, criterio 14)', () => {
   beforeEach(limpiarBase);
 
   it(
-    'delfines queda con un único ajuste de ejemplo con su motivo en una matrícula reservada; delfines sin pagos confirmados y tiburones sin pagos',
+    'delfines queda con el ajuste de ejemplo de la solicitud y con la renovación con rebaja (el único pago confirmado); tiburones sin pagos',
     async () => {
       const resultado = ejecutarComando('db:semilla', VARIABLES);
 
@@ -58,8 +66,9 @@ describe('semilla: ajuste de ejemplo y sin pagos (criterio 57, 007a)', () => {
       const delfinesId = await idDe('delfines');
       expect(await matriculasConAjuste(delfinesId)).toEqual([
         { dni: DNI_CON_AJUSTE, monto: '60.00', motivo: MOTIVO_DE_EJEMPLO, estado: 'RESERVADA' },
+        RENOVACION_CON_REBAJA,
       ]);
-      expect(await contarPagos(delfinesId), 'no se siembran pagos resueltos en delfines').toBe(0);
+      expect(await contarPagos(delfinesId), 'un solo pago resuelto: el de la renovación con rebaja').toBe(1);
       const tiburonesId = await idDe('tiburones');
       expect(await contarPagos(tiburonesId), 'tiburones queda sin pagos').toBe(0);
       const { rows } = await ejecutarComo(
@@ -87,7 +96,7 @@ describe('semilla: ajuste de ejemplo y sin pagos (criterio 57, 007a)', () => {
       // El administrador edita el ajuste: la semilla no lo vuelve a pisar.
       await ejecutarComo(
         'propietario',
-        `UPDATE matriculas m SET monto_ajustado = 70::numeric(10,2), motivo_ajuste = 'Ajuste editado por el administrador'
+        `UPDATE matriculas m SET monto_ajustado = 70::numeric(10,2), motivo_ajuste = 'Ajuste editado por el administrador', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now()
            FROM alumnos a
           WHERE m.academia_id = $1::uuid AND a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.dni = $2`,
         [delfinesId, DNI_CON_AJUSTE],
@@ -98,8 +107,9 @@ describe('semilla: ajuste de ejemplo y sin pagos (criterio 57, 007a)', () => {
       expect(tercera.estado, tercera.salida).toBe(0);
       expect(await matriculasConAjuste(delfinesId)).toEqual([
         { dni: DNI_CON_AJUSTE, monto: '70.00', motivo: 'Ajuste editado por el administrador', estado: 'RESERVADA' },
+        RENOVACION_CON_REBAJA,
       ]);
-      expect(await contarPagos(delfinesId)).toBe(0);
+      expect(await contarPagos(delfinesId)).toBe(1);
     },
     TIMEOUT,
   );

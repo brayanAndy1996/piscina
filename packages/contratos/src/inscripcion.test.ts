@@ -226,7 +226,6 @@ describe('respuestas de la inscripción', () => {
     clasesPorMes: 12,
     precioPlan: '120.00',
     monto: '90.00',
-    esProporcional: true,
   };
 
   it('respuestaInscripcionCreadaSchema lleva solo los campos del 201', () => {

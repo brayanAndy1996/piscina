@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AjustarMonto,
   type DatosRenovacionComprobante,
+  puede,
   type HorarioElegido,
   type NivelNatacion,
-  normalizarCodigoDescuento,
   type RespuestaRenovacion,
 } from '@aquagestion/contratos';
 import type { PinoLogger } from 'nestjs-pino';
@@ -14,13 +15,13 @@ import type { Reloj } from '../../infraestructura/reloj';
 import { ipParaAuditoria } from '../auditoria';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
+import { sinPermiso } from '../autenticacion/errores-de-acceso';
 import { bloquearHorasParaCupo } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { exigirDescuento } from '../descuentos/aplicacion';
 import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
 import { bloquearDnis } from '../inscripciones/bloqueo-dni';
-import { claveDeDiaYHora, insertarHorario } from '../matriculas';
-import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
+import { claveDeDiaYHora, insertarHorario, totalDelCobro } from '../matriculas';
+import { confirmarPagoEnTransaccion, type CreadorDeCuentas } from '../pagos';
 import { estadoDelPlan } from '../planes/dominio/plan';
 import { cotizarRenovacion } from './dominio/cotizacion';
 import { cuposDelHorario } from './cupo-del-horario';
@@ -68,8 +69,7 @@ import {
  * dentro de `confirmarPagoEnTransaccion`).
  *
  * Orden de las decisiones (criterio 8): el alumno (404) → la clave (200 o `CLAVE_YA_USADA`) → `ALUMNO_INACTIVO` → `MES_NO_PERMITIDO` →
- * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `DESCUENTO_NO_APLICABLE` (015, criterio 24:
- * el código se bloquea después de las horas y antes de la caja) → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
+ * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
  * deja nada escrito: quien llama revierte la transacción.
  *
  * Se bloquean todas las matrículas del alumno y no solo las de M y M+1: M sale de «ahora», que se lee después de los bloqueos (DT-10 de la 007).
@@ -102,8 +102,8 @@ export interface PedidoDeRenovacion {
   readonly planId: string;
   readonly horario: HorarioElegido;
   readonly via: ViaDelRegistro;
-  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, el monto que se compara es el total con descuento. */
-  readonly codigoDescuento?: string;
+  /** El ajuste del total (039, criterio 10), opcional. Quien llama ya comprobó `AJUSTAR_MONTO_COBRO` (`exigirPermisoDeAjuste`). */
+  readonly ajuste?: AjustarMonto;
 }
 
 export interface ResultadoDelRegistro {
@@ -117,13 +117,19 @@ export function claveDelPedido(via: ViaDelRegistro): string {
   return (via.tipo === 'EFECTIVO' ? via.claveIdempotencia : via.datos.claveIdempotencia).toLowerCase();
 }
 
-/**
- * El código del pedido tal como queda guardado en la matrícula (015, criterio 29, DT-13): el texto normalizado, o `null` si el pedido no trae código. Un texto que no es un
- * código válido no coincide con ninguno (ni con la ausencia de código): con la misma clave y otro código, `CLAVE_YA_USADA`.
- */
-function codigoDelPedido(pedido: PedidoDeRenovacion): string | null {
-  if (pedido.codigoDescuento === undefined) return null;
-  return normalizarCodigoDescuento(pedido.codigoDescuento) ?? `\u0000${pedido.codigoDescuento}`;
+/** El ajuste de un pedido exige `AJUSTAR_MONTO_COBRO` además de poder cobrar (039, criterios 8 y 10): 403 `SIN_PERMISO`, antes de abrir ninguna transacción. */
+export function exigirPermisoDeAjuste(rol: string, ajuste: AjustarMonto | undefined): void {
+  if (ajuste !== undefined && !puede(rol, 'AJUSTAR_MONTO_COBRO')) throw sinPermiso();
+}
+
+/** ¿El ajuste guardado en la matrícula del pago es el de este pedido? Los dos sin ajuste, o el mismo monto y el mismo motivo (039, criterio 11). */
+function esElMismoAjuste(pago: PagoDeLaClave, ajuste: AjustarMonto | undefined): boolean {
+  if (ajuste === undefined) return pago.montoAjustado === null;
+  return (
+    pago.montoAjustado !== null &&
+    montosIguales(pago.montoAjustado, ajuste.montoAjustado) &&
+    pago.motivoAjuste === ajuste.motivo
+  );
 }
 
 /**
@@ -140,7 +146,7 @@ function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDe
     pago.mes === pedido.mes &&
     pago.planId === pedido.planId.toLowerCase() &&
     mismoHorario(pago.horario, pedido.horario) &&
-    pago.descuentoCodigo === codigoDelPedido(pedido);
+    esElMismoAjuste(pago, pedido.ajuste);
   if (!comun) return false;
   if (via.tipo === 'EFECTIVO') {
     return pago.metodo === 'EFECTIVO' && pago.estado === 'CONFIRMADO' && montosIguales(pago.monto, via.montoMostrado);
@@ -264,24 +270,10 @@ export async function registrarRenovacion(
   if (sinLugar.length > 0) throw sinCupoEnHoras(sinLugar);
   const conPrioridad = horario.filter((fila) => titulares.has(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)));
 
-  // El código de descuento (015, criterio 24): con las horas ya bloqueadas, se bloquea el código, se valida con «ahora», el plan y el alumno, y se cuentan los usos con el
-  // código bloqueado. Va después de `SIN_CUPO` y antes de `MONTO_CAMBIO` o `MONTO_DISTINTO`, y antes de la caja.
-  const descuento =
-    pedido.codigoDescuento === undefined
-      ? null
-      : await exigirDescuento(tx, { texto: pedido.codigoDescuento, planId: plan.id, alumnoId: alumno.id, ahora });
-
-  // El monto: el total de lo que se va a guardar (D-03, una sola vez hacia arriba), con el descuento si hay (criterio 13: `totalACobrar` lo decide).
-  const datosDelTotal = {
-    montoCalculado: aDecimal(cotizacion.monto),
-    montoAjustado: null,
-    descuento: descuento === null ? null : { tipo: descuento.tipo, valor: descuento.valor },
-    precioPlan: aDecimal(plan.precio),
-    clasesPorMesPlan: plan.clasesPorMes,
-    clasesTotales: cotizacion.clasesTotales,
-  };
-  const total = totalACobrar(datosDelTotal);
-  const descuentoMostrado = descuento === null ? undefined : descuentoAplicadoDe(datosDelTotal, descuento.codigo);
+  // El monto (039, criterios 4 y 10): el precio del plan hacia arriba al sol entero o, si viene el ajuste, el monto ajustado.
+  const { ajuste } = pedido;
+  const montoAjustado = ajuste === undefined ? null : aDecimal(ajuste.montoAjustado);
+  const total = totalDelCobro({ precioPlan: aDecimal(plan.precio), meses: 1, montoAjustado });
   if (via.tipo === 'EFECTIVO') {
     if (!montosIguales(via.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
   } else {
@@ -306,14 +298,14 @@ export async function registrarRenovacion(
   const matriculaId = randomUUID();
   await tx.cliente.$executeRaw`
     INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                            clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                            reserva_vence_en, creado_en, actualizado_en, descuento_id, descuento_tipo, descuento_valor)
+                            clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
+                            monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en)
     VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, NULL,
             ${mes.anio}::smallint, ${mes.mes}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
-            ${cotizacion.clasesTotales}::smallint, 0, ${cotizacion.esProporcional}, ${aDecimal(plan.precio)}::numeric(10,2),
-            ${plan.clasesPorMes}::smallint, ${aDecimal(cotizacion.monto)}::numeric(10,2), 'RESERVADA'::estado_matricula,
-            NULL, ${ahora}::timestamptz, ${ahora}::timestamptz, ${descuento?.id ?? null}::uuid, ${descuento?.tipo ?? null}::tipo_descuento,
-            ${descuento === null ? null : descuento.valor.toFixed(2)}::numeric(10,2))`;
+            ${cotizacion.clasesTotales}::smallint, 0, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
+            'RESERVADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz,
+            ${montoAjustado === null ? null : aTextoMonto(montoAjustado)}::numeric(10,2), ${ajuste?.motivo ?? null},
+            ${ajuste === undefined ? null : pedido.actor.id}::uuid, ${ajuste === undefined ? null : ahora}::timestamptz)`;
   await insertarHorario(tx, matriculaId, horario, alumno.nivel);
 
   let pagoId: string;
@@ -363,24 +355,26 @@ export async function registrarRenovacion(
       planId: plan.id,
       horario,
       clasesTotales: cotizacion.clasesTotales,
+      montoCalculado: cotizacion.monto,
       total: aTextoMonto(total),
       metodo: via.tipo === 'EFECTIVO' ? 'EFECTIVO' : via.datos.metodo,
       conPrioridad,
-      // El descuento aplicado (015, criterio 24): el id del código y lo que ve la persona. Sin descuento, la clave no existe.
-      ...(descuento === null || descuentoMostrado === undefined
-        ? {}
-        : {
-            descuento: {
-              descuentoId: descuento.id,
-              codigo: descuentoMostrado.codigo,
-              tipo: descuentoMostrado.tipo,
-              valor: descuentoMostrado.valor,
-              montoDescontado: descuentoMostrado.montoDescontado,
-              total: descuentoMostrado.total,
-            },
-          }),
     },
     ip: pedido.ip,
   });
+  // El ajuste hecho al renovar queda como el de una solicitud (007; 039, criterios 10 y 13): lo lee R13. Antes no había ajuste y el total era el calculado.
+  if (ajuste !== undefined) {
+    await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
+      actorTipo: 'USUARIO',
+      actorId: pedido.actor.id,
+      accion: 'MATRICULA_MONTO_AJUSTADO',
+      entidad: 'matricula',
+      entidadId: matriculaId,
+      motivo: ajuste.motivo,
+      datosAntes: { montoAjustado: null, total: cotizacion.monto },
+      datosDespues: { montoAjustado: aTextoMonto(total), total: aTextoMonto(total) },
+      ip: pedido.ip,
+    });
+  }
   return { respuesta: await leerRespuestaDelPago(tx, pagoId, false), creada: true };
 }

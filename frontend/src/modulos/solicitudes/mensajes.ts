@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { esErrorDeApi } from '../../api/cliente';
 import { formatearSoles } from '../../lib/dinero';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
-import { mensajeDeDescuento } from '../descuentos/formato';
 import { formatearFechaCalendario } from '../../lib/fechas';
 
 /** Lo que se dice ante una cancelación que no se pudo hacer (criterio 46 de 005). */
@@ -128,11 +127,6 @@ export function mensajeDeRegistroDeComprobante(error: unknown): string {
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
     return 'Ya no hay cupo en alguno de los días y horas de esta solicitud. Actualizamos la lista.';
   }
-  const motivoDelCodigo = mensajeDeDescuento(error);
-  if (motivoDelCodigo) return `El código de descuento ya no se puede usar. ${motivoDelCodigo}`;
-  if (esErrorDeApi(error, 409, 'DESCUENTO_NO_APLICABLE')) {
-    return 'El código de descuento de esta solicitud ya no se puede usar. Quita el código de la solicitud y vuelve a registrar.';
-  }
   if (esErrorDeApi(error, 409, 'DNI_DEL_PERSONAL')) {
     return 'Ya existe un usuario de la academia con el DNI de esta persona. Consulta con el administrador antes de registrar el pago.';
   }
@@ -168,7 +162,6 @@ export function esRegistroSinSalida(error: unknown): boolean {
       'SOLICITUD_YA_PAGADA',
       'PAGO_EN_VERIFICACION',
       'SIN_CUPO',
-      'DESCUENTO_NO_APLICABLE',
       'DNI_DEL_PERSONAL',
       'CLAVE_YA_USADA',
     ].some((codigo) => esErrorDeApi(error, 409, codigo))
@@ -181,31 +174,11 @@ export function mensajeDeAjuste(error: unknown): string {
     return 'El monto de esta solicitud ya no se puede ajustar: ya no está esperando el pago. Actualizamos la lista.';
   }
   if (esErrorDeApi(error, 404)) return 'La solicitud ya no existe o no es de tu academia. Actualizamos la lista.';
-  if (esErrorDeApi(error, 403)) return 'Solo el administrador puede ajustar el monto.';
+  if (esErrorDeApi(error, 403)) return 'No tienes permiso para ajustar el monto.';
   return mensajeGeneral(error);
 }
 
 /** Un ajuste al que no tiene sentido volver a pedir: la solicitud ya no es ajustable o no existe. */
 export function esAjusteSinSalida(error: unknown): boolean {
-  return esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE') || esErrorDeApi(error, 404) || esErrorDeApi(error, 403);
-}
-
-/**
- * Lo que se dice ante un código que no se pudo aplicar o quitar en una solicitud (015, criterio 21). El motivo de un rechazo del código (DR-10) sale
- * junto al campo; los demás errores, en el diálogo.
- */
-export function mensajeDeCodigo(error: unknown): string {
-  const motivo = mensajeDeDescuento(error);
-  if (motivo) return motivo;
-  if (esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE')) {
-    return 'Esta solicitud ya no admite cambiar el código: ya no está esperando el pago. Actualizamos la lista.';
-  }
-  if (esErrorDeApi(error, 404)) return 'La solicitud ya no existe o no es de tu academia. Actualizamos la lista.';
-  if (esErrorDeApi(error, 403)) return 'No tienes permiso para cambiar el código de una solicitud.';
-  return mensajeGeneral(error);
-}
-
-/** Un cambio de código al que no tiene sentido volver a pedir: la solicitud ya no admite códigos o no existe. */
-export function esCodigoSinSalida(error: unknown): boolean {
   return esErrorDeApi(error, 409, 'SOLICITUD_NO_AJUSTABLE') || esErrorDeApi(error, 404) || esErrorDeApi(error, 403);
 }

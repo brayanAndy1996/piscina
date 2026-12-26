@@ -1,4 +1,6 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43, aprobada por Bryan el 23/12/2026): el monto ajustado es un entero: el caso de 99.5 pasa a 100.
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
 // Actualizada por la 007 (spec 007-pagos, criterio 29 y «Pruebas protegidas anteriores que amplía la 007a»): `CLAVES_DEL_ELEMENTO` suma `ajuste` y `pago`
 // (null en las solicitudes sin ajuste ni pago) y el elemento exacto de la prueba de valores los suma como `null`. CAMBIO APROBADO POR EL ORQUESTADOR (no
 // solo suma, DT-17): la prueba «el monto es el ajustado si lo hay» escribía `monto_ajustado = 99.5` como dueño y esperaba `'99.50'`; con el criterio
@@ -355,7 +357,7 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
     it('criterio 38: el monto es el ajustado si lo hay, y si no el calculado, siempre con dos decimales', async () => {
       await ejecutarComo(
         'propietario',
-        "UPDATE matriculas SET monto_ajustado = 99, motivo_ajuste = 'Descuento de la academia' WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+        "UPDATE matriculas m SET monto_ajustado = 99, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
         [e.A.id, activaVieja.solicitudId],
         { academiaId: e.A.id },
       );
@@ -365,10 +367,10 @@ describe('lista de solicitudes del panel (criterio 38)', () => {
       expect(porId.get(activaNueva.solicitudId)?.['monto']).toBe('120.00');
     });
 
-    it('criterio 38 y 29 (DT-17): un ajuste con céntimos escrito como dueño (99.5) se muestra como el total a cobrar, redondeado hacia arriba una sola vez: 100.00', async () => {
+    it('criterio 38 y 29 (DT-17): un ajuste escrito como dueño (100) se muestra como el total a cobrar, con dos decimales: 100.00', async () => {
       await ejecutarComo(
         'propietario',
-        "UPDATE matriculas SET monto_ajustado = 99.5, motivo_ajuste = 'Descuento de la academia' WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+        "UPDATE matriculas m SET monto_ajustado = 100, motivo_ajuste = 'Descuento de la academia', ajustado_por = (SELECT id FROM usuarios WHERE academia_id = m.academia_id AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
         [e.A.id, activaVieja.solicitudId],
         { academiaId: e.A.id },
       );

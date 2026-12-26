@@ -5,7 +5,7 @@ import { textoVisibleSchema } from './texto';
 
 /**
  * Planes de la academia (spec 004, HU-19, RN-07): nombre, veces por semana, clases por mes, duración, precio con IGV incluido (D-03),
- * días, franjas y niveles permitidos, vigencia y estado. El precio y las clases por mes son la base del cobro proporcional (RN-25).
+ * días, franjas y niveles permitidos, vigencia y estado. El precio es fijo por mes y da todas las clases del plan (D-43, punto 10).
  */
 
 /** Límites de la API (DR-1 de 004), para validar también en la web. La base solo exige los de las reglas de negocio. */

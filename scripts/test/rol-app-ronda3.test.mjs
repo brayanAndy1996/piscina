@@ -1,5 +1,6 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la lista exacta de `PRIVILEGIOS_APP` suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
@@ -258,6 +259,9 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       // Historia 007, criterio 2: el ajuste del monto por el administrador.
       'matriculas|monto_ajustado|UPDATE',
       'matriculas|motivo_ajuste|UPDATE',
+      // Historia 039a, criterio 6: quién hizo el ajuste y cuándo.
+      'matriculas|ajustado_por|UPDATE',
+      'matriculas|ajustado_en|UPDATE',
       // Historia 009, criterio 1: cada asistencia descuenta una clase de la matrícula.
       'matriculas|clases_usadas|UPDATE',
       'matricula_horarios|*|SELECT',
@@ -328,22 +332,6 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'multimedia|resuelta_por|UPDATE',
       'multimedia|resuelta_en|UPDATE',
       'multimedia|motivo_rechazo|UPDATE',
-      // Historia 015, criterios 1 y 2: `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién la creó: UPDATE solo de sus campos editables y de `actualizado_en`; sin DELETE) y el UPDATE de las tres columnas del descuento aplicado de `matriculas`.
-      'descuentos|*|SELECT',
-      'descuentos|*|INSERT',
-      'descuentos|descripcion|UPDATE',
-      'descuentos|tipo|UPDATE',
-      'descuentos|valor|UPDATE',
-      'descuentos|fecha_inicio|UPDATE',
-      'descuentos|fecha_fin|UPDATE',
-      'descuentos|usos_maximos|UPDATE',
-      'descuentos|usos_por_alumno|UPDATE',
-      'descuentos|plan_ids|UPDATE',
-      'descuentos|activo|UPDATE',
-      'descuentos|actualizado_en|UPDATE',
-      'matriculas|descuento_id|UPDATE',
-      'matriculas|descuento_tipo|UPDATE',
-      'matriculas|descuento_valor|UPDATE',
       // Historia 016, criterio 1: `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni su clave; sin DELETE).
       'clases_particulares|*|SELECT',
       'clases_particulares|*|INSERT',

@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 12; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 es `ajustes-de-monto`, con las hojas «Por persona» y «Ajustes» y el filtro `ajustadoPorId`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -29,10 +30,10 @@ import {
 } from '../../utilidades/reportes-033b';
 
 // Criterio 34 (crítico; RNF-11; montos que cuadran) y encabezado del criterio 33 para R8, R9 y R14: el Excel y el PDF salen de la misma respuesta validada del JSON (una sola lectura), con las hojas de la tabla del criterio 34
-// (R8: «Pagos» y «Totales»; R9: «Códigos» y «Usos»; R14: «Pagos» y «Por entrenador»): leído el Excel con `exceljs`, cada fila y cada total coinciden con el JSON de la misma consulta en el mismo instante (montos como número
+// (R8: «Pagos» y «Totales»; R9: «Por persona» y «Ajustes»; R14: «Pagos» y «Por entrenador»): leído el Excel con `exceljs`, cada fila y cada total coinciden con el JSON de la misma consulta en el mismo instante (montos como número
 // igual al texto, fechas, nombres, estados y métodos en palabras), sin filas de más ni de menos; el PDF recibe el mismo documento.
 // Lecturas elegidas: (1) el Excel se lee con el generador real y en los textos de las celdas se buscan nombres y palabras, no posiciones (el diseño de las columnas no está fijado): las filas se encuentran por su contenido y
-// por sus montos; (2) «el mismo documento» se prueba con generadores falsos que anotan lo que reciben; (3) las descargas con filtros (`estado`, `codigo`, `entrenadorId`) también coinciden con su JSON; (4) los archivos de la
+// por sus montos; (2) «el mismo documento» se prueba con generadores falsos que anotan lo que reciben; (3) las descargas con filtros (`estado`, `ajustadoPorId`, `entrenadorId`) también coinciden con su JSON; (4) los archivos de la
 // secretaria en R8 y los de otra academia se prueban en `secretaria-r8-033b` y `aislamiento-033b`.
 
 describe('el Excel dice lo mismo que el JSON en R8, R9 y R14 (criterios 33 y 34)', () => {
@@ -71,18 +72,19 @@ describe('el Excel dice lo mismo que el JSON en R8, R9 y R14 (criterios 33 y 34)
   it.each([
     ['pagos-yape-transferencia', `${RANGO_DE_DIAS_033B}&estado=RECHAZADO`],
     ['pagos-yape-transferencia', `${RANGO_DE_DIAS_033B}&estado=PENDIENTE_VERIFICACION`],
-    ['descuentos', `${RANGO_DE_DIAS_033B}&codigo=VERANO26`],
-    ['descuentos', `${RANGO_DE_DIAS_033B}&codigo=%20invierno26%20`],
+    ['ajustes-de-monto', `${RANGO_DE_DIAS_033B}&ajustadoPorId=__ADMIN__`],
+    ['ajustes-de-monto', `${RANGO_DE_DIAS_033B}&ajustadoPorId=__SECRETARIA__`],
     ['pagos-entrenadores', 'desde=2026-11&hasta=2026-11'],
   ] as const)(
     'criterio 34: el Excel de «%s» con la consulta «%s» coincide con el JSON de la misma consulta',
-    async (reporte, consulta) => {
+    async (reporte, plantilla) => {
+      const consulta = plantilla.replace('__ADMIN__', e.adminA.id).replace('__SECRETARIA__', e.secretariaA.id);
       const json = cuerpoJson(await ctx.http.get(rutaDe(reporte, undefined, consulta), cookies.admin));
       const archivo = await ctx.http.get(rutaDe(reporte, 'xlsx', consulta), cookies.admin);
 
       expect(archivo.status, archivo.texto.slice(0, 300)).toBe(200);
       comprobarExcelDe033b(reporte, await leerExcel(archivo.cuerpo), json);
-      expect((json['pagos'] ?? json['usos']) as unknown[]).not.toHaveLength(0);
+      expect((json['pagos'] ?? json['cobros']) as unknown[]).not.toHaveLength(0);
     },
   );
 
@@ -132,7 +134,7 @@ describe('el Excel dice lo mismo que el JSON en R8, R9 y R14 (criterios 33 y 34)
   it('criterio 13 y 34: un rango sin datos genera el Excel con sus hojas, sin filas de datos y con la línea «Sin datos en el periodo» (200, nunca 404 ni 500)', async () => {
     const consultas: Record<(typeof REPORTES_033B)[number], string> = {
       'pagos-yape-transferencia': 'desde=2026-01-01&hasta=2026-01-31',
-      descuentos: 'desde=2026-01-01&hasta=2026-01-31',
+      'ajustes-de-monto': 'desde=2026-01-01&hasta=2026-01-31',
       'pagos-entrenadores': 'desde=2026-01&hasta=2026-01',
     };
     for (const reporte of REPORTES_033B) {

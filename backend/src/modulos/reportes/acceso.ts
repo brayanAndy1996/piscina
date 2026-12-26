@@ -1,7 +1,7 @@
 import {
   type AlcanceDeReporte,
   consultaDeCajasSchema,
-  consultaDescuentosSchema,
+  consultaAjustesDeMontoSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
   consultaPagosEntrenadoresSchema,
@@ -31,12 +31,17 @@ import { consultaInvalida } from './errores';
  * Una función pura: la usan igual la lectura en JSON y las descargas (que la repiten con la sesión vigente cuando les toca el turno, criterio 38).
  */
 
-/** Los reportes de dinero: R1, R2 y R3 (033a) y R8, R9 y R14 (033b). */
+/** Los reportes de dinero: R1, R2 y R3 (033a), R8 y R14 (033b) y R9 «Ajustes de monto» (039). */
 export type ReporteDeDinero =
-  'INGRESOS' | 'INGRESOS_DIARIOS' | 'CIERRES_CAJA' | 'PAGOS_YAPE_TRANSFERENCIA' | 'DESCUENTOS' | 'PAGOS_ENTRENADORES';
+  | 'INGRESOS'
+  | 'INGRESOS_DIARIOS'
+  | 'CIERRES_CAJA'
+  | 'PAGOS_YAPE_TRANSFERENCIA'
+  | 'AJUSTES_DE_MONTO'
+  | 'PAGOS_ENTRENADORES';
 
 /** Los reportes que solo lee quien tiene el alcance `TODO` (el administrador): la secretaria, 403 (criterio 1, P2). */
-const REPORTES_SOLO_CON_TODO: ReadonlySet<ReporteDeDinero> = new Set(['DESCUENTOS', 'PAGOS_ENTRENADORES']);
+const REPORTES_SOLO_CON_TODO: ReadonlySet<ReporteDeDinero> = new Set(['AJUSTES_DE_MONTO', 'PAGOS_ENTRENADORES']);
 
 /** Quién lee y con qué alcance; el rol y el id deciden `condicionDeAlcance`. */
 interface ConsultaBase {
@@ -63,10 +68,10 @@ export interface ConsultaResueltaDePagosYape extends ConsultaBase {
   readonly filtros: { readonly estado?: EstadoDePagoDeReporte };
 }
 
-/** R9: el rango de días y el código opcional, ya normalizado. */
-export interface ConsultaResueltaDeDescuentos extends ConsultaBase {
-  readonly reporte: 'DESCUENTOS';
-  readonly filtros: { readonly codigo?: string };
+/** R9 (039): el rango de días y, opcional, quién ajustó (en minúsculas). */
+export interface ConsultaResueltaDeAjustes extends ConsultaBase {
+  readonly reporte: 'AJUSTES_DE_MONTO';
+  readonly filtros: { readonly ajustadoPorId?: string };
 }
 
 /** R14: `desde` y `hasta` son meses `AAAA-MM`, y el entrenador opcional (en minúsculas). */
@@ -79,7 +84,7 @@ export type ConsultaResuelta =
   | ConsultaResueltaDeIngresos
   | ConsultaResueltaDeCajas
   | ConsultaResueltaDePagosYape
-  | ConsultaResueltaDeDescuentos
+  | ConsultaResueltaDeAjustes
   | ConsultaResueltaDePagosEntrenadores;
 
 export type ConsultaCruda = Record<string, string | string[]>;
@@ -151,15 +156,15 @@ export function resolverConsulta(
       filtros: sinAusentes({ estado: consulta.estado }),
     };
   }
-  if (reporte === 'DESCUENTOS') {
-    const consulta = new ValidarCon(consultaDescuentosSchema).transform(cruda);
+  if (reporte === 'AJUSTES_DE_MONTO') {
+    const consulta = new ValidarCon(consultaAjustesDeMontoSchema).transform(cruda);
     return {
       reporte,
       alcance,
       rol,
       usuarioId,
       ...rangoResuelto(consulta, ahora, false),
-      filtros: sinAusentes({ codigo: consulta.codigo }),
+      filtros: sinAusentes({ ajustadoPorId: enMinusculas(consulta.ajustadoPorId) }),
     };
   }
   if (reporte === 'PAGOS_ENTRENADORES') {
@@ -189,7 +194,6 @@ export function resolverConsulta(
         concepto: consulta.concepto,
         planId: consulta.planId,
         personaId: consulta.personaId,
-        codigo: consulta.codigo,
       }),
     };
   }

@@ -1,14 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearDestinoDeRegistro, esperarHasta } from '../../utilidades/modulos';
 import { fijarFilaConfiguracion } from '../../utilidades/configuracion';
-import { sembrarDescuento } from '../../utilidades/escenario-descuentos';
 import {
   type AppInscripciones,
   AHORA_005,
   cotizacionEsperada,
   crearAppInscripciones,
   crearEscenarioInscripcion,
-  cuerpoCotizacion,
   cuerpoInscripcion,
   EnviadorDePrueba,
   type EscenarioInscripcion,
@@ -133,25 +131,6 @@ describe('correo SEGUIMIENTO_SOLICITUD con el monto y los datos de pago (criteri
     expect((await enviar(await conCorreo())).status).toBe(201);
 
     expect(correo.mensajes[1]?.datos['yapeNumero']).toBe('912345678');
-  });
-
-  it('con un código de descuento, el monto es el total con descuento', async () => {
-    const codigo = await sembrarDescuento(e.A.id, e.adminA.id, { tipo: 'PORCENTAJE', valor: '10' });
-    const cotizada = await ctx.http.post(rutaPublica('academia-a', '/inscripcion/cotizacion'), {
-      ...cuerpoCotizacion(e),
-      codigoDescuento: codigo.codigo,
-    });
-    expect(cotizada.status, cotizada.texto).toBe(200);
-    const total = (cotizada.body?.['descuento'] as Objeto)['total'] as string;
-    const sinDescuento = cotizacionEsperada(e.plan, [e.lunes, e.miercoles, e.viernes], AHORA_005).monto;
-    expect(total).not.toBe(sinDescuento);
-
-    const respuesta = await enviar(
-      await conCorreo({ inscripcion: { codigoDescuento: codigo.codigo, montoMostrado: total } }),
-    );
-
-    expect(respuesta.status, respuesta.texto).toBe(201);
-    expect(datosDelCorreo()['monto']).toBe(total);
   });
 
   it('sin correo en el formulario no se llama al enviador; el correo sale después de confirmar y sin esperar', async () => {

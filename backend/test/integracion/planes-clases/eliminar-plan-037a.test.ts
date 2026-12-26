@@ -1,4 +1,5 @@
 // spec: 037-ajustes-inscripcion-y-panel (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 7; D-43 punto 11): sin códigos de descuento se retira PLAN_EN_CODIGO_DE_DESCUENTO; queda PLAN_CON_MATRICULAS y lo demás.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -7,13 +8,10 @@ import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
   ACCION_PLAN_ELIMINADO,
   CODIGO_PLAN_CON_MATRICULAS,
-  CODIGO_PLAN_EN_CODIGO,
   exigirRutaDeEliminarPlan,
   MENSAJE_PLAN_CON_MATRICULAS,
-  MENSAJE_PLAN_EN_CODIGO,
   rutaPlan,
 } from '../../utilidades/eliminar-planes-037a';
-import { sembrarDescuento } from '../../utilidades/escenario-descuentos';
 import {
   actualizarFilas,
   leerMatriculas,
@@ -46,8 +44,7 @@ import {
 // Lote 037a, cambio 7 (D-43, punto 18): `DELETE /api/planes/{id}`.
 //   7.1  Solo ADMIN (403 SIN_PERMISO los demás; 401 sin sesión o solo Superadmin; 403 con la clave pendiente). Sin cuerpo. Un id que no es
 //        UUID, inexistente o de otra academia, 404 NO_ENCONTRADO con el cuerpo de PATCH.
-//   7.2  Actor vigente; con una matrícula de cualquier estado, 409 PLAN_CON_MATRICULAS; si un código de descuento lo tiene en `plan_ids`,
-//        409 PLAN_EN_CODIGO_DE_DESCUENTO; si no, 204 y auditoría PLAN_ELIMINADO. Repetirlo responde 404. Un rechazo no escribe ni audita.
+//   7.2  Actor vigente; con una matrícula de cualquier estado, 409 PLAN_CON_MATRICULAS; si no, 204 y auditoría PLAN_ELIMINADO. Repetirlo responde 404. Un rechazo no escribe ni audita.
 
 describe('lote 037a: eliminar un plan', () => {
   let app: NestExpressApplication;
@@ -249,34 +246,6 @@ describe('lote 037a: eliminar un plan', () => {
     it('7.2: un plan desactivado con matrículas tampoco se elimina', async () => {
       await sembrarMatricula({ estado: 'CANCELADA' });
       await pedir(app, 'patch', rutaPlan(plan.id), { cookie: admin, cuerpo: { activo: false } }).expect(200);
-
-      await rechazado(CODIGO_PLAN_CON_MATRICULAS, MENSAJE_PLAN_CON_MATRICULAS);
-    });
-
-    it.each([
-      ['un código vigente', () => ({ planIds: [plan.id] })],
-      ['un código desactivado', () => ({ planIds: [plan.id], activo: false })],
-      ['un código ya vencido', () => ({ planIds: [plan.id], fechaInicio: '2026-01-01', fechaFin: '2026-01-31' })],
-      ['un código con varios planes', () => ({ planIds: [otroPlan.id, plan.id] })],
-    ])('7.2: si %s lo tiene en sus planes, 409 PLAN_EN_CODIGO_DE_DESCUENTO', async (_nombre, opciones) => {
-      await sembrarDescuento(e.A.id, e.adminA.id, opciones());
-
-      await rechazado(CODIGO_PLAN_EN_CODIGO, MENSAJE_PLAN_EN_CODIGO);
-    });
-
-    it('7.2: un código para todos los planes (`plan_ids` nulo) o para otro plan no impide eliminar', async () => {
-      await sembrarDescuento(e.A.id, e.adminA.id, { planIds: null });
-      await sembrarDescuento(e.A.id, e.adminA.id, { planIds: [otroPlan.id] });
-
-      const respuesta = await eliminar(plan.id);
-
-      expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(204);
-      expect(await leerPlan(e.A.id, plan.id)).toBeUndefined();
-    });
-
-    it('7.2: con matrículas y además en un código, gana PLAN_CON_MATRICULAS', async () => {
-      await sembrarMatricula();
-      await sembrarDescuento(e.A.id, e.adminA.id, { planIds: [plan.id] });
 
       await rechazado(CODIGO_PLAN_CON_MATRICULAS, MENSAJE_PLAN_CON_MATRICULAS);
     });

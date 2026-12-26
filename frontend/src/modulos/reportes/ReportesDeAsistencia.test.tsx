@@ -65,11 +65,11 @@ const OPCIONES_DEL_ENTRENADOR = {
 };
 
 const OPCIONES_DE_DINERO = {
-  reportes: ['INGRESOS', 'DESCUENTOS'],
+  reportes: ['INGRESOS', 'AJUSTES_DE_MONTO'],
   personas: [{ id: ID_YO, nombres: 'Rosa', apellidos: 'Quispe Mamani' }],
   planes: [{ id: ID_PLAN, nombre: 'Básico mensual', activo: true }],
   entrenadores: [],
-  codigos: ['AMIGOS10'],
+  ajustadores: [],
 };
 
 function cabecera(reporte: string, desde: string, hasta: string, extra: Record<string, unknown> = {}) {
@@ -592,7 +592,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
           .map((opcion) => opcion.textContent),
       ]);
     expect(grupos).toEqual([
-      ['Dinero', ['Ingresos y finanzas', 'Uso de descuentos']],
+      ['Dinero', ['Ingresos y finanzas', 'Ajustes de monto']],
       [
         'Asistencia y operación',
         [
@@ -609,6 +609,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
     expect(pedidos()).toEqual(['/api/reportes/opciones', '/api/reportes/opciones-asistencia']);
   });
 
+  // 039, criterio 8: la API no le ofrece R13, que pide `EXCEPCIONES_ADMINISTRADOR`.
   it('la secretaria ve en «Asistencia y operación» solo R4, R5 y R7, y sin el aviso de «tus cajas» en ellos', async () => {
     await abrir({ rol: 'SECRETARIA' });
     const selector = screen.getByLabelText('Reporte', { selector: 'select' });
@@ -618,7 +619,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
         .map((opcion) => opcion.textContent),
     ).toEqual([
       'Ingresos y finanzas',
-      'Uso de descuentos',
+      'Ajustes de monto',
       'Asistencia general',
       'Asistencia por alumno',
       'Mensualidades',
@@ -636,7 +637,7 @@ describe('el selector en dos grupos (criterio 35)', () => {
       within(selector)
         .getAllByRole('option')
         .map((opcion) => opcion.textContent),
-    ).toEqual(['Ingresos y finanzas', 'Uso de descuentos']);
+    ).toEqual(['Ingresos y finanzas', 'Ajustes de monto']);
     expect(screen.getByRole('form', { name: 'Filtros de Ingresos y finanzas' })).toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío lleva `horario` en vez de `claseIds`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -203,7 +204,6 @@ describe('criterio 58 e: vistaSolicitudSchema es una unión estricta por estado'
     mes: '2026-11',
     clasesTotales: 9,
     monto: '90.00',
-    esProporcional: true,
   };
   const completa = {
     ...reducida,
