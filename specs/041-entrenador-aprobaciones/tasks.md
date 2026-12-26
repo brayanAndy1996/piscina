@@ -47,7 +47,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la spec aprobada
 - [x] T24 · adversarial · Máximo 3: archivo o miniatura de una pendiente con la sesión del alumno, aprobar durante la revocación, secretaria
   que sube o borra, archivos de una rechazada que siguen en el almacén, límite del mes con dos entrenadores
 - [x] T25 · revisor y tester a la vez
-- [ ] T26 · documentador · Documentación del criterio 49 y cierre
+- [x] T26 · documentador · Documentación del criterio 49 y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
