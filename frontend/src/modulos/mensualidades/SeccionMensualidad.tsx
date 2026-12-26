@@ -119,6 +119,22 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
 }
 
 /**
+ * «Le quedan 9 de 12» del mes en curso, ya con lo que se descontó de las asistencias sin pago al cobrar (043b, criterios 33 y 39). Las dos cifras las da
+ * la API en la asistencia del mes, la misma consulta de la sección «Asistencia»; sin mensualidad vigente ese mes no dice nada.
+ */
+function LeQuedanDelMes({ alumnoId, mes }: { alumnoId: string; mes: string }) {
+  const consulta = useAsistenciaDelMes(alumnoId, mes);
+  useAlPerderSesion(consulta.error);
+  const matricula = consulta.data?.matricula;
+  if (!matricula) return null;
+  return (
+    <p className="font-semibold tabular-nums text-noche">
+      Le quedan {matricula.clasesRestantes} de {matricula.clasesTotales}
+    </p>
+  );
+}
+
+/**
  * La sección «Mensualidad» de `/panel/alumnos/{id}` (010a, criterio 20; 039, criterio 51): la mensualidad del mes en curso (plan y clases),
  * el estado de la cuenta con «Reactivar cuenta» (043a), «Asistir sin pago» si M no está pagado (043b), «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
  * Todo lo que dice sale de la oferta de la API: la web no calcula montos.
@@ -186,6 +202,7 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
                   <strong>{oferta.mensualidadActual.plan.nombre}</strong>
                 </p>
                 <TextoDeClases clases={oferta.mensualidadActual.clases} />
+                <LeQuedanDelMes alumnoId={alumnoId} mes={mesEnCurso} />
               </div>
             ) : (
               <p className="mt-1 text-pizarra">No tiene mensualidad en {formatearMes(mesEnCurso)}.</p>

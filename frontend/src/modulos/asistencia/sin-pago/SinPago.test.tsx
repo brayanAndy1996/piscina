@@ -222,6 +222,34 @@ describe('el permiso en la ficha', () => {
   });
 });
 
+describe('la ficha del mes ya pagado', () => {
+  it('dice «Le quedan…» con las cifras de la API, ya descontadas', async () => {
+    servidor({
+      [RUTA_OFERTA]: () => ({
+        estado: 200,
+        cuerpo: oferta({
+          pagadoHasta: '2027-02-28',
+          mensualidadActual: {
+            mes: '2027-02',
+            plan: { id: id(5), nombre: 'Plan 3 veces' },
+            clases: [{ id: id(6), diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
+          },
+        }),
+      }),
+      [`GET /api/alumnos/${ID_ALUMNO}/asistencias?mes=2027-02`]: () => ({
+        estado: 200,
+        cuerpo: {
+          mes: '2027-02',
+          matricula: { clasesTotales: 12, clasesUsadas: 3, clasesRestantes: 9 },
+          registros: [],
+        },
+      }),
+    });
+    ficha();
+    expect(await within(await seccion()).findByText('Le quedan 9 de 12')).toBeInTheDocument();
+  });
+});
+
 describe('«Renovar» de quien ya asistió sin pagar', () => {
   async function abrirRenovar(extra: Record<string, unknown>) {
     servidor({
