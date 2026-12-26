@@ -1,4 +1,6 @@
 // Actualizada por la 039c (spec 039-cobro, criterio 46; D-43 punto 20, aprobada por Bryan el 23/12/2026): la mensualidad del panel suma `pagadoHasta` y `proximoInicio`. Aquí solo se miran `estado`, `actual` y `siguiente`, como antes.
+// Ajustada por la 043a (spec 043-pagos-pendientes, «Pruebas protegidas existentes que cambian», no protegidas): tres casos entran al panel más de 15 días después de su último mes pagado, así que la
+// cuenta estaría bloqueada; suman un mes futuro pagado (no cambia lo que comprueban).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cambiarAlumno, type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -28,6 +30,7 @@ import { crearUsuarioDePrueba } from '../../utilidades/usuarios';
 const ZONA_ORIGINAL = process.env['TZ'];
 const NOVIEMBRE = { anio: 2026, mes: 11 };
 const DICIEMBRE = { anio: 2026, mes: 12 };
+const MARZO = { anio: 2027, mes: 3 };
 
 /** Lo que las pruebas necesitan de un alumno con cuenta. */
 type AlumnoDePrueba = Pick<AlumnoDeAsistencia, 'academiaId' | 'alumnoId' | 'dni' | 'usuarioId'>;
@@ -142,6 +145,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('el resumen del panel con el proceso en TZ=
     it('un adulto cumple años el día de su cumpleaños y el 29 de febrero cumple el 1 de marzo en los años no bisiestos', async () => {
       const alumno = await alumnoDeNoviembre();
       await fijarNacimiento(alumno.academiaId, alumno.alumnoId, '1990-11-17');
+      // Con marzo pagado, en febrero de 2027 no debe (043a).
+      await sembrarMatriculaDelMes(alumno.academiaId, esc.e.plan.id, [alumno.alumnoId], lunesMiercolesViernes(), MARZO);
 
       const vispera = panelDe(await resumenEn(ctx, alumno, enLima('2026-11-16', '23:59:59.999')));
       const dia = panelDe(await resumenEn(ctx, alumno, enLima('2026-11-17', '00:00:00.000')));
@@ -313,6 +318,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('el resumen del panel con el proceso en TZ=
         estado: 'FINALIZADA',
       });
       await cambiarAlumno(alumno.academiaId, alumno.alumnoId, { estado: 'ALUMNO_VENCIDO' });
+      // Un mes posterior al siguiente: el panel no lo muestra y la cuenta no está bloqueada (043a).
+      await sembrarMatriculaDelMes(alumno.academiaId, esc.e.plan.id, [alumno.alumnoId], lunesMiercolesViernes(), MARZO);
       const instante = enLima('2026-11-15', '10:00');
 
       const panel = panelDe(await resumenEn(ctx, alumno, instante));
@@ -374,6 +381,8 @@ describe.each(['UTC', 'Asia/Tokyo'])('el resumen del panel con el proceso en TZ=
         [
           { mes: { anio: 2026, mes: 6 }, estado: 'FINALIZADA' },
           { mes: { anio: 2026, mes: 9 }, estado: 'FINALIZADA' },
+          // Posterior a M: no sale en los meses de asistencia y la cuenta no está bloqueada (043a).
+          { mes: MARZO, estado: 'VIGENTE' },
         ],
         'ALUMNO_VENCIDO',
       );

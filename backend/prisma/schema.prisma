@@ -1546,7 +1546,7 @@ model ComentarioAlumno {
 }
 
 /// El bloqueo de una cuenta por falta de pago que se guarda cuando alguien bloqueado paga (043a, criterios 11 y 13): como mucho uno abierto por alumno; se cierra una sola vez, al
-/// reactivar, con quién y cuándo, y uno cerrado no cambia (trigger `bloqueos_cuenta_cerrado`). El CHECK del cierre, el índice parcial `bloqueos_cuenta_abierto_key`, las políticas y los privilegios van a mano.
+/// reactivar, con quién y cuándo, y uno cerrado no cambia (trigger `bloqueos_cuenta_cerrado`). El CHECK del cierre, el índice parcial `bloqueos_cuenta_abierto_key` (y el de los pagos en revisión por alumno, `pagos_pendientes_por_alumno_idx`), las políticas y los privilegios van a mano.
 model BloqueoCuenta {
   id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId     String    @map("academia_id") @db.Uuid
@@ -1562,6 +1562,5 @@ model BloqueoCuenta {
   reactivador Usuario? @relation("CuentaReactivadaPor", fields: [academiaId, reactivadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
-  @@index([academiaId, alumnoId])
   @@map("bloqueos_cuenta")
 }

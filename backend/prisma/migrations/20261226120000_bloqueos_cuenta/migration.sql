@@ -2,7 +2,7 @@
 -- bloqueado paga, para que la cuenta siga cerrada hasta que recepción la reactive:
 --   - `bloqueos_cuenta`: como mucho una fila abierta (`reactivada_en` nula) por alumno; se cierra una sola vez, con quién y cuándo, y un bloqueo cerrado no cambia (trigger, también para el dueño).
 -- Llaves compuestas (academia_id, …) (criterio 12 de 001), seguridad a nivel de fila activada y forzada y privilegios mínimos del rol de la API. Prisma no conoce los CHECK, el índice parcial, el
--- trigger, las políticas ni los privilegios: van a mano aquí. No convierte datos. Reversible a mano: borrar la tabla y su función.
+-- trigger, las políticas ni los privilegios: van a mano aquí. Suma además el índice de los pagos en revisión por alumno. No convierte datos. Reversible a mano: borrar la tabla, su función y el índice.
 
 -- 1. Comprobación del rol de la API (como las migraciones anteriores).
 DO $$
@@ -38,7 +38,10 @@ ALTER TABLE "bloqueos_cuenta" ADD CONSTRAINT "bloqueos_cuenta_academia_id_reacti
 
 -- Como mucho un bloqueo abierto por alumno. Con él se buscan también el bloqueo de la sesión y los que esperan reactivación.
 CREATE UNIQUE INDEX "bloqueos_cuenta_abierto_key" ON "bloqueos_cuenta"("academia_id", "alumno_id") WHERE "reactivada_en" IS NULL;
-CREATE INDEX "bloqueos_cuenta_academia_id_alumno_id_idx" ON "bloqueos_cuenta"("academia_id", "alumno_id");
+
+-- La sesión de un alumno pregunta en cada petición si tiene un pago en revisión (criterio 5): con este índice, pequeño y solo de los pendientes, no recorre los pagos de la academia, conozcan o no las
+-- estadísticas a la academia.
+CREATE INDEX "pagos_pendientes_por_alumno_idx" ON "pagos"("academia_id", "alumno_id") WHERE "estado" = 'PENDIENTE_VERIFICACION';
 
 -- 3. Se cierra una vez: un bloqueo cerrado no cambia, tampoco para el dueño de la tabla. SECURITY INVOKER, `search_path` fijo y sin EXECUTE para PUBLIC. El mensaje no lleva datos.
 CREATE FUNCTION public.bloqueos_cuenta_cerrado() RETURNS trigger
