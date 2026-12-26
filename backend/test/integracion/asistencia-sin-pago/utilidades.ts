@@ -296,6 +296,7 @@ export async function comprobarInvariante(academiaId: string): Promise<void> {
 
 export interface ResultadoSinPago extends ResultadoApi {
   sinPago?: { usadas: number; tope: number };
+  recuperacionAgendada?: { mesOrigen: string; fechaLimite: string };
 }
 
 export function resultadoSinPago(respuesta: RespuestaCarnet | Parameters<typeof resultadoDe>[0], estado = 201) {
