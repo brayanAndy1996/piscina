@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 38, 39 y 44; D-43 y P-4): la foto aprobada de otro autor y la de un alumno de otra clase dejan de ser 404 para el entrenador (siguen siéndolo al borrar); los reemplazan la pendiente de otro, la rechazada y el alumno `INACTIVO`. La secretaria entra a las lecturas.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -18,6 +19,7 @@ import {
   crearAlumnoDe014,
   cuerpoConsentimiento,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   galeriaDe,
   listaDe,
@@ -38,7 +40,7 @@ import { codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilida
 import { crearUsuarioDePrueba } from '../../utilidades/usuarios';
 
 // Criterio 5 (crítico, RN-18, RN-19, D-23): el 404 de lo que no se puede ver. En las rutas con `{id}` de un alumno, un `{id}` que no es UUID, inexistente, de otra academia, de un `CLIENTE` y, para el entrenador, de un alumno que no es suyo, responde 404 con el cuerpo de la 008 (`alumnoNoEncontrado`).
-// En las rutas con `{id}` de un archivo, un `{id}` que no es UUID, inexistente, de otra academia, `SUBIENDO`, `ELIMINADA`, `DESCARTADA` o que la sesión no puede ver (criterio 4) responde 404 `NO_ENCONTRADO` con un mismo cuerpo, idéntico byte a byte en todos los casos, sin tocar el almacén. Agregar `?alumnoId=`,
+// En las rutas con `{id}` de un archivo, un `{id}` que no es UUID, inexistente, de otra academia, `SUBIENDO`, `ELIMINADA`, `DESCARTADA`, `RECHAZADA` (041b) o que la sesión no puede ver (criterio 38 de la 041b) responde 404 `NO_ENCONTRADO` con un mismo cuerpo, idéntico byte a byte en todos los casos, sin tocar el almacén. Agregar `?alumnoId=`,
 // `?usuarioId=`, `?academiaId=`, `?subidoPor=`, `?estado=`, un cuerpo JSON con esos campos o las cabeceras `X-Usuario-Id`, `X-Alumno-Id` y `X-Academia-Id` de otro alumno, de otro entrenador o de otra academia no cambia la respuesta ni lo que se escribe. El alumno de las rutas `/api/mi-panel/…` sale de la sesión; el entrenador, de su lista de alumnos.
 // Lecturas estrictas elegidas: «el cuerpo de la 008» es el texto exacto de la respuesta de `GET /api/alumnos/{id}/carnet` con un alumno que no existe; «idéntico byte a byte» es el mismo texto de la respuesta (cuerpo JSON sin diferencias) en todos los casos y en todas las rutas de archivo (archivo, miniatura, borrado y las dos del panel del alumno); «sin tocar el almacén» es que el almacén
 // (envuelto con un observador) no recibe ninguna lectura; los agregados se comprueban con la misma petición con y sin ellos (mismo estado y mismo texto) y con la instantánea de todas las tablas y de los archivos; el `DELETE` con agregados escribe lo mismo que sin ellos: quién borra es la sesión.
@@ -51,6 +53,7 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
   let x2: AlumnoDeAsistencia;
   let deOtroEntrenador: AlumnoDeAsistencia;
   let deB: AlumnoDeAsistencia;
+  let inactivo: AlumnoDeAsistencia;
   let cliente: { alumnoId: string };
   let fotoDeX1: FotoSembrada;
   let fotoDeX2: FotoSembrada;
@@ -70,8 +73,15 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
       apellidos: 'CuatrocientosZq',
     });
     deB = await crearAlumnoDe014(esc, { claseIds: [esc.e.lunesB.id], academia: 'B', nombres: 'Bruna' });
+    inactivo = await crearAlumnoDe014(esc, {
+      claseIds: [esc.c1.id],
+      nombres: 'Cuatro',
+      apellidos: 'CuatrocientosZq',
+      estadoDelAlumno: 'INACTIVO',
+    });
     cliente = await crearReservaDe24Horas(esc, { claseIds: [esc.c1.id] });
     await exigirFuncionalidadDe014(ctx);
+    await exigirModeloDe041b();
     const entrenadoraB = await crearUsuarioDePrueba({ academiaId: esc.e.B.id, rol: 'ENTRENADOR' });
     const A = esc.e.A.id;
     fotoDeX1 = await sembrarFoto(ctx, { academiaId: A, alumnoId: x1.alumnoId, subidoPor: esc.E1.id });
@@ -100,6 +110,29 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
         subidoPor: esc.E1.id,
         estado: 'DESCARTADA',
       }),
+      RECHAZADA: await sembrarFoto(ctx, {
+        academiaId: A,
+        alumnoId: x1.alumnoId,
+        subidoPor: esc.E1.id,
+        estado: 'RECHAZADA',
+      }),
+      PENDIENTE: await sembrarFoto(ctx, {
+        academiaId: A,
+        alumnoId: x1.alumnoId,
+        subidoPor: esc.E1.id,
+        estado: 'PENDIENTE',
+      }),
+      'PENDIENTE de otro entrenador': await sembrarFoto(ctx, {
+        academiaId: A,
+        alumnoId: x1.alumnoId,
+        subidoPor: esc.E2.id,
+        estado: 'PENDIENTE',
+      }),
+      'de un alumno INACTIVO, subida por E1': await sembrarFoto(ctx, {
+        academiaId: A,
+        alumnoId: inactivo.alumnoId,
+        subidoPor: esc.E1.id,
+      }),
       'subida por otro entrenador': await sembrarFoto(ctx, {
         academiaId: A,
         alumnoId: x1.alumnoId,
@@ -124,7 +157,7 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
   });
 
   describe('las rutas con el id de un archivo', () => {
-    it('cada id que no se puede ver (no UUID, inexistente, de B, SUBIENDO, ELIMINADA, DESCARTADA, de otro autor, de un alumno ajeno, de un hermano) responde 404 NO_ENCONTRADO con el mismo cuerpo, en las rutas de archivo, miniatura y borrado, sin tocar el almacén y sin escribir', async () => {
+    it('cada id que no se puede ver (no UUID, inexistente, de B, SUBIENDO, ELIMINADA, DESCARTADA, RECHAZADA, pendiente de otro, de un alumno no visible, de un hermano; y al borrar, la de otro autor) responde 404 NO_ENCONTRADO con el mismo cuerpo, en las rutas de archivo, miniatura y borrado, sin tocar el almacén y sin escribir', async () => {
       const antes = await instantanea();
       const textos = new Map<string, string[]>();
       const pedir = async (descripcion: string, ruta: string, metodo: string, cookie: string) => {
@@ -138,21 +171,39 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
       const noVisibles = [
         'no-es-un-uuid',
         randomUUID(),
-        ...['de otra academia', 'SUBIENDO', 'ELIMINADA', 'DESCARTADA'].map((k) => ajenas[k]!.id),
+        ...['de otra academia', 'SUBIENDO', 'ELIMINADA', 'DESCARTADA', 'RECHAZADA'].map((k) => ajenas[k]!.id),
       ];
-      // Lo que el administrador sí ve (las de otro autor y las de otro alumno de A) no entra en su lista; lo que E1 no ve además es lo de otro autor y de un alumno que no es suyo.
+      // La secretaria y el administrador sí ven las pendientes y las de cualquier alumno de A; E1, además, no ve la pendiente de otro ni lo de un alumno que dejó de ser visible.
       const paraE1 = [
         ...noVisibles,
+        ajenas['PENDIENTE de otro entrenador']!.id,
+        ajenas['de un alumno INACTIVO, subida por E1']!.id,
+      ];
+      // E1 solo borra las suyas (criterio 44): las aprobadas de otro autor, que sí ve, al borrar son 404.
+      const paraBorrarE1 = [
+        ...paraE1,
         ajenas['subida por otro entrenador']!.id,
         ajenas['de un alumno que no es de E1']!.id,
       ];
-      // X1 no ve lo que no es VISIBLE ni lo de otro alumno (el hermano ni el alumno de otro entrenador), pero sí lo de otro autor sobre él.
-      const paraX1 = [...noVisibles, ajenas['de un alumno que no es de E1']!.id, fotoDeX2.id];
+      // X1 no ve lo que no es VISIBLE (tampoco sus pendientes) ni lo de otro alumno (el hermano ni el alumno de otro entrenador), pero sí lo aprobado de otro autor sobre él.
+      const paraX1 = [
+        ...noVisibles,
+        ajenas['PENDIENTE']!.id,
+        ajenas['PENDIENTE de otro entrenador']!.id,
+        ajenas['de un alumno que no es de E1']!.id,
+        fotoDeX2.id,
+      ];
 
       for (const id of paraE1) {
         await pedir(`E1 archivo ${id}`, rutaArchivo(id), 'GET', sesiones.e1);
         await pedir(`E1 miniatura ${id}`, rutaMiniatura(id), 'GET', sesiones.e1);
+      }
+      for (const id of paraBorrarE1) {
         await pedir(`E1 borrar ${id}`, rutaBorrar(id), 'DELETE', sesiones.e1);
+      }
+      for (const id of noVisibles) {
+        await pedir(`secretaria archivo ${id}`, rutaArchivo(id), 'GET', sesiones.secretaria);
+        await pedir(`secretaria miniatura ${id}`, rutaMiniatura(id), 'GET', sesiones.secretaria);
       }
       for (const id of noVisibles) {
         await pedir(`admin archivo ${id}`, rutaArchivo(id), 'GET', sesiones.admin);
@@ -193,9 +244,27 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
       return respuesta.texto;
     };
 
-    it('la lista y la subida de E1 con un {id} que no es UUID, inexistente, de B, de un CLIENTE o de un alumno que no es suyo responden 404 con el cuerpo de la 008', async () => {
+    it('041b, criterios 38 y 39: E1 ve la foto aprobada de otro autor y la de un alumno de otra clase (archivo y miniatura 200), y lista y sube en ese alumno', async () => {
+      for (const foto of [ajenas['subida por otro entrenador']!, ajenas['de un alumno que no es de E1']!]) {
+        for (const [ruta, bytes] of [
+          [rutaArchivo(foto.id), foto.bytes],
+          [rutaMiniatura(foto.id), foto.bytesMiniatura],
+        ] as const) {
+          const respuesta = await ctx.http.get(ruta, { cookie: sesiones.e1 });
+          expect(respuesta.status, respuesta.texto.slice(0, 160)).toBe(200);
+          expect(respuesta.cuerpo.equals(bytes)).toBe(true);
+        }
+      }
+      const lista = await pedirCrudo(ctx.app, 'GET', rutaLista(deOtroEntrenador.alumnoId), { cookie: sesiones.e1 });
+      const subida = await subirMultimedia(ctx, deOtroEntrenador.alumnoId, { cookie: sesiones.e1 });
+
+      expect(lista.status, lista.texto.slice(0, 200)).toBe(200);
+      expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
+    });
+
+    it('la lista y la subida de E1 con un {id} que no es UUID, inexistente, de B, de un CLIENTE o de un INACTIVO responden 404 con el cuerpo de la 008', async () => {
       const esperado = await cuerpoDeLa008();
-      const ids = ['no-es-un-uuid', randomUUID(), deB.alumnoId, cliente.alumnoId, deOtroEntrenador.alumnoId];
+      const ids = ['no-es-un-uuid', randomUUID(), deB.alumnoId, cliente.alumnoId, inactivo.alumnoId];
       const antes = await instantanea();
 
       for (const id of ids) {
@@ -262,7 +331,7 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
       ['la lista de X1 del administrador', 'admin', (): string => rutaLista(x1.alumnoId)],
       ['el archivo de X1 de E1', 'e1', (): string => rutaArchivo(fotoDeX1.id)],
       ['la miniatura de X1 de E1', 'e1', (): string => rutaMiniatura(fotoDeX1.id)],
-      ['una foto que E1 no ve', 'e1', (): string => rutaArchivo(ajenas['subida por otro entrenador']!.id)],
+      ['una foto que E1 no ve', 'e1', (): string => rutaArchivo(ajenas['PENDIENTE de otro entrenador']!.id)],
     ] as const)(
       '%s responde igual con los agregados (en la consulta, las cabeceras o un cuerpo JSON)',
       async (_nombre, quien, ruta) => {
@@ -317,7 +386,7 @@ describe('el 404 de lo que no se puede ver (criterio 5)', () => {
       expect(nuevas[0]).toMatchObject({
         subido_por: esc.E1.id,
         alumno_id: x1.alumnoId,
-        estado: 'VISIBLE',
+        estado: 'PENDIENTE',
         anio: 2026,
         mes: 11,
       });

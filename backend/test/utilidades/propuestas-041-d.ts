@@ -101,7 +101,7 @@ export interface ItemDeBandeja {
 export interface BandejaApi {
   pendientes: ItemDeBandeja[];
   hayMas: boolean;
-  totales: { NIVEL: number; EVALUACION: number; COMENTARIO: number };
+  totales: { NIVEL: number; EVALUACION: number; COMENTARIO: number; FOTO?: number };
 }
 
 /** Falla si `@aquagestion/contratos` no exporta el esquema o si el valor no lo cumple. */

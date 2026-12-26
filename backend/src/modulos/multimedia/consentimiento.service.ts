@@ -50,8 +50,8 @@ export interface ResultadoDelRegistro {
  * - **Consultar**: `{ esMenor, vigente }` de un alumno de la academia que no es `CLIENTE` (también un `INACTIVO`), con la fecha de nacimiento y hoy en Lima. Una lectura `REPEATABLE READ`.
  * - **Registrar**: una transacción con el orden de DT-8: `bloquearActorVigente` → la fila del alumno `FOR UPDATE` → «ahora» → el vigente. Si `aceptado` ya es el vigente (o es `false`
  *   sin vigente), 200 sin escribir. Si no, una fila `IMAGEN` de recepción con `aceptado_en = max(ahora, vigente + 1 ms)` (DT-12: el orden entre dos registros con el mismo «ahora» es
- *   estricto), una sola entrada `CONSENTIMIENTO_IMAGEN_REGISTRADO` y, al revocar un vigente aceptado, todas las fotos `VISIBLE` del alumno pasan a `ELIMINADA` y las `SUBIENDO` a
- *   `DESCARTADA` en la misma transacción. Los archivos se borran después de confirmar (DR-6); un fallo del almacén no cambia la respuesta.
+ *   estricto), una sola entrada `CONSENTIMIENTO_IMAGEN_REGISTRADO` y, al revocar un vigente aceptado, todas las fotos `VISIBLE` y `PENDIENTE` del alumno pasan a `ELIMINADA` (041b,
+ *   criterio 43) y las `SUBIENDO` a `DESCARTADA` en la misma transacción. Los archivos se borran después de confirmar (DR-6); un fallo del almacén no cambia la respuesta.
  */
 @Injectable()
 export class ConsentimientoService {
@@ -123,27 +123,29 @@ export class ConsentimientoService {
       const consentimientoId = filas[0]?.id;
       if (consentimientoId === undefined) throw new Error('El consentimiento no se guardó.');
 
-      // Revocar (DR-6): las fotos visibles se eliminan y las que se estaban subiendo se descartan, en la misma transacción.
+      // Revocar (DR-6): las fotos visibles y las pendientes se eliminan y las que se estaban subiendo se descartan, en la misma transacción.
       let eliminadas: FotoConArchivos[] = [];
       let descartadas: FotoConArchivos[] = [];
       let cantidad = 0;
       if (!aceptado) {
-        const visibles = await tx.cliente.$queryRaw<{ id: string; archivo_clave: string; miniatura_clave: string }[]>`
+        const confirmadas = await tx.cliente.$queryRaw<
+          { id: string; archivo_clave: string; miniatura_clave: string }[]
+        >`
           UPDATE multimedia
              SET estado = 'ELIMINADA', eliminada_en = ${ahora}::timestamptz, eliminada_por = ${actor.id}::uuid, actualizado_en = ${ahora}::timestamptz
-           WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado = 'VISIBLE'
+           WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado IN ('PENDIENTE', 'VISIBLE')
           RETURNING id::text AS id, archivo_clave, miniatura_clave`;
         const reservadas = await tx.cliente.$queryRaw<{ id: string; archivo_clave: string; miniatura_clave: string }[]>`
           UPDATE multimedia SET estado = 'DESCARTADA', actualizado_en = ${ahora}::timestamptz
            WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado = 'SUBIENDO'
           RETURNING id::text AS id, archivo_clave, miniatura_clave`;
-        cantidad = visibles.length;
+        cantidad = confirmadas.length;
         const conArchivos = (fila: { id: string; archivo_clave: string; miniatura_clave: string }) => ({
           id: fila.id,
           archivoClave: fila.archivo_clave,
           miniaturaClave: fila.miniatura_clave,
         });
-        eliminadas = visibles.map(conArchivos);
+        eliminadas = confirmadas.map(conArchivos);
         descartadas = reservadas.map(conArchivos);
       }
 

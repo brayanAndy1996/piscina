@@ -1,4 +1,5 @@
 // spec: 041-entrenador-aprobaciones (pruebas protegidas)
+// Actualizada por la 041b (criterio 46): `totales` suma `FOTO`. Nada más cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -23,7 +24,7 @@ import { bandejaDe } from '../../utilidades/propuestas-041-d';
 
 // Criterio 22 de la 041a (crítico, D-43): una sola bandeja. `GET /api/aprobaciones?tipo=` responde con `bandejaDeAprobacionesSchema`: `pendientes` de la más antigua a la más nueva y luego por id,
 // como mucho 200; `hayMas`; y `totales` de cada tipo. Cada una con `id`, `tipo`, `creadaEn`, el alumno, el entrenador y su contenido. Sin DNI ni ficha médica.
-// Lecturas elegidas (la spec no precisa la forma): `totales` es `{ NIVEL, EVALUACION, COMENTARIO }` y cuenta todas las pendientes de la academia también cuando se filtra; `hayMas` es del filtro pedido;
+// Lecturas elegidas (la spec no precisa la forma): `totales` es `{ NIVEL, EVALUACION, COMENTARIO, FOTO }` (FOTO, desde la 041b, criterio 46) y cuenta todas las pendientes de la academia también cuando se filtra; `hayMas` es del filtro pedido;
 // el contenido va plano para el nivel (`nivelActual`, `nivelPropuesto`, `motivo`, como en la 013) y el comentario (`texto`), y en `evaluacion` (mes y los nueve campos) y `confirmada` para la evaluación.
 
 const EVALUACION = {
@@ -89,11 +90,11 @@ describe('la bandeja única de aprobaciones (criterio 22 de la 041a)', () => {
     return { comentario, evaluacion, nivel };
   }
 
-  it('sin nada pendiente responde la lista vacía, hayMas false y los tres totales en 0', async () => {
+  it('sin nada pendiente responde la lista vacía, hayMas false y los cuatro totales en 0', async () => {
     expect(await bandeja()).toEqual({
       pendientes: [],
       hayMas: false,
-      totales: { NIVEL: 0, EVALUACION: 0, COMENTARIO: 0 },
+      totales: { NIVEL: 0, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
     });
   });
 
@@ -108,7 +109,7 @@ describe('la bandeja única de aprobaciones (criterio 22 de la 041a)', () => {
       [nivel, 'NIVEL', hora(3).toISOString()],
     ]);
     expect(hayMas).toBe(false);
-    expect(totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 1 });
+    expect(totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 1, FOTO: 0 });
     const alumnoX1 = { id: x1.alumnoId, nombres: 'Xenia', apellidos: 'BandejaUnoZq', nivel: 'AVANZADO' };
     const alumnoX2 = { id: x2.alumnoId, nombres: 'Ximo', apellidos: 'BandejaDosZq', nivel: 'AVANZADO' };
     const e1 = { nombres: esc.E1.nombres, apellidos: esc.E1.apellidos };
@@ -212,7 +213,7 @@ describe('la bandeja única de aprobaciones (criterio 22 de la 041a)', () => {
     expect(await bandeja()).toEqual({
       pendientes: [],
       hayMas: false,
-      totales: { NIVEL: 0, EVALUACION: 0, COMENTARIO: 0 },
+      totales: { NIVEL: 0, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
     });
   });
 
@@ -264,7 +265,7 @@ describe('la bandeja única de aprobaciones (criterio 22 de la 041a)', () => {
 
     expect(pendientes.map((una) => [una.id, una.tipo])).toEqual([[sembradas[clave], tipo]]);
     expect(hayMas).toBe(false);
-    expect(totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 1 });
+    expect(totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 1, FOTO: 0 });
   });
 
   it.each([
@@ -323,7 +324,7 @@ describe('la bandeja única de aprobaciones (criterio 22 de la 041a)', () => {
 
       expect(todas.pendientes).toHaveLength(200);
       expect(todas.hayMas).toBe(true);
-      expect(todas.totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 201 });
+      expect(todas.totales).toEqual({ NIVEL: 1, EVALUACION: 1, COMENTARIO: 201, FOTO: 0 });
       expect(todas.pendientes[0]?.texto).toBe('Comentario en serie 1');
       expect(todas.pendientes[199]?.texto).toBe('Comentario en serie 200');
 

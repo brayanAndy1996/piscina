@@ -22,8 +22,9 @@ export interface ResultadoDeLaLimpieza {
  * 1. Primera sentencia: el bloqueo consultivo `limpieza-multimedia:{academia}` (`pg_try_advisory_xact_lock`): si otra instancia lo tiene, esta vuelta salta la academia.
  * 2. Las filas `SUBIENDO` con `creado_en` de hace más de `MULTIMEDIA_SUBIDA_VENCE_MINUTOS` pasan a `DESCARTADA` (`FOR UPDATE SKIP LOCKED`, con la condición repetida en el `UPDATE`:
  *    una subida que se confirma a la vez no se pisa). La tarea no toma la fila del alumno: no forma ciclos con la subida, el borrado ni la revocación (DT-8).
- * 3. Se leen, como mucho `LIMITE_DE_LA_VUELTA`, las filas con `archivos_borrados_en` nulo y sus claves: las `ELIMINADA` y las `DESCARTADA` cuyo `creado_en` es anterior a «ahora» menos 30
- *    minutos (`MULTIMEDIA_SUBIDA_VENCE_MINUTOS` más `MULTIMEDIA_MARGEN_DE_BORRADO_MINUTOS`, criterio 33: pasado ese margen ninguna subida puede seguir escribiendo sus archivos).
+ * 3. Se leen, como mucho `LIMITE_DE_LA_VUELTA`, las filas con `archivos_borrados_en` nulo y sus claves: las `ELIMINADA`, las `RECHAZADA` (041b, criterio 47) y las `DESCARTADA` cuyo
+ *    `creado_en` es anterior a «ahora» menos 30 minutos (`MULTIMEDIA_SUBIDA_VENCE_MINUTOS` más `MULTIMEDIA_MARGEN_DE_BORRADO_MINUTOS`, criterio 33: pasado ese margen ninguna subida
+ *    puede seguir escribiendo sus archivos). Las `PENDIENTE` no se tocan nunca, por viejas que sean.
  *
  * Con esa transacción ya confirmada, se borran los dos archivos de cada una (borrar es idempotente) y, si los dos resolvieron, `archivos_borrados_en` se anota en otra transacción corta.
  * Si el almacén falla, la fila queda para la siguiente vuelta, con un `warn` solo con la academia y el tipo del error. La tarea no escribe auditoría. Un error en una academia se
@@ -127,7 +128,7 @@ export class LimpiezaMultimediaService {
     const filas = await tx.cliente.$queryRaw<{ id: string; archivo_clave: string; miniatura_clave: string }[]>`
       SELECT id::text AS id, archivo_clave, miniatura_clave FROM multimedia
        WHERE academia_id = ${tx.academiaId}::uuid AND archivos_borrados_en IS NULL
-         AND (estado = 'ELIMINADA' OR (estado = 'DESCARTADA' AND creado_en < ${margen}::timestamptz))
+         AND (estado IN ('ELIMINADA', 'RECHAZADA') OR (estado = 'DESCARTADA' AND creado_en < ${margen}::timestamptz))
        ORDER BY (${cursor}::uuid IS NOT NULL AND id > ${cursor}::uuid) DESC, id
        LIMIT ${LIMITE_DE_LA_VUELTA}::int`;
     return {

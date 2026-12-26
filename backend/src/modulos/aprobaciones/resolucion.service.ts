@@ -7,7 +7,17 @@ import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { leerComentarioParaResolver } from '../comentarios';
 import { escribirEvaluacionConfirmada, leerPropuestaParaResolver, type PropuestaLeida } from '../evaluaciones';
-import { alumnoInactivo, propuestaYaResuelta } from './errores';
+import {
+  ArchivosEnDosPasos,
+  type FotoConArchivos,
+  type FotoParaResolver,
+  leerConsentimientoVigente,
+  leerFotoParaResolver,
+  leerPadresDeLaFoto,
+  marcarFotoAprobada,
+  marcarFotoRechazada,
+} from '../multimedia';
+import { alumnoInactivo, propuestaYaResuelta, sinConsentimientoDeImagen } from './errores';
 import { type PadresDeLaPropuesta, type Resolver, resolver } from './resolucion';
 
 export const ACCION_EVALUACION_CONFIRMADA = 'EVALUACION_CONFIRMADA';
@@ -15,9 +25,12 @@ export const ACCION_EVALUACION_RECHAZADA = 'EVALUACION_RECHAZADA';
 export const ACCION_COMENTARIO_CONFIRMADO = 'COMENTARIO_CONFIRMADO';
 export const ACCION_COMENTARIO_RECHAZADO = 'COMENTARIO_RECHAZADO';
 export const ACCION_COMENTARIO_ANULADO = 'COMENTARIO_ANULADO';
+export const ACCION_MULTIMEDIA_APROBADA = 'MULTIMEDIA_APROBADA';
+export const ACCION_MULTIMEDIA_RECHAZADA = 'MULTIMEDIA_RECHAZADA';
 
 const ENTIDAD_EVALUACION = 'propuesta_evaluacion';
 const ENTIDAD_COMENTARIO = 'comentario_alumno';
+const ENTIDAD_FOTO = 'multimedia';
 
 interface Comentario {
   readonly estado: string;
@@ -28,12 +41,16 @@ interface Comentario {
  * Confirmar, rechazar y anular lo que envía un entrenador (spec 041a, criterios 14, 20, 21, 23 y 25; D-43, P6, P7 y P-3). Cada resolución es una transacción de la academia de quien
  * resuelve, con el orden de `resolver`: solo una gana y las demás reciben 409 `SOLICITUD_YA_RESUELTA`. Nadie cambia el contenido: se resuelve exactamente la fila de ese id. Con el
  * alumno `INACTIVO` no se puede confirmar, pero sí rechazar y anular.
+ *
+ * Las fotos (041b, criterios 41 a 43) siguen el mismo orden: aprobar vuelve a mirar el consentimiento de imagen con el alumno bloqueado (la revocación también lo bloquea, así que no
+ * queda una foto visible sin autorización) y rechazar borra los dos archivos después de confirmar.
  */
 @Injectable()
 export class ResolucionService {
   constructor(
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
+    private readonly archivos: ArchivosEnDosPasos,
     private readonly registro: PinoLogger,
   ) {
     this.registro.setContext(ResolucionService.name);
@@ -163,6 +180,54 @@ export class ResolucionService {
     });
   }
 
+  aprobarFoto(sesion: SesionVerificada, id: string, ip: string | null): Promise<ResolucionDePropuesta> {
+    return this.ejecutar(sesion, id, ip, 'VISIBLE', {
+      ...DE_UNA_FOTO,
+      trabajo: async ({ tx, actorId, alumno, ahora }, foto) => {
+        if (foto.estado !== 'PENDIENTE') throw propuestaYaResuelta(foto.estado);
+        if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
+        const consentimiento = await leerConsentimientoVigente(tx, alumno.id);
+        if (consentimiento === null || !consentimiento.aceptado) throw sinConsentimientoDeImagen();
+        await marcarFotoAprobada(tx, foto.id, actorId, ahora);
+        return {
+          accion: ACCION_MULTIMEDIA_APROBADA,
+          entidad: ENTIDAD_FOTO,
+          estadoAntes: 'PENDIENTE',
+          estadoDespues: 'VISIBLE',
+          entrenadorId: foto.entrenadorId,
+        };
+      },
+    });
+  }
+
+  /** Rechaza y, ya confirmado, borra la foto y la miniatura; si el almacén falla, la respuesta no cambia y la tarea de limpieza lo reintenta (criterio 42). */
+  async rechazarFoto(
+    sesion: SesionVerificada,
+    id: string,
+    motivo: string,
+    ip: string | null,
+  ): Promise<ResolucionDePropuesta> {
+    const rechazadas: FotoConArchivos[] = [];
+    const respuesta = await this.ejecutar(sesion, id, ip, 'RECHAZADA', {
+      ...DE_UNA_FOTO,
+      trabajo: async ({ tx, actorId, ahora }, foto) => {
+        if (foto.estado !== 'PENDIENTE') throw propuestaYaResuelta(foto.estado);
+        await marcarFotoRechazada(tx, foto.id, actorId, motivo, ahora);
+        rechazadas.push({ id: foto.id, archivoClave: foto.archivoClave, miniaturaClave: foto.miniaturaClave });
+        return {
+          accion: ACCION_MULTIMEDIA_RECHAZADA,
+          entidad: ENTIDAD_FOTO,
+          estadoAntes: 'PENDIENTE',
+          estadoDespues: 'RECHAZADA',
+          entrenadorId: foto.entrenadorId,
+          motivo,
+        };
+      },
+    });
+    await this.archivos.borrarYAnotar(actorDeSesion(sesion).academiaId, rechazadas);
+    return respuesta;
+  }
+
   private async ejecutar<T>(
     sesion: SesionVerificada,
     id: string,
@@ -202,4 +267,10 @@ const DE_UN_COMENTARIO: Pick<Resolver<Comentario>, 'leerPadres' | 'bloquear'> = 
     return aPadres(filas[0]);
   },
   bloquear: leerComentarioParaResolver,
+};
+
+/** La foto, en `multimedia`. Quien la subió hace de entrenador de la propuesta. */
+const DE_UNA_FOTO: Pick<Resolver<FotoParaResolver>, 'leerPadres' | 'bloquear'> = {
+  leerPadres: leerPadresDeLaFoto,
+  bloquear: leerFotoParaResolver,
 };

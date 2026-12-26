@@ -975,7 +975,7 @@ async function sembrarAcademia(
   // --- Multimedia vencida (026b, criterio 37) -----------------------------------------------------------------------------------------
   // Para que la limpieza de multimedia tenga trabajo en `tareas`: fotos `SUBIENDO` cuya subida venció hace más de un mes y fotos `ELIMINADA` con sus archivos
   // sin borrar, todas del mes anterior (no cuentan para el límite mensual de las subidas de k6) y de alumnos de la academia, subidas por sus entrenadores.
-  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE`. Sus archivos no existen
+  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE` (aprobadas por el administrador, 041b). Sus archivos no existen
   // en el almacén de la siembra: `tareas` los crea en el almacén de su corrida antes de limpiar.
   await cronometro.medir(etiqueta('multimedia vencida'), async () => {
     const { subiendo, eliminadas } = multimediaVencidaDeLaAcademia(academia.alumnos.length);
@@ -1010,7 +1010,8 @@ async function sembrarAcademia(
       if (deLasEliminadas.length > 0) {
         const ids = deLasEliminadas.map((f) => f.id);
         await tx.$executeRaw`
-          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, actualizado_en = creado_en + interval '1 minute'
+          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, resuelta_por = ${idAdmin}::uuid, resuelta_en = creado_en + interval '1 minute',
+                                actualizado_en = creado_en + interval '1 minute'
            WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
         await tx.$executeRaw`
           UPDATE multimedia SET estado = 'ELIMINADA'::estado_multimedia, eliminada_en = creado_en + interval '1 day', eliminada_por = subido_por,

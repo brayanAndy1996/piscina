@@ -20,7 +20,7 @@ export async function obtenerBandeja(tipo: TipoDeAprobacion | null) {
 }
 
 /** El segmento de la ruta de cada tipo que se resuelve en `/api/aprobaciones`. */
-export type RutaDePropuesta = 'evaluaciones' | 'comentarios';
+export type RutaDePropuesta = 'evaluaciones' | 'comentarios' | 'fotos';
 
 const rutaDe = (tipo: RutaDePropuesta, id: string, accion: 'aprobacion' | 'rechazo' | 'anulacion') =>
   `/api/aprobaciones/${tipo}/${encodeURIComponent(id)}/${accion}`;

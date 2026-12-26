@@ -406,12 +406,12 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **014a · Multimedia: fotos, consentimiento de imagen y galería** está implementada (30/11/2026) y unida a `main` (PR #27). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta corregida; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
-- **Fotos por alumno y mes:** el entrenador sube fotos de sus alumnos (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas). Son 20 por alumno y mes como máximo, sumando las de todos los que suben. La API las guarda como JPEG de 1 600 píxeles de lado y una miniatura de 400, sin metadatos.
-- **Consentimiento de imagen:** sin autorización de uso de imagen no se sube nada. La secretaria o el administrador la registran o la retiran en la ficha del alumno; al retirarla se borran todas sus fotos, después de un aviso.
-- **Quién ve y quién borra:** el administrador ve todas; el entrenador, las que subió él mientras el alumno siga en una de sus clases; el alumno, todas las de su alumno, con el nombre de quien las subió. La secretaria no las ve. Borra el administrador cualquiera, y el entrenador, las que ve.
+- **Fotos por alumno y mes:** el entrenador sube fotos de cualquier alumno visible (desde la 041b, quedan pendientes hasta que recepción las apruebe) (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas). Son 20 por alumno y mes como máximo, sumando las de todos los que suben. La API las guarda como JPEG de 1 600 píxeles de lado y una miniatura de 400, sin metadatos.
+- **Consentimiento de imagen:** sin autorización de uso de imagen no se sube nada. La secretaria o el administrador la registran o la retiran en la ficha del alumno; al retirarla se borran todas sus fotos, también las pendientes, después de un aviso.
+- **Quién ve y quién borra:** el administrador ve todas; el entrenador, las aprobadas de cualquiera y las suyas pendientes, y borra las suyas; el alumno, solo las aprobadas de su alumno, con el nombre de quien las subió; la secretaria ve todas, sin subir ni borrar (desde la 041b). Borra el administrador cualquiera, y el entrenador, las suyas.
 - **Subida en dos pasos y limpieza:** la foto se reserva, se guarda y se confirma en tres pasos. Si una subida se corta, la tarea `limpieza-multimedia`, cada 15 minutos, descarta lo que quedó a medias y borra sus archivos.
 - **Rutas:** `/api/multimedia/…` para el administrador y el entrenador; `/api/mi-panel/multimedia/…` para el alumno, solo de lectura; y `/api/alumnos/{id}/consentimiento-imagen` para el administrador y la secretaria. Los archivos se sirven con sesión en cada petición y sin caché.
-- **Web:** **Fotos** en la ficha del entrenador y en la del administrador, **Mis fotos** en el panel del alumno y **Uso de imagen** en la ficha de recepción.
+- **Web:** **Fotos** en la ficha del entrenador (de cualquier alumno visible), del administrador y de la secretaria (solo para mirar, desde la 041b), **Mis fotos** en el panel del alumno y **Uso de imagen** en la ficha de recepción.
 - **Una migración:** `20261130120000_multimedia`, con la tabla `multimedia` y el cambio de `consentimientos`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas.
 - **Lo que todavía no trae:** los videos (014b), que van en su propia carpeta junto con el hosting. Las fotos no se borran solas por antigüedad (DR-8). La deuda de la 014 está en `specs/backlog.md`, en la nota de la 014: el tiempo límite de las escrituras del almacén (F-4) y la memoria con subidas en paralelo (F-2), para la 014b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las fotos» en la guía: la secretaria `10000002` registra la autorización de Valeria (`20000001`), el entrenador `10000003` sube una foto y Valeria la ve en **Mis fotos**. Todavía no está probada en la PC de Windows de Bryan.
@@ -855,8 +855,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Aprobaciones:** recepción tiene una sola bandeja en **Aprobaciones** (`/panel/aprobaciones`; la dirección anterior redirige), con filtros por tipo. Aprueba o rechaza cada propuesta, con motivo al rechazar, una sola vez y con auditoría, y anula comentarios confirmados con un motivo.
 - **La familia:** **Comentarios de los entrenadores** en **Mi progreso**, solo con los confirmados.
 - **Una migración:** `20261223161512_propuestas_del_entrenador`, con las tablas `propuestas_evaluacion` y `comentarios_alumno`; `evaluaciones` guarda solo lo confirmado. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`. Sin variables nuevas; un paquete de desarrollo nuevo (`cross-env`, para el lint).
-- **Lo que todavía no trae:** las fotos con aprobación (041b). La deuda de la 041a está en `specs/backlog.md`: la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
+- **Deuda** (en `specs/backlog.md`): la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041a» en la guía local.
+
+**041b · Entrenador: fotos con aprobación** está unida a `main` (PR #80). Ronda del ataque adversarial: una, sin críticas, altas ni medias (cuatro bajas, deuda en `specs/backlog.md`). Trae:
+
+- **Lo que sube el entrenador queda pendiente:** cualquier alumno visible, con el límite de 20 fotos por alumno y mes (las pendientes cuentan). La familia no la ve hasta que recepción la aprueba.
+- **La secretaria:** ve las fotos de todos los alumnos, sin subirlas ni borrarlas, y aprueba o rechaza cada una en **Aprobaciones** (filtro **Fotos**), una por una o con **Aprobar las N** de un mismo alumno.
+- **Rechazar borra la foto:** el motivo (de 3 a 200 caracteres, también en la base) queda; el archivo se borra del almacén después de confirmar, y una tarea reintenta lo que falle.
+- **Quién ve qué:** el entrenador, las aprobadas de cualquier alumno visible y las suyas pendientes (y sus rechazadas del mes); el alumno, solo las aprobadas de su alumno.
+- **Retirar la autorización** borra también las pendientes. Aprobar una foto sin autorización vigente da 409.
+- **Dos migraciones:** `20261224000030_estados_de_foto` y `20261224000031_fotos_con_aprobacion`, en ese orden. Hace falta `npm ci` y `npm run db:preparar`. Sin variables nuevas.
+- **Lo que todavía no trae:** los videos (014b). La deuda de la 041b está en `specs/backlog.md`: F-2, «Mis propuestas» corta en 100 sin avisar; F-3 y F-4, los homónimos entre entrenadores.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041b» en la guía local.
 
 **039a · Cobro: precio fijo, sin códigos y descuento manual** está unida a `main` (PR #82). Ataque adversarial: una ronda, sin fallas críticas ni altas. Es la primera de las tres entregas de la 039 (D-43, puntos 10, 11 y 13). Trae:
 

@@ -5,11 +5,15 @@ import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { formatearFechaHora, formatearMes } from '../../lib/fechas';
 import { ComparacionDeEvaluacion } from './ComparacionDeEvaluacion';
 
+/** Las fotos tienen su propia tarjeta (`GrupoDeFotos`). */
+export type PendienteSinFoto = Exclude<PendienteDeAprobacion, { tipo: 'FOTO' }>;
+export type PendienteDeFoto = Extract<PendienteDeAprobacion, { tipo: 'FOTO' }>;
+
 export const nombreDelAlumno = (pendiente: PendienteDeAprobacion) =>
   `${pendiente.alumno.nombres} ${pendiente.alumno.apellidos}`;
 
 /** El nombre accesible de la tarjeta, que también dice de qué es. */
-function tituloDe(pendiente: PendienteDeAprobacion): string {
+function tituloDe(pendiente: PendienteSinFoto): string {
   const nombre = nombreDelAlumno(pendiente);
   if (pendiente.tipo === 'NIVEL') return `Cambio de nivel de ${nombre}`;
   if (pendiente.tipo === 'EVALUACION') return `Evaluación de ${formatearMes(pendiente.evaluacion.mes)} de ${nombre}`;
@@ -17,7 +21,7 @@ function tituloDe(pendiente: PendienteDeAprobacion): string {
 }
 
 /** Cómo se nombra en «Aprobar …» y «Rechazar …». */
-function objetoDe(pendiente: PendienteDeAprobacion): string {
+function objetoDe(pendiente: PendienteSinFoto): string {
   const nombre = nombreDelAlumno(pendiente);
   if (pendiente.tipo === 'NIVEL') return `el cambio de nivel de ${nombre}`;
   if (pendiente.tipo === 'EVALUACION') return `la evaluación de ${nombre}`;
@@ -27,7 +31,7 @@ function objetoDe(pendiente: PendienteDeAprobacion): string {
 const NOMBRE_TIPO = { NIVEL: 'Cambio de nivel', EVALUACION: 'Evaluación', COMENTARIO: 'Comentario' } as const;
 
 interface Propiedades {
-  pendiente: PendienteDeAprobacion;
+  pendiente: PendienteSinFoto;
   /** Hay una aprobación en camino (de cualquier tarjeta): no se envía otra. */
   ocupado: boolean;
   /** La aprobación en camino es de esta tarjeta. */
@@ -117,7 +121,7 @@ export function TarjetaDeAprobacion({ pendiente, ocupado, aprobando, alAprobar, 
   );
 }
 
-function Contenido({ pendiente }: { pendiente: PendienteDeAprobacion }): ReactNode {
+function Contenido({ pendiente }: { pendiente: PendienteSinFoto }): ReactNode {
   if (pendiente.tipo === 'NIVEL') {
     return (
       <>

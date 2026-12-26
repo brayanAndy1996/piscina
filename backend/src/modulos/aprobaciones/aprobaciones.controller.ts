@@ -17,7 +17,8 @@ import { BandejaService } from './bandeja.service';
 import { ResolucionService } from './resolucion.service';
 
 /**
- * La bandeja de aprobaciones de recepción y sus resoluciones (spec 041a, criterios 14 y 20 a 24): `GET /api/aprobaciones` y `POST /api/aprobaciones/{evaluaciones|comentarios}/{id}/…`.
+ * La bandeja de aprobaciones de recepción y sus resoluciones (spec 041a, criterios 14 y 20 a 24, y 041b, criterios 41 y 42): `GET /api/aprobaciones` y
+ * `POST /api/aprobaciones/{evaluaciones|comentarios|fotos}/{id}/…`.
  * Todas son de `APROBAR_PROPUESTAS` (`ADMIN` y `SECRETARIA`). La academia y quien resuelve salen de la sesión; la tabla sale de la ruta. Orden: sesión → academia → cambio de clave →
  * permiso → celda → cuerpo y parámetros → recurso. Nadie cambia el contenido al aprobar: un campo de más es 400. Los cambios de nivel se resuelven en sus rutas de siempre. `no-store`;
  * `HEAD` responde 404 (`/aprobaciones` está en `PREFIJOS_SIN_HEAD`).
@@ -115,5 +116,35 @@ export class AprobacionesController {
     exigirCeldaDelPermiso(sesion, 'APROBAR_PROPUESTAS', 'TODO');
     const { motivo } = this.validarMotivo.transform(cuerpo);
     return this.resoluciones.anularComentario(sesion, id, motivo, solicitud.ip ?? null);
+  }
+
+  @Post('fotos/:id/aprobacion')
+  @HttpCode(200)
+  @Permiso('APROBAR_PROPUESTAS')
+  @Header('Cache-Control', 'no-store')
+  aprobarFoto(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+    @Req() solicitud: Request,
+  ): Promise<ResolucionDePropuesta> {
+    exigirCeldaDelPermiso(sesion, 'APROBAR_PROPUESTAS', 'TODO');
+    this.validarAprobacion.transform(cuerpo);
+    return this.resoluciones.aprobarFoto(sesion, id, solicitud.ip ?? null);
+  }
+
+  @Post('fotos/:id/rechazo')
+  @HttpCode(200)
+  @Permiso('APROBAR_PROPUESTAS')
+  @Header('Cache-Control', 'no-store')
+  rechazarFoto(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Body() cuerpo: unknown,
+    @Req() solicitud: Request,
+  ): Promise<ResolucionDePropuesta> {
+    exigirCeldaDelPermiso(sesion, 'APROBAR_PROPUESTAS', 'TODO');
+    const { motivo } = this.validarMotivo.transform(cuerpo);
+    return this.resoluciones.rechazarFoto(sesion, id, motivo, solicitud.ip ?? null);
   }
 }

@@ -1,5 +1,6 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, «Impacto en especificaciones anteriores», 038, y criterio 2): el alumno «sin entrenador asignado» pasa de 404 a 200 en la ficha (sin clases) y en las evaluaciones; sigue en 404 en las asistencias y en las fotos (hasta la 041b) y fuera del horario y la asistencia de hoy. El nuevo límite, el `INACTIVO`, se suma).
+// Actualizada por la 041b (041, «Impacto», 038, y criterio 38): las fotos pasan de 404 a 200 para cualquier entrenador; con el alumno INACTIVO siguen en 404.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ponerHorario } from '../../utilidades/dia-y-hora';
@@ -24,8 +25,8 @@ import {
 import { sembrarCierre } from '../../utilidades/escenario-cierres';
 import { rutaEvaluaciones } from '../../utilidades/escenario-evaluaciones';
 
-// Criterio 11 (crítico, RN-18, 012; cambiado por la 041a): un alumno cuyos horarios están todos sin clase no sale en el horario, la asistencia de hoy, la asistencia ni las fotos de ningún entrenador (404 en esas dos), y,
-// desde la 041a, cualquier entrenador abre su ficha (sin clases) y sus evaluaciones (las fotos cambian con la 041b). Con uno unido a E1 y otro sin clase, E1 ve solo lo de su clase.
+// Criterio 11 (crítico, RN-18, 012; cambiado por la 041a): un alumno cuyos horarios están todos sin clase no sale en el horario, la asistencia de hoy ni la asistencia de ningún entrenador (404 en esta), y,
+// desde la 041a, cualquier entrenador abre su ficha (sin clases) y sus evaluaciones y, desde la 041b, sus fotos. Con uno unido a E1 y otro sin clase, E1 ve solo lo de su clase.
 // Lecturas elegidas: (1) «404 como un ajeno» es el mismo estado y el mismo cuerpo que para un id que no existe; (2) «ve solo lo de su clase»: en la ficha, sus clases son solo las de E1; en las asistencias y en la
 // asistencia de hoy no aparece lo marcado a la hora sin clase. Lunes 16/11/2026: c1 es AVANZADO de 18:00 con E1.
 
@@ -64,13 +65,11 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
     return alumno;
   }
 
-  const rutasDeSusClases = (id: string): [string, string][] => [
-    ['las asistencias', rutaMiAsistencia(id, '2026-11')],
-    ['las fotos', `/api/multimedia/alumnos/${id}`],
-  ];
+  const rutasDeSusClases = (id: string): [string, string][] => [['las asistencias', rutaMiAsistencia(id, '2026-11')]];
   const rutasDeCualquiera = (id: string): [string, string][] => [
     ['la ficha', rutaMiAlumno(id)],
     ['las evaluaciones', rutaEvaluaciones(id)],
+    ['las fotos', `/api/multimedia/alumnos/${id}`],
   ];
 
   async function esComoUnoQueNoExiste(cookie: string, id: string, rutas: (id: string) => [string, string][]) {
@@ -84,7 +83,7 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
     }
   }
 
-  it('criterio 11: para E1, E2 y E3, las asistencias y las fotos de un alumno sin clase son 404 iguales a las de uno que no existe; su ficha (sin clases) y sus evaluaciones se abren', async () => {
+  it('criterio 11: para E1, E2 y E3, las asistencias de un alumno sin clase son 404 iguales a las de uno que no existe; su ficha (sin clases), sus evaluaciones y sus fotos se abren', async () => {
     const alumno = await alumnoSinClase();
     const s = sesionesDe012(ctx, esc, AL_MEDIODIA);
 
@@ -100,7 +99,7 @@ describe('quién ve al alumno sin entrenador (criterio 11)', () => {
     }
   });
 
-  it('041a: si el alumno sin clase queda INACTIVO, la ficha y las evaluaciones vuelven a ser 404 como las de uno que no existe', async () => {
+  it('041a: si el alumno sin clase queda INACTIVO, la ficha, las evaluaciones y las fotos vuelven a ser 404 como las de uno que no existe', async () => {
     const alumno = await alumnoSinClase();
     await cambiarAlumno(A(), alumno.alumnoId, { estado: 'INACTIVO' });
     const s = sesionesDe012(ctx, esc, AL_MEDIODIA);

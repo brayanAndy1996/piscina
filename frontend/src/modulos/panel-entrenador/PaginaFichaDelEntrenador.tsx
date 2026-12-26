@@ -19,7 +19,7 @@ const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
 /**
  * `/panel/mis-alumnos/{id}`: la ficha limitada de un alumno para el entrenador (spec 012, criterio 24, y 041a, criterios 3 y 32; D-43). Arriba, alergias,
- * enfermedades y medicamentos, y qué hacer en una emergencia; después el alumno, el nombre de su apoderado, su progreso, los comentarios y las fotos. Las
+ * enfermedades y medicamentos, y qué hacer en una emergencia; después el alumno, el nombre de su apoderado, su progreso, los comentarios y las fotos (041b: de cualquier alumno). Las
  * clases y la asistencia se muestran solo si el alumno es de sus clases (`clases` no vacío): con uno que no lo es no se pide la asistencia. Todo lo que
  * escribe queda pendiente hasta que recepción lo confirme. Si el alumno no es visible, la API responde 404 y se dice «No encontramos a este alumno.».
  */

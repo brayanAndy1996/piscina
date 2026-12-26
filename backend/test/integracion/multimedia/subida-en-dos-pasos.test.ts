@@ -1,5 +1,6 @@
 // spec: 014-multimedia (pruebas protegidas)
 // Ajustada por el ataque de la ronda 1 (criterio 33 y DT-27, aprobada por el orquestador el 30/11/2026): la vuelta de la tarea que anota `archivos_borrados_en` de una `DESCARTADA` pasa de 30 a 31 minutos después de la subida (el margen es de 30 minutos). No se quitó ni se debilitó nada más.
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 39 y 47): la confirmación deja `PENDIENTE` la foto de un entrenador y `VISIBLE` la del administrador, y la relectura incierta trata las dos como confirmadas; un cambio de horario ya no rechaza la subida y ese caso se reemplaza por el del alumno que pasa a `INACTIVO` mientras sube el entrenador.)
 import pg from 'pg';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { urlAppPruebas, urlPropietarioPruebas } from '../../utilidades/base-datos';
@@ -13,6 +14,7 @@ import {
   crearAlumnoDe014,
   ejecutarLimpieza,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   fotoPorId,
   idsDe,
   listaDe,
@@ -114,6 +116,7 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       apellidos: 'DosPasosZq',
     });
     await exigirFuncionalidadDe014(b.ctx);
+    await exigirModeloDe041b();
     b.fallos.fallarGuardar = false;
     b.fallos.fallarBorrar = false;
     b.fallos.alGuardar = undefined;
@@ -156,13 +159,14 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
   const unaVueltaDeLaTarea = () => ejecutarLimpieza(banco().ctx, enLima('2026-11-15', '10:31:00.000'));
 
   /**
-   * Ninguna de las dos rutas de archivo (con el administrador, E1 y el alumno) sirve bytes de la fila: todas responden 404. Con la cuenta de E1 desactivada
+   * Ninguna de las dos rutas de archivo (con el administrador, la secretaria, E1 y el alumno) sirve bytes de la fila: todas responden 404. Con la cuenta de E1 desactivada
    * (`e1Desactivado`), la sesión de E1 ya no vale (002): responde 401 NO_AUTENTICADO, también sin bytes del archivo; los demás siguen con 404.
    */
   async function nadieLaSirve(id: string, nombre: string, opciones: { e1Desactivado?: boolean } = {}): Promise<void> {
     const c = banco().ctx;
     for (const [quien, cookie] of [
       ['administrador', sesiones.admin],
+      ['secretaria', sesiones.secretaria],
       ['E1', sesiones.e1],
     ] as const) {
       for (const ruta of [rutaArchivo(id), rutaMiniatura(id)]) {
@@ -292,6 +296,7 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
             [rutaMiniatura(fila!.id), sesiones.admin],
             [rutaArchivo(fila!.id), sesiones.e1],
             [rutaMiArchivo(fila!.id), alumno.cookie],
+            [rutaArchivo(fila!.id), sesiones.secretaria],
           ].map(([ruta, cookie]) => b.ctx.http.get(ruta as string, { cookie: cookie as string })),
         );
         const lista = listaDe(await b.ctx.http.get(rutaLista(alumno.alumnoId), { cookie: sesiones.admin }));
@@ -317,11 +322,31 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
           [404, 'NO_ENCONTRADO'],
           [404, 'NO_ENCONTRADO'],
           [404, 'NO_ENCONTRADO'],
+          [404, 'NO_ENCONTRADO'],
         ],
         lista: [],
         galeria: [],
       });
-      expect((await filas())[0]?.estado).toBe('VISIBLE');
+      expect((await filas())[0]?.estado).toBe('PENDIENTE');
+      expect(archivos()).toHaveLength(2);
+    });
+
+    it('041b, criterio 39: un cambio de horario que saca al alumno de la clase de E1 entre los dos pasos ya no la rechaza: 201 y PENDIENTE, con sus dos archivos', async () => {
+      const b = banco();
+      let llamadas = 0;
+      b.fallos.alGuardar = async () => {
+        llamadas += 1;
+        if (llamadas !== 2) return;
+        const cambio = await cambiarHorario(b.ctx, sesiones.secretaria, alumno.matriculaId, [esc.c2.id], {
+          motivo: 'El alumno pidió otro horario',
+        });
+        expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
+      };
+
+      const respuesta = await subir();
+
+      expect(respuesta.status, respuesta.texto.slice(0, 200)).toBe(201);
+      expect((await filas()).map((fila) => fila.estado)).toEqual(['PENDIENTE']);
       expect(archivos()).toHaveLength(2);
     });
 
@@ -336,16 +361,11 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
 
     const CAMBIOS: Cambio[] = [
       {
-        nombre: 'un cambio de horario (010c) saca al alumno de la clase de E1',
+        nombre: 'el alumno pasa a INACTIVO mientras sube E1 (ya no es visible)',
         cookie: () => sesiones.e1,
         estado: 404,
         codigo: 'NO_ENCONTRADO',
-        cambiar: async () => {
-          const cambio = await cambiarHorario(banco().ctx, sesiones.secretaria, alumno.matriculaId, [esc.c2.id], {
-            motivo: 'El alumno pidió otro horario',
-          });
-          expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-        },
+        cambiar: () => cambiarAlumno(A(), alumno.alumnoId, { estado: 'INACTIVO' }),
       },
       {
         nombre: 'recepción registra la revocación del consentimiento de imagen',
@@ -412,8 +432,8 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
         await nadieLaSirve(fila!.id, caso.nombre, { e1Desactivado: caso.estado === 401 });
         sinDatosDelArchivo(respuesta.texto, fila, 'la respuesta');
         expect(
-          (await filas()).filter((f) => f.estado === 'VISIBLE'),
-          'no queda ninguna foto visible',
+          (await filas()).filter((f) => f.estado === 'VISIBLE' || f.estado === 'PENDIENTE'),
+          'no queda ninguna foto visible ni pendiente',
         ).toEqual([]);
       },
     );
@@ -440,7 +460,19 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       banco().proxy.desarmar();
     };
 
-    it('cortarTrasCommit (la base confirmó y la API no se entera): la relectura ve VISIBLE y responde 201 con la foto; la fila es VISIBLE y sus dos archivos existen y se sirven', async () => {
+    it('041b, criterio 39: cortarTrasCommit con la subida del administrador: la relectura ve VISIBLE y responde 201, con él como quien resolvió', async () => {
+      armarAlGuardarLaMiniatura('cortarTrasCommit');
+
+      const respuesta = await subir(sesiones.admin);
+      desarmar();
+
+      expect(banco().proxy.cortes).toBe(1);
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect((await filas())[0]).toMatchObject({ estado: 'VISIBLE', resuelta_por: esc.e.adminA.id });
+      expect(archivos()).toHaveLength(2);
+    });
+
+    it('cortarTrasCommit (la base confirmó y la API no se entera): la relectura ve PENDIENTE y responde 201 con la foto; la fila es PENDIENTE y sus dos archivos existen y se sirven', async () => {
       armarAlGuardarLaMiniatura('cortarTrasCommit');
 
       const respuesta = await subir();
@@ -449,7 +481,7 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       expect(banco().proxy.cortes, 'el proxy debía cortar una vez en el COMMIT de la confirmación').toBe(1);
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
       const [fila] = await filas();
-      expect(fila!.estado).toBe('VISIBLE');
+      expect(fila!.estado).toBe('PENDIENTE');
       expect((respuesta.body as { multimedia: { id: string } }).multimedia.id).toBe(fila!.id);
       expect(archivos()).toHaveLength(2);
       const servida = await banco().ctx.http.get(rutaArchivo(fila!.id), { cookie: sesiones.admin });
@@ -472,7 +504,7 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       sinDatosDelArchivo(respuesta.texto, fila, 'la respuesta');
     });
 
-    it('caer (la base confirmó y la relectura también falla): 500, no se borra ningún archivo y, cuando la base vuelve, la fila (VISIBLE si se confirmó) tiene sus dos archivos', async () => {
+    it('caer (la base confirmó y la relectura también falla): 500, no se borra ningún archivo y, cuando la base vuelve, la fila (PENDIENTE si se confirmó) tiene sus dos archivos', async () => {
       armarAlGuardarLaMiniatura('caer');
 
       const respuesta = await subir();
@@ -483,10 +515,10 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([500, 'ERROR_INTERNO']);
       expect(archivosAlResponder, 'si la relectura falla, no se borra nada').toHaveLength(2);
       const [fila] = await filas();
-      expect(['VISIBLE', 'SUBIENDO']).toContain(fila!.estado);
-      if (fila!.estado === 'VISIBLE') {
+      expect(['PENDIENTE', 'SUBIENDO']).toContain(fila!.estado);
+      if (fila!.estado === 'PENDIENTE') {
         const servida = await banco().ctx.http.get(rutaArchivo(fila!.id), { cookie: sesiones.admin });
-        expect(servida.status, 'una fila VISIBLE tiene sus dos archivos').toBe(200);
+        expect(servida.status, 'una fila PENDIENTE tiene sus dos archivos').toBe(200);
       } else {
         await nadieLaSirve(fila!.id, 'SUBIENDO con la base caída');
         await unaVueltaDeLaTarea();
@@ -534,12 +566,12 @@ describe('la subida en dos pasos: ningún archivo servible sin su fila visible (
       return { respuesta: await peticion.resultado, esperoElBloqueo };
     }
 
-    it('retenerCommit y luego se libera: la relectura espera el bloqueo, ve VISIBLE y responde 201', async () => {
+    it('retenerCommit y luego se libera: la relectura espera el bloqueo, ve PENDIENTE y responde 201', async () => {
       const { respuesta, esperoElBloqueo } = await subirConCommitRetenido('liberar');
 
       expect(esperoElBloqueo, 'la relectura debía quedar esperando la transacción retenida').toBe(true);
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
-      expect((await filas())[0]?.estado).toBe('VISIBLE');
+      expect((await filas())[0]?.estado).toBe('PENDIENTE');
       expect(archivos()).toHaveLength(2);
     });
 

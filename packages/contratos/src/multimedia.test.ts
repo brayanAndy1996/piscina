@@ -84,16 +84,19 @@ describe('respuestas de las lecturas', () => {
       alumno: { id: ID, nombres: 'Ana', apellidos: 'Pérez' },
       consentimientoImagen: true,
       subidasDelMes: { usadas: 1, maximo: 20 },
-      multimedia: [foto()],
+      // La 041b suma `estado` y `motivoRechazo` a cada foto de la lista del personal y del entrenador.
+      multimedia: [foto({ estado: 'VISIBLE', motivoRechazo: null })],
     };
     expect(multimediaDelAlumnoSchema.safeParse(lista).success).toBe(true);
     expect(multimediaDelAlumnoSchema.safeParse({ ...lista, dni: '1' }).success).toBe(false);
     expect(
       multimediaDelAlumnoSchema.safeParse({ ...lista, alumno: { ...lista.alumno, dni: '12345678' } }).success,
     ).toBe(false);
-    expect(multimediaDelAlumnoSchema.safeParse({ ...lista, multimedia: [foto({ estado: 'VISIBLE' })] }).success).toBe(
-      false,
-    );
+    expect(multimediaDelAlumnoSchema.safeParse({ ...lista, multimedia: [foto()] }).success).toBe(false);
+    for (const estado of ['SUBIENDO', 'ELIMINADA', 'DESCARTADA']) {
+      const conEstado = [foto({ estado, motivoRechazo: null })];
+      expect(multimediaDelAlumnoSchema.safeParse({ ...lista, multimedia: conEstado }).success).toBe(false);
+    }
   });
 
   it('miMultimediaSchema no lleva `subidasDelMes`', () => {

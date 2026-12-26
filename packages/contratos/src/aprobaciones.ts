@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import { CAMPOS_DE_LA_EVALUACION, evaluacionSchema, MOTIVO_RECHAZO_MAXIMO } from './evaluaciones';
 import { nivelNatacionSchema } from './horario';
+import { mesSchema } from './inscripcion';
+import { MULTIMEDIA_LADO_GUARDADO } from './multimedia';
 import { textoVisibleSchema } from './texto';
 import { cuerpoVacioSchema } from './usuarios';
 
@@ -9,10 +11,10 @@ import { cuerpoVacioSchema } from './usuarios';
  * estrictos: sin DNI, ficha médica ni contactos (Ley 29733).
  */
 
-/** Los tipos de la bandeja (la 041b suma las fotos). */
-export const TIPOS_DE_APROBACION = ['NIVEL', 'EVALUACION', 'COMENTARIO'] as const;
+/** Los tipos de la bandeja (la 041b suma `FOTO`). */
+export const TIPOS_DE_APROBACION = ['NIVEL', 'EVALUACION', 'COMENTARIO', 'FOTO'] as const;
 export const tipoDeAprobacionSchema = z.enum(TIPOS_DE_APROBACION, {
-  error: 'El tipo debe ser NIVEL, EVALUACION o COMENTARIO.',
+  error: 'El tipo debe ser NIVEL, EVALUACION, COMENTARIO o FOTO.',
 });
 export type TipoDeAprobacion = z.infer<typeof tipoDeAprobacionSchema>;
 
@@ -68,11 +70,22 @@ export const pendienteDeComentarioSchema = z.strictObject({
   tipo: z.literal('COMENTARIO'),
   texto: z.string(),
 });
+/** Una foto pendiente (041b, criterio 46): su mes (`AAAA-MM`) y tamaño. La imagen se pide a la ruta de siempre (`/api/multimedia/{id}/miniatura` y `/archivo`), con el `id` de la tarjeta. */
+export const pendienteDeFotoSchema = z.strictObject({
+  ...camposDeUnaPendiente,
+  tipo: z.literal('FOTO'),
+  foto: z.strictObject({
+    mes: mesSchema,
+    ancho: z.number().int().min(1).max(MULTIMEDIA_LADO_GUARDADO),
+    alto: z.number().int().min(1).max(MULTIMEDIA_LADO_GUARDADO),
+  }),
+});
 
 export const pendienteDeAprobacionSchema = z.discriminatedUnion('tipo', [
   pendienteDeNivelSchema,
   pendienteDeEvaluacionSchema,
   pendienteDeComentarioSchema,
+  pendienteDeFotoSchema,
 ]);
 export type PendienteDeAprobacion = z.infer<typeof pendienteDeAprobacionSchema>;
 
@@ -84,6 +97,7 @@ export const bandejaDeAprobacionesSchema = z.strictObject({
     NIVEL: z.number().int().min(0),
     EVALUACION: z.number().int().min(0),
     COMENTARIO: z.number().int().min(0),
+    FOTO: z.number().int().min(0),
   }),
 });
 export type BandejaDeAprobaciones = z.infer<typeof bandejaDeAprobacionesSchema>;
@@ -97,10 +111,10 @@ export const motivoDeResolucionSchema = z.strictObject({
 });
 export type MotivoDeResolucion = z.infer<typeof motivoDeResolucionSchema>;
 
-/** La respuesta de una resolución: la web vuelve a pedir la bandeja. */
+/** La respuesta de una resolución: la web vuelve a pedir la bandeja. Una foto aprobada queda `VISIBLE` (041b). */
 export const resolucionDePropuestaSchema = z.strictObject({
   id: z.uuid(),
-  estado: z.enum(['CONFIRMADA', 'RECHAZADA', 'ANULADA']),
+  estado: z.enum(['CONFIRMADA', 'RECHAZADA', 'ANULADA', 'VISIBLE']),
 });
 export type ResolucionDePropuesta = z.infer<typeof resolucionDePropuestaSchema>;
 

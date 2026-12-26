@@ -18,11 +18,12 @@ describe('celdaDelPermiso', () => {
     },
   );
 
-  it('el administrador tiene TODO, el entrenador SUS_ALUMNOS al subir y LOS_QUE_SUBE al ver, y la secretaria ninguna', () => {
+  it('el administrador tiene TODO; el entrenador CON_APROBACION al subir y APROBADAS_Y_SUYAS al ver; la secretaria solo ve (041b)', () => {
     expect(celdaDelPermiso(sesionDe('ADMIN'), 'SUBIR_MULTIMEDIA')).toBe('TODO');
-    expect(celdaDelPermiso(sesionDe('ENTRENADOR'), 'SUBIR_MULTIMEDIA')).toBe('SUS_ALUMNOS');
-    expect(celdaDelPermiso(sesionDe('ENTRENADOR'), 'VER_MULTIMEDIA')).toBe('LOS_QUE_SUBE');
-    expect(celdaDelPermiso(sesionDe('SECRETARIA'), 'VER_MULTIMEDIA')).toBeUndefined();
+    expect(celdaDelPermiso(sesionDe('ENTRENADOR'), 'SUBIR_MULTIMEDIA')).toBe('CON_APROBACION');
+    expect(celdaDelPermiso(sesionDe('ENTRENADOR'), 'VER_MULTIMEDIA')).toBe('APROBADAS_Y_SUYAS');
+    expect(celdaDelPermiso(sesionDe('SECRETARIA'), 'VER_MULTIMEDIA')).toBe('TODO');
+    expect(celdaDelPermiso(sesionDe('SECRETARIA'), 'SUBIR_MULTIMEDIA')).toBeUndefined();
   });
 
   it('un rol que no existe, o con el nombre de una propiedad del prototipo, no tiene celda', () => {

@@ -57,7 +57,10 @@ test('el entrenador propone sobre un alumno que no es suyo, recepción resuelve 
     await expect(cuerpo).not.toContainText(x2.dni);
     await expect(entrenador.locator('main a[href^="tel:"]')).toHaveCount(0);
     await expect(entrenador.getByRole('region', { name: 'Asistencia en tus clases' })).toHaveCount(0);
-    await expect(entrenador.getByRole('region', { name: 'Fotos' })).toHaveCount(0);
+    // Desde la 041b las fotos son de cualquier alumno: la sección está, todavía sin ninguna.
+    await expect(entrenador.getByRole('region', { name: 'Fotos' })).toContainText(
+      'Todavía no hay fotos de este alumno.',
+    );
     await capturar(entrenador, '02-entrenador-ficha-limitada-360');
 
     // 3. Envía la evaluación, el comentario y el cambio de nivel: los tres «Pendiente».
@@ -108,6 +111,7 @@ test('el entrenador propone sobre un alumno que no es suyo, recepción resuelve 
       'Niveles (1)',
       'Evaluaciones (1)',
       'Comentarios (1)',
+      'Fotos (0)',
     ]);
     await capturar(secretaria, '06-secretaria-bandeja-1280');
     await secretaria.setViewportSize({ width: 360, height: 780 });

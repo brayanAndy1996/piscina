@@ -13,7 +13,10 @@ export const TEXTO_SIN_PENDIENTES: Readonly<Record<TipoDeAprobacion | 'TODAS', s
   NIVEL: 'No hay recomendaciones de cambio de nivel por resolver.',
   EVALUACION: 'No hay evaluaciones por aprobar.',
   COMENTARIO: 'No hay comentarios por aprobar.',
+  FOTO: 'No hay fotos por aprobar.',
 };
+
+export const TEXTO_FOTO_YA_BORRADA = 'Ya la habían borrado.';
 
 const detallesSchema = z.looseObject({ estado: z.string().optional() });
 
@@ -32,21 +35,40 @@ export function esResolucionYaHecha(error: unknown): boolean {
 /** Lo que se dice si aprobar, rechazar o anular falla. */
 export function mensajeDeResolver(error: unknown, tipo: TipoDeAprobacion): string {
   if (esErrorDeApi(error, 409, 'SOLICITUD_YA_RESUELTA')) {
-    return estadoDelConflicto(error) === 'REEMPLAZADA' ? TEXTO_OTRA_VERSION : TEXTO_YA_RESUELTA;
+    const estado = estadoDelConflicto(error);
+    if (estado === 'ELIMINADA') return TEXTO_FOTO_YA_BORRADA;
+    return estado === 'REEMPLAZADA' ? TEXTO_OTRA_VERSION : TEXTO_YA_RESUELTA;
   }
   if (esErrorDeApi(error, 404)) {
+    if (tipo === 'FOTO') return 'Esta foto ya no existe.';
     return tipo === 'NIVEL' ? 'Esta recomendación ya no existe.' : 'Esto ya no existe.';
+  }
+  if (esErrorDeApi(error, 409, 'SIN_CONSENTIMIENTO_DE_IMAGEN')) {
+    return 'El alumno ya no tiene autorización de uso de imagen: la foto no se puede aprobar.';
   }
   if (esErrorDeApi(error, 409, 'NIVEL_DESACTUALIZADO')) {
     return 'El nivel del alumno cambió desde que el entrenador hizo la recomendación. Recházala y pídele que haga otra.';
   }
   if (esErrorDeApi(error, 409, 'ALUMNO_INACTIVO')) {
+    if (tipo === 'FOTO') return 'El alumno está inactivo, así que no se puede aprobar la foto. Puedes rechazarla.';
     return tipo === 'NIVEL'
       ? 'El alumno está inactivo, así que no se puede cambiar su nivel. Puedes rechazar la recomendación.'
       : 'El alumno está inactivo, así que no se puede confirmar. Solo puedes rechazarlo.';
   }
   if (esErrorDeApi(error, 403)) return 'Tu rol no puede aprobar ni rechazar.';
   return mensajeGeneral(error);
+}
+
+const fotosEnPalabras = (n: number) => (n === 1 ? '1 foto' : `${n} fotos`);
+
+/** El aviso de «Aprobar las {n}» con las que sí se aprobaron (041b, criterio 48). */
+export function avisoDeFotosAprobadas(nombre: string, cantidad: number): string {
+  return `Aprobaste ${fotosEnPalabras(cantidad)} de ${nombre}. La familia ya ${cantidad === 1 ? 'la' : 'las'} ve.`;
+}
+
+/** El encabezado de las que no se pudieron aprobar, antes de la lista con cada motivo. */
+export function avisoDeFotosSinAprobar(nombre: string, cantidad: number, total: number): string {
+  return `No se ${cantidad === 1 ? 'pudo' : 'pudieron'} aprobar ${cantidad} de ${total} fotos de ${nombre}:`;
 }
 
 /** El aviso al aprobar un cambio de nivel (013, criterio 29). */

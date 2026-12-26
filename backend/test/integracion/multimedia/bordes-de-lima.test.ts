@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia, enLima } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { DICIEMBRE_012, type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
 import { sembrarMatriculaDelMes } from '../../utilidades/escenario-renovacion';
 import {
@@ -19,8 +19,8 @@ import { codigoDe, pedirCrudo } from '../../utilidades/escenario-panel';
 import { AlmacenDeFallosDePrueba } from '../../utilidades/inscripciones-005b';
 
 // Pruebas de la implementación (no protegidas) del criterio 16 de la 014a (prueba obligatoria, RNF-12, DR-3, DT-10): con `RELOJ` fijo y el proceso en `TZ=Asia/Tokyo` (y en UTC), el 30/11/2026 a las 19:30 de Lima (ya
-// es 1/12 en UTC) la foto queda en `2026-11`; a las 23:59:59.999, en noviembre; el 1/12 a las 00:00:00.000, en diciembre, y el entrenador solo sube si el alumno renovó en una de sus clases. El límite cuenta las del mes
-// de la foto. Si la primera transacción cae el 30/11 y la segunda el 1/12, la foto queda en noviembre y la segunda transacción comprueba «alumno del entrenador» con diciembre. Filtran por la academia A.
+// es 1/12 en UTC) la foto queda en `2026-11`; a las 23:59:59.999, en noviembre; el 1/12 a las 00:00:00.000, en diciembre. El límite cuenta las del mes de la foto. Si la primera transacción cae el 30/11 y la segunda el 1/12, la
+// foto queda en noviembre. Desde la 041b el entrenador sube de cualquier alumno visible, haya renovado o no, y su foto queda `PENDIENTE`. Filtran por la academia A.
 
 const ZONA_ORIGINAL = process.env['TZ'];
 const LUNES_30_A_LAS_19_30 = enLima('2026-11-30', '19:30');
@@ -68,7 +68,7 @@ describe.each(['UTC', 'Asia/Tokyo'])('las fotos y la zona de Lima, con el proces
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
     expect(mesDe(respuesta)).toBe('2026-11');
-    expect(await multimediaDe(A(), renovo.alumnoId)).toMatchObject([{ anio: 2026, mes: 11, estado: 'VISIBLE' }]);
+    expect(await multimediaDe(A(), renovo.alumnoId)).toMatchObject([{ anio: 2026, mes: 11, estado: 'PENDIENTE' }]);
   });
 
   it('el lunes 30/11 a las 23:59:59.999 de Lima sigue siendo noviembre, para el entrenador y el administrador', async () => {
@@ -81,17 +81,18 @@ describe.each(['UTC', 'Asia/Tokyo'])('las fotos y la zona de Lima, con el proces
     expect(mesDe(delAdministrador)).toBe('2026-11');
   });
 
-  it('el 1/12 a las 00:00:00.000 la foto queda en 2026-12; el entrenador solo sube si el alumno renovó (si no, 404) y el administrador sube siempre', async () => {
+  it('el 1/12 a las 00:00:00.000 la foto queda en 2026-12; el entrenador sube aunque el alumno no haya renovado (sigue visible) y el administrador sube siempre', async () => {
     const deQuienRenovo = await subirComo(PRIMERO_DE_DICIEMBRE, 'e1', renovo.alumnoId);
     const deQuienNoRenovo = await subirComo(PRIMERO_DE_DICIEMBRE, 'e1', noRenovo.alumnoId);
     const delAdministrador = await subirComo(PRIMERO_DE_DICIEMBRE, 'admin', noRenovo.alumnoId);
 
     expect(deQuienRenovo.status, deQuienRenovo.texto.slice(0, 300)).toBe(201);
     expect(mesDe(deQuienRenovo)).toBe('2026-12');
-    expect([deQuienNoRenovo.status, codigoDe(deQuienNoRenovo)]).toEqual([404, 'NO_ENCONTRADO']);
+    expect(deQuienNoRenovo.status, deQuienNoRenovo.texto.slice(0, 300)).toBe(201);
+    expect(mesDe(deQuienNoRenovo)).toBe('2026-12');
     expect(delAdministrador.status, delAdministrador.texto.slice(0, 300)).toBe(201);
     expect(mesDe(delAdministrador)).toBe('2026-12');
-    expect(await multimediaDe(A(), noRenovo.alumnoId)).toHaveLength(1);
+    expect(await multimediaDe(A(), noRenovo.alumnoId)).toHaveLength(2);
   });
 
   it('el límite cuenta las fotos del mes de la foto: con 20 de noviembre, el 30/11 no entra otra y el 1/12 sí entra (diciembre está vacío)', async () => {
@@ -143,11 +144,27 @@ describe.each(['UTC', 'Asia/Tokyo'])('las fotos y la zona de Lima, con el proces
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
       expect(mesDe(respuesta)).toBe('2026-11');
-      expect(await multimediaDe(A(), renovo.alumnoId)).toMatchObject([{ anio: 2026, mes: 11, estado: 'VISIBLE' }]);
+      expect(await multimediaDe(A(), renovo.alumnoId)).toMatchObject([{ anio: 2026, mes: 11, estado: 'PENDIENTE' }]);
     });
 
-    it('con el alumno sin renovar: la segunda transacción comprueba «alumno del entrenador» con diciembre y responde 404; la fila queda DESCARTADA y no queda ningún archivo', async () => {
+    it('con el alumno sin renovar: sigue visible en diciembre y la foto queda en noviembre, PENDIENTE (201)', async () => {
       cruzarElMes();
+
+      const respuesta = await subirComo(LUNES_30_ULTIMO_INSTANTE, 'e1', noRenovo.alumnoId);
+
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect(mesDe(respuesta)).toBe('2026-11');
+      expect(await multimediaDe(A(), noRenovo.alumnoId)).toMatchObject([{ anio: 2026, mes: 11, estado: 'PENDIENTE' }]);
+    });
+
+    it('si al cruzar el mes el alumno deja de ser visible: la segunda transacción responde 404; la fila queda DESCARTADA y no queda ningún archivo', async () => {
+      let llamadas = 0;
+      fallos.alGuardar = async () => {
+        llamadas += 1;
+        if (llamadas !== 2) return;
+        ctx.reloj.fijar(PRIMERO_DE_DICIEMBRE);
+        await cambiarAlumno(A(), noRenovo.alumnoId, { estado: 'INACTIVO' });
+      };
 
       const respuesta = await subirComo(LUNES_30_ULTIMO_INSTANTE, 'e1', noRenovo.alumnoId);
 

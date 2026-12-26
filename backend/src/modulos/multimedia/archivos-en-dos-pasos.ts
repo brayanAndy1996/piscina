@@ -82,7 +82,7 @@ export class ArchivosEnDosPasos {
   }
 
   /**
-   * Borra los dos archivos de cada foto (que ya está `ELIMINADA`, o `DESCARTADA` pasado el margen, y confirmada en la base) y, si los dos resolvieron, anota `archivos_borrados_en` en una transacción
+   * Borra los dos archivos de cada foto (que ya está `ELIMINADA` o `RECHAZADA`, o `DESCARTADA` pasado el margen, y confirmada en la base) y, si los dos resolvieron, anota `archivos_borrados_en` en una transacción
    * corta. Un borrado o una anotación que falla no cambia nada para quien llama: la fila queda con `archivos_borrados_en` nulo y la tarea de limpieza lo reintenta (criterio 25).
    */
   async borrarYAnotar(academiaId: string, fotos: readonly FotoConArchivos[]): Promise<void> {
@@ -96,7 +96,7 @@ export class ArchivosEnDosPasos {
           await tx.cliente.$executeRaw`
             UPDATE multimedia SET archivos_borrados_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
              WHERE academia_id = ${tx.academiaId}::uuid AND id = ${foto.id}::uuid
-               AND estado IN ('ELIMINADA', 'DESCARTADA') AND archivos_borrados_en IS NULL`;
+               AND estado IN ('ELIMINADA', 'DESCARTADA', 'RECHAZADA') AND archivos_borrados_en IS NULL`;
         });
       } catch (error) {
         this.avisar('warn', academiaId, error, 'No se pudo anotar el borrado de los archivos');
@@ -127,14 +127,14 @@ export class ArchivosEnDosPasos {
 
   /**
    * La confirmación terminó con un error que no decidió ella (de la base, de la conexión, del `COMMIT`): no se sabe si el `COMMIT` llegó (criterio 14). Relee el estado de la fila
-   * en una transacción nueva con `FOR SHARE` (espera a que termine la que no se sabe) y espera máxima de `ESPERA_RELECTURA_MS`: `VISIBLE` (se confirmó), `SUBIENDO` (no se confirmó), otro
-   * estado o `null` si la relectura falla (no se sabe nada: no se borra nada y la tarea decide después).
+   * en una transacción nueva con `FOR SHARE` (espera a que termine la que no se sabe) y espera máxima de `ESPERA_RELECTURA_MS`: `PENDIENTE` o `VISIBLE` (se confirmó), `SUBIENDO` (no se
+   * confirmó), otro estado o `DESCONOCIDO` si la relectura falla (no se sabe nada: no se borra nada y la tarea decide después).
    */
   async releerEstado(
     academiaId: string,
     id: string,
     error: unknown,
-  ): Promise<'VISIBLE' | 'SUBIENDO' | 'OTRO' | 'DESCONOCIDO'> {
+  ): Promise<'PENDIENTE' | 'VISIBLE' | 'SUBIENDO' | 'OTRO' | 'DESCONOCIDO'> {
     this.avisar('warn', academiaId, error, 'Confirmación de la foto incierta');
     try {
       return await this.baseDatos.conAcademia(
@@ -145,7 +145,7 @@ export class ArchivosEnDosPasos {
              WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid
                FOR SHARE`;
           const estado = filas[0]?.estado;
-          if (estado === 'VISIBLE' || estado === 'SUBIENDO') return estado;
+          if (estado === 'PENDIENTE' || estado === 'VISIBLE' || estado === 'SUBIENDO') return estado;
           return 'OTRO';
         },
         // `lock_timeout` local a esta transacción: la espera agotada es `55P03`.

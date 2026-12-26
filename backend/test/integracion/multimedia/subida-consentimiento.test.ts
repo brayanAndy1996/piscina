@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 39): con consentimiento, la foto del administrador queda `VISIBLE` y la del entrenador `PENDIENTE`.)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
@@ -6,6 +7,7 @@ import {
   archivosDelAlmacen,
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   multimediaDe,
   type OpcionesAlumnoDe014,
   prepararEscenarioDeMultimedia,
@@ -61,11 +63,19 @@ describe('sin consentimiento de imagen no se sube nada (criterio 11)', () => {
   /** El administrador y E1 suben una foto cada uno (201). */
   async function conConsentimiento(alumnoId: string, nombre: string): Promise<void> {
     await exigirFuncionalidadDe014(ctx);
+    await exigirModeloDe041b();
     for (const cookie of [sesiones.e1, sesiones.admin]) {
       const respuesta = await subirMultimedia(ctx, alumnoId, { cookie });
       expect(respuesta.status, `${nombre}: ${respuesta.texto.slice(0, 200)}`).toBe(201);
     }
-    expect(await multimediaDe(A(), alumnoId)).toHaveLength(2);
+    const filas = await multimediaDe(A(), alumnoId);
+    expect(filas).toHaveLength(2);
+    expect(filas.map((fila) => [fila.subido_por, fila.estado]).sort()).toEqual(
+      [
+        [esc.E1.id, 'PENDIENTE'],
+        [esc.e.adminA.id, 'VISIBLE'],
+      ].sort(),
+    );
   }
 
   it('un adulto que no marcó la casilla en la inscripción (sin fila IMAGEN) no puede recibir fotos', async () => {

@@ -4,7 +4,7 @@ import type { SesionVerificada } from './tipos';
 
 /**
  * La celda del rol de la sesión en la fila de un permiso (spec 014, DT-4), o `undefined` si el rol no tiene celda. Es la forma de decidir el alcance en un manejador que atiende
- * a más de un rol con alcances distintos (las rutas de `/api/multimedia`: `TODO` del administrador y `SUS_ALUMNOS` o `LOS_QUE_SUBE` del entrenador). Lee `MATRIZ_PERMISOS` con el rol
+ * a más de un rol con alcances distintos (las rutas de `/api/multimedia`: `TODO` del personal y `CON_APROBACION` o `APROBADAS_Y_SUYAS` del entrenador). Lee `MATRIZ_PERMISOS` con el rol
  * de la sesión (leído de la base en cada petición), nunca de la petición.
  */
 export function celdaDelPermiso(sesion: SesionVerificada, permiso: Permiso): Alcance | undefined {

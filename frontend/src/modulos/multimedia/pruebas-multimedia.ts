@@ -30,6 +30,11 @@ export function foto(id: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+/** Una foto en la lista del personal y del entrenador (041b): la de `foto` con su estado y el motivo del rechazo. */
+export function fotoDelPersonal(id: string, extra: Record<string, unknown> = {}) {
+  return foto(id, { estado: 'VISIBLE', motivoRechazo: null, ...extra });
+}
+
 /** `GET /api/multimedia/alumnos/{id}`: las fotos que la sesión ve del alumno, con el mes en curso de la API. */
 export function fotosDelAlumno(extra: Record<string, unknown> = {}) {
   return {
@@ -38,9 +43,9 @@ export function fotosDelAlumno(extra: Record<string, unknown> = {}) {
     consentimientoImagen: true,
     subidasDelMes: { usadas: 2, maximo: 20 },
     multimedia: [
-      foto(ID_FOTO_1),
-      foto(ID_FOTO_2, { subidaEn: '2026-11-05T15:00:00.000Z' }),
-      foto(ID_FOTO_3, { mes: '2026-10', subidaEn: '2026-10-28T15:00:00.000Z', subidoPor: BEATRIZ }),
+      fotoDelPersonal(ID_FOTO_1),
+      fotoDelPersonal(ID_FOTO_2, { subidaEn: '2026-11-05T15:00:00.000Z' }),
+      fotoDelPersonal(ID_FOTO_3, { mes: '2026-10', subidaEn: '2026-10-28T15:00:00.000Z', subidoPor: BEATRIZ }),
     ],
     ...extra,
   };

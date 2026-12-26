@@ -184,7 +184,7 @@ export interface LimitesDeLaLimpieza {
  * justo antes de la vuelta (esta lectura va antes de llamarla y no escribe nada). La vuelta hace dos cosas, y esta consulta las repite en el mismo orden:
  *
  * 1. Pasa a `DESCARTADA` las `SUBIENDO` con `creado_en` anterior a `limiteParaDescartar`: las `LIMITE_DE_LA_VUELTA_DE_LA_LIMPIEZA` más antiguas (`creado_en`, `id`).
- * 2. Lee, ordenadas por `id` y con el mismo límite, las filas con `archivos_borrados_en` nulo que sean `ELIMINADA` o `DESCARTADA` con `creado_en` anterior a
+ * 2. Lee, ordenadas por `id` y con el mismo límite, las filas con `archivos_borrados_en` nulo que sean `ELIMINADA`, `RECHAZADA` (041b) o `DESCARTADA` con `creado_en` anterior a
  *    `limiteParaAnotarElBorrado` (30 minutos: ninguna subida puede seguir escribiendo sus archivos). Entre ellas están las que el paso 1 acaba de descartar, pero solo
  *    si además son anteriores a ese margen (más viejas que las descartadas por poco).
  *
@@ -206,7 +206,7 @@ export async function leerLasFotosQueLaLimpiezaProcesa(
        LIMIT ${limite}::int)
     SELECT archivo_clave, miniatura_clave FROM multimedia
      WHERE academia_id = ${academiaId}::uuid AND archivos_borrados_en IS NULL
-       AND (estado = 'ELIMINADA'
+       AND (estado IN ('ELIMINADA', 'RECHAZADA')
             OR (estado = 'DESCARTADA' AND creado_en < ${limiteParaAnotarElBorrado}::timestamptz)
             OR (estado = 'SUBIENDO' AND id IN (SELECT id FROM por_descartar) AND creado_en < ${limiteParaAnotarElBorrado}::timestamptz))
      ORDER BY id

@@ -5,7 +5,7 @@ import {
   type TipoDeAprobacion,
   TOPE_DE_APROBACIONES,
 } from '@aquagestion/contratos';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import {
@@ -18,27 +18,37 @@ import {
   retrasoEscalonado,
 } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearMes } from '../../lib/fechas';
-import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
+import { formatearFechaHora, formatearMes } from '../../lib/fechas';
+import { esErrorDeCambioDeSesion, useAlPerderSesion, useConfirmarSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { agruparPendientes } from './agrupar';
 import { aprobarCambioDeNivel, confirmarPropuesta, rechazarCambioDeNivel, rechazarPropuesta } from './api';
 import { DialogoConMotivo } from './DialogoConMotivo';
+import { GrupoDeFotos } from './GrupoDeFotos';
 import { useBandeja, useResolver } from './hooks';
-import { avisoDeAprobacion, mensajeDeResolver, TEXTO_SIN_PENDIENTES } from './mensajes';
-import { nombreDelAlumno, TarjetaDeAprobacion } from './TarjetaDeAprobacion';
+import {
+  avisoDeAprobacion,
+  avisoDeFotosAprobadas,
+  avisoDeFotosSinAprobar,
+  mensajeDeResolver,
+  TEXTO_SIN_PENDIENTES,
+} from './mensajes';
+import { nombreDelAlumno, type PendienteDeFoto, TarjetaDeAprobacion } from './TarjetaDeAprobacion';
+import { VisorDeFotoPendiente } from './VisorDeFotoPendiente';
 
 const NOMBRE_FILTRO: Readonly<Record<TipoDeAprobacion, string>> = {
   NIVEL: 'Niveles',
   EVALUACION: 'Evaluaciones',
   COMENTARIO: 'Comentarios',
+  FOTO: 'Fotos',
 };
 
 const esTipo = (valor: string | null): valor is TipoDeAprobacion =>
   valor !== null && (TIPOS_DE_APROBACION as readonly string[]).includes(valor);
 
 /**
- * `/panel/aprobaciones` (spec 041a, criterios 18, 22 a 25 y 33; D-43): la bandeja única con lo que envían los entrenadores, de la más antigua a la más nueva, con
- * filtros por tipo y sus totales. `ADMIN` y `SECRETARIA` (`APROBAR_PROPUESTAS`); la API vuelve a comprobarlo.
+ * `/panel/aprobaciones` (spec 041a, criterios 18, 22 a 25 y 33; 041b, criterio 48; D-43): la bandeja única con lo que envían los entrenadores, de la más antigua a
+ * la más nueva, con filtros por tipo y sus totales. Las fotos seguidas del mismo alumno y entrenador van juntas. `ADMIN` y `SECRETARIA` (`APROBAR_PROPUESTAS`); la API vuelve a comprobarlo.
  */
 export function PaginaAprobaciones() {
   return (
@@ -65,8 +75,21 @@ async function aprobar(pendiente: PendienteDeAprobacion): Promise<Aprobacion> {
       alumnoId: pendiente.alumno.id,
     };
   }
+  if (pendiente.tipo === 'FOTO') {
+    await confirmarPropuesta('fotos', pendiente.id);
+    return { texto: `Aprobaste la foto de ${nombre}. La familia ya la ve.`, alumnoId: pendiente.alumno.id };
+  }
   await confirmarPropuesta('comentarios', pendiente.id);
   return { texto: `Aprobaste el comentario sobre ${nombre}. La familia ya lo ve.`, alumnoId: pendiente.alumno.id };
+}
+
+/** Lo que pasó con «Aprobar las {n}»: cuántas sí y cuáles no, con su motivo (041b, criterio 48). */
+interface ResultadoDeLote {
+  nombre: string;
+  alumnoId: string;
+  total: number;
+  aprobadas: number;
+  fallos: { foto: PendienteDeFoto; posicion: number; error: unknown }[];
 }
 
 function ContenidoAprobaciones() {
@@ -75,31 +98,82 @@ function ContenidoAprobaciones() {
   const tipo = esTipo(valor) ? valor : null;
   const consulta = useBandeja(tipo);
   const resolver = useResolver(aprobar);
-  useAlPerderSesion(consulta.error, resolver.error);
+  const confirmarSesion = useConfirmarSesion();
+  const [avance, setAvance] = useState<{ clave: string; texto: string } | null>(null);
+  // Las fotos se aprueban una por una, cada una con su petición (DT-9); si la sesión deja de valer, se corta.
+  const lote = useResolver(async ({ clave, fotos }: { clave: string; fotos: readonly PendienteDeFoto[] }) => {
+    const [primera] = fotos;
+    if (!primera) throw new Error('No hay fotos por aprobar.');
+    const resultado: ResultadoDeLote = {
+      nombre: nombreDelAlumno(primera),
+      alumnoId: primera.alumno.id,
+      total: fotos.length,
+      aprobadas: 0,
+      fallos: [],
+    };
+    for (const [indice, foto] of fotos.entries()) {
+      setAvance({ clave, texto: `Aprobando ${indice + 1} de ${fotos.length}…` });
+      try {
+        if (indice > 0) await confirmarSesion();
+        await confirmarPropuesta('fotos', foto.id);
+        resultado.aprobadas += 1;
+      } catch (error) {
+        if (esErrorDeApi(error, 401) || esErrorDeCambioDeSesion(error)) throw error;
+        resultado.fallos.push({ foto, posicion: indice + 1, error });
+      }
+    }
+    return resultado;
+  });
+  useAlPerderSesion(consulta.error, resolver.error, lote.error);
+  const ocupado = resolver.isPending || lote.isPending;
+  const [resultadoDeLote, setResultadoDeLote] = useState<ResultadoDeLote | null>(null);
+  // El botón del lote desaparece con sus fotos: el foco pasa a lo que pasó, que así queda a la vista.
+  const avisoDelLote = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (resultadoDeLote) avisoDelLote.current?.focus();
+  }, [resultadoDeLote]);
   const [rechazando, setRechazando] = useState<PendienteDeAprobacion | null>(null);
   const [hecho, setHecho] = useState<Aprobacion | null>(null);
+  const [viendo, setViendo] = useState<PendienteDeFoto | null>(null);
   // Se guarda al hacer clic: si la bandeja se recarga y la tarjeta desaparece, el aviso de error conserva de quién era.
   const [intento, setIntento] = useState<PendienteDeAprobacion | null>(null);
   const bandeja = consulta.data;
   // Al cambiar de filtro, la lista anterior no se muestra como si fuera del nuevo; los totales sí se conservan.
   const cargandoFiltro = consulta.isPlaceholderData;
 
-  const elegirFiltro = (nuevo: TipoDeAprobacion | null) => {
+  /** Antes de cada resolución: se borra lo que se avisó de la anterior. */
+  const limpiarAvisos = () => {
     setHecho(null);
+    setResultadoDeLote(null);
     resolver.reset();
+  };
+
+  const elegirFiltro = (nuevo: TipoDeAprobacion | null) => {
+    limpiarAvisos();
     setParametros(nuevo ? { tipo: nuevo } : {}, { replace: true });
   };
 
   const alAprobar = (pendiente: PendienteDeAprobacion) => {
-    if (resolver.isPending) return;
-    setHecho(null);
+    if (ocupado) return;
+    limpiarAvisos();
     setIntento(pendiente);
     resolver.mutate(pendiente, { onSuccess: setHecho });
   };
 
+  const alAprobarTodas = (clave: string, fotos: readonly PendienteDeFoto[]) => {
+    if (ocupado) return;
+    limpiarAvisos();
+    lote.mutate({ clave, fotos }, { onSuccess: setResultadoDeLote, onSettled: () => setAvance(null) });
+  };
+
+  const alRechazar = (pendiente: PendienteDeAprobacion) => {
+    limpiarAvisos();
+    setRechazando(pendiente);
+  };
+
   const falloAlAprobar =
     resolver.isError && !esErrorDeApi(resolver.error, 401) && !esErrorDeCambioDeSesion(resolver.error);
-  const total = bandeja ? bandeja.totales.NIVEL + bandeja.totales.EVALUACION + bandeja.totales.COMENTARIO : null;
+  const total = bandeja ? TIPOS_DE_APROBACION.reduce((suma, uno) => suma + bandeja.totales[uno], 0) : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -148,7 +222,7 @@ function ContenidoAprobaciones() {
         >
           <p>{hecho.texto}</p>
           {hecho.alumnoId ? (
-            <Link to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`} className={ESTILO_ENLACE}>
+            <Link to={`/panel/alumnos/${encodeURIComponent(hecho.alumnoId)}`} className={ESTILO_BOTON.secundario}>
               Ir a la ficha del alumno
             </Link>
           ) : null}
@@ -156,6 +230,41 @@ function ContenidoAprobaciones() {
       ) : null}
       {falloAlAprobar && intento ? (
         <Alerta>{`${nombreDelAlumno(intento)}: ${mensajeDeResolver(resolver.error, intento.tipo)}`}</Alerta>
+      ) : null}
+      {resultadoDeLote ? (
+        <div ref={avisoDelLote} tabIndex={-1} className="space-y-2 rounded-tarjeta focus:outline-none">
+          {resultadoDeLote.aprobadas > 0 ? (
+            <div
+              role="status"
+              className="space-y-2 rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito"
+            >
+              <p>{avisoDeFotosAprobadas(resultadoDeLote.nombre, resultadoDeLote.aprobadas)}</p>
+              <Link
+                to={`/panel/alumnos/${encodeURIComponent(resultadoDeLote.alumnoId)}`}
+                className={ESTILO_BOTON.secundario}
+              >
+                Ir a la ficha del alumno
+              </Link>
+            </div>
+          ) : null}
+          {resultadoDeLote.fallos.length > 0 ? (
+            <div
+              role="alert"
+              className="space-y-1 rounded-control border border-error/30 bg-error-fondo px-3 py-2 text-sm text-error"
+            >
+              <p className="font-semibold">
+                {avisoDeFotosSinAprobar(resultadoDeLote.nombre, resultadoDeLote.fallos.length, resultadoDeLote.total)}
+              </p>
+              <ul className="list-disc space-y-1 pl-5">
+                {resultadoDeLote.fallos.map(({ foto, posicion, error }) => (
+                  <li key={foto.id}>
+                    Foto {posicion} ({formatearFechaHora(foto.creadaEn)}): {mensajeDeResolver(error, 'FOTO')}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       {bandeja && !cargandoFiltro ? (
@@ -167,19 +276,28 @@ function ContenidoAprobaciones() {
             <p className="tarjeta p-6 text-center text-pizarra">{TEXTO_SIN_PENDIENTES[tipo ?? 'TODAS']}</p>
           ) : (
             <ul aria-label="Propuestas por resolver" className="space-y-3">
-              {bandeja.pendientes.map((pendiente, indice) => (
-                <li key={pendiente.id} className="tarjeta animate-entrar p-4 sm:p-5" style={retrasoEscalonado(indice)}>
-                  <TarjetaDeAprobacion
-                    pendiente={pendiente}
-                    ocupado={resolver.isPending}
-                    aprobando={resolver.isPending && resolver.variables?.id === pendiente.id}
-                    alAprobar={() => alAprobar(pendiente)}
-                    alRechazar={() => {
-                      setHecho(null);
-                      resolver.reset();
-                      setRechazando(pendiente);
-                    }}
-                  />
+              {agruparPendientes(bandeja.pendientes).map((entrada, indice) => (
+                <li key={entrada.clave} className="tarjeta animate-entrar p-4 sm:p-5" style={retrasoEscalonado(indice)}>
+                  {entrada.fotos ? (
+                    <GrupoDeFotos
+                      fotos={entrada.fotos}
+                      ocupado={ocupado}
+                      aprobando={resolver.isPending ? (resolver.variables?.id ?? null) : null}
+                      avance={avance?.clave === entrada.clave ? avance.texto : null}
+                      alVer={setViendo}
+                      alAprobar={alAprobar}
+                      alRechazar={alRechazar}
+                      alAprobarTodas={(fotos) => alAprobarTodas(entrada.clave, fotos)}
+                    />
+                  ) : (
+                    <TarjetaDeAprobacion
+                      pendiente={entrada.pendiente}
+                      ocupado={ocupado}
+                      aprobando={resolver.isPending && resolver.variables?.id === entrada.pendiente.id}
+                      alAprobar={() => alAprobar(entrada.pendiente)}
+                      alRechazar={() => alRechazar(entrada.pendiente)}
+                    />
+                  )}
                 </li>
               ))}
             </ul>
@@ -201,6 +319,7 @@ function ContenidoAprobaciones() {
         <Cargando texto="Cargando las aprobaciones…" />
       )}
 
+      {viendo ? <VisorDeFotoPendiente foto={viendo} alCerrar={() => setViendo(null)} /> : null}
       {rechazando ? (
         <DialogoDeRechazo
           key={rechazando.id}
@@ -249,6 +368,19 @@ function DialogoDeRechazo({
             `Rechazaste la recomendación de cambio de nivel de ${nombre}. Su nivel sigue siendo ${NOMBRE_NIVEL[pendiente.nivelActual]}.`,
           )
         }
+      />
+    );
+  }
+  if (pendiente.tipo === 'FOTO') {
+    return (
+      <DialogoConMotivo
+        {...comunes}
+        titulo={`Rechazar la foto de ${nombre}`}
+        descripcion={`Foto enviada por ${entrenador} el ${formatearFechaHora(pendiente.creadaEn)}. La familia no la verá y la foto se borra: no se puede deshacer.`}
+        ayuda="De 3 a 200 caracteres. Lo leerá el entrenador."
+        textoDelBoton="Rechazar la foto"
+        enviar={(datos) => rechazarPropuesta('fotos', pendiente.id, datos)}
+        alTerminar={() => alRechazar(`Rechazaste la foto de ${nombre}. El entrenador verá el motivo.`)}
       />
     );
   }

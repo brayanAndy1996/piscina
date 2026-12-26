@@ -710,7 +710,7 @@ describe('recepción: los cambios de nivel en «Aprobaciones» (criterio 29; 041
   const bandeja = (pendientes: unknown[] = [pendiente()], hayMas = false) => ({
     pendientes,
     hayMas,
-    totales: { NIVEL: pendientes.length, EVALUACION: 0, COMENTARIO: 0 },
+    totales: { NIVEL: pendientes.length, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
   });
 
   describe('el inicio', () => {

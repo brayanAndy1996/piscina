@@ -100,7 +100,7 @@ function servidor(rutas: Parameters<typeof simularApi>[0] = {}) {
     [RUTA_FICHA]: () => ({ estado: 200, cuerpo: FICHA }),
     [RUTA_PROGRESO]: () => ({ estado: 200, cuerpo: progreso() }),
     [RUTA_COMENTARIOS]: () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
-    [RUTA_FOTOS]: () => error('NO_ENCONTRADO', 404),
+    [RUTA_FOTOS]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
     ...rutas,
   });
 }
@@ -288,19 +288,20 @@ describe('«Mis propuestas» (041a, criterios 29 y 32)', () => {
 });
 
 describe('la ficha de un alumno que no es de sus clases (041a, criterios 3 y 32)', () => {
-  it('no muestra clases ni asistencia, no pide la asistencia y oculta las fotos con su 404', async () => {
+  it('no muestra clases ni asistencia ni pide la asistencia; las fotos sí, porque son de cualquier alumno (041b)', async () => {
     const api = servidor();
     mostrar(`/panel/mis-alumnos/${ID_X2}`);
     expect(await screen.findByRole('region', { name: 'Datos médicos' })).toHaveTextContent('Alergia al cloro');
     await screen.findByRole('region', { name: 'Progreso' });
     await screen.findByRole('region', { name: 'Comentarios' });
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'Fotos' })).not.toBeInTheDocument());
+    expect(await screen.findByText('Todavía no hay fotos de este alumno.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Subir fotos')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Tus clases con este alumno' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Asistencia en tus clases' })).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_ASISTENCIA)).toHaveLength(0);
   });
 
-  it('si es de sus clases, las fotos y la asistencia siguen', async () => {
+  it('si es de sus clases, además se ve la asistencia', async () => {
     servidor({
       [RUTA_FICHA]: () => ({
         estado: 200,
@@ -317,18 +318,52 @@ describe('la ficha de un alumno que no es de sus clases (041a, criterios 3 y 32)
           ],
         },
       }),
-      [RUTA_FOTOS]: () => ({ estado: 200, cuerpo: fotosDelAlumno({ multimedia: [] }) }),
       [RUTA_ASISTENCIA]: () => ({ estado: 200, cuerpo: { mes: '2026-11', matricula: null, registros: [] } }),
     });
     mostrar(`/panel/mis-alumnos/${ID_X2}`);
     expect(await screen.findByRole('region', { name: 'Asistencia en tus clases' })).toBeInTheDocument();
     // La sección es otro elemento mientras carga: se espera al texto que solo sale con la lista cargada.
-    expect(await screen.findByText('Todavía no subiste fotos de este alumno.')).toBeInTheDocument();
+    expect(await screen.findByText('Todavía no hay fotos de este alumno.')).toBeInTheDocument();
   });
 });
 
 describe('lo que envió, con su estado (041a, criterio 32)', () => {
   const ficha = () => mostrar(`/panel/mis-alumnos/${ID_X2}`);
+
+  it('«Mis propuestas» nombra las fotos, pendientes o rechazadas con su motivo (041b, criterio 46)', async () => {
+    const propuesta = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      tipo: 'FOTO',
+      alumno: ALUMNO,
+      creadaEn: '2026-11-20T15:00:00.000Z',
+      ...extra,
+    });
+    servidor({
+      [RUTA_PROPUESTAS]: () => ({
+        estado: 200,
+        cuerpo: {
+          propuestas: [
+            propuesta('f1111111-1111-4111-8111-111111111111', {
+              estado: 'PENDIENTE',
+              motivoRechazo: null,
+              resueltaEn: null,
+            }),
+            propuesta('f2222222-2222-4222-8222-222222222222', {
+              estado: 'RECHAZADA',
+              motivoRechazo: 'Salió movida.',
+              resueltaEn: '2026-11-21T15:00:00.000Z',
+            }),
+          ],
+        },
+      }),
+    });
+    mostrar('/panel/mis-alumnos');
+    const lista = await screen.findByRole('list', { name: 'Mis propuestas' });
+    const filas = within(lista).getAllByRole('listitem');
+    expect(filas[0]).toHaveTextContent('Foto');
+    expect(filas[0]).toHaveTextContent('Pendiente');
+    expect(filas[1]).toHaveTextContent('Rechazada: Salió movida.');
+  });
 
   it('la evaluación pendiente se ve con lo que envió y «Pendiente»', async () => {
     servidor({

@@ -288,6 +288,12 @@ export const PRIVILEGIOS_APP = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 041b (criterios 36 y 37): aprobar y rechazar una foto escribe quién, cuándo y el motivo.
+    ...['resuelta_por', 'resuelta_en', 'motivo_rechazo'].map((columna) => ({
+      tabla: 'multimedia',
+      columna,
+      privilegio: 'UPDATE',
+    })),
     // Historia 039b (criterio 15): `cobros` (se crea y después solo cambia el ajuste del monto y `actualizado_en`; sin `DELETE`). El dinero salió de `matriculas`.
     { tabla: 'cobros', columna: null, privilegio: 'SELECT' },
     { tabla: 'cobros', columna: null, privilegio: 'INSERT' },

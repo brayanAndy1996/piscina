@@ -14,10 +14,11 @@ import {
   leerPendientes,
   type PendienteLeida,
 } from '../evaluaciones';
+import { type FotoPendiente, leerFotosPendientes } from '../multimedia';
 import { textoDelMes } from '../mensualidades/dominio/ventana';
 
 /**
- * La bandeja única de aprobaciones (spec 041a, criterio 22; D-43): los cambios de nivel, las evaluaciones y los comentarios `PENDIENTE` de la academia, de la más antigua a la más nueva y
+ * La bandeja única de aprobaciones (spec 041a, criterio 22, y 041b, criterio 46; D-43): los cambios de nivel, las evaluaciones, los comentarios y las fotos `PENDIENTE` de la academia, de la más antigua a la más nueva y
  * luego por id, como mucho 200. Una transacción `REPEATABLE READ`: lee hasta 201 de cada tipo y el total de cada uno (también con filtro), y los mezcla en memoria, así todo sale de la
  * misma foto de la base. Sin DNI ni ficha médica: del alumno, nombre y nivel; del entrenador, el nombre.
  */
@@ -35,6 +36,7 @@ export class BandejaService {
         niveles: quiere('NIVEL') ? await leerPendientes(tx, limite) : [],
         evaluaciones: quiere('EVALUACION') ? await leerEvaluacionesPendientes(tx, limite) : [],
         comentarios: quiere('COMENTARIO') ? await leerComentariosPendientes(tx, limite) : [],
+        fotos: quiere('FOTO') ? await leerFotosPendientes(tx, limite) : [],
       }),
       { aislamiento: 'RepeatableRead' },
     );
@@ -42,6 +44,7 @@ export class BandejaService {
       ...leido.niveles.map(deNivel),
       ...leido.evaluaciones.map(deEvaluacion),
       ...leido.comentarios.map(deComentario),
+      ...leido.fotos.map(deFoto),
     ].sort((a, b) => Date.parse(a.creadaEn) - Date.parse(b.creadaEn) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
     return bandejaDeAprobacionesSchema.parse({
       pendientes: todas.slice(0, TOPE_DE_APROBACIONES),
@@ -53,12 +56,20 @@ export class BandejaService {
 
 /** Cuántas pendientes hay de cada tipo en la academia. */
 async function contar(tx: TransaccionAcademia): Promise<Record<TipoDeAprobacion, number>> {
-  const filas = await tx.cliente.$queryRaw<{ niveles: number; evaluaciones: number; comentarios: number }[]>`
+  const filas = await tx.cliente.$queryRaw<
+    { niveles: number; evaluaciones: number; comentarios: number; fotos: number }[]
+  >`
     SELECT (SELECT count(*)::int FROM solicitudes_cambio_nivel WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'PENDIENTE') AS niveles,
            (SELECT count(*)::int FROM propuestas_evaluacion WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'PENDIENTE') AS evaluaciones,
-           (SELECT count(*)::int FROM comentarios_alumno WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'PENDIENTE') AS comentarios`;
+           (SELECT count(*)::int FROM comentarios_alumno WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'PENDIENTE') AS comentarios,
+           (SELECT count(*)::int FROM multimedia WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'PENDIENTE') AS fotos`;
   const fila = filas[0];
-  return { NIVEL: fila?.niveles ?? 0, EVALUACION: fila?.evaluaciones ?? 0, COMENTARIO: fila?.comentarios ?? 0 };
+  return {
+    NIVEL: fila?.niveles ?? 0,
+    EVALUACION: fila?.evaluaciones ?? 0,
+    COMENTARIO: fila?.comentarios ?? 0,
+    FOTO: fila?.fotos ?? 0,
+  };
 }
 
 function deNivel(fila: PendienteLeida): PendienteDeAprobacion {
@@ -115,5 +126,17 @@ function deComentario(fila: ComentarioPendiente): PendienteDeAprobacion {
     alumno: fila.alumno,
     entrenador: fila.entrenador,
     texto: fila.texto,
+  };
+}
+
+/** La foto se pide a su ruta de siempre con el `id` de la tarjeta: aquí solo van su mes y su tamaño. */
+function deFoto(fila: FotoPendiente): PendienteDeAprobacion {
+  return {
+    id: fila.id,
+    tipo: 'FOTO',
+    creadaEn: fila.creadaEn.toISOString(),
+    alumno: fila.alumno,
+    entrenador: fila.entrenador,
+    foto: { mes: textoDelMes(fila), ancho: fila.ancho, alto: fila.alto },
   };
 }

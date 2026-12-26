@@ -24,7 +24,7 @@ interface FilaDePropuesta {
 }
 
 /**
- * «Mis propuestas» (spec 041a, criterio 29): lo del entrenador de la sesión, de cualquier alumno visible: lo pendiente y lo rechazado en los últimos 30 días, de los tres tipos, del más
+ * «Mis propuestas» (spec 041a, criterio 29, y 041b, criterio 46): lo del entrenador de la sesión, de cualquier alumno visible: lo pendiente y lo rechazado en los últimos 30 días, de los cuatro tipos, del más
  * nuevo al más antiguo y como mucho 100. Nada de otro entrenador, nada de un alumno que ya no es visible y nunca quién resolvió. Una sola sentencia de solo lectura.
  */
 @Injectable()
@@ -53,6 +53,11 @@ export class MisPropuestasService {
           SELECT id, 'NIVEL', alumno_id, estado::text, motivo_rechazo, creado_en, resuelta_en
             FROM solicitudes_cambio_nivel
            WHERE academia_id = ${tx.academiaId}::uuid AND entrenador_id = ${entrenadorId}::uuid
+             AND (estado = 'PENDIENTE' OR (estado = 'RECHAZADA' AND resuelta_en >= ${desde}::timestamptz))
+          UNION ALL
+          SELECT id, 'FOTO', alumno_id, estado::text, motivo_rechazo, creado_en, resuelta_en
+            FROM multimedia
+           WHERE academia_id = ${tx.academiaId}::uuid AND subido_por = ${entrenadorId}::uuid
              AND (estado = 'PENDIENTE' OR (estado = 'RECHAZADA' AND resuelta_en >= ${desde}::timestamptz))
         )
         SELECT m.id::text AS id, m.tipo, a.id::text AS alumno_id, a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos,

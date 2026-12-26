@@ -1,14 +1,16 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 39): la foto de un entrenador queda `PENDIENTE` y la del administrador `VISIBLE`, con él como quien resolvió.)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
-import { type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
+import { AHORA_012, type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
 import {
   archivosDeMultimedia,
   CLAVES_DE_MULTIMEDIA,
   CLAVES_DEL_AUTOR,
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   fotoPorId,
   leerClave,
   MES_ACTUAL,
@@ -43,6 +45,7 @@ describe('la subida recodifica la imagen sin metadatos y la guarda con dos clave
     sesiones = sesionesDe012(ctx, esc);
     alumno = await crearAlumnoDe014(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'RecodificaZq' });
     await exigirFuncionalidadDe014(ctx);
+    await exigirModeloDe041b();
   });
   afterAll(async () => {
     await ctx?.cerrarTodo();
@@ -100,8 +103,11 @@ describe('la subida recodifica la imagen sin metadatos y la guarda con dos clave
       expect(Object.keys(foto.subidoPor).sort()).toEqual(CLAVES_DEL_AUTOR);
       expect(foto).toMatchObject({ mes: MES_ACTUAL, tipo: 'FOTO', ancho: fila.ancho, alto: fila.alto });
       expect(Number.isNaN(Date.parse(foto.subidaEn)), `subidaEn «${foto.subidaEn}» es una fecha`).toBe(false);
-      expect(fila).toMatchObject({ estado: 'VISIBLE', anio: 2026, mes: 11, tipo: 'FOTO', alumno_id: alumno.alumnoId });
+      expect(fila).toMatchObject({ anio: 2026, mes: 11, tipo: 'FOTO', alumno_id: alumno.alumnoId });
     }
+    expect(delE1.fila).toMatchObject({ estado: 'PENDIENTE', resuelta_por: null, resuelta_en: null });
+    expect(delAdmin.fila).toMatchObject({ estado: 'VISIBLE', resuelta_por: esc.e.adminA.id });
+    expect(delAdmin.fila.resuelta_en?.getTime()).toBe(AHORA_012.getTime());
     expect(delE1.foto.subidoPor).toEqual({ nombres: esc.E1.nombres, apellidos: esc.E1.apellidos });
     expect(delE1.fila.subido_por).toBe(esc.E1.id);
     expect(delAdmin.foto.subidoPor).toEqual({ nombres: esc.e.adminA.nombres, apellidos: esc.e.adminA.apellidos });

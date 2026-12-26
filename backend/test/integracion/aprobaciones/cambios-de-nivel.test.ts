@@ -1,4 +1,5 @@
 // spec: 041-entrenador-aprobaciones (pruebas protegidas)
+// Actualizada por la 041b (criterio 46): `totales` suma `FOTO`. Nada más cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -63,7 +64,7 @@ describe('aprobar y rechazar un cambio de nivel desde la bandeja (criterio 18 de
   it('aprobar conserva su respuesta y su auditoría NIVEL_CAMBIADO, y la recomendación sale de la bandeja y de sus totales', async () => {
     const antes = await bandeja();
     expect(antes.pendientes.map((una) => [una.id, una.tipo])).toEqual([[solicitudId, 'NIVEL']]);
-    expect(antes.totales).toEqual({ NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 });
+    expect(antes.totales).toEqual({ NIVEL: 1, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 });
 
     const respuesta = await aprobar();
 
@@ -83,7 +84,7 @@ describe('aprobar y rechazar un cambio de nivel desde la bandeja (criterio 18 de
     });
     const despues = await bandeja();
     expect(despues.pendientes).toEqual([]);
-    expect(despues.totales).toEqual({ NIVEL: 0, EVALUACION: 0, COMENTARIO: 0 });
+    expect(despues.totales).toEqual({ NIVEL: 0, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 });
   });
 
   it('rechazar conserva su respuesta y su auditoría CAMBIO_NIVEL_RECHAZADO, no cambia el nivel y la recomendación sale de la bandeja', async () => {
