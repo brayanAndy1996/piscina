@@ -10,6 +10,7 @@ import { leerUsuarios } from '../../utilidades/usuarios';
 // observación; ninguna caja abierta; `tiburones` sin cajas; y se puede ejecutar dos veces sin duplicar ni fallar.
 // Spec 030, criterio 38 (D-39): además, una caja cerrada de hoy de la administradora de ejemplo con un ajuste de ejemplo que corrige la de la secretaria.
 // Spec 039, criterio 14: en esa caja de hoy entra además la renovación con rebaja de ejemplo (S/ 100.00 en efectivo).
+// Spec 043a, criterio 21: una tercera caja cerrada de hoy, de la secretaria, con el efectivo de la cuenta de ejemplo por reactivar (S/ 90.00; ver `semilla-cuentas.test.ts`).
 
 const TIMEOUT = 120_000;
 const VARIABLES = {
@@ -75,7 +76,11 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
       const cajas = await leerCajas(delfinesId);
       const deLaSecretaria = cajas.find((caja) => caja.fecha === '2026-11-02');
       const deLaAdministradora = cajas.find((caja) => caja.abierta_por === administradora?.id);
-      expect(cajas).toHaveLength(2);
+      expect(cajas).toHaveLength(3);
+      const deHoyDeLaSecretaria = cajas.find(
+        (caja) => caja.abierta_por !== administradora?.id && caja.fecha !== '2026-11-02',
+      );
+      expect(deHoyDeLaSecretaria).toMatchObject({ estado: 'CERRADA', fecha: deLaAdministradora?.fecha });
       expect(deLaAdministradora).toMatchObject({ estado: 'CERRADA', monto_inicial: '50.00' });
       expect(deLaAdministradora?.fecha, 'la fecha de hoy en Lima').toMatch(/^\d{4}-\d{2}-\d{2}$/);
       const ajustes = (await leerMovimientos(delfinesId)).filter((m) => m.concepto === 'AJUSTE');
@@ -90,9 +95,14 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
       });
       const cierre = (await leerCierres(delfinesId)).find((c) => c.caja_id === deLaAdministradora?.id);
       expect(cierre).toMatchObject({ esperado_efectivo: '170.00', monto_declarado: '170.00', diferencia: '0.00' });
-      expect((await leerMovimientos(delfinesId)).filter((m) => m.concepto === 'MENSUALIDAD')).toMatchObject([
-        { tipo: 'INGRESO', metodo: 'EFECTIVO', monto: '100.00', caja_id: deLaAdministradora?.id },
+      const mensualidades = (await leerMovimientos(delfinesId)).filter((m) => m.concepto === 'MENSUALIDAD');
+      expect(mensualidades.filter((m) => m.caja_id === deLaAdministradora?.id)).toMatchObject([
+        { tipo: 'INGRESO', metodo: 'EFECTIVO', monto: '100.00' },
       ]);
+      expect(mensualidades.filter((m) => m.caja_id === deHoyDeLaSecretaria?.id)).toMatchObject([
+        { tipo: 'INGRESO', metodo: 'EFECTIVO', monto: '90.00' },
+      ]);
+      expect(mensualidades).toHaveLength(2);
       expect(await leerMovimientos(await idDe('tiburones'))).toHaveLength(0);
     },
     TIMEOUT,
@@ -106,9 +116,9 @@ describe('semilla: caja de ejemplo (criterio 45)', () => {
 
       expect(segunda.estado, segunda.salida).toBe(0);
       const delfinesId = await idDe('delfines');
-      expect(await leerCajas(delfinesId)).toHaveLength(2);
-      expect(await leerMovimientos(delfinesId)).toHaveLength(3);
-      expect(await leerCierres(delfinesId)).toHaveLength(2);
+      expect(await leerCajas(delfinesId)).toHaveLength(3);
+      expect(await leerMovimientos(delfinesId)).toHaveLength(4);
+      expect(await leerCierres(delfinesId)).toHaveLength(3);
     },
     TIMEOUT,
   );

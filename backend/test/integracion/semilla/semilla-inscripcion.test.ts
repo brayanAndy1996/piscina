@@ -260,9 +260,10 @@ describe('semilla: repetirla y los tokens (criterio 47)', () => {
     async () => {
       const antes = await contarFilasDeInscripciones(delfinesId);
       // 3 clientes con solicitud; sin solicitud: la alumna de la clase recuperable (018a, criterio 16), la sin entrenador asignado y, desde la 039c (criterio 53), uno con tres meses pagados y otro con un mes futuro.
-      expect(antes.alumnos).toBe(7);
+      // Desde la 043a (criterio 21), las tres cuentas de pagos pendientes: con aviso (1 matrícula liberada), bloqueada (1) y por reactivar (2).
+      expect(antes.alumnos).toBe(10);
       expect(antes.solicitudes_inscripcion).toBe(3);
-      expect(antes.matriculas).toBe(9);
+      expect(antes.matriculas).toBe(13);
       await ejecutarComo(
         'propietario',
         `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1 AND hora_inicio = '18:00'`,
