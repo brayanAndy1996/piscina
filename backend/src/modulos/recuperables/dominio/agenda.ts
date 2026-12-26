@@ -36,9 +36,9 @@ export interface OcupacionDelDia {
   readonly matriculas: number;
   /** Los extras de esa hora en la fecha: agendadas, asistencias en otro horario y afectados de recuperaciones de cierre. */
   readonly extras: number;
-  /** Los lugares apartados para titulares de prioridad: solo si la fecha es del mes siguiente al en curso (D-06). */
+  /** Los lugares apartados para titulares de prioridad: solo si la fecha es de un mes posterior al en curso (D-06; 039c). */
   readonly reservas: number;
-  readonly esMesSiguiente: boolean;
+  readonly esMesFuturo: boolean;
 }
 
 export interface EntradaDeAgendar<C extends FranjaDeCierre> {
@@ -74,14 +74,14 @@ export type RechazoDeAgendar<C extends FranjaDeCierre> =
 export type DecisionDeAgendar<C extends FranjaDeCierre> =
   { readonly tipo: 'AGENDAR' } | { readonly tipo: 'RECHAZO'; readonly rechazo: RechazoDeAgendar<C> };
 
-/** El cupo libre de una hora un día (criterio 21; 038b): `cupo − matrículas del mes − extras del día − (mes siguiente ? reservas de prioridad : 0)`. Puede ser menor que 0 si se bajó el cupo (DR-5 de 004). */
+/** El cupo libre de una hora un día (criterio 21; 038b): `cupo − matrículas del mes − extras del día − (mes futuro ? reservas de prioridad : 0)`. Puede ser menor que 0 si se bajó el cupo (DR-5 de 004). */
 export function cupoDelDia(cupo: number, ocupacion: OcupacionDelDia): number {
   return cupoLibre({
     cupo,
     ocupacion: ocupacion.matriculas + ocupacion.extras,
     reservas: ocupacion.reservas,
     esTitular: false,
-    esMesSiguiente: ocupacion.esMesSiguiente,
+    esMesFuturo: ocupacion.esMesFuturo,
   });
 }
 

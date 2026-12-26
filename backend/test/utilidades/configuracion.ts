@@ -1,4 +1,5 @@
 // spec: 003-configuracion-academia (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `diasPrioridadRenovacion` de la configuración (quedan cinco campos).
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
@@ -14,18 +15,12 @@ import { rutasRegistradas } from './usuarios';
  */
 
 export type CampoConfiguracion =
-  | 'toleranciaTardanzaMinutos'
-  | 'diasPorVencer'
-  | 'diasPrioridadRenovacion'
-  | 'intentosInicioSesion'
-  | 'minutosBloqueo'
-  | 'telefono';
+  'toleranciaTardanzaMinutos' | 'diasPorVencer' | 'intentosInicioSesion' | 'minutosBloqueo' | 'telefono';
 
 /** Clave de cada campo de la API en `configuraciones.clave` (tabla de claves del contrato, escrita aquí a mano). */
 export const CLAVE_EN_BASE: Readonly<Record<CampoConfiguracion, string>> = {
   toleranciaTardanzaMinutos: 'tolerancia_tardanza_minutos',
   diasPorVencer: 'dias_por_vencer',
-  diasPrioridadRenovacion: 'dias_prioridad_renovacion',
   intentosInicioSesion: 'intentos_inicio_sesion',
   minutosBloqueo: 'minutos_bloqueo',
   telefono: 'telefono',
@@ -34,7 +29,6 @@ export const CLAVE_EN_BASE: Readonly<Record<CampoConfiguracion, string>> = {
 export interface ValoresDeConfiguracion {
   toleranciaTardanzaMinutos: number;
   diasPorVencer: number;
-  diasPrioridadRenovacion: number;
   intentosInicioSesion: number;
   minutosBloqueo: number;
   telefono: string | null;
@@ -44,7 +38,6 @@ export interface ValoresDeConfiguracion {
 export const POR_DEFECTO: Readonly<ValoresDeConfiguracion> = {
   toleranciaTardanzaMinutos: 10,
   diasPorVencer: 5,
-  diasPrioridadRenovacion: 5,
   intentosInicioSesion: 5,
   minutosBloqueo: 15,
   telefono: null,

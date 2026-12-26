@@ -459,7 +459,7 @@ npm run dev
 
 - La 010d no tiene migraciones, así que `npm run db:preparar` no hace falta. La semilla no cambia.
 - No hay paquetes ni variables nuevas: `npm ci` y `npm run env:completar` no hacen falta.
-- Lo que cambia en la pantalla es el formulario de inscripción: ver "Probar la inscripción al mes siguiente".
+- Lo que cambia en la pantalla es el formulario de inscripción: ver "Probar la inscripción de uno o varios meses" (desde la 039c; antes, «Probar la inscripción al mes siguiente»).
 
 ## Después de traer la historia 011
 
@@ -732,7 +732,7 @@ npm run dev
 - No hay variables ni paquetes nuevos: el `.env` sigue igual. La semilla no cambia, y las academias de ejemplo empiezan sin
   apertura: todo se ve como antes hasta que abras un mes.
 
-Para probarlo, sigue «Probar la inscripción anticipada».
+Para probarlo, sigue «Probar la inscripción anticipada», que la 039c quita: desde la 039c no hay apertura que probar (ver «Después de traer la historia 039c»).
 
 ## Después de traer la historia 037a
 
@@ -1137,11 +1137,11 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 1. **El primer paso.** Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso es **¿A quién inscribes?**, con **A un menor de edad** y **A mí (soy mayor de edad)**, y arriba dice «Paso 1 de 6». Elige **A mí (soy mayor de edad)** y pulsa **Siguiente**: aparece **Datos personales del alumno**, como «Paso 2 de 6». **¿Desde cuándo?** ya no aparece.
 2. **La fecha manda.** En **Datos personales del alumno**, escribe la fecha de nacimiento `14/03/2015` (de un menor) y pulsa **Siguiente**. No avanza: dice «Según la fecha de nacimiento, es menor de edad: se inscribe con su apoderado.» y ofrece **Agregar al apoderado**. Pulsa **Agregar al apoderado**: pasas a **Apoderado** y lo que escribiste sigue ahí.
 3. **El orden con un menor.** Vuelve con **Atrás** hasta **¿A quién inscribes?**, elige **A un menor de edad** y pulsa **Siguiente**. Ahora el paso **Apoderado** va antes de **Datos personales del alumno**. Pon una fecha de un adulto, por ejemplo `01/01/1990`, y pulsa **Siguiente**: no avanza y dice «Según la fecha de nacimiento, es mayor de edad.», con **Corregir la fecha** e **Inscribir como mayor de edad**. Pulsa **Inscribir como mayor de edad**: el formulario sigue como mayor de edad y el paso **Apoderado** ya no aparece.
-4. **El mes.** Con dos meses abiertos (ver «Probar la inscripción al mes siguiente»), en **Plan y horario** aparece **Mes** con **Diciembre, desde hoy** y **Enero completo**, y ninguna viene marcada. Si el plan tiene un solo mes, ese mes aparece sin preguntar. Si pulsas **Siguiente** sin elegir mes, dice «Elige el mes.».
+4. **El mes.** Con dos meses abiertos (hasta la 039c; desde ella, ver «Probar la inscripción de uno o varios meses»), en **Plan y horario** aparece **Mes** con **Diciembre, desde hoy** y **Enero completo**, y ninguna viene marcada. Si el plan tiene un solo mes, ese mes aparece sin preguntar. Si pulsas **Siguiente** sin elegir mes, dice «Elige el mes.».
 5. **Planes que no se pueden elegir.** Crea un plan con **Vigente desde** `01/03/2027` (en **Planes**, como en «Probar planes y clases»). Elige un nivel que el plan incluya: sale desactivado con «Desde marzo de 2027». Si tienes activo el **Plan de prueba** de «Probar planes y clases» (solo Básico), con **Intermedio** sale desactivado con «Para Básico».
 6. **Cambiar de mes.** Elige **Diciembre, desde hoy**, el plan **2 veces por semana** (martes y jueves) y una hora con cupo. Cambia el **Mes** a **Enero completo**: el plan y los días siguen, y la hora también si tiene lugar en enero. Si no lo tiene, se quita y la página lo dice.
 7. **El borrador versión 3.** Escribe la respuesta de **¿A quién inscribes?**, el plan, el mes, los días y la hora. Recarga la página (F5): vuelves al mismo paso y con lo elegido, si todavía vale. Si el plan ya no existe, se quita sin error.
-8. **Una oferta que cambia.** Llega a **Resumen y confirmación** con enero elegido. En otra pestaña, quita la apertura de enero (ver «Probar la inscripción anticipada», paso 12). Vuelve a la primera pestaña y pulsa **Enviar inscripción**: la página vuelve a **Plan y horario** con «Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.».
+8. **Una oferta que cambia.** Llega a **Resumen y confirmación** con enero elegido. Hasta la 039c, otra pestaña quitaba la apertura de enero (ver «Probar la inscripción anticipada», paso 12), y la página volvía a **Plan y horario** con «Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.». Desde la 039c no hay apertura que quitar: si el día 15 llega con el formulario abierto, la página también vuelve al paso del plan sin perder lo escrito (ver «Probar la inscripción de uno o varios meses»).
 9. **Recepción.** Entra como secretaria (`10000002`) y abre **Nueva inscripción**. La segunda opción dice **A una persona mayor de edad**.
 10. **La API.** Abre http://localhost:5173/api/a/delfines/inscripcion en el navegador: cada plan trae `vigenciaInicio` y `meses` (los meses en que se puede elegir hoy). Con `?mes=2027-01`, la lista de planes es la misma, y `horas` sale vacío si ese mes no es de inscripción.
 
@@ -1205,6 +1205,34 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`.
 6. **Reportes.** Como administrador, abre **Reportes** (R1, R2 y R9) con un rango que incluya hoy. Los totales son los de antes, y el ingreso de cada cobro aparece una sola vez.
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 039c
+
+La 039c es la tercera y última entrega de la 039 (cobro: varios meses y meses futuros, D-43). Cambia cuántos meses se compran y cómo se aparta el lugar. Ahora se puede inscribir o renovar de 1 a 12 meses, desde el mes en curso hasta doce meses después, con un solo pago. Desde el día 15, el mes en curso solo se inscribe en recepción. Quita «Inscripción anticipada» de Clases y el campo «Días de prioridad para renovar» de Configuración. Agrega «Pagado hasta», «Liberar meses» (solo administrador, sin devolver dinero) y el cambio de horario «Este mes y los siguientes ya pagados».
+
+Tiene una migración nueva, `20261225120000_sin_aperturas`. Borra la tabla de aperturas y la clave de días de prioridad, y agrega a las matrículas la marca de las liberadas. **No convierte datos y no exige recrear la base**: no hace falta `docker compose down -v`, y no se pierde nada. Si traes la 039b y la 039c juntas, sigue primero «Después de traer la historia 039b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración nueva a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla solo agrega a `delfines` dos alumnos de ejemplo con meses pagados por delante, Lucía Ramos Ortiz (DNI `20000006`) y Joaquín Salazar Nieto (DNI `20000007`); si ya existen, no los vuelve a crear.
+- Si `npm run db:preparar` se detiene, lee el mensaje que muestra y vuelve a ejecutarlo.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **Inscribirse de varios meses:** sigue «Probar la inscripción de uno o varios meses».
+2. **Renovar de varios meses:** sigue «Probar la renovación de la mensualidad», paso 9, y «Probar liberar meses y «Pagado hasta»» para ver la fecha **Pagado hasta**.
+3. **Cambiar el horario en adelante:** sigue «Probar el cambio de horario», paso 6.
+4. **Liberar meses:** sigue «Probar liberar meses y «Pagado hasta»», solo con el administrador.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. **La corrida de carga con ofertas de 12 meses todavía no se ha hecho**: esta guía no trae sus cifras; ver `docs/guia-carga.md`.
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -1359,7 +1387,6 @@ columna.
 | ---------------------------------------------------- | ------------ | ----------------- | --------------------------------------------------------------------------------- |
 | Tolerancia de tardanza (minutos)                     | 10           | de 0 a 30         | La asistencia la usa desde la 009a para marcar puntual o tarde.                                  |
 | Días para marcar una mensualidad "por vencer" (días) | 5            | de 1 a 15         | La 010b la usa para el estado «Por vencer» de la mensualidad.                             |
-| Días de prioridad para renovar (días)                | 5            | de 1 a 15         | La renovación (historia 010a) y la inscripción al mes siguiente (010d) la usan: ver «Probar la renovación de la mensualidad» y «Probar la inscripción al mes siguiente».                                  |
 | Intentos fallidos antes del bloqueo (intentos)       | 5            | de 3 a 10         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
 | Duración del bloqueo (minutos)                       | 15           | de 5 a 60         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
 | Teléfono de la academia                              | Sin teléfono | 6 a 20 caracteres | Ya se ve en la cabecera del panel y en las páginas públicas (ingreso, inscripción y seguimiento). |
@@ -1440,22 +1467,19 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
    vacío y pulsa **Crear clase**. Debe aparecer «Clase creada: Intermedio, martes de 19:00 a 20:00.». Si ya creaste esta
    clase antes, usa el jueves a la misma hora.
 3. En la grilla, el bloque del **martes de 19:00 a 20:00** muestra la clase con **Desde ene. 2027**.
-4. Compara la oferta de diciembre con la de enero. La inscripción pública ofrece el mes siguiente solo durante la ventana
-   de renovación, que con la configuración por defecto (5 días) empieza el 27/12. Para probarlo hoy, entra a
-   **Configuración**, pon **Días de prioridad para renovar** en `15` y pulsa **Guardar cambios**: desde el 17/12 se abre
-   enero, como en «Probar la inscripción al mes siguiente». Desde la 031b hay otra forma, sin subir los días: abre enero en
-   **Clases y horarios** (ver «Probar la inscripción anticipada»). Luego abre http://localhost:5173/a/delfines/inscripcion:
-   - En **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). En **Mes**, elige **Diciembre, desde hoy**: el martes de 19:00 aparece con los cupos de esa hora, tenga clase o no (desde la 038b; ver «Después de traer la historia 038b»).
-   - Cambia el **Mes** a **Enero completo**. Con el mismo nivel y plan, el martes de 19:00 sigue apareciendo, con los cupos de esa hora en enero.
+4. Compara la oferta de diciembre con la de enero. Desde la 039c, la inscripción pública ofrece los meses del plan sin esperar
+   a los últimos días del mes y sin subir ningún valor en **Configuración** (ver «Probar la inscripción de uno o varios
+   meses»). Luego abre http://localhost:5173/a/delfines/inscripcion:
+   - En **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). En **¿Desde qué mes?**, elige **diciembre de 2026**: el martes de 19:00 aparece con los cupos de esa hora, tenga clase o no (desde la 038b; ver «Después de traer la historia 038b»).
+   - Cambia **¿Desde qué mes?** a **enero de 2027**. Con el mismo nivel y plan, el martes de 19:00 sigue apareciendo, con los cupos de esa hora en enero.
    - No envíes la inscripción: esta prueba es solo de la oferta.
 5. Acorta la vigencia de una clase con alumnos. En la grilla, busca una clase con **Ver alumnos (N)** y N mayor que 0: son
    los alumnos de este mes. En los datos de ejemplo es la **Básico** del **lunes a las 18:00**, con Castro Vega, Mario, si
    `npm run db:preparar` se corrió este mes. Ábrela con **Editar clase**, escribe `01/2027` en **Se dicta desde** y pulsa
    **Guardar cambios**. No se guarda nada: junto a **Se dicta desde** aparece «Tiene alumnos en diciembre de 2026: muévelos
    antes de cambiar la vigencia.». Pulsa **Cerrar** y comprueba que la clase no muestra **Desde ene. 2027**.
-6. Deja la academia como estaba: en **Configuración**, vuelve a poner **Días de prioridad para renovar** en `5` (vale para
-   toda la academia) y pulsa **Guardar cambios**. Si no vas a usar la clase de prueba, desactívala con **Editar clase**:
-   quita **Clase activa** y pulsa **Guardar cambios**. No tiene alumnos, así que se puede.
+6. Deja la academia como estaba. Si no vas a usar la clase de prueba, desactívala con **Editar clase**: quita **Clase activa**
+   y pulsa **Guardar cambios**. No tiene alumnos, así que se puede.
 
 Otras comprobaciones:
 
@@ -1464,67 +1488,6 @@ Otras comprobaciones:
   sigue igual en enero, usa la misma clase y súbele el aforo (hasta la 038b; desde ella, el cupo de cada hora se escribe en **Configuración**, en **Cupos por hora**); sus alumnos de diciembre conservan la prioridad. Para cambiar
   de entrenador desde enero, edita la clase el 01/01.
 - Las pruebas automáticas de la 031a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
-
-## Probar la inscripción anticipada
-
-La inscripción anticipada (historia 031b) la decide el administrador. Desde la fecha que elija, el mes siguiente se puede
-inscribir completo, aunque todavía no empiece la ventana de renovación. **No hace falta subir «Días de prioridad para
-renovar»**: la apertura se pone en **Clases y horarios**.
-
-Este recorrido supone que hoy es diciembre de 2026, porque abre enero. Si ya estás en enero de 2027, cambia enero por febrero
-y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
-
-**Abrir enero desde Clases**
-
-1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
-   **Clases y horarios**.
-2. Baja hasta la sección **Inscripción anticipada**, debajo de la grilla. Tiene una tarjeta para **Enero de 2027** y otra para
-   **Febrero de 2027**. Sin apertura, la de enero dice «Las inscripciones para enero se abren el 27/12 (últimos 5 días de
-   diciembre).», con la configuración por defecto.
-3. Pulsa **Abrir desde…** en la tarjeta de enero. En el campo **Abrir enero de 2027 desde** elige el 1 de diciembre de 2026
-   (en Chrome o Edge se escribe `01/12/2026`) y pulsa **Guardar**. La tarjeta dice «Abiertas desde el 1/12.». Si hoy es
-   diciembre, **Abrir hoy** también sirve: abre enero desde hoy.
-4. En la tarjeta de febrero, la apertura solo acepta un día de enero. Si eliges otra fecha, la web dice «La fecha debe ser un
-   día del mes anterior al que se abre.». Una apertura de febrero, guardada ahora, no cambia lo que se ofrece en diciembre.
-
-**Ver el formulario público con los dos meses**
-
-5. Abre http://localhost:5173/a/delfines/inscripcion en una ventana privada. Responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y llega a **Plan y horario**. Con el **Nivel** Intermedio y el plan **2 veces por semana**, que tiene dos meses, el **Mes** muestra dos opciones,
-   sin ninguna marcada: **Diciembre, desde hoy** y **Enero completo**. Debajo dice «Puedes elegir enero hasta el
-   31/12.». Sin la apertura y fuera de la ventana, el mes no se pregunta: el plan solo tiene diciembre.
-6. Elige **Enero completo** y, con el mismo nivel y plan, los días (martes y jueves) y una hora con cupo de enero. Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00), esa hora aparece con sus cupos; si no, elige otra hora con cupo para enero.
-
-**Inscribir y cobrar**
-
-7. Completa los datos como en «Probar la inscripción pública», con un DNI que no esté en `delfines` y que no hayas usado antes,
-   por ejemplo `30000003`. En **Resumen y confirmación**, la fila **Mes** dice «Enero de 2027, desde el 1/01».
-8. Cobra en efectivo como recepción: entra como la secretaria (`10000002`), abre **Solicitudes de inscripción** y cobra la
-   solicitud como en «Probar el cobro en efectivo, el ajuste y el ticket». Hace falta tu caja abierta (ver «Probar la caja del
-   día»). Al cobrar, la persona pasa a alumna con la mensualidad de enero, aunque todavía sea diciembre.
-
-**Renovar con el mes por defecto**
-
-9. Como la secretaria, entra a **Alumnos y carnets** y busca `huaman`. Sale **Huamán Torres, Camila Sofía** (DNI `20000004`),
-   con la insignia **Vencido** y sin mensualidad de diciembre. En su ficha, la sección **Renovación** dice «Se puede renovar:
-   diciembre de 2026 y enero de 2027.» y que la renovación del mes siguiente está abierta del 01/12/2026 al 31/12/2026.
-10. Pulsa **Renovar**. El **Mes a renovar** es **diciembre de 2026**, no enero: a Camila le falta la mensualidad de diciembre, y
-    el mes por defecto es ese. Para renovar enero, cambia el **Mes a renovar** a **enero de 2027**. Después cierra la ventana
-    sin cobrar.
-11. Si el alumno ya tiene su mensualidad de diciembre (por ejemplo, después de cobrarle la renovación de «Probar la renovación de
-    la mensualidad»), el mes por defecto es **enero de 2027**.
-
-**Quitar la apertura**
-
-12. Vuelve a **Clases y horarios** y pulsa **Quitar apertura** en la tarjeta de enero. La tarjeta vuelve a decir «Las
-    inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Recarga el formulario público:
-    el mes de enero ya no aparece en el paso del plan. Si hoy ya está la ventana de renovación (los últimos 5 días de diciembre), enero sigue
-    ofreciéndose por la ventana.
-13. Quitar la apertura no borra lo que ya se hizo: la inscripción de enero de los pasos 7 y 8, con su cobro, sigue valiendo.
-    Al dejar la academia como estaba, quita también la apertura de febrero si la pusiste.
-
-Otras comprobaciones:
-
-- Las pruebas automáticas de la 031b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la inscripción pública
 
@@ -1541,7 +1504,7 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
    para una persona mayor de edad: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
    deja los dos vacíos. Un menor de edad sí debe tener contacto (ver «Después de traer la historia 037a»). Lo demás es
    opcional. Pulsa **Siguiente** en cada paso.
-3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Verás todos los planes: los que no son de ese nivel, o que no se pueden elegir ahora, salen desactivados con su motivo. Elige un plan. Si tiene dos meses, elige el mes (ver «Probar la inscripción al mes siguiente»). Después, los días del plan (tantos como indique el plan: en el de 3 veces por semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
+3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Verás todos los planes: los que no son de ese nivel, o que no se pueden elegir ahora, salen desactivados con su motivo. Elige un plan. Si el plan permite varios meses, elige desde qué mes y cuántos (ver «Probar la inscripción de uno o varios meses»). Después, los días del plan (tantos como indique el plan: en el de 3 veces por semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
 4. En **Resumen y confirmación** revisa el monto, que dice «El precio ya incluye IGV.». Marca **Acepto el tratamiento de
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
@@ -1586,49 +1549,37 @@ Otras comprobaciones:
   cero, mira «Borrar la base de desarrollo y empezar de cero».
 - **Recepción.** Las peticiones que haces con tu sesión de administrador o de secretaria (por ejemplo, desde **Nueva inscripción**) no cuentan en los límites de esta sección ni en el de reservas sin pagar. Si cierras la sesión, vuelven a contar.
 
-## Probar la inscripción al mes siguiente
+## Probar la inscripción de uno o varios meses
 
-Durante la ventana de renovación (los últimos días del mes, en la hora de Lima), la inscripción pública y **Nueva inscripción**
-de recepción ofrecen también el mes siguiente completo (historia 010d). También lo ofrecen desde la fecha que el administrador
-abra en **Clases y horarios** (historia 031b, «Probar la inscripción anticipada»). Quien se inscribe para ese mes toma solo los
-lugares que no están apartados para los alumnos que renuevan (ver "Probar la renovación de la mensualidad"). Con `npm run dev`
-encendido:
+Desde la 039c, quien se inscribe elige **desde qué mes** y **cuántos meses** seguidos (de 1 a 12), y paga todo junto con un solo pago. Sirve en la inscripción pública y en **Nueva inscripción** de recepción. Se puede elegir cualquier mes desde el mes en curso hasta doce meses después, siempre que el plan esté vigente en esos meses. No hay ventana de renovación ni apertura: «Inscripción anticipada» y «Días de prioridad para renovar» ya no existen.
 
-**Ver el mes en el paso del plan**
+Este recorrido supone que hoy es diciembre de 2026. Si ya estás en otro mes, cambia los meses de los pasos. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 
-El mes siguiente solo se ofrece dentro de la ventana, que depende de la configuración de la academia. Hay dos formas de verlo:
+**Elegir el mes y la cantidad**
 
-- Cambiar la ventana: entra como administrador de `delfines` (DNI `10000001`), abre **Configuración** (ver "Probar la configuración de la academia"), pon **Días de prioridad para renovar** en 15 y pulsa **Guardar cambios**. La ventana pasa a ser los últimos 15 días del mes (en noviembre, del 16 al 30). Con 1, es solo el último día. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
-- Probar en los últimos días del mes: con la configuración por defecto (5 días), la ventana son los últimos 5 días del mes (en noviembre, del 26 al 30).
+1. Abre **http://localhost:5173/a/delfines/inscripcion** en una ventana privada, responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y llega a **Plan y horario**.
+2. Elige el **Nivel** Intermedio y el plan **2 veces por semana**. Aparecen **¿Desde qué mes?** y **¿Cuántos meses?**, con los que permite el plan. Si el plan permite un solo mes, no pregunta.
+3. Elige el mes y la cantidad, por ejemplo **enero de 2027** y **3**. Debajo aparece el total con el periodo, como «3 meses · enero a marzo de 2027 · S/ …». Si cambias el mes o la cantidad, la web vuelve a pedir las horas, pero conserva los días y la hora si siguen libres.
+4. Elige los días y una hora. Solo salen las horas con lugar en **todos** los meses elegidos: una hora llena en algún mes sale desactivada con «Llena en febrero», con el nombre del mes.
+5. Pulsa **Siguiente**. En **Resumen y confirmación** aparecen el periodo y el total. Es un solo pago por todos los meses.
 
-Fuera de la ventana y sin apertura del administrador, el formulario solo ofrece el mes en curso: el plan muestra un solo mes y no se pregunta.
+**El día 15**
 
-**Recorrer la inscripción**
+6. Desde el día 15 de cada mes, quien se inscribe en línea no puede elegir el mes en curso. Ese mes sale desactivado con «Diciembre ya no se puede elegir en línea: faltan dos semanas para que termine.» (desde el día 22 dice «falta una semana») y el teléfono de la secretaria. En recepción sí se elige, y dice «Precio completo del mes». Si el día 15 llega con el formulario abierto, la web vuelve al paso del plan sin perder lo que escribiste. Estas fechas dependen del día en que pruebes; las pruebas automáticas las cubren cualquier día.
 
-1. Abre **http://localhost:5173/a/delfines/inscripcion**, responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y, en **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana**. Como el plan tiene dos meses, aparece **Mes** con dos opciones, y ninguna viene marcada.
-2. Las opciones son **Diciembre, desde hoy** (empiezas hoy y pagas el mes completo, con todas las clases del plan) y **Enero completo** (empiezas el 1 con el mes entero). Debajo de la segunda dice «Puedes elegir enero hasta el 31/12.». Elige una y pulsa **Siguiente**.
-3. Con el mes elegido, las horas son las de ese mes: solo aparecen las que tienen lugar libre para una inscripción nueva, y pueden ser menos que las de este mes.
-4. Completa los datos como en "Probar la inscripción pública". En **Resumen y confirmación**, la fila **Mes** dice «Diciembre de
-   2026, desde el 1/12» y el monto dice «Monto a pagar por diciembre de 2026».
-5. La página de confirmación dice «Tu inscripción es para: Diciembre de 2026, desde el 1/12.». Tu cupo queda reservado 24 horas,
-   también si la reserva cruza el día 1; la hora está en la misma pantalla.
-6. En el seguimiento (**Ver el seguimiento de mi solicitud**), la fila **Mes** dice lo mismo. En **Solicitudes de inscripción**,
-   la solicitud aparece como «Diciembre de 2026, desde el 1/12 (N clases)», y en **Pagos por verificar**, el pago tiene la misma
-   fila **Mes**.
-7. Para pagar con Yape o transferencia, sigue "Probar el pago con Yape o transferencia". Al aprobar el pago, la persona pasa a
-   alumno en ese momento, sin esperar al día 1, pero su asistencia empieza el 1 de diciembre: antes, el marcado responde «No
-   tiene una mensualidad vigente.». Si rechazas el pago, la solicitud queda en **Pago rechazado**, y se puede subir otro
-   comprobante mientras haya lugar.
+**Inscribir y cobrar**
+
+7. Como la secretaria (`10000002`), abre **Solicitudes de inscripción** y cobra la solicitud en efectivo, como en «Probar el cobro en efectivo, el ajuste y el ticket». Hace falta tu caja abierta (ver «Probar la caja del día»). Al cobrar, la persona queda como alumna con todos los meses que compró.
+8. En **Alumnos y carnets**, abre su ficha. En **Mensualidad**, la línea **Pagado hasta** dice el último día del último mes pagado de esa racha, por ejemplo «Pagado hasta el 31/03/2027».
+
+**Renovar varios meses**
+
+9. Como la secretaria o el administrador, abre la ficha de un alumno y pulsa **Renovar**. Elige **¿Desde qué mes?** y la cantidad de meses. El total cobra todo junto. Si uno de esos meses ya está registrado, aunque su pago esté por verificar, la web avisa y no cobra nada.
 
 Otras comprobaciones:
 
-- `/inscripcion/meses` cuenta en las 60 lecturas por minuto de "Probar la inscripción pública", junto con el formulario.
-- Usa un DNI que no esté en `delfines`, por ejemplo `30000002`: la academia no deja inscribir dos veces el mismo DNI.
-- Las pruebas automáticas de la 010d corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
-
-**Todavía no está probado en la PC de Windows de Bryan.** La parte web se verificó con pruebas de componentes y una API
-simulada; el recorrido completo, con la base de datos y el navegador de esa PC, está pendiente. Es la deuda (c) de la 010d en
-`specs/backlog.md`.
+- La ruta que lista los meses por separado (`/inscripcion/meses`) ya no existe: responde 404.
+- Las pruebas automáticas de la 039c corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la foto y el panel de solicitudes
 
@@ -2039,15 +1990,15 @@ La renovación (historia 010a) la registran la secretaria o el administrador des
 
 Con `npm run dev` encendido:
 
-**Preparar el alumno y la ventana**
+**Preparar el alumno**
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre tu caja en **Caja** y cobra en efectivo la inscripción de `AQ-SM0001` (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Así, Valeria Andrea Mendoza Salas (DNI `20000001`) queda como alumna, con la mensualidad del mes en curso. La mensualidad de la semilla es del mes en que la semilla se hizo: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
-2. La renovación del mes siguiente se ofrece dentro de la ventana, que son los últimos días del mes en la hora de Lima, o desde la fecha que el administrador abra en **Clases y horarios** (ver «Probar la inscripción anticipada»). Con la configuración por defecto, la ventana son los últimos 5 días (en noviembre, del 26 al 30). Para probarla cualquier día, en **Configuración** (ver "Probar la configuración de la academia") pon **Días de prioridad para renovar** en 15: la ventana pasa a ser los últimos 15 días (en noviembre, del 16 al 30). Con 1, la ventana es solo el último día del mes. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
-3. Fuera de la ventana y sin apertura, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» y, si el mes siguiente todavía no se abre, «La renovación del mes siguiente se abre el …». Dentro de la ventana, dice «Se puede renovar: diciembre de 2026.».
+2. Desde la 039c, la renovación se puede hacer cualquier día, sin ventana ni apertura: el **Mes a renovar** puede ser el mes en curso o cualquiera de los doce siguientes, y la cantidad de meses se elige en la misma pantalla (ver «Probar la inscripción de uno o varios meses», paso 9). No hay ningún valor que cambiar en **Configuración**. Hasta la 039c, la renovación del mes siguiente se ofrecía solo en los últimos días del mes, o desde la fecha que abría el administrador en **Clases y horarios**.
+3. Si ya están registrados todos los meses que se pueden renovar, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene sus mensualidades registradas, pagadas o por verificar.». Si falta algún mes, **Renovar** queda activo.
 
 **Renovar en efectivo**
 
-4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las horas en las que Valeria ya tiene su lugar aparecen con **Su horario**: en la ventana, ese lugar queda apartado para ella. Una hora con **Llena** no tiene lugar.
+4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las horas en las que Valeria ya tiene su lugar aparecen con **Su horario**: ese lugar queda apartado para ella. Una hora con **Llena** no tiene lugar.
 5. Elige el plan, los días y una hora. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
 6. Vuelve a abrir la sección: ya muestra la mensualidad de diciembre y, como no quedan meses por renovar, **Renovar** queda desactivado. Un doble clic no cobra dos veces: si la misma clave vuelve a llegar, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
 
@@ -2075,8 +2026,25 @@ Con `npm run dev` encendido:
 3. En el diálogo **Cambiar horario** elige los días nuevos (tantos como indique el plan) y una hora. Cada hora muestra sus cupos («N cupos»), o **Llena**. La hora que ya tiene aparece con **Su horario**. Si su horario actual tiene días u horas que el plan ya no permite, el diálogo lo dice y hay que elegir otros. (Hasta la 038b, el diálogo listaba las clases del plan con **Ya no disponibles**.)
 4. Escribe el **motivo** (de 3 a 200 caracteres; queda en la auditoría) y pulsa **Cambiar horario**. Aparece **Horario cambiado**, con el horario nuevo. Si con ese horario quedan menos clases de las que le faltan por usar en el mes, la pantalla lo avisa.
 5. Si una hora se llena mientras eliges, la página la quita de la selección y dice «Quitamos la hora porque ya no hay lugar: …. Elige otra.». Si la mensualidad ya no se puede cambiar (por ejemplo, porque está cerrada o es de otro mes), el diálogo dice que «Esta mensualidad ya no se puede cambiar».
+6. **Desde la 039c, en adelante.** Si Valeria ya tiene meses registrados después del mes en curso, el diálogo ofrece **Solo este mes** (por defecto) o **Este mes y los siguientes ya pagados**. Elige la segunda: el horario nuevo se aplica a ese mes y a todos los siguientes que ya están registrados, todo o nada. Si una hora no tiene lugar en alguno de esos meses, la pantalla avisa y no cambia nada. El monto, las clases y los pagos no cambian.
 
 Las pruebas automáticas del cambio corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar liberar meses y «Pagado hasta»
+
+Desde la 039c, la ficha del alumno dice hasta qué día tiene pagado (**Pagado hasta**). El administrador puede **Liberar meses**: deja libre el lugar de los meses que el alumno ya no va a usar, para que otra persona los tome. **No devuelve dinero ni cambia la caja.** La secretaria no ve el botón, y la API responde 403 si lo pide. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. Entra como administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar** y abre **Alumnos y carnets**. Busca `ramos` y abre a **Ramos Ortiz, Lucía** (DNI `20000006`), la alumna de ejemplo con tres meses pagados por delante: el mes en curso y los dos siguientes.
+2. En **Mensualidad**, la línea **Pagado hasta** dice el último día pagado, por ejemplo «Pagado hasta el 31/03/2027».
+3. Pulsa **Liberar meses**. En el diálogo, elige en **Liberar desde** un mes pagado posterior al mes en curso (por ejemplo, el segundo de los tres) y escribe el **Motivo**, de 3 a 200 caracteres. El diálogo dice «No devuelve dinero ni cambia la caja», y el botón **Liberar meses** confirma.
+4. La ficha se actualiza: **Pagado hasta** baja al último día del mes que sigue pagado sin interrupción. Los meses liberados ya no cuentan.
+5. Repite la liberación con el mismo mes: no cambia nada y no se guarda otra vez.
+6. Entra como la secretaria (`10000002`) y abre la misma ficha: no aparece **Liberar meses**. Si pide la liberación directamente a la API, responde 403.
+7. Si devuelves dinero a esa persona, regístralo aparte, como egreso en tu caja (ver «Probar la caja del día»). La liberación no lo hace por ti.
+
+**Pagado hasta** también aparece en el listado de mensualidades (`/panel/mensualidades`) para quien ya sale en él. Quien solo tiene meses futuros pagados todavía no sale en ese listado: es la deuda F2 de la 039c, que se pregunta con la 043.
+
+Las pruebas automáticas de la liberación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar el panel del alumno
 
@@ -2098,7 +2066,7 @@ Con `npm run dev` encendido:
 
 5. **Carnet digital:** debajo de tu cuenta, una tarjeta con tu QR, tu plan, tu horario y la vigencia («vigente hoy» o «no vigente hoy»), y el enlace **Ver el carnet en grande**, que lleva a **Mi carnet**. Sin matrícula, dice «Sin matrícula registrada.»; sin QR, «QR sin generar: pide en recepción que lo generen». No muestra tu nombre ni tu DNI: eso ya está arriba y en **Mis datos**.
 6. **Mis datos:** tu nombre y tus apellidos, «DNI: 20000001», tu edad («30 años») y «Nivel: Básico». No aparecen la fecha de nacimiento, la ficha médica, el teléfono ni los datos del apoderado.
-7. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.». Si tienes una mensualidad del mes en curso, un anillo muestra las clases que llevas usadas (por ejemplo, «0/8»).
+7. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Desde la 039c, también aparece **Pagado hasta el** con el último día pagado, por ejemplo «Pagado hasta el 31/03/2027» (ver «Probar liberar meses y «Pagado hasta»»). Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.». Si tienes una mensualidad del mes en curso, un anillo muestra las clases que llevas usadas (por ejemplo, «0/8»).
 8. **Mi asistencia:** un selector **Mes** con los meses en que tuviste mensualidad, con el mes en curso por defecto (por ejemplo, «noviembre de 2026»); los totales **Puntual**, **Tarde**, **Faltas** y **Clases restantes**; y cada día de clase, con **Puntual**, **Tarde** o **Falta», la clase («Clase de 18:00 a 19:00») y «Llegó a las» la hora de llegada. Si no hay registros, dice «No hay asistencias ni faltas en noviembre de 2026.». Para ver registros, marca la asistencia durante la clase (ver "Probar la asistencia"). En el calendario del mes, cada día con registros lleva un ícono (check para puntual, reloj para tarde y aspa para falta); si una clase se autorizó fuera de horario, su día tiene una marca ámbar, y la leyenda la explica.
 9. **Mi progreso** (en el menú, **Mi nivel**): tu nivel general, con una barra «Nivel general» y el texto «Básico · 1 de 3», y tu nivel por estilo y tus evaluaciones mes a mes (ver "Probar las evaluaciones").
 10. Más abajo, si hay datos, las secciones **Cierres y recuperaciones**, **Clases recuperables**, **Mis recuperaciones** y **Mis fotos**.
@@ -2425,7 +2393,7 @@ npm run dev
 - Cambiar la de Básico (Mario) al jueves 21/01/2027 a las 10:00, con un motivo: debajo de **Hora de inicio**, la web dice «El entrenador ya tiene otra recuperación el 21/1 de 10:00 a 11:00. Elige otra hora.», porque Mario ya tiene la de Intermedio en ese horario (paso 3).
 - Registrar un cierre de mantenimiento el jueves 21/01/2027 de 10:00 a 12:00, con **Todo el día** sin marcar: debajo de **Fecha**, la web dice «El cierre se cruza con una recuperación ya asignada (jueves 21/1 de 10:00 a 11:00). Cámbiala desde el cierre de esa clase o elige otro horario.».
 
-**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene ficha de alumno (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. La inscripción para el mes siguiente solo se ofrece en la ventana de renovación, al final del mes (ver "Probar la inscripción al mes siguiente"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
+**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene ficha de alumno (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. Desde la 039c, la inscripción de varios meses no depende de la fecha ni de una ventana (ver "Probar la inscripción de uno o varios meses"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
 
 **6. Lo que ve el entrenador.** Entra como Mario (DNI `10000003`) en la misma dirección. En **Mi horario** aparece la sección **Cierres y recuperaciones**: el cierre del 18/1 (feriado) · Todo el día, con su detalle «Feriado de ejemplo», y la clase **Lunes de 19:00 a 20:00 · Intermedio**, con **0 alumnos afectados** y **Recuperación: jueves 21/1 de 10:00 a 11:00** (o el sábado 23/1 si no seguiste el paso 3). La clase de los lunes de 18:00 (Básico) aparece solo cuando tiene recuperación, como después del paso 2. Paula (DNI `10000005`) no ve la sección: su clase de Intermedio de 18:00 no tiene alumnos ni recuperación, y la API no la lista. Si le asignas la recuperación, la ve.
 

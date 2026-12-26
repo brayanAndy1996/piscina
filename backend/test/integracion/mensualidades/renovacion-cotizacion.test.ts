@@ -2,6 +2,7 @@
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización es del precio entero y de todas las clases del plan, sin `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): dos horas el mismo día son 400 (antes 409 SELECCION_NO_VALIDA).
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 39 y 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): sin ventana, se renueva de M a M+12; el mes que no se permite pasa a ser M+13.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/caja';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -244,12 +245,27 @@ describe('la cotización de la renovación (criterio 5)', () => {
       seleccionDeDiciembre(esc, { planId: '00000000-0000-4000-8000-000000000000' }),
       alumno.alumnoId,
     );
-    const enero = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc, { mes: '2027-01' }), alumno.alumnoId);
+    const lejano = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc, { mes: '2027-12' }), alumno.alumnoId);
 
     // 038b, criterio 23: dos horas el mismo día no cumplen el contrato.
     expect(resumen(dosEnElMismoDia), dosEnElMismoDia.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
     expect(resumen(sinPlan), sinPlan.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
-    expect(resumen(enero), enero.texto).toEqual([409, 'MES_NO_PERMITIDO']);
-    expect(detallesDe(enero)['mesesPermitidos']).toEqual([MES_NOVIEMBRE, MES_DICIEMBRE]);
+    expect(resumen(lejano), lejano.texto).toEqual([409, 'MES_NO_PERMITIDO']);
+    // 039, criterio 39: de M (noviembre) a M+12.
+    expect(detallesDe(lejano)['mesesPermitidos']).toEqual([
+      MES_NOVIEMBRE,
+      MES_DICIEMBRE,
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+      '2027-07',
+      '2027-08',
+      '2027-09',
+      '2027-10',
+      '2027-11',
+    ]);
   });
 });

@@ -1,6 +1,5 @@
-// Inscripciones públicas desde k6 (spec 026, criterio 33): el formulario completo de una persona nueva (los meses, el formulario, la cotización, el
-// envío, la foto opcional y el comprobante con `X-Token-Solicitud`), siempre desde la IP del usuario virtual (nunca con `X-Forwarded-For`, criterio 10),
-// y las renovaciones de recepción del mes en curso o, si la ventana está abierta, del mes siguiente.
+// Inscripciones públicas desde k6 (spec 026, criterio 33; 039, criterio 53): el formulario completo de una persona nueva (el formulario, el formulario de una oferta de 12 meses, la cotización, el
+// envío, la foto opcional y el comprobante con `X-Token-Solicitud`), siempre desde la IP del usuario virtual (nunca con `X-Forwarded-For`, criterio 10).
 import { check } from 'k6';
 import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
@@ -14,7 +13,6 @@ export const fotosSubidas = new Counter('fotos_subidas');
 export const CONTADORES_DE_INSCRIPCIONES = ['inscripciones_creadas', 'inscripciones_sin_cupo', 'fotos_subidas'];
 
 export const RUTAS_DE_INSCRIPCIONES = [
-  'inscripcion-meses',
   'inscripcion-formulario',
   'inscripcion-cotizacion',
   'inscripcion-envio',
@@ -35,6 +33,13 @@ export function dniNuevo() {
   return `0${String(corrida).padStart(3, '0')}${String(exec.scenario.iterationInTest % 10_000).padStart(4, '0')}`;
 }
 
+/** El mes `AAAA-MM` que sigue a `mes`. */
+function mesSiguiente(mes) {
+  const anio = Number(mes.slice(0, 4));
+  const numero = Number(mes.slice(5, 7));
+  return numero === 12 ? `${anio + 1}-01` : `${anio}-${String(numero + 1).padStart(2, '0')}`;
+}
+
 /**
  * Una inscripción pública completa. Devuelve `true` si quedó registrada.
  * @param {{ academia: string, apellidosMaternos: string[], hoy: string, conFoto: boolean, conComprobante: boolean, nombreDeFoto?: string,
@@ -44,14 +49,16 @@ export function inscribir(contexto) {
   const { academia, hoy } = contexto;
   const etiquetas = { academia };
   const raiz = `/api/a/${academia}/inscripcion`;
-  const mesesRespuesta = llamar('GET', `${raiz}/meses`, { tipo: 'lectura', academia, endpoint: 'inscripcion-meses' });
-  const meses = cuerpoDe(mesesRespuesta);
-  check(mesesRespuesta, { 'meses de inscripción 200': (r) => r.status === 200 }, etiquetas);
-  if (!meses || !meses.meses || meses.meses.length === 0) return false;
-  // Con la ventana de renovación abierta, una de cada tres personas se inscribe para el mes siguiente.
-  const mes = meses.meses.length > 1 && Math.random() < 0.33 ? meses.meses[1].mes : meses.meses[0].mes;
+  const inicioRespuesta = llamar('GET', raiz, { tipo: 'lectura', academia, endpoint: 'inscripcion-formulario' });
+  const inicio = cuerpoDe(inicioRespuesta);
+  check(inicioRespuesta, { 'formulario de inscripción 200': (r) => r.status === 200 }, etiquetas);
+  if (!inicio || !inicio.mesEnCurso) return false;
+  // Desde el día 15 el mes en curso no se elige en línea; aun antes, una de cada tres personas se inscribe para el mes siguiente.
+  const mes =
+    !inicio.mesEnCurso.enLinea || Math.random() < 0.33 ? mesSiguiente(inicio.mesEnCurso.mes) : inicio.mesEnCurso.mes;
 
-  const formularioRespuesta = llamar('GET', `${raiz}?mes=${mes}`, {
+  // La oferta más cara: la de 12 meses (039, criterio 53).
+  const formularioRespuesta = llamar('GET', `${raiz}?mes=${mes}&meses=12`, {
     tipo: 'lectura',
     academia,
     endpoint: 'inscripcion-formulario',
@@ -73,7 +80,7 @@ export function inscribir(contexto) {
   }
   const { plan, horario } = eleccion;
   const cotizacionRespuesta = llamar('POST', `${raiz}/cotizacion`, {
-    json: { planId: plan.id, nivel, horario, mes },
+    json: { planId: plan.id, nivel, horario, mes, meses: 1 },
     tipo: 'lectura',
     academia,
     endpoint: 'inscripcion-cotizacion',
@@ -104,7 +111,7 @@ export function inscribir(contexto) {
         tipoSangre: 'O_POSITIVO',
         contactoEmergencia: { nombre: 'Contacto de carga', telefono },
       },
-      inscripcion: { planId: plan.id, horario, mes, montoMostrado: monto },
+      inscripcion: { planId: plan.id, horario, mes, meses: 1, montoMostrado: monto },
       consentimientos: {
         version: formulario.consentimientos.version,
         datosPersonales: true,

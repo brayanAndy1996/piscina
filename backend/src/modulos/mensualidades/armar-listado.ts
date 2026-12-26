@@ -1,5 +1,6 @@
 import type { EstadoMensualidad, FilaDelListadoMensualidades, MensualidadDelListado } from '@aquagestion/contratos';
 import { elegirMensualidades } from './dominio/mensualidad-elegida';
+import { coberturaPagada } from './dominio/meses';
 import { agruparPorMes, claveDelMes, type FilaDeMatricula } from './lectura-de-estado';
 
 /**
@@ -18,6 +19,8 @@ export interface FiltrosDelListado {
 
 export interface EntradaDeArmarListado {
   readonly filas: readonly FilaDeMatricula[];
+  /** Los meses pagados de cada alumno (`leerMesesPagados`), para «pagado hasta»; sin ellos, los dos campos van nulos. */
+  readonly mesesPagados?: ReadonlyMap<string, readonly string[]>;
   /** Hoy en Lima, `AAAA-MM-DD`. */
   readonly hoy: string;
   /** El mes del listado, `AAAA-MM`, no posterior al mes de hoy. */
@@ -79,6 +82,7 @@ export function armarListado(entrada: EntradaDeArmarListado): ListadoArmado {
         estado,
         mensualidad: aMensualidad(actual),
         siguiente: delSiguiente === null ? null : { mes: delSiguiente.mes, estado: delSiguiente.estado },
+        ...coberturaPagada(entrada.mesesPagados?.get(alumnoId) ?? [], entrada.hoy),
       },
     });
   }

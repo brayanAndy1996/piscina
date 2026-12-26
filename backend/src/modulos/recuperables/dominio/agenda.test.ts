@@ -48,23 +48,23 @@ const entrada = (sobre: Partial<EntradaDeAgendar<ReturnType<typeof cierreDe>>> =
     cierres: [],
     sesionDelDia: null,
     cupo: 20,
-    ocupacion: { matriculas: 0, extras: 0, reservas: 0, esMesSiguiente: false },
+    ocupacion: { matriculas: 0, extras: 0, reservas: 0, esMesFuturo: false },
     ...sobre,
   }) satisfies EntradaDeAgendar<ReturnType<typeof cierreDe>>;
 
 describe('el cupo de una clase un día (criterio 21)', () => {
   it('cupo menos matrículas del mes y menos extras del día', () => {
-    expect(cupoDelDia(20, { matriculas: 19, extras: 0, reservas: 0, esMesSiguiente: false })).toBe(1);
-    expect(cupoDelDia(20, { matriculas: 19, extras: 1, reservas: 0, esMesSiguiente: false })).toBe(0);
+    expect(cupoDelDia(20, { matriculas: 19, extras: 0, reservas: 0, esMesFuturo: false })).toBe(1);
+    expect(cupoDelDia(20, { matriculas: 19, extras: 1, reservas: 0, esMesFuturo: false })).toBe(0);
   });
 
   it('las reservas de prioridad solo restan en el mes siguiente', () => {
-    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesSiguiente: false })).toBe(10);
-    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesSiguiente: true })).toBe(6);
+    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesFuturo: false })).toBe(10);
+    expect(cupoDelDia(20, { matriculas: 10, extras: 0, reservas: 4, esMesFuturo: true })).toBe(6);
   });
 
   it('lo que se muestra nunca es negativo, aunque se haya bajado el cupo', () => {
-    const ocupacion = { matriculas: 22, extras: 0, reservas: 0, esMesSiguiente: false };
+    const ocupacion = { matriculas: 22, extras: 0, reservas: 0, esMesFuturo: false };
     expect(cupoDelDia(20, ocupacion)).toBe(-2);
     expect(cuposRestantesDelDia(20, ocupacion)).toBe(0);
   });
@@ -140,7 +140,7 @@ describe('la decisión de agendar (criterio 25)', () => {
   });
 
   it('el orden: habilitación, horario, nivel, cierre, sesión del día y cupo', () => {
-    const llena = { matriculas: 20, extras: 0, reservas: 0, esMesSiguiente: false };
+    const llena = { matriculas: 20, extras: 0, reservas: 0, esMesFuturo: false };
     const sesion = { tipo: 'NORMAL', horaInicio: '18:00', horaFin: '19:00' } as const;
     const cierre = cierreDe('19:00', '20:00');
     const todo = entrada({

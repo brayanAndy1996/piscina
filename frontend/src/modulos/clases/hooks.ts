@@ -1,4 +1,4 @@
-import { type AperturasInscripcion, type Clase, type CrearClasesLote, NIVELES } from '@aquagestion/contratos';
+import { type Clase, type CrearClasesLote, NIVELES } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
@@ -13,7 +13,6 @@ export function useClavesClases() {
     clases: ['clases', usuario.academia.nombreCorto, usuario.id] as const,
     entrenadores: ['entrenadores', usuario.academia.nombreCorto, usuario.id] as const,
     ocupacion: ['ocupacion', usuario.academia.nombreCorto, usuario.id] as const,
-    aperturas: ['aperturas-inscripcion', usuario.academia.nombreCorto, usuario.id] as const,
   };
 }
 
@@ -150,57 +149,4 @@ export function useCrearClasesEnLote(alGuardar?: (clases: Clase[]) => void) {
 
 export function useActualizarClase(alGuardar?: (clase: Clase) => void) {
   return useGuardarClase(api.actualizarClase, alGuardar);
-}
-
-/** Las aperturas anticipadas de M+1 y M+2 (031b). Siempre se vuelven a pedir al entrar; no se reintenta ni se pide al enfocar. */
-export function useAperturas() {
-  const claves = useClavesClases();
-  return useQuery({
-    queryKey: claves.aperturas,
-    queryFn: api.obtenerAperturas,
-    retry: false,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: false,
-  });
-}
-
-/**
- * Programa o quita la apertura de un mes. Antes confirma que la sesión sigue siendo la de la página (criterio 59 b de 002). La respuesta
- * es el `GET` completo: reemplaza la caché. Ante un 409 (el mes dejó de ser M+1 o M+2) vuelve a pedir la lista sin esperarla.
- */
-export function useProgramarApertura() {
-  const cliente = useQueryClient();
-  const claves = useClavesClases();
-  const confirmarSesion = useConfirmarSesion();
-  // Guarda síncrona contra el doble clic: `isPending` es el del render anterior y no ve un segundo envío del mismo ciclo.
-  const enCurso = useRef(false);
-  const mutacion = useMutation({
-    mutationFn: async (entrada: { mes: string; abreEl: string | null }) => {
-      await confirmarSesion();
-      return api.programarApertura(entrada);
-    },
-    onSuccess: async (aperturas) => {
-      await cliente.cancelQueries({ queryKey: claves.aperturas });
-      cliente.setQueryData<AperturasInscripcion>(claves.aperturas, aperturas);
-    },
-    onError: (error) => {
-      if (esErrorDeApi(error, 409)) void cliente.invalidateQueries({ queryKey: claves.aperturas });
-    },
-  });
-  const { mutate } = mutacion;
-  const enviar = useCallback<typeof mutate>(
-    (entrada, opciones) => {
-      if (enCurso.current) return;
-      enCurso.current = true;
-      mutate(entrada, {
-        ...opciones,
-        onSettled: (...argumentos) => {
-          enCurso.current = false;
-          opciones?.onSettled?.(...argumentos);
-        },
-      });
-    },
-    [mutate],
-  );
-  return { ...mutacion, mutate: enviar };
 }

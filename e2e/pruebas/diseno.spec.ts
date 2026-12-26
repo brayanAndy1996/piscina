@@ -25,7 +25,6 @@ import {
 import {
   cabeceraDeCookie,
   conCookieDeRecepcion,
-  conDosMeses,
   ESTADOS_DE_SEGUIMIENTO,
   esperarElPaso,
   exigirDatosDeLa021d,
@@ -2653,7 +2652,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   async function paginaPublica(
     browser: import('@playwright/test').Browser,
     baseURL: string | undefined,
-    opciones: { cookie?: boolean; dosMeses?: boolean } = {},
+    opciones: { cookie?: boolean } = {},
   ): Promise<PaginaPublica> {
     const contexto = await browser.newContext(opcionesDeContexto(baseURL));
     abiertos.push(contexto);
@@ -2665,7 +2664,6 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     });
     const page = await contexto.newPage();
     if (opciones.cookie ?? true) await conCookieDeRecepcion(page, cookieDeRecepcion);
-    if (opciones.dosMeses) await conDosMeses(page, cookieDeRecepcion);
     return { page, ajenas };
   }
 
@@ -3040,8 +3038,8 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
         baseURL,
       }) => {
         test.setTimeout(300_000);
-        // Con dos meses el plan pregunta el mes cualquier día del mes (con la ventana abierta no cambia nada).
-        const { page, ajenas } = await paginaPublica(browser, baseURL, { dosMeses: true });
+        // El plan pregunta siempre desde qué mes (039, criterio 49): se miden los meses y, desde el día 15, el mensaje del mes en curso.
+        const { page, ajenas } = await paginaPublica(browser, baseURL);
         await abrir(page, rutaDeInscripcion(), ancho);
         const persona = personaAdulta();
         await recorrer(
@@ -3075,10 +3073,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
         expect(ajenas, `inscripción · ${ancho} px: peticiones a otro origen`).toEqual([]);
       });
 
-      test(`menor de edad a ${ancho} px (sin preguntar el mes cuando la ventana está cerrada): «Apoderado» y resumen`, async ({
-        browser,
-        baseURL,
-      }) => {
+      test(`menor de edad a ${ancho} px: «Apoderado» y resumen`, async ({ browser, baseURL }) => {
         test.setTimeout(240_000);
         const { page } = await paginaPublica(browser, baseURL);
         await abrir(page, rutaDeInscripcion(), ancho);
@@ -3095,7 +3090,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     baseURL,
   }) => {
     test.setTimeout(300_000);
-    const { page } = await paginaPublica(browser, baseURL, { dosMeses: true });
+    const { page } = await paginaPublica(browser, baseURL);
     await abrir(page, rutaDeInscripcion(), 360);
     const fallas: string[] = [];
     const revisarConTab = async (paso: PasoDeInscripcion) => {

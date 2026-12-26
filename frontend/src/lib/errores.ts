@@ -17,3 +17,10 @@ export function erroresPorCampo(error: unknown): { campo: string; mensaje: strin
   const detalles = detallesValidacionSchema.safeParse(error.detalles);
   return detalles.success ? detalles.data.errores : [];
 }
+
+/** El mensaje del total de varios meses en los `detalles` de un `SELECCION_NO_VALIDA` (campo `meses` o `inscripcion.meses`), o `null`. */
+export function errorDeMesesDe(detalles: unknown): string | null {
+  const resultado = detallesValidacionSchema.safeParse(detalles);
+  if (!resultado.success) return null;
+  return resultado.data.errores.find((error) => error.campo.endsWith('meses'))?.mensaje ?? null;
+}

@@ -3,6 +3,7 @@
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -144,6 +145,8 @@ export const VIAS_CON_COMPROBANTE: readonly Via[] = ['YAPE', 'TRANSFERENCIA'];
 
 export interface SeleccionDeRenovacion {
   mes: string;
+  /** La cantidad de meses de la racha que empieza en `mes` (por defecto, 1). */
+  meses?: number;
   planId: string;
   claseIds: string[];
 }
@@ -163,7 +166,13 @@ export function seleccionDeDiciembre(
 
 /** Un cuerpo de `cotizarRenovacionSchema`. */
 export const cuerpoCotizacionRenovacion = (sel: SeleccionDeRenovacion, sobre: Objeto = {}): Objeto =>
-  quitarIndefinidos({ mes: sel.mes, planId: sel.planId, horario: horarioDeClases(sel.claseIds), ...sobre });
+  quitarIndefinidos({
+    mes: sel.mes,
+    meses: sel.meses ?? 1,
+    planId: sel.planId,
+    horario: horarioDeClases(sel.claseIds),
+    ...sobre,
+  });
 
 /** Un cuerpo de `renovarEnEfectivoSchema` con una clave nueva. */
 export const cuerpoEfectivoRenovacion = (
@@ -174,6 +183,7 @@ export const cuerpoEfectivoRenovacion = (
   quitarIndefinidos({
     claveIdempotencia: randomUUID(),
     mes: sel.mes,
+    meses: sel.meses ?? 1,
     planId: sel.planId,
     horario: horarioDeClases(sel.claseIds),
     montoMostrado,
@@ -190,6 +200,7 @@ export const datosComprobanteRenovacion = (
   quitarIndefinidos({
     claveIdempotencia: randomUUID(),
     mes: sel.mes,
+    meses: sel.meses ?? 1,
     planId: sel.planId,
     horario: horarioDeClases(sel.claseIds),
     metodo: 'YAPE',

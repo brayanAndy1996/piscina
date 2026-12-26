@@ -16,15 +16,25 @@ export interface PlanParaCotizar {
   clasesPorMes: number;
 }
 
-/** La cotización con los números de la matrícula. El precio se copia del plan (HU-19) y el total sale de `totalDelCobro`, redondeado hacia arriba una sola vez. */
-export function cotizarInscripcion(plan: PlanParaCotizar, clases: readonly ClaseElegida[], ahora: Date): Cotizacion {
+/**
+ * La cotización de `meses` meses seguidos desde el de `ahora`, con los números de la matrícula de un mes. El precio se copia del plan (HU-19) y el total sale de `totalDelCobro`, redondeado hacia arriba una sola
+ * vez. `fechaFin` es el último día del último mes; `clasesRestantes` son las del primer mes.
+ */
+export function cotizarInscripcion(
+  plan: PlanParaCotizar,
+  clases: readonly ClaseElegida[],
+  ahora: Date,
+  meses = 1,
+): Cotizacion {
   const hoy = hoyEnLima(ahora);
   const [anio = '0', mes = '0'] = hoy.split('-');
-  const monto = totalDelCobro({ precioPlan: new Decimal(plan.precio), meses: 1 });
+  const monto = totalDelCobro({ precioPlan: new Decimal(plan.precio), meses });
+  const periodo = periodoDeMeses(`${anio}-${mes}`, meses);
+  const [anioFin = 0, mesFin = 0] = periodo.hasta.split('-').map(Number);
   return {
-    periodo: periodoDeMeses(`${anio}-${mes}`),
+    periodo,
     fechaInicio: hoy,
-    fechaFin: `${anio}-${mes}-${String(diasDelMes(Number(anio), Number(mes))).padStart(2, '0')}`,
+    fechaFin: `${periodo.hasta}-${String(diasDelMes(anioFin, mesFin)).padStart(2, '0')}`,
     clasesRestantes: clasesRestantes(clases, ahora),
     clasesTotales: plan.clasesPorMes,
     clasesPorMes: plan.clasesPorMes,

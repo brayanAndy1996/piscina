@@ -16,7 +16,6 @@ import { cuposAbiertos, RUTA_CUPOS } from './pruebas-cupos';
 const POR_DEFECTO = {
   toleranciaTardanzaMinutos: 10,
   diasPorVencer: 5,
-  diasPrioridadRenovacion: 5,
   intentosInicioSesion: 5,
   minutosBloqueo: 15,
   telefono: null,
@@ -78,7 +77,8 @@ describe('formulario (criterio 23)', () => {
     mostrar('/panel/configuracion');
     const tolerancia = await screen.findByLabelText('Tolerancia de tardanza (minutos)');
     expect(tolerancia).toHaveValue('20');
-    expect(screen.getByLabelText('Días de prioridad para renovar (días)')).toHaveValue('5');
+    // La 039c quitó los días de prioridad: con la prioridad de todos los meses no hacen falta (criterio 41).
+    expect(screen.queryByLabelText(/Días de prioridad/)).not.toBeInTheDocument();
     expect(screen.getByLabelText('Intentos fallidos antes del bloqueo (intentos)')).toHaveValue('5');
     expect(screen.getByLabelText('Duración del bloqueo (minutos)')).toHaveValue('15');
     expect(screen.getByLabelText('Teléfono de la academia')).toHaveValue('01 555 0000');
@@ -93,7 +93,7 @@ describe('formulario (criterio 23)', () => {
     const nombre = screen.getByLabelText('Nombre de la academia');
     expect(nombre).toHaveValue('Academia de Natación Los Delfines');
     expect(nombre).toHaveAttribute('readonly');
-    expect(screen.getAllByRole('button', { name: /Usar el valor por defecto/ })).toHaveLength(6);
+    expect(screen.getAllByRole('button', { name: /Usar el valor por defecto/ })).toHaveLength(5);
     expect(screen.getByRole('button', GUARDAR)).toBeDisabled();
   });
 
@@ -870,12 +870,12 @@ describe('el formulario ante un GET en segundo plano y un guardado en curso (cri
         expect(screen.getByLabelText(etiqueta).matches(':disabled')).toBe(false);
       }
       const porDefecto = screen.getAllByRole('button', { name: /Usar el valor por defecto/ });
-      expect(porDefecto).toHaveLength(6);
+      expect(porDefecto).toHaveLength(5);
       expect(porDefecto.filter((boton) => boton.matches(':disabled'))).toHaveLength(0);
       expect(screen.queryByRole('button', { name: 'Guardando…' })).not.toBeInTheDocument();
     }
 
-    it('si "mi-academia" no responde, los campos y los 6 botones quedan activos', async () => {
+    it('si "mi-academia" no responde, los campos y los 5 botones quedan activos', async () => {
       await guardarConMiAcademiaLenta(() => new Promise<Respuesta>(() => undefined));
       await new Promise((resolver) => setTimeout(resolver, 300));
       comprobarActivo();

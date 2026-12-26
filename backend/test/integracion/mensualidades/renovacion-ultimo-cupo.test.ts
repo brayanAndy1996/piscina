@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 2; D-43, aprobada por Bryan el 23/12/2026): la renovación tardía paga el precio entero del plan (S/ 40.00).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): el envío de noviembre se hace desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -159,10 +160,11 @@ describe('el último cupo simultáneo (criterio 10)', () => {
     });
   });
 
-  describe('una renovación tardía de M y un envío de la inscripción pública (005) por el último cupo de c en M', () => {
+  describe('una renovación tardía de M y un envío de la inscripción (005, desde recepción) por el último cupo de c en M', () => {
     const enviarInscripcion = async () => {
       const cuerpo = await cuerpoInscripcion(esc.e, { plan, clases: [clase], ahora: INSTANTES.jueves26 });
-      return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo);
+      // El 26/11 el mes en curso solo se inscribe en recepción (039, criterio 30): con la sesión del administrador, otra persona que la que renueva.
+      return ctx.http.post(rutaPublica('academia-a', '/inscripcion'), cuerpo, { cookie: cookies.admin });
     };
 
     it.each([

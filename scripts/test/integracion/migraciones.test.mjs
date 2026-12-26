@@ -32,6 +32,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): suma `pagos_entrenadores`. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): suma `logos_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): suma `aperturas_inscripcion`. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion`. No cambia nada más.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): suma `qrs_yape_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases` y se suma la vista `horarios_con_clase` (`information_schema.tables` también la lista). No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): suma `cambios_datos_alumno`. No se quitó ni se cambió nada más.
@@ -40,7 +41,6 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
   'alumnos',
-  'aperturas_inscripcion',
   'apoderados',
   'asistencias',
   'auditoria',

@@ -1,4 +1,5 @@
-import { type MesDeCalendario, mesSiguiente } from './ventana';
+import { indiceDeMes } from './meses';
+import type { MesDeCalendario } from './ventana';
 
 /**
  * Las decisiones puras del cambio de horario de una matrícula (spec 010c, criterios 35 y 37; HU-03, RN-08, DT-15, DT-16). Sin base de datos ni reloj
@@ -15,15 +16,11 @@ export interface MatriculaParaCambiar {
 }
 
 /**
- * ¿Se puede cambiar el horario de esta matrícula? Es de M (el mes en curso de Lima) o de M+1, y está `VIGENTE` o en verificación (`RESERVADA` sin
- * vencimiento). Una `FINALIZADA`, una `CANCELADA`, la de otro mes y una reserva de 24 horas no (criterio 35).
+ * ¿Se puede cambiar el horario de esta matrícula? Es de M (el mes en curso de Lima) o de un mes posterior (039c, criterio 42), y está `VIGENTE` o en verificación
+ * (`RESERVADA` sin vencimiento). Una `FINALIZADA`, una `CANCELADA`, la de un mes anterior y una reserva de 24 horas no (criterio 35).
  */
 export function sePuedeCambiarElHorario(matricula: MatriculaParaCambiar, mesEnCurso: MesDeCalendario): boolean {
-  const siguiente = mesSiguiente(mesEnCurso);
-  const esDeMesPermitido =
-    (matricula.anio === mesEnCurso.anio && matricula.mes === mesEnCurso.mes) ||
-    (matricula.anio === siguiente.anio && matricula.mes === siguiente.mes);
-  if (!esDeMesPermitido) return false;
+  if (indiceDeMes(matricula) < indiceDeMes(mesEnCurso)) return false;
   if (matricula.estado === 'VIGENTE') return true;
   return matricula.estado === 'RESERVADA' && matricula.reservaVenceEn === null;
 }

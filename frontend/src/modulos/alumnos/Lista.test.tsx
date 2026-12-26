@@ -635,7 +635,8 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: [],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
           horas: [],
@@ -668,13 +669,14 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: ['2026-11'],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
           horas: [],
         },
       }),
-      [`${RUTA_OFERTA}?mes=2026-11`]: () => ({
+      [`${RUTA_OFERTA}?mes=2026-11&meses=1`]: () => ({
         estado: 200,
         cuerpo: {
           alumno: {
@@ -686,7 +688,8 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: ['2026-11'],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
           horas: [],
@@ -698,7 +701,7 @@ describe('los diálogos (criterio 19)', () => {
     const { usuario, fila } = await abrirMenu('Prado Quispe');
     await usuario.click(within(fila).getByRole('menuitem', { name: 'Renovar' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Renovar la mensualidad' });
-    expect(await within(dialogo).findByLabelText('Mes a renovar')).toBeInTheDocument();
+    expect(await within(dialogo).findByLabelText('¿Desde qué mes?')).toBeInTheDocument();
   });
 
   function horario() {

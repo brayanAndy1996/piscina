@@ -4,7 +4,7 @@
 //   CierreDeMesService.cerrar(ahora?)  el cierre de mes (010b); lo llama `CierreDeMesTarea` (módulo `TareasMensualidadesModule`, cargado solo con
 //     `TAREAS_PROGRAMADAS=activas`, la misma variable que controla la tarea de faltas de la 009b). El servicio está en `MensualidadesModule`, siempre cargado.
 //   estadoDeMensualidad(entrada)  el estado de la mensualidad de un alumno en un mes (010b, pura).
-// El cupo del mes siguiente (la 010d, las recuperaciones) se cuenta por día y hora con `matriculas/` (`ocupacion-por-hora.ts`) y la
+// El cupo de un mes futuro (la 010d, las recuperaciones) se cuenta por día y hora con `matriculas/` (`ocupacion-por-hora.ts`) y la
 // función `cupoLibre` de `dominio/cupo.ts`, después de `bloquearHorasParaCupo`.
 export { MensualidadesModule } from './mensualidades.module';
 export { registrarRenovacion } from './nucleo';
@@ -14,13 +14,11 @@ export {
   estaPorVencer,
   mesAnterior,
   mesDeTexto,
-  mesesPermitidos,
   mesSiguiente,
   primerDiaDelMes,
   ultimoDiaDelMes,
-  ventanaDeRenovacion,
-  type VentanaDeRenovacion,
 } from './dominio/ventana';
+export { coberturaPagada, mesesElegibles, type CoberturaPagada } from './dominio/meses';
 export { CierreDeMesService, type ResultadoDelCierre } from './cierre-de-mes.service';
 export { TareasMensualidadesModule } from './tareas-mensualidades.module';
 export { estadoDeMensualidad, type EntradaDeEstado } from './dominio/estado';

@@ -11,12 +11,16 @@ import {
   TOPE_DE_LA_BANDEJA_DE_NIVEL,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
+import { anioYMesEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
+import { bloquearHorasParaCupo } from '../clases';
+import { leerDiasYHorasDeMatriculas, pasarElNivelALosMesesFuturos } from '../matriculas';
+import { bloquearMatriculasDelAlumno, leerMatriculasFuturas } from '../mensualidades/lectura';
 import { alumnoInactivo, nivelDesactualizado, recomendacionNoEncontrada, solicitudYaResuelta } from './errores';
 import { leerPendientes, leerRecomendacion } from './lectura';
 import { aRecomendacion } from './respuestas';
@@ -50,8 +54,9 @@ interface Bloqueadas {
  * bloqueo, solo para conocer su alumno (404 si el id no es UUID, no existe o es de otra academia) → la fila del alumno con `FOR UPDATE` → la recomendación con `FOR UPDATE` →
  * «ahora» → las comprobaciones → las escrituras. Quien llega segundo a una carrera espera al primero, lee el estado confirmado y responde 409 `SOLICITUD_YA_RESUELTA`.
  *
- * Aprobar solo cambia `alumnos.nivel` y la recomendación (y audita `NIVEL_CAMBIADO`): no toca matrículas, `matricula_horarios`, clases, cupos, asistencias, pagos ni la caja, y no
- * llama a `bloquearHorasParaCupo` (DR-7, DT-20); recepción mueve las clases con «Cambiar horario» de la 010c.
+ * Aprobar cambia `alumnos.nivel` y la recomendación (y audita `NIVEL_CAMBIADO`): no toca la matrícula de M, las clases, las asistencias, los pagos ni la caja (DR-7, DT-20); recepción mueve las clases de M
+ * con «Cambiar horario» de la 010c. Desde la 039c (criterio 43), las filas del horario de las matrículas posteriores a M pasan al nivel nuevo: entonces bloquea las matrículas del alumno y las horas de esas filas
+ * (`bloquearHorasParaCupo`, cambia quién es afectado de un cierre).
  */
 @Injectable()
 export class CambioDeNivelService {
@@ -100,6 +105,16 @@ export class CambioDeNivelService {
     const respuesta = await this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       await this.bloquearUsuarios(tx, actor, solicitudIdPedido, ip);
       const { alumno, solicitud } = await this.bloquear(tx, solicitudIdPedido);
+      // Las matrículas de los meses posteriores a M pasan al nivel nuevo (039c, criterio 43): se bloquean las del alumno y las horas de las futuras.
+      const futuras = await leerMatriculasFuturas(tx, alumno.id, anioYMesEnLima(this.reloj.ahora()));
+      if (futuras.length > 0) {
+        await bloquearMatriculasDelAlumno(tx, alumno.id);
+        const horas = await leerDiasYHorasDeMatriculas(tx, futuras);
+        await bloquearHorasParaCupo(
+          tx,
+          horas.map((fila) => fila.horaInicio),
+        );
+      }
       const ahora = this.reloj.ahora();
       if (solicitud.estado !== 'PENDIENTE') throw solicitudYaResuelta(solicitud.estado);
       if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
@@ -112,6 +127,10 @@ export class CambioDeNivelService {
         UPDATE solicitudes_cambio_nivel
            SET estado = 'APROBADA', resuelta_por = ${actor.id}::uuid, resuelta_en = ${ahora}::timestamptz, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${solicitud.id}::uuid`;
+      // Las filas de los meses futuros pasan al nivel nuevo, sin pedir cupo (039c, criterio 43). Sin meses futuros no se escribe nada en el horario.
+      if (futuras.length > 0) {
+        await pasarElNivelALosMesesFuturos(tx, alumno.id, solicitud.nivel_propuesto, anioYMesEnLima(ahora), ahora);
+      }
       // La auditoría (criterio 17): quién, cuándo y el nivel de antes y de después. Sin DNI ni nombres.
       await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
         actorTipo: 'USUARIO',

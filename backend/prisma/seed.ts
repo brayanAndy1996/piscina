@@ -240,6 +240,22 @@ const ALUMNA_SIN_ENTRENADOR_DE_EJEMPLO = {
 } as const;
 
 /**
+ * Alumnos de ejemplo de `delfines` con meses pagados por delante (spec 039c, criterio 53), inventados: uno con tres meses seguidos desde el mes en curso (un cobro de tres) y otro con un solo mes, el siguiente,
+ * para ver «Pagado hasta» y «próximo inicio». Cada uno se crea solo si no existía (se reconoce por su DNI), sin pago ni auditoría, con su horario en las clases de los clientes.
+ */
+const ALUMNOS_CON_MESES_DE_EJEMPLO = [
+  { dni: '20000006', nombres: 'Lucía', apellidos: 'Ramos Ortiz', fechaNacimiento: '1993-11-05', desde: 0, meses: 3 },
+  {
+    dni: '20000007',
+    nombres: 'Joaquín',
+    apellidos: 'Salazar Nieto',
+    fechaNacimiento: '2001-02-17',
+    desde: 1,
+    meses: 1,
+  },
+] as const;
+
+/**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
@@ -798,6 +814,64 @@ async function sembrar(): Promise<number> {
         : alumnaCreada
           ? 'Alumna de ejemplo sin entrenador asignado agregada a delfines'
           : 'La alumna de ejemplo sin entrenador asignado de delfines ya existía',
+    );
+    // Los alumnos con meses pagados por delante (spec 039c, criterio 53): ficha, cobro y una matrícula por mes, solo si el alumno no existía.
+    let conMesesCreados = 0;
+    for (const ejemplo of plan ? ALUMNOS_CON_MESES_DE_EJEMPLO : []) {
+      const meses = Array.from({ length: ejemplo.meses }, (_, i) => {
+        const indice = anio * 12 + (mes - 1) + ejemplo.desde + i;
+        return { anio: Math.floor(indice / 12), mes: (indice % 12) + 1 };
+      });
+      const creado = await enAcademia(cliente, delfinesId, async (tx) => {
+        const alumnos = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
+          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${ejemplo.dni}, ${ejemplo.nombres}, ${ejemplo.apellidos}, ${ejemplo.fechaNacimiento}::date, '987000111',
+                  'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno, ${ahora}::timestamptz, ${ahora}::timestamptz)
+          ON CONFLICT (academia_id, dni) DO NOTHING
+          RETURNING id::text AS id`;
+        const alumno = alumnos[0];
+        if (!alumno) return false;
+        await tx.$executeRaw`
+          INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
+          VALUES (${alumno.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+        const primero = meses[0]!;
+        const total = totalDelCobro({ precioPlan: new Decimal(plan!.precio), meses: ejemplo.meses }).toFixed(2);
+        const cobros = await tx.$queryRaw<{ id: string }[]>`
+          INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+          VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumno.id}::uuid, ${plan!.id}::uuid, ${primero.anio}::smallint, ${primero.mes}::smallint, ${ejemplo.meses}::smallint,
+                  ${plan!.precio}::numeric(10,2), ${total}::numeric(10,2), ${ahora}::timestamptz, ${ahora}::timestamptz)
+          RETURNING id::text AS id`;
+        const cobro = cobros[0];
+        if (!cobro) throw new Error('No se pudo crear el cobro de un alumno de ejemplo con meses pagados.');
+        for (const delMes of meses) {
+          const texto = `${String(delMes.anio).padStart(4, '0')}-${String(delMes.mes).padStart(2, '0')}`;
+          // El mes en curso empieza hoy y los demás, el día 1.
+          const inicio = delMes.anio === anio && delMes.mes === mes ? hoy : `${texto}-01`;
+          const fin = new Date(Date.UTC(delMes.anio, delMes.mes, 0)).toISOString().slice(0, 10);
+          const matriculas = await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, estado,
+                                    reserva_vence_en, creado_en, actualizado_en)
+            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumno.id}::uuid, ${plan!.id}::uuid, ${cobro.id}::uuid, ${delMes.anio}::smallint, ${delMes.mes}::smallint,
+                    ${inicio}::date, ${fin}::date, ${clasesTotales}::smallint, 0, 'VIGENTE'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)
+            RETURNING id::text AS id`;
+          const matricula = matriculas[0];
+          if (!matricula) throw new Error('No se pudo crear una matrícula de un alumno de ejemplo con meses pagados.');
+          for (const clase of CLASES_DE_LOS_CLIENTES) {
+            await tx.$executeRaw`
+              INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+              VALUES (${delfinesId}::uuid, ${matricula.id}::uuid, ${clase.dia}::smallint, ${clase.hora}::time(0), 'BASICO'::nivel_natacion)`;
+          }
+        }
+        return true;
+      });
+      if (creado) conMesesCreados += 1;
+    }
+    console.log(
+      !plan
+        ? 'No se agregaron alumnos con meses pagados a delfines: falta el plan de ejemplo'
+        : conMesesCreados > 0
+          ? `Alumnos de ejemplo con meses pagados por delante agregados a delfines: ${conMesesCreados}`
+          : 'Los alumnos de ejemplo con meses pagados por delante de delfines ya existían',
     );
     // Los datos de pago de ejemplo (007b, criterio 57): solo si la academia no tiene ninguno.
     const datosDePago = await enAcademia(

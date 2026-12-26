@@ -113,7 +113,6 @@ export function renovarUno(datos) {
     apellidosMaternos: porAcademia[academia].apellidosMaternos,
     alumno,
     hoy: meta.hoy,
-    // Con la ventana de renovación abierta, una parte de las renovaciones es del mes siguiente (010d): `renovar` lo ve en la oferta.
     medio: comprobante ? 'comprobante' : 'efectivo',
     rechazar: false,
     repetir: false,

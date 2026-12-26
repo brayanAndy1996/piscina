@@ -2,6 +2,7 @@
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio entero con todas las clases del plan, sin `es_proporcional` ni `clases_por_mes_plan`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): los datos del comprobante llevan `horario` (un `claseIds` es inválido).
+// Actualizada por la 039c (spec 039-cobro, criterio 39; D-43 punto 6, aprobada por Bryan el 23/12/2026): sin ventana, la fecha de la operación va del día 1 de M a hoy.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, enLima, leerMovimientos } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -60,7 +61,7 @@ import { periodoDe } from '../../utilidades/periodo';
 // Reglas de la 007b: el tipo (400 `IMAGEN_NO_VALIDA`) y el tamaño (413 `CARGA_EXCESIVA`) antes de leer el cuerpo; la cabecera que falta, repetida, de más de 4096 bytes, con bytes fuera de ASCII o que no cumple el esquema, 400 `SOLICITUD_INVALIDA`; la imagen, como el
 // criterio 40 de 007 (firma, `sharp`, lados y megapíxeles; 400 `IMAGEN_NO_VALIDA`), recodificada como JPEG de hasta 2000 píxeles sin metadatos y guardada con la clave `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg`; si la transacción rechaza, se
 // borra el archivo. `monto` distinto del total: 409 `MONTO_DISTINTO` con `detalles.total`. Número de operación de un pago abierto de la academia con el mismo método (normalizado, DR-9 de 007): 409 `NUMERO_OPERACION_YA_USADO`, también entre una renovación y una
-// solicitud. `fechaOperacion` futura o anterior al primer día de la ventana (para M+1) o al día 1 de M (para M): 409 `FECHA_OPERACION_NO_VALIDA` (DR-1).
+// solicitud. `fechaOperacion` futura o anterior al día 1 de M (039, criterio 39): 409 `FECHA_OPERACION_NO_VALIDA`.
 // Lecturas estrictas elegidas: (1) «abierto» es `PENDIENTE_VERIFICACION` o `CONFIRMADO` (un `RECHAZADO` se puede volver a usar y el otro método y otra academia no cuentan), como en la 007b; (2) «futura» es posterior al día de Lima de «ahora»; (3) el exacto límite de
 // 4096 bytes de la cabecera se prueba con espacios dentro del JSON (una cabecera HTTP pierde los espacios del final); (4) el JPEG guardado no lleva EXIF, GPS ni comentarios; (5) la confirmación incierta está en `renovacion-comprobante-incierta.test.ts`.
 
@@ -409,23 +410,24 @@ describe('el registro de la renovación con comprobante (criterio 7)', () => {
       },
     );
 
-    it('criterio 7: la fecha de la operación: hoy y el primer día de la ventana (26/11) se aceptan; el 25/11 (antes de la ventana) y mañana, 409 FECHA_OPERACION_NO_VALIDA', async () => {
+    it('criterio 7 (039, criterio 39): para un mes futuro la fecha de la operación va del día 1 de M a hoy: el 1/11, el 25/11 y hoy se aceptan; el 31/10 y mañana, 409 FECHA_OPERACION_NO_VALIDA', async () => {
       const instante = enLima('2026-11-27', '20:00');
       expect(instante.toISOString(), 'es el 28/11 en UTC').toBe('2026-11-28T01:00:00.000Z');
       const cookies = en(ctx, esc, instante);
       const resultados: [string, number, string | undefined][] = [];
 
-      for (const fecha of ['2026-11-25', '2026-11-28', '2026-12-01', '2026-11-26', '2026-11-27']) {
+      for (const fecha of ['2026-10-31', '2026-11-28', '2026-12-01', '2026-11-01', '2026-11-25', '2026-11-27']) {
         const alumno = await crearAlumnoDeNoviembre(ctx, esc);
         const { respuesta } = await registrar(alumno.alumnoId, 'YAPE', cookies.secretaria, { fechaOperacion: fecha });
         resultados.push([fecha, respuesta.status, resumen(respuesta)[1]]);
       }
 
       expect(resultados).toEqual([
-        ['2026-11-25', 409, 'FECHA_OPERACION_NO_VALIDA'],
+        ['2026-10-31', 409, 'FECHA_OPERACION_NO_VALIDA'],
         ['2026-11-28', 409, 'FECHA_OPERACION_NO_VALIDA'],
         ['2026-12-01', 409, 'FECHA_OPERACION_NO_VALIDA'],
-        ['2026-11-26', 201, undefined],
+        ['2026-11-01', 201, undefined],
+        ['2026-11-25', 201, undefined],
         ['2026-11-27', 201, undefined],
       ]);
     });

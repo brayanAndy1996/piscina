@@ -9,7 +9,7 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { armarListado } from './armar-listado';
 import { mesAnterior, mesDeTexto, mesSiguiente } from './dominio/ventana';
-import { claveDelMes, indiceDelMes, leerMensualidadesParaEstado } from './lectura-de-estado';
+import { claveDelMes, indiceDelMes, leerMensualidadesParaEstado, leerMesesPagados } from './lectura-de-estado';
 
 /** Como mucho estas filas por respuesta (DT-14); `hayMas` avisa si había más. */
 export const MAXIMO_DE_FILAS_DEL_LISTADO = 500;
@@ -53,8 +53,10 @@ export class ListadoDeMensualidadesService {
         esElMesEnCurso ? [anterior, pedido, siguiente] : [anterior, pedido],
         consulta.alumnoId?.toLowerCase() ?? null,
       );
+      const mesesPagados = await leerMesesPagados(tx, enCurso, consulta.alumnoId?.toLowerCase() ?? null);
       const armado = armarListado({
         filas,
+        mesesPagados,
         hoy,
         mes: clave(pedido),
         diasPorVencer: configuracion.diasPorVencer,

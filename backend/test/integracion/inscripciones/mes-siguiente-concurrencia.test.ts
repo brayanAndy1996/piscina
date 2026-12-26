@@ -1,6 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío con horas distintas lo hace recepción (criterio 25).
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): desde el día 15 el envío para el mes en curso se hace desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -281,6 +282,8 @@ describe('el último cupo simultáneo y el orden de bloqueos del envío para el 
           enviarPublico(
             ctx,
             await cuerpoInscripcion(esc.e, { plan: esc.planUnDia, clases: [esc.c], ahora: INSTANTE.viernes27 }),
+            // Desde el día 15, noviembre se inscribe en recepción.
+            { cookie: cookies.secretaria },
           );
         const deDiciembre = () => enviarAC();
 

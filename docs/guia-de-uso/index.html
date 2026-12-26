@@ -41,7 +41,6 @@
         <li><a href="#usuarios">Usuarios y claves</a></li>
         <li><a href="#planes">Planes</a></li>
         <li><a href="#clases">Clases y horarios</a></li>
-        <li><a href="#inscripcion-anticipada">Inscripción anticipada</a></li>
       </ul>
 
       <h2>Inscripción y cobros</h2>
@@ -1489,7 +1488,6 @@ npm ci</code></pre>
         <span class="m-boton suave">Usar el valor por defecto</span>
       </div>
       <div class="m-fila">
-        <label class="m-campo"><span>Días de prioridad para renovar (días)</span><span>5</span></label>
         <span class="m-boton suave">Usar el valor por defecto</span>
       </div>
       <div class="m-fila"><span class="m-boton">Guardar cambios</span></div>
@@ -1504,14 +1502,12 @@ npm ci</code></pre>
       <tbody>
         <tr><td><strong>Tolerancia de tardanza</strong> (minutos)</td><td>Minutos desde el inicio de la clase hasta los que la asistencia se marca como puntual; después se marca como tarde.</td><td>de 0 a 30 minutos</td><td>10 minutos</td></tr>
         <tr><td><strong>Días para marcar una mensualidad «por vencer»</strong> (días)</td><td>Una mensualidad se muestra como «por vencer» durante estos últimos días antes de su fecha de vencimiento.</td><td>de 1 a 15 días</td><td>5 días</td></tr>
-        <tr><td><strong>Días de prioridad para renovar</strong> (días)</td><td>Durante estos últimos días del mes, quien renueva conserva su horario antes de que se ofrezca el cupo a otras personas.</td><td>de 1 a 15 días</td><td>5 días</td></tr>
         <tr><td><strong>Intentos fallidos antes del bloqueo</strong> (intentos)</td><td>Intentos seguidos con la contraseña equivocada que bloquean la cuenta de un usuario de la academia.</td><td>de 3 a 10 intentos</td><td>5 intentos</td></tr>
         <tr><td><strong>Duración del bloqueo</strong> (minutos)</td><td>Tiempo que una cuenta queda bloqueada tras los intentos fallidos.</td><td>de 5 a 60 minutos</td><td>15 minutos</td></tr>
         <tr><td><strong>Teléfono de la academia</strong></td><td>El teléfono de contacto de tu academia. Es opcional.</td><td>de 6 a 20 caracteres</td><td>sin teléfono</td></tr>
       </tbody>
     </table>
   </div>
-  <div class="regla"><p>«Días de prioridad para renovar» no cambia solo cuando cambias los días «por vencer»: son dos valores separados y cada uno se ajusta por su lado.</p></div>
   <div class="atencion"><p>Un bloqueo que ya está puesto no cambia si modificas la duración del bloqueo. El nuevo valor se usa en los bloqueos que ocurran después.</p></div>
 
   <h3>Poner o cambiar el teléfono de la academia</h3>
@@ -1947,62 +1943,8 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tiene alumnos en diciembre de 2026: muévelos antes de cambiar la vigencia.»?</summary><div><p>La clase tiene alumnos inscritos en un mes que el cambio dejaría fuera de su vigencia. Muévelos a otra clase o cancela sus solicitudes, y vuelve a guardar. Mientras tanto, nadie pierde su lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes de fin no puede ser anterior al de inicio.»?</summary><div><p>«Hasta» es anterior a «Se dicta desde». Elige un mes igual o posterior, o quita el fin.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El mes debe ser de un año entre 2000 y 2100.»?</summary><div><p>La vigencia solo acepta años de 2000 a 2100. Escribe el mes y el año completos, por ejemplo 01/2027.</p></div></details>
-  <details class="faq"><summary>¿Por qué el horario de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque la clase no se dicta en diciembre. El horario de enero aparece cuando el cliente elige enero, si ya está abierto para inscribirse: desde la fecha que abriste en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, o en los últimos días de diciembre, según los días de prioridad de <a href="#configuracion">Configuración</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué el horario de enero no aparece al inscribirse en diciembre?</summary><div><p>Porque la clase no se dicta en diciembre. El horario de enero aparece cuando eliges enero en el paso del plan, y solo si tiene lugar en todos los meses que eliges.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «…ya hay una clase activa de ese nivel a esa hora» si la clase nueva es para enero?</summary><div><p>Dos clases activas del mismo nivel no pueden estar a la misma hora el mismo día, aunque sus meses no se crucen. Usa la misma clase o cambia el bloque.</p></div></details>
-  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
-</section>
-
-<section class="modulo" id="inscripcion-anticipada">
-  <h2><span class="icono">📆</span> Inscripción anticipada</h2>
-  <p class="resumen">Aquí decides desde qué día se pueden inscribir personas nuevas al mes siguiente, sin esperar a los últimos días del mes. Sirve para preparar una temporada, por ejemplo enero por vacaciones.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (esta última, al renovar)</div>
-
-  <h3>Qué hace la apertura</h3>
-  <p>Eliges desde qué día del mes anterior se abre la inscripción de un mes. Desde ese día:</p>
-  <ul>
-    <li>El formulario de <a href="#inscripcion">Inscripción en línea</a>, y <strong>Nueva inscripción</strong> en recepción, ofrecen el mes completo además del mes en curso.</li>
-    <li>Las personas nuevas toman solo los cupos libres. Los lugares de los alumnos que ya estudian en sus mismas clases quedan apartados para que renueven su horario, hasta el día 1.</li>
-    <li>Los alumnos también pueden renovar el mes siguiente en recepción desde esa fecha.</li>
-  </ul>
-  <div class="regla"><p>Abrir antes no le quita el lugar a quien ya estudia. El día 1 se liberan los lugares que nadie renovó.</p></div>
-  <div class="regla"><p>Si no abres nada, todo sigue como antes: el mes siguiente se ofrece solo en los últimos días del mes (por defecto, los últimos 5). Quitar la apertura no borra lo que ya se inscribió ni lo que ya se pagó.</p></div>
-
-  <h3>Abrir un mes</h3>
-  <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Clases y horarios</span> y baja hasta la sección <strong>Inscripción anticipada</strong>, debajo de la grilla. Hay una tarjeta para el mes siguiente y otra para el que le sigue.</li>
-    <li>Lee lo que dice la tarjeta: «Abiertas desde el 1/12.», o «Las inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Las fechas salen de la configuración de la academia.</li>
-    <li>Haz clic en <kbd>Abrir desde…</kbd>, elige un día del mes anterior en el campo que aparece (para enero, un día de diciembre) y haz clic en <kbd>Guardar</kbd>.</li>
-    <li>Si hoy es un día del mes anterior, <kbd>Abrir hoy</kbd> abre el mes desde hoy.</li>
-    <li>Para quitarla, haz clic en <kbd>Quitar apertura</kbd>. La tarjeta vuelve a decir cuándo se abre por la ventana de renovación.</li>
-  </ol>
-
-  <figure class="maqueta">
-    <div class="maqueta-barra">Menú → Clases y horarios → Inscripción anticipada</div>
-    <div class="maqueta-cuerpo">
-      <h5>Inscripción anticipada</h5>
-      <p>Enero de 2027. Abiertas desde el 1/12.</p>
-      <div class="m-fila"><span class="m-boton suave">Abrir desde…</span> <span class="m-boton suave">Quitar apertura</span></div>
-    </div>
-    <figcaption>Cada tarjeta dice desde cuándo se inscriben personas nuevas en ese mes, y tiene los botones para cambiarlo.</figcaption>
-  </figure>
-
-  <div class="consejo"><p>Puedes dejar programada la apertura del mes que sigue al siguiente: en diciembre, la de febrero desde un día de enero. El formulario no ofrece febrero hasta que sea el mes siguiente.</p></div>
-
-  <h3>Lo que ve la secretaria al renovar</h3>
-  <p>Con el mes siguiente abierto, la secretaria puede renovar ese mes desde la ficha del alumno, sin esperar a los últimos días del mes. Lo que ve:</p>
-  <ul>
-    <li>En la sección <strong>Mensualidad</strong>, la línea <strong>Renovación</strong> dice qué meses se pueden renovar, por ejemplo «Se puede renovar: diciembre de 2026 y enero de 2027.», y desde cuándo está abierta la renovación del mes siguiente («La renovación del mes siguiente está abierta del 01/12/2026 al 31/12/2026»).</li>
-    <li>Al hacer clic en <kbd>Renovar</kbd>, el <strong>Mes a renovar</strong> ya viene elegido. Es el mes en curso si el alumno todavía no tiene su mensualidad de ese mes, y el mes siguiente si ya la tiene. Si necesita el otro mes, lo cambia en esa misma lista.</li>
-    <li>Con Yape o transferencia, la <strong>Fecha de la operación</strong> no puede ser anterior al día desde el que se abrió el mes siguiente.</li>
-  </ul>
-  <div class="atencion"><p>Si el alumno ya tiene la mensualidad de ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.».</p></div>
-
-  <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué me sale «Solo se puede programar la apertura de … Actualizamos la lista.»?</summary><div><p>Solo se puede abrir el mes siguiente y el que le sigue. La web actualiza la lista con los meses que sí se pueden abrir; elige uno de ellos.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La fecha debe ser un día del mes anterior al que se abre.»?</summary><div><p>Para abrir enero, la fecha tiene que ser de diciembre. Elige un día de ese mes.</p></div></details>
-  <details class="faq"><summary>¿Por qué la tarjeta dice «se abren el 15/12, la fecha que elegiste» y el formulario todavía no ofrece enero?</summary><div><p>Porque esa fecha todavía no llegó. Cuando llegue, el formulario ofrece enero completo. Mientras tanto, solo se ofrece el mes en curso.</p></div></details>
-  <details class="faq"><summary>¿Quitar la apertura cancela lo que ya se inscribió o se pagó?</summary><div><p>No. Las inscripciones, las reservas y los pagos que ya existen siguen. Solo cambia lo que se ofrece desde ese momento.</p></div></details>
-  <details class="faq"><summary>¿Por qué, al renovar a un alumno que no tiene su mensualidad de diciembre, sale diciembre y no enero?</summary><div><p>Porque el mes que le falta es diciembre, que es el mes en curso. Si se cobra enero primero, el alumno sigue vencido en diciembre. Cambia el <strong>Mes a renovar</strong> solo si de verdad quiere pagar enero.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -2107,7 +2049,7 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Elige el <strong>Nivel</strong> (Básico, Intermedio o Avanzado). Si no sabes cuál es, pregunta en recepción.</li>
     <li>Aparecen <strong>todos los planes</strong>. Cada uno dice cuántas veces por semana, cuántas clases al mes y su precio, por ejemplo «2 veces por semana · 8 clases al mes · S/ 120.00 al mes». Los que no son de tu nivel salen desactivados, con su motivo («Para Intermedio y Avanzado», por ejemplo). Los que todavía no se pueden elegir también salen desactivados, con la fecha desde la que se podrán («Desde marzo de 2027», por ejemplo). Elige uno que esté activo.</li>
-    <li>Si el plan tiene dos meses, aparece <strong>Mes</strong> con dos opciones: «Diciembre, desde hoy» (empiezas hoy y pagas el mes completo, con todas las clases del plan) o «Enero completo» (empiezas el 1 con el mes entero). Ninguna viene marcada: elige tú. Si el plan tiene un solo mes, aparece ese mes y no hay que elegir.</li>
+    <li>Si el plan permite varios meses, aparecen <strong>¿Desde qué mes?</strong> y <strong>¿Cuántos meses?</strong>, con lo que permite el plan. Puedes empezar en el mes en curso o en cualquiera de los doce siguientes, y pagar de 1 a 12 meses seguidos con un solo pago. Si hay varios meses posibles, ninguno viene marcado: elige tú. Si el plan permite un solo mes, no pregunta. Debajo aparece el total con el periodo, por ejemplo «3 meses · enero a marzo de 2027 · S/ 300.00».</li>
     <li>En <strong>Días</strong> marca los días que pide el plan: uno por cada vez por semana (la página dice «Días (elige 2)», por ejemplo). Hasta que los marques todos, las horas dicen «Elige primero tus 2 días.». Después elige una sola hora, la misma para todos los días. Cada hora muestra sus cupos («3 cupos», «1 cupo») o «Llena».</li>
     <li>Pulsa <kbd>Siguiente</kbd>. El sistema calcula el monto en ese momento.</li>
   </ol>
@@ -2130,7 +2072,7 @@ npm ci</code></pre>
     </div>
     <figcaption>Elige un plan, después los días del plan y una sola hora. Las horas llenas aparecen bloqueadas.</figcaption>
   </figure>
-  <div class="regla"><p>Se ven todos los planes, pero solo se pueden elegir los que aplican al nivel y tienen algún mes abierto para inscribirse. Cambiar de mes conserva el plan, los días y la hora si siguen libres. Si cambias el nivel o el plan, los días y la hora elegidos se quitan y se vuelven a escoger. Una vez inscrito, el horario no se puede cambiar hasta fin de mes.</p></div>
+  <div class="regla"><p>Se ven todos los planes, pero solo se pueden elegir los que aplican al nivel y tienen vigencia en todos los meses que eliges. Cambiar el mes o la cantidad conserva el plan, los días y la hora si siguen libres en todos esos meses. Si cambias el nivel o el plan, los días y la hora elegidos se quitan y se vuelven a escoger. Una vez inscrito, el horario no lo cambias tú desde el formulario: lo cambia la secretaria o el administrador desde la ficha del alumno.</p></div>
 
   <h3>Paso «Foto (opcional)»</h3>
   <ol class="pasos">
@@ -2170,24 +2112,27 @@ npm ci</code></pre>
   </figure>
 
   <h3>Cómo se calcula el monto</h3>
-  <p>El cuadro «Monto a pagar» sale del plan y del mes que eliges. No hay matrícula: solo se paga la mensualidad. El precio de los planes ya incluye IGV, así que el sistema no suma nada más.</p>
+  <p>El cuadro «Monto a pagar» sale del plan y de los meses que eliges. No hay matrícula: se paga la mensualidad de cada mes elegido, en un solo pago. El precio de los planes ya incluye IGV, así que el sistema no suma nada más.</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Caso</th><th>Qué se cobra</th><th>Ejemplo</th></tr>
     <tr><td>Mes completo</td><td>El precio del plan.</td><td>Plan de S/ 100: se cobra S/ 100.00.</td></tr>
     <tr><td>Inscribirse a mitad de mes</td><td>El mismo precio del plan, sea cual sea el día. Pagas el mes completo y recibes todas las clases del plan, aunque ya no queden fechas de tu horario para todas.</td><td>Plan de S/ 100 con 12 clases y 5 fechas de tu horario por delante: se cobra S/ 100.00 y recibes las 12 clases.</td></tr>
+    <tr><td>Varios meses</td><td>El precio del plan por la cantidad de meses. El total se redondea una sola vez, no cada mes.</td><td>Plan de S/ 100.10 por 3 meses: S/ 300.30, se cobra S/ 301.00.</td></tr>
     <tr><td>Monto cambiado por la academia</td><td>La secretaria o el administrador pueden cambiar el monto con un motivo. El monto nuevo reemplaza al del plan y queda en la auditoría.</td><td>Plan de S/ 100 con un monto de S/ 90: se cobra S/ 90.00.</td></tr>
   </table></div>
-  <div class="regla"><p>El total se redondea hacia arriba al sol entero, una sola vez. Un plan de S/ 120.50 se cobra S/ 121.00.</p></div>
+  <div class="regla"><p>El total se redondea hacia arriba al sol entero, una sola vez, también con varios meses. Un plan de S/ 120.50 se cobra S/ 121.00.</p></div>
   <div class="atencion"><p>Si el monto cambió mientras llenabas el formulario (por ejemplo, la academia cambió el precio del plan), el sistema te muestra el aviso con el monto de antes y el de ahora, y el botón pasa a decir <kbd>Confirmar el nuevo monto y enviar</kbd>. Revisa el monto antes de confirmar.</p></div>
 
-  <h3>Inscribirse para el mes siguiente</h3>
-  <p>Cuando el mes siguiente está abierto, el paso <strong>Plan y horario</strong> pregunta el <strong>Mes</strong>, con dos opciones: «Diciembre, desde hoy» o «Enero completo». Está abierto en los últimos días del mes (por defecto, los últimos 5) o desde la fecha que la academia abrió en <a href="#inscripcion-anticipada">Inscripción anticipada</a>. Las dos opciones se muestran con el mismo peso y ninguna viene marcada: el sistema no elige por ti.</p>
+  <h3>Inscribirse para uno o varios meses</h3>
+  <p>Desde la 039c, el paso <strong>Plan y horario</strong> pregunta <strong>¿Desde qué mes?</strong> y <strong>¿Cuántos meses?</strong>, con lo que permite el plan. Puedes empezar en el mes en curso o en cualquiera de los doce meses siguientes, y pagar de 1 a 12 meses seguidos con un solo pago. No hace falta esperar a los últimos días del mes ni a ninguna fecha que abra la academia.</p>
   <ol class="pasos">
-    <li><strong>El mes en curso, desde hoy</strong> (por ejemplo, «Diciembre, desde hoy»): empiezas hoy y pagas el mes completo: recibes todas las clases del plan.</li>
-    <li><strong>El mes siguiente completo</strong> (por ejemplo, «Enero completo»): empiezas el día 1 con el mes entero. Debajo dice hasta qué día se puede elegir, por ejemplo «Puedes elegir enero hasta el 31/12.».</li>
+    <li><strong>Elige desde qué mes</strong>, por ejemplo enero de 2027. El plan tiene que estar vigente en cada mes que elijas.</li>
+    <li><strong>Elige cuántos meses</strong>, de 1 a 12, por ejemplo 3. Debajo aparece el total con el periodo, como «3 meses · enero a marzo de 2027 · S/ 300.00».</li>
+    <li>Elige los días y una hora. Solo salen las horas con lugar en todos los meses que elegiste: una hora llena en algún mes sale desactivada, con el mes que está lleno («Llena en febrero», por ejemplo).</li>
   </ol>
-  <div class="regla"><p>Mientras el mes siguiente no esté abierto (ni por la ventana ni por la fecha que abrió la academia), el formulario solo ofrece el mes actual. Si ya no quedan clases este mes para lo elegido, el aviso dice desde qué fecha se abren las inscripciones del mes siguiente. Los cupos de los alumnos que ya estudian se guardan para que renueven su mismo horario, y las inscripciones nuevas usan los cupos libres.</p></div>
-  <div class="atencion"><p>Las horas son de un mes concreto. Si cambias de mes, el plan, los días y la hora se conservan si siguen libres en ese mes; si no, se quitan y el formulario te lo dice.</p></div>
+  <div class="regla"><p>Desde el día 15 de cada mes, el mes en curso ya no se elige en línea. Sale desactivado con «Diciembre ya no se puede elegir en línea: faltan dos semanas para que termine.» y el teléfono de la secretaria; desde el día 22 dice «falta una semana». La recepción sí lo elige, al precio completo, y aparece «Precio completo del mes».</p></div>
+  <div class="atencion"><p>Hay lugar en todos los meses que eliges, o en ninguno: si una hora está llena en un solo mes, no se puede elegir para toda la racha. Si cambias el mes o la cantidad, los días y la hora se conservan si siguen libres en todos los meses.</p></div>
+  <div class="consejo"><p>Quien ya pagó el mes en curso conserva su hora en los meses siguientes. Quien no tiene pagado el mes que empieza el día 1 deja de apartar esa hora para los meses siguientes.</p></div>
 
   <h3>Al enviar: código, enlace, reserva y cómo pagar</h3>
   <p>Cuando todo está bien aparece «Tu solicitud quedó registrada», de arriba abajo:</p>
@@ -2232,7 +2177,7 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Elige a quién inscribes.», «Elige un plan.», «Elige el mes.» o «Elige primero tus 2 días.»?</summary><div><p>Falta elegir a quién inscribes, el plan, el mes, los días o la hora. Si el plan es de 2 veces por semana, marca 2 días distintos y después una hora.</p></div></details>
   <details class="faq"><summary>¿Por qué las horas se marcan como «Llena»?</summary><div><p>Se llenaron mientras elegías. Si pasa al enviar, el sistema te devuelve al paso del plan con el aviso «Se llenó: …. Elige otra opción.» y quita esa hora de tu elección.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Por ahora no puedes elegir ningún plan de este nivel.» o «Este plan no tiene horarios abiertos por ahora.»?</summary><div><p>Ningún plan de ese nivel se puede elegir ahora, o el plan no tiene horas abiertas. Prueba con otro plan u otro nivel, o llama a la academia: el mensaje trae el teléfono si lo tiene registrado.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con los días elegidos.»?</summary><div><p>Ya pasaron todas las clases de ese mes con los días que elegiste. El mensaje dice desde qué fecha abre el mes siguiente, o que puedes elegir el mes siguiente completo ahí mismo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con los días elegidos.»?</summary><div><p>Ya pasaron todas las clases de ese mes con los días que elegiste. Elige el mes siguiente en el paso del plan, con días que tengan clase.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Cambió el mes desde que empezaste la inscripción.»?</summary><div><p>Empezaste el formulario antes de un cambio de mes. Elige otra vez el plan y el horario.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Tu solicitud ya se registró. Tu código es …»?</summary><div><p>Ya hay una solicitud para ese DNI esperando el pago. Usa el código y el DNI en <a href="#seguimiento">Consulta tu solicitud</a>. No hace falta inscribirse otra vez.</p></div></details>
   <details class="faq"><summary>¿Qué hago si el sistema dice que el DNI ya está registrado?</summary><div><p>Esa persona ya existe en la academia. Debajo del mensaje hay un enlace «Consultar mi solicitud con el código y mi DNI» y el teléfono de la academia. Si ya es alumno, entra con su DNI desde el <a href="#acceso">acceso</a>.</p></div></details>
@@ -3336,7 +3281,7 @@ npm ci</code></pre>
   <h3>Renovar la mensualidad</h3>
   <ol class="pasos">
     <li>Abre la ficha del alumno y haz clic en <kbd>Renovar</kbd> (arriba a la derecha de la sección «Mensualidad»). El botón está desactivado si el alumno es inactivo o si no hay un mes por renovar.</li>
-    <li>Se abre la ventana «Renovar la mensualidad». Elige el <strong>Mes a renovar</strong>. Solo aparecen los meses permitidos.</li>
+    <li>Se abre la ventana «Renovar la mensualidad». Elige <strong>¿Desde qué mes?</strong> y cuántos meses renuevas, de 1 a 12. Solo aparecen los meses permitidos: del mes en curso a doce meses después, sin los que ya están registrados. Con varios meses, el total cobra todo junto.</li>
     <li>Elige el <strong>Plan</strong>. Cada opción dice las veces por semana, las clases al mes y el precio.</li>
     <li>Elige los <strong>Días y horario</strong>: marca los días que pide el plan y después una sola hora para todos los días. Hasta que marques todos, la página dice «Elige primero tus 3 días.». Cada hora muestra sus cupos («5 cupos», «1 cupo») o «Llena». La hora que el alumno ya tenía lleva la etiqueta «Su horario».
       <p>Si el alumno ya tenía una mensualidad, el plan y las clases vienen marcados de antemano.</p>
@@ -3373,11 +3318,11 @@ npm ci</code></pre>
   <div class="regla"><p>El total sale siempre del sistema: se redondea hacia arriba al sol entero, una sola vez y al final. Si el monto cambió mientras tenías la ventana abierta, el sistema avisa «El monto cambió desde que lo viste: ahora es S/ …. Revísalo y vuelve a confirmar.» Revisa el nuevo total antes de confirmar.</p></div>
   <div class="consejo"><p>Un doble clic no cobra dos veces: si repites el envío, el sistema avisa «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.»</p></div>
 
-  <h3>Renovar el mes siguiente: la prioridad para conservar el horario</h3>
-  <p>Durante los últimos días del mes (por defecto 5; el administrador lo cambia en «Días de prioridad para renovar»), se abre la renovación del mes siguiente. Si el administrador abrió la inscripción antes, en <a href="#inscripcion-anticipada">Inscripción anticipada</a>, se abre desde esa fecha. La sección «Mensualidad» te dice las fechas: «La renovación del mes siguiente está abierta del dd/mm/aaaa al dd/mm/aaaa». Antes de que se abra dice «La renovación del mes siguiente se abre el dd/mm/aaaa».</p>
-  <div class="regla"><p>Desde que se abre (por la ventana o por la apertura), el lugar de cada alumno que sigue vigente queda apartado para él en su mismo día y hora, hasta el día 1. Las personas nuevas que se inscriben solo pueden usar los cupos libres. Así, quien renueva a tiempo no pierde su horario. El día 1 se liberan los lugares que nadie renovó.</p></div>
-  <p>Al renovar el mes siguiente, la ventana muestra: «Estás renovando enero 2027, el mes siguiente. Hasta el día 1, el lugar de cada alumno vigente en sus clases queda apartado para él: las clases con «Su horario» son las que este alumno ya tenía.»</p>
-  <div class="atencion"><p>Si el alumno ya pagó o ya envió su comprobante para ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» Un alumno inactivo no puede renovar.</p></div>
+  <h3>Renovar uno o varios meses: la prioridad para conservar el horario</h3>
+  <p>Desde la 039c no hay ventana ni fecha de apertura: se puede renovar cualquier día, desde el mes en curso hasta doce meses después, también después del día 15. La sección «Mensualidad» muestra hasta qué día está pagado, con «Pagado hasta el dd/mm/aaaa».</p>
+  <div class="regla"><p>Quien tiene pagado el mes en curso conserva el lugar de su mismo día y hora en los meses siguientes, y las personas nuevas solo pueden usar los cupos libres. Quien no tiene pagado el mes que empieza, el día 1, deja de apartar ese lugar: no se borra nada, simplemente deja de contar.</p></div>
+  <p>Al renovar, las clases con «Su horario» son las que este alumno ya tenía: en esas horas, su lugar queda apartado para él.</p>
+  <div class="atencion"><p>Si el alumno ya pagó o ya envió su comprobante para ese mes, no hay nada que renovar: «No hay meses por renovar: el alumno ya tiene sus mensualidades registradas, pagadas o por verificar.» Un alumno inactivo no puede renovar.</p></div>
 
   <h3>Cambiar el horario de una matrícula</h3>
   <p>Una vez elegido, el horario no cambia solo: lo cambia la secretaria o el administrador.</p>
@@ -3408,7 +3353,18 @@ npm ci</code></pre>
   </figure>
 
   <div class="regla"><p>Cambiar el horario no cambia el precio ni la cantidad de clases de la mensualidad. Si las clases que le quedan al alumno son más que las que quedan del nuevo horario en el mes, el sistema avisa «Con el nuevo horario solo quedan N clases en …, y al alumno le quedan N por usar. Las que no alcance a usar se pierden al cerrar el mes.» Piénsalo antes de confirmar.</p></div>
+  <div class="regla"><p>Si el alumno tiene meses registrados después del mes en curso, el diálogo ofrece dos opciones: <strong>Solo este mes</strong> (por defecto) o <strong>Este mes y los siguientes ya pagados</strong>. La segunda cambia ese mes y todos los siguientes que ya están registrados, de una vez: todo o nada. Si una hora no tiene lugar en alguno de esos meses, no se cambia nada y la pantalla avisa. El monto, las clases y los pagos no cambian.</p></div>
   <div class="atencion"><p>Si su horario actual tiene días u horas que el plan ya no permite, el diálogo lo dice y hay que elegir otros.</p></div>
+
+  <h3>Pagado hasta y liberar meses</h3>
+  <p>Desde la 039c, la sección <strong>Mensualidad</strong> de la ficha dice hasta qué día está pagado: <strong>Pagado hasta el dd/mm/aaaa</strong>. Es el último día del último mes de la racha pagada que incluye el mes en curso; si el mes en curso no está pagado, es el último día del último mes pagado antes de él. Un mes liberado o pendiente de verificación no cuenta.</p>
+  <p>Solo el administrador puede <kbd>Liberar meses</kbd>. Sirve para dejar libre el lugar de los meses que el alumno ya no va a usar, para que otra persona los tome:</p>
+  <ol class="pasos">
+    <li>Abre la ficha del alumno y pulsa <kbd>Liberar meses</kbd> en la sección <strong>Mensualidad</strong>. El botón solo aparece para el administrador.</li>
+    <li>Elige en <strong>Liberar desde</strong> un mes pagado posterior al mes en curso, y escribe el <strong>Motivo</strong> (de 3 a 200 caracteres).</li>
+    <li>Confirma con <kbd>Liberar meses</kbd>. <strong>Pagado hasta</strong> cambia, y el lugar de esos meses queda libre.</li>
+  </ol>
+  <div class="peligro"><p>Liberar meses <strong>no devuelve dinero ni cambia la caja</strong>. Si devuelves dinero a la persona, es un egreso aparte: regístralo en tu caja. Repetir la liberación no cambia nada.</p></div>
 
   <h3>Cierre de mes</h3>
   <p>El cierre de mes es automático: no tienes que hacer nada. Ocurre al empezar el día 1, a la medianoche en hora de Lima.</p>
@@ -3418,11 +3374,11 @@ npm ci</code></pre>
     <li>Un alumno activo que no renovó pasa a «Vencido».</li>
     <li>Un alumno vencido que ya pagó el mes nuevo vuelve a «Activo».</li>
   </ul>
-  <div class="peligro"><p>Las clases no usadas al cierre del mes no se acumulan para el mes siguiente. Avisa a los alumnos y apoderados con tiempo, y renueva durante la ventana de prioridad.</p></div>
+  <div class="peligro"><p>Las clases no usadas al cierre del mes no se acumulan para el mes siguiente. Avisa a los alumnos y apoderados con tiempo, para que renueven a tiempo.</p></div>
   <div class="consejo"><p>Un Yape del mes anterior que se apruebe después del día 1 igual se cuenta: la mensualidad del mes anterior queda vigente hasta el siguiente cierre.</p></div>
 
-  <h3>Inscripción de una persona nueva al mes siguiente</h3>
-  <p>Cuando el mes siguiente está abierto (en la ventana de renovación o desde la fecha que abrió el administrador), el formulario de <a href="#inscripcion">Inscripción</a> pregunta el mes en el paso <strong>Plan y horario</strong>: el mes en curso, desde hoy, o el mes siguiente completo, si el plan tiene los dos. Para el mes siguiente solo se ofrecen los cupos que quedan libres después de las reservas de los alumnos vigentes, y el lugar se reserva mientras se paga. En recepción usas el mismo formulario.</p>
+  <h3>Inscripción de una persona nueva en varios meses</h3>
+  <p>El formulario de <a href="#inscripcion">Inscripción</a> pregunta <strong>¿Desde qué mes?</strong> y <strong>¿Cuántos meses?</strong> en el paso <strong>Plan y horario</strong>, con lo que permite el plan (ver «Inscribirse para uno o varios meses»). Una inscripción nueva solo usa los cupos libres: los lugares apartados para quienes ya pagaron siguen apartados. El lugar se reserva mientras se paga. En recepción usas el mismo formulario, y el mes en curso sí se puede elegir después del día 15.</p>
 
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">
@@ -3430,7 +3386,8 @@ npm ci</code></pre>
     <tr><td>Ver el listado de mensualidades</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Renovar una mensualidad</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Cambiar el horario de una matrícula</td><td class="si">✔</td><td class="si">✔</td></tr>
-    <tr><td>Ajustar los días «por vencer» y de prioridad</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Ajustar los días «por vencer»</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Liberar meses (no devuelve dinero)</td><td class="si">✔</td><td class="no">—</td></tr>
   </table></div>
 
   <h3>Preguntas frecuentes</h3>
@@ -3438,11 +3395,11 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Tu caja abierta es del dd/mm/aaaa. Ciérrala y abre la de hoy antes de cobrar.»?</summary><div><p>Se quedó una caja de otro día sin cerrar. Ciérrala en <span class="ruta">Menú → Caja</span> y abre la de hoy.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Se llenó: …. Elige otra opción.» o «Quitamos la hora porque ya no hay lugar: …»?</summary><div><p>Otra persona tomó el último lugar de esa hora mientras tú elegías. Elige otra hora con lugar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene la mensualidad de ese mes, pagada o por verificar.»?</summary><div><p>Ya se había renovado ese mes. No cobres otra vez: revisa la ficha del alumno.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se puede renovar el mes en curso (si el alumno no lo tiene) y, cuando el mes siguiente está abierto, el mes siguiente. El mensaje te dice qué meses están permitidos.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese mes no se puede renovar ahora»?</summary><div><p>Solo se pueden renovar meses desde el mes en curso hasta doce meses después, y no los que ya están registrados. Elige el mes en «¿Desde qué mes?».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ese número de operación ya se registró. Revisa el número del comprobante.»?</summary><div><p>Ese número de Yape o transferencia ya se usó antes. Revisa que lo copiaste bien del comprobante. No se puede registrar el mismo pago dos veces.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La fecha de la operación no puede ser posterior a hoy ni anterior al inicio de la renovación.»?</summary><div><p>Corrige la «Fecha de la operación»: debe ser de hoy o anterior, pero no antes del día 1 del mes que renuevas (o del primer día de la ventana, si renuevas el mes siguiente).</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La fecha de la operación no puede ser posterior a hoy ni anterior al inicio de la renovación.»?</summary><div><p>Corrige la «Fecha de la operación»: debe ser de hoy o anterior, pero no antes del día 1 del mes que renuevas (si renuevas varios meses, desde el día 1 del primer mes).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB. Elige una más liviana.»?</summary><div><p>El comprobante debe ser JPG o PNG de hasta 5 MB. Toma otra foto o captura con menos peso.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con las clases elegidas»?</summary><div><p>Con esos días ya no hay clases en lo que resta del mes. Elige otras o renueva el mes siguiente cuando se abra.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya no quedan clases este mes con las clases elegidas»?</summary><div><p>Con esos días ya no hay clases en lo que resta del mes. Elige otras, o renueva el mes siguiente con sus días.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta mensualidad ya no se puede cambiar: terminó, se canceló o no es del mes en curso ni del siguiente.»?</summary><div><p>Solo se cambia el horario de la mensualidad del mes en curso o del siguiente. Actualizamos la sección; revisa qué filas quedan.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Los días y la hora elegidos no sirven para este plan.»?</summary><div><p>Revisa que marcaste tantos días como veces por semana, y una hora que el plan permita, del nivel del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué el botón «Renovar» está desactivado?</summary><div><p>El alumno está inactivo («El alumno está inactivo y no puede renovar.») o ya tiene registrados todos los meses que se pueden renovar.</p></div></details>
@@ -4011,7 +3968,7 @@ npm ci</code></pre>
     <table class="tabla">
       <tr><th>Sección</th><th>Qué muestra</th></tr>
       <tr><td>Mis datos</td><td>Tu nombre, DNI, edad y nivel.</td></tr>
-      <tr><td>Mi mensualidad</td><td>El estado, tu plan, los días y horas de tus clases, las clases usadas y las que te quedan, y cuándo vence. También avisa si el mes siguiente está pagado o con el pago en verificación.</td></tr>
+      <tr><td>Mi mensualidad</td><td>El estado, tu plan, los días y horas de tus clases, las clases usadas y las que te quedan, y cuándo vence. También avisa si el mes siguiente está pagado o con el pago en verificación. Desde la 039c, también muestra «Pagado hasta el dd/mm/aaaa».</td></tr>
       <tr><td>Cierres y recuperaciones</td><td>Solo aparece si una clase tuya cayó en un día de cierre (por ejemplo, un feriado): cuándo se recupera, o «Recuperación por definir». La clase cerrada no gasta ninguna clase de tu mensualidad.</td></tr>
       <tr><td>Clases recuperables</td><td>Solo aparece si la academia te habilitó clases recuperables: cuántas te quedan, hasta cuándo valen y el motivo. Ver <a href="#recuperables">Clases recuperables</a>.</td></tr>
       <tr><td>Mis recuperaciones</td><td>Solo aparece si tienes recuperaciones agendadas. Llega y marca con tu carnet como en una clase normal.</td></tr>

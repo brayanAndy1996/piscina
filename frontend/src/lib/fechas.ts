@@ -182,6 +182,19 @@ export function rotuloDeMeses({ cantidad }: Periodo): 'Mes' | 'Meses' {
   return cantidad > 1 ? 'Meses' : 'Mes';
 }
 
+/**
+ * Meses (`AAAA-MM`, en orden) que pueden no ser seguidos: «febrero de 2027», «febrero y marzo de 2027» o, si cruzan el año, «diciembre de 2026 y
+ * enero de 2027».
+ */
+export function formatearListaDeMeses(meses: readonly string[]): string {
+  const mismoAnio = new Set(meses.map((mes) => mes.slice(0, 4))).size === 1;
+  const textos = meses.map((mes, indice) =>
+    mismoAnio && indice < meses.length - 1 ? nombreDelMes(mes) : formatearMes(mes),
+  );
+  const ultimo = textos.pop() ?? '';
+  return textos.length > 0 ? `${textos.join(', ')} y ${ultimo}` : ultimo;
+}
+
 /** Un periodo y el día en que empieza la inscripción: "Diciembre de 2026, desde el 1/12". */
 export function formatearPeriodoDesde(periodo: Periodo, fechaInicio: string): string {
   return `${capitalizar(formatearPeriodo(periodo))}, desde el ${formatearDiaYMes(fechaInicio)}`;

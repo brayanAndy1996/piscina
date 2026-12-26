@@ -27,8 +27,10 @@ import {
   type FilaDeMatricula,
   indiceDelMes,
   leerMensualidadesParaEstado,
+  leerMesesPagados,
   type MensualidadDeUnMes,
 } from '../mensualidades/lectura-de-estado';
+import { coberturaPagada } from '../mensualidades/dominio/meses';
 import { mesesDeAsistencia } from './dominio/mensualidad-del-panel';
 
 /**
@@ -123,7 +125,8 @@ export class MiPanelService {
           FROM matriculas
          WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado IN ('VIGENTE', 'FINALIZADA')
            AND (anio::int * 12 + mes::int - 1) <= ${indiceDelMes(enCurso)}::int`;
-      return { alumno, diasPorVencer: configuracion.diasPorVencer, filas, pagados };
+      const mesesPagados = (await leerMesesPagados(tx, enCurso, alumno.id)).get(alumno.id) ?? [];
+      return { alumno, diasPorVencer: configuracion.diasPorVencer, filas, pagados, mesesPagados };
     });
 
     const { alumno } = leido;
@@ -151,6 +154,7 @@ export class MiPanelService {
           elegidas.siguiente === null
             ? null
             : { ...aMensualidadDelPanel(elegidas.siguiente.fila), estado: elegidas.siguiente.estado },
+        ...coberturaPagada(leido.mesesPagados, hoy),
       },
       mesesDeAsistencia: mesesDeAsistencia(
         mesEnCurso,

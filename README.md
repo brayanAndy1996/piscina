@@ -80,8 +80,9 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
 
 **003 · Configuración de la academia** está unida a `main`. Trae:
 
-- **Valores de cada academia:** la tolerancia de tardanza, los días para marcar una mensualidad "por vencer", los días de
-  prioridad para renovar, los intentos fallidos antes del bloqueo, la duración del bloqueo y el teléfono. Sin valor
+- **Valores de cada academia:** la tolerancia de tardanza, los días para marcar una mensualidad "por vencer", los intentos
+  fallidos antes del bloqueo, la duración del bloqueo y el teléfono (desde la 039c, sin los días de prioridad para renovar,
+  que se quitan). Sin valor
   guardado, vale el valor por defecto. Las claves y los rangos están en [`docs/arquitectura.md`](docs/arquitectura.md).
 - **Pantalla:** `/panel/configuracion`, con la opción **Configuración** del menú del panel, solo para el administrador.
   La cabecera del panel muestra el nombre y el teléfono de la academia.
@@ -90,7 +91,7 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
   dice cuántos minutos faltan. El bloqueo del superadmin sigue fijo (5 intentos y 15 minutos).
 - **API:** `GET` y `PATCH /api/configuracion` (solo el administrador) y `GET /api/mi-academia` (nombre, nombre corto y
   teléfono de la academia de la sesión). Cada cambio guardado queda en la auditoría de la academia.
-- **Quién lo usa:** los días por vencer los lee la 010b, y la prioridad de renovación, la 010a y la 010d. La tolerancia de
+- **Quién lo usa:** los días por vencer los lee la 010b (los días de prioridad los leían la 010a y la 010d hasta la 039c). La tolerancia de
   tardanza la lee la asistencia desde la 009a. El teléfono se ve en el panel y, desde la 005a, en las páginas públicas.
 - **Datos de ejemplo:** la semilla deja un teléfono de ejemplo en `delfines`; `tiburones` queda con los valores por
   defecto.
@@ -333,7 +334,8 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 **010a · Renovación con prioridad** está construida y unida a `main` (26/11/2026, PR #20). Pasó las pruebas protegidas, dos rondas del ataque adversarial (sin fallas críticas ni altas abiertas), la revisión, el E2E, el lint, los tipos y el build. La suite completa, que el tester corrió sobre `8f80c9a`, tuvo una sola falla intermitente por la carga de una prueba (está en la deuda); la integración continua del PR la corre sobre la versión final. Trae:
 
 - **La mensualidad del alumno** (`/panel/alumnos/{id}`, sección **Mensualidad**, para el administrador y la secretaria): el estado del alumno, la mensualidad del mes en curso con su plan y sus clases, y **Renovación**, con los meses que se pueden renovar. Si no hay ninguno, dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.».
-- **La ventana de prioridad.** En los últimos días del mes (5 por defecto; la configuración de la academia la cambia de 1 a 15), la sección dice, por ejemplo, «La renovación del mes siguiente está abierta del 26/11/2026 al 30/11/2026: el lugar de cada alumno vigente queda apartado para él hasta el día 1.». Quien tiene su mensualidad del mes en curso pagada conserva su lugar en sus clases para el mes siguiente, y el diálogo marca esas clases con **Su horario**. Si una clase no tiene lugar, dice **Llena**.
+- **La ventana de prioridad** (hasta la 039c; desde ella no hay ventana, y el lugar de quien ya pagó queda apartado todo el
+  tiempo). En los últimos días del mes (5 por defecto; la configuración de la academia la cambiaba de 1 a 15), la sección dice, por ejemplo, «La renovación del mes siguiente está abierta del 26/11/2026 al 30/11/2026: el lugar de cada alumno vigente queda apartado para él hasta el día 1.». Quien tiene su mensualidad del mes en curso pagada conserva su lugar en sus clases para el mes siguiente, y el diálogo marca esas clases con **Su horario**. Si una clase no tiene lugar, dice **Llena**.
 - **Renovar** (el botón **Renovar**): el diálogo **Renovar la mensualidad** elige el **Mes a renovar**, el plan y las clases, y muestra el monto del mes: el precio del plan (hasta la 039a, era proporcional). Desde la 039a, **Cambiar el monto** pone otro monto con su motivo, para quien puede ajustar. Con **Método de pago** en **Efectivo**, el botón **Cobrar** registra la renovación en tu caja abierta, y «Renovación registrada» ofrece **Imprimir ticket**. Sin caja abierta, dice «Abre tu caja antes de cobrar.». Con **Yape** o **Transferencia bancaria**, recepción sube la foto del comprobante, escribe el **Número de operación**, la **Fecha de la operación** y el **Monto pagado (S/)**, y pulsa **Enviar a verificación**: la renovación queda pendiente hasta que se apruebe.
 - **La bandeja** (**Pagos por verificar**): la renovación aparece como «Renovación de diciembre de 2026», sin código de solicitud. Al aprobarla, queda vigente y su ingreso entra a la caja de quien la aprueba; al rechazarla, queda cancelada, se libera el cupo y se puede registrar otra renovación del mismo mes. En los dos casos, el alumno recibe un correo, y su apoderado también si es menor de edad, sin credenciales.
 - **Reglas de la renovación:** el cupo nunca se pasa (hasta la 038b, el aforo de la clase), aunque dos personas tomen el último lugar a la vez. Un número de operación no se repite, aunque se escriba con espacios, ceros o mayúsculas distintas. Un alumno inactivo no renueva, y un alumno vencido que paga la mensualidad del mes en curso vuelve a estar activo.
@@ -359,14 +361,14 @@ La historia 009 (la 009a y la 009b, unidas a `main`) está en [`specs/009-asiste
 
 **010d · Inscripción pública al mes siguiente** está unida a `main` (28/11/2026, PR #23). Pasó las pruebas protegidas, una ronda del ataque adversarial (sin fallas de ninguna severidad), la revisión (seis menores corregidos) y la suite completa (19 223 pasan, 0 fallan y 95 se saltan; el E2E, 6 de 6). Trae:
 
-- **El mes siguiente en el formulario público** (`/a/{nombreCorto}/inscripcion`, y **Nueva inscripción** de recepción): durante la ventana de renovación, el paso **¿Desde cuándo?** ofrecía **Este mes, desde hoy** o el mes siguiente completo, desde el día 1 (hasta la 038c; desde ella, el mes se elige en el paso del plan, ver la 038c). Fuera de la ventana, el formulario es el de siempre.
+- **El mes siguiente en el formulario público** (`/a/{nombreCorto}/inscripcion`, y **Nueva inscripción** de recepción): durante la ventana de renovación, el paso **¿Desde cuándo?** ofrecía **Este mes, desde hoy** o el mes siguiente completo, desde el día 1 (hasta la 038c; desde ella, el mes se elige en el paso del plan, ver la 038c). Fuera de la ventana, el formulario es el de siempre. Desde la 039c no hay ventana ni apertura: se elige cualquier mes de M a M+12, en el paso del plan, como dice la 039c.
 - **Solo los lugares libres:** quien se inscribe para el mes siguiente toma los lugares que no están apartados para los alumnos que renuevan. El cupo de la hora nunca se pasa (hasta la 038b, el aforo de la clase), aunque varias personas pidan el último lugar a la vez.
 - **Reserva y pago:** el cupo queda reservado 24 horas, también si la reserva cruza el día 1. Al aprobar el pago, la persona pasa a alumno de inmediato, con la mensualidad del mes siguiente, que empieza el día 1. Un pago rechazado deja la solicitud en **Pago rechazado** y permite subir otro comprobante, si todavía hay lugar.
 - **El mes en el seguimiento, en las solicitudes y en la bandeja:** «Diciembre de 2026, desde el 1/12», cuando el mes todavía no empieza.
 - **El cierre de mes** no vence a quien ya pagó el mes siguiente.
 - **Sin migraciones, paquetes ni variables nuevas.**
 - **Lo que todavía no trae:** nada de la 010. La deuda de la 010d está en `specs/backlog.md`, en la nota de la 010.
-- **Cómo probarla en tu PC:** con `npm run dev` encendido, abre http://localhost:5173/a/delfines/inscripcion en los últimos días del mes, o cambia **Días de prioridad para renovar** en **Configuración**. El paso a paso está en la guía, en «Probar la inscripción al mes siguiente». Todavía no está probada en la PC de Windows de Bryan.
+- **Cómo probarla en tu PC:** con `npm run dev` encendido, abre http://localhost:5173/a/delfines/inscripcion. Hasta la 039c hacía falta estar en los últimos días del mes, o cambiar **Días de prioridad para renovar** en **Configuración**; desde la 039c, cualquier día, en el paso del plan. El paso a paso está en la guía, en «Probar la inscripción de uno o varios meses». Todavía no está probada en la PC de Windows de Bryan.
 
 La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`specs/010d-inscripcion-mes-siguiente/`](specs/010d-inscripcion-mes-siguiente/spec.md), todas unidas a `main`) está en [`specs/010-mensualidades/`](specs/010-mensualidades/spec.md). Su estado está en [`specs/backlog.md`](specs/backlog.md).
 
@@ -404,12 +406,12 @@ La historia 010 (la 010a, la 010b y la 010c, unidas a `main`; y la 010d en [`spe
 
 **014a · Multimedia: fotos, consentimiento de imagen y galería** está implementada (30/11/2026) y unida a `main` (PR #27). Pasó las pruebas protegidas, dos rondas del ataque adversarial (la primera, con una falla alta corregida; la segunda, sin fallas críticas ni altas) y la revisión. Trae:
 
-- **Fotos por alumno y mes:** el entrenador sube fotos de sus alumnos (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas). Son 20 por alumno y mes como máximo, sumando las de todos los que suben. La API las guarda como JPEG de 1 600 píxeles de lado y una miniatura de 400, sin metadatos.
-- **Consentimiento de imagen:** sin autorización de uso de imagen no se sube nada. La secretaria o el administrador la registran o la retiran en la ficha del alumno; al retirarla se borran todas sus fotos, después de un aviso.
-- **Quién ve y quién borra:** el administrador ve todas; el entrenador, las que subió él mientras el alumno siga en una de sus clases; el alumno, todas las de su alumno, con el nombre de quien las subió. La secretaria no las ve. Borra el administrador cualquiera, y el entrenador, las que ve.
+- **Fotos por alumno y mes:** el entrenador sube fotos de cualquier alumno visible (desde la 041b, quedan pendientes hasta que recepción las apruebe) (JPG o PNG de hasta 5 MB; la web achica las más grandes antes de subirlas). Son 20 por alumno y mes como máximo, sumando las de todos los que suben. La API las guarda como JPEG de 1 600 píxeles de lado y una miniatura de 400, sin metadatos.
+- **Consentimiento de imagen:** sin autorización de uso de imagen no se sube nada. La secretaria o el administrador la registran o la retiran en la ficha del alumno; al retirarla se borran todas sus fotos, también las pendientes, después de un aviso.
+- **Quién ve y quién borra:** el administrador ve todas; el entrenador, las aprobadas de cualquiera y las suyas pendientes, y borra las suyas; el alumno, solo las aprobadas de su alumno, con el nombre de quien las subió; la secretaria ve todas, sin subir ni borrar (desde la 041b). Borra el administrador cualquiera, y el entrenador, las suyas.
 - **Subida en dos pasos y limpieza:** la foto se reserva, se guarda y se confirma en tres pasos. Si una subida se corta, la tarea `limpieza-multimedia`, cada 15 minutos, descarta lo que quedó a medias y borra sus archivos.
 - **Rutas:** `/api/multimedia/…` para el administrador y el entrenador; `/api/mi-panel/multimedia/…` para el alumno, solo de lectura; y `/api/alumnos/{id}/consentimiento-imagen` para el administrador y la secretaria. Los archivos se sirven con sesión en cada petición y sin caché.
-- **Web:** **Fotos** en la ficha del entrenador y en la del administrador, **Mis fotos** en el panel del alumno y **Uso de imagen** en la ficha de recepción.
+- **Web:** **Fotos** en la ficha del entrenador (de cualquier alumno visible), del administrador y de la secretaria (solo para mirar, desde la 041b), **Mis fotos** en el panel del alumno y **Uso de imagen** en la ficha de recepción.
 - **Una migración:** `20261130120000_multimedia`, con la tabla `multimedia` y el cambio de `consentimientos`. Hace falta `npm ci` y `npm run db:preparar` (ver la guía). Sin variables nuevas.
 - **Lo que todavía no trae:** los videos (014b), que van en su propia carpeta junto con el hosting. Las fotos no se borran solas por antigüedad (DR-8). La deuda de la 014 está en `specs/backlog.md`, en la nota de la 014: el tiempo límite de las escrituras del almacén (F-4) y la memoria con subidas en paralelo (F-2), para la 014b.
 - **Cómo probarla en tu PC:** con `npm run dev` encendido, sigue «Probar las fotos» en la guía: la secretaria `10000002` registra la autorización de Valeria (`20000001`), el entrenador `10000003` sube una foto y Valeria la ve en **Mis fotos**. Todavía no está probada en la PC de Windows de Bryan.
@@ -666,7 +668,7 @@ sin fallas críticas ni altas), la revisión y las pruebas. Trae:
   esquema de Prisma cambió) y `npm run db:preparar`. La semilla no cambia.
 - **Cómo probarlo en tu PC:** sigue «Probar la vigencia de las clases» en la guía local.
 
-**031b · Apertura anticipada del mes siguiente** está unida a `main` (PR #67), y con ella la 031 queda completa:
+**031b · Apertura anticipada del mes siguiente** está unida a `main` (PR #67), y con ella la 031 queda completa (desde la 039c, la apertura ya no existe: la quita la 039c, criterio 41 de la 039):
 el mes siguiente se abre cuando decide el administrador, sin esperar a los últimos días del mes. Pasó las pruebas
 protegidas, una ronda del ataque adversarial (sin fallas críticas ni altas; la media que apareció, el mes por defecto de la
 renovación, se corrigió con el criterio 20 b, por decisión de Bryan) y la revisión. Trae la E2E de abrir enero, inscribir y
@@ -691,7 +693,7 @@ cobrar. Trae:
 - **Lo que todavía no trae:** inscribirse para dos meses adelante (P2) ni elegir varios meses en una inscripción (P3). El
   administrador sí puede dejar programada la apertura del mes que sigue al siguiente. Lo que queda abierto de la 031b (un aviso
   que usa el reloj del navegador, dos menores y un riesgo aceptado) está en la nota de la 031 de `specs/backlog.md`.
-- **Cómo probarlo en tu PC:** sigue «Probar la inscripción anticipada» en la guía local.
+- **Cómo probarlo en tu PC:** sigue «Probar la inscripción anticipada» en la guía local. Esa sección se quitó con la 039c, que borra las aperturas (criterio 41 de la 039): hoy no hay nada que abrir.
 
 **032 · Dashboard del administrador** está unida a `main` (PR #69). Pasó las pruebas protegidas, una ronda del ataque
 adversarial (sin fallas), la revisión y las pruebas. Trae:
@@ -853,8 +855,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Aprobaciones:** recepción tiene una sola bandeja en **Aprobaciones** (`/panel/aprobaciones`; la dirección anterior redirige), con filtros por tipo. Aprueba o rechaza cada propuesta, con motivo al rechazar, una sola vez y con auditoría, y anula comentarios confirmados con un motivo.
 - **La familia:** **Comentarios de los entrenadores** en **Mi progreso**, solo con los confirmados.
 - **Una migración:** `20261223161512_propuestas_del_entrenador`, con las tablas `propuestas_evaluacion` y `comentarios_alumno`; `evaluaciones` guarda solo lo confirmado. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`. Sin variables nuevas; un paquete de desarrollo nuevo (`cross-env`, para el lint).
-- **Lo que todavía no trae:** las fotos con aprobación (041b). La deuda de la 041a está en `specs/backlog.md`: la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
+- **Deuda** (en `specs/backlog.md`): la regla del reenvío de una evaluación (criterios 13 y 27) y los acentos ajenos al español en el buscador.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041a» en la guía local.
+
+**041b · Entrenador: fotos con aprobación** está unida a `main` (PR #80). Ronda del ataque adversarial: una, sin críticas, altas ni medias (cuatro bajas, deuda en `specs/backlog.md`). Trae:
+
+- **Lo que sube el entrenador queda pendiente:** cualquier alumno visible, con el límite de 20 fotos por alumno y mes (las pendientes cuentan). La familia no la ve hasta que recepción la aprueba.
+- **La secretaria:** ve las fotos de todos los alumnos, sin subirlas ni borrarlas, y aprueba o rechaza cada una en **Aprobaciones** (filtro **Fotos**), una por una o con **Aprobar las N** de un mismo alumno.
+- **Rechazar borra la foto:** el motivo (de 3 a 200 caracteres, también en la base) queda; el archivo se borra del almacén después de confirmar, y una tarea reintenta lo que falle.
+- **Quién ve qué:** el entrenador, las aprobadas de cualquier alumno visible y las suyas pendientes (y sus rechazadas del mes); el alumno, solo las aprobadas de su alumno.
+- **Retirar la autorización** borra también las pendientes. Aprobar una foto sin autorización vigente da 409.
+- **Dos migraciones:** `20261224000030_estados_de_foto` y `20261224000031_fotos_con_aprobacion`, en ese orden. Hace falta `npm ci` y `npm run db:preparar`. Sin variables nuevas.
+- **Lo que todavía no trae:** los videos (014b). La deuda de la 041b está en `specs/backlog.md`: F-2, «Mis propuestas» corta en 100 sin avisar; F-3 y F-4, los homónimos entre entrenadores.
+- **Cómo probarlo en tu PC:** sigue «Después de traer la historia 041b» en la guía local.
 
 **039a · Cobro: precio fijo, sin códigos y descuento manual** está unida a `main` (PR #82). Ataque adversarial: una ronda, sin fallas críticas ni altas. Es la primera de las tres entregas de la 039 (D-43, puntos 10, 11 y 13). Trae:
 
@@ -868,7 +881,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** vender varios meses y los meses futuros (039b y 039c); la 039b deja listo el modelo y la venta llega con la 039c. Las rebajas por pagar varios meses o por hermanos son ajustes a mano; no hay ninguna regla automática.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 039a» en la guía local.
 
-**039b · Cobro: un pago para varios meses (modelo)** está en revisión, sin PR. Ataque adversarial: una ronda, sin críticas ni altas; deuda baja en [`rondas.md`](specs/039-cobro/rondas.md). Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
+**039b · Cobro: un pago para varios meses (modelo)** está unida a `main` (PR #83). Ataque adversarial: una ronda, sin críticas ni altas; deuda baja en [`rondas.md`](specs/039-cobro/rondas.md). Es la segunda de las tres entregas de la 039 (D-43, punto 6; criterios 15 a 27). Trae:
 
 - **Una tabla de cobros:** un cobro es lo que se paga de una vez: un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. El dinero (el precio, el monto calculado, el ajuste y la solicitud) está en el cobro; el mes, en la matrícula.
 - **Un cobro completo o no existe:** la base comprueba, al confirmar, que cada cobro tenga exactamente sus meses, seguidos, del mismo alumno y del mismo plan. Un pago es de un cobro, y como mucho hay un pago abierto por cobro.
@@ -878,6 +891,21 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Una migración:** `20261224120000_cobros`. Se detiene si hay matrículas: hay que recrear la base de desarrollo y la de pruebas (ver la guía). Hace falta `npm ci`, porque el esquema de Prisma cambió.
 - **Lo que todavía no trae:** vender varios meses y los meses futuros (039c): el periodo elegible, la regla del día 15, las aperturas que se quitan y la liberación de meses.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 039b» en la guía local. Quien trae la 039a y la 039b juntas recrea las bases una sola vez.
+
+**039c · Cobro: varios meses y meses futuros** está en revisión. Ataque adversarial: una ronda sobre el servidor (la web todavía no existía), sin críticas ni altas; una media, corregida. Deuda, baja, en [`rondas.md`](specs/039-cobro/rondas.md). Es la tercera y última entrega de la 039 (D-43, puntos 6, 7 y 20; criterios 28 a 53). Trae:
+
+- **Varios meses, de 1 a 12, desde cualquier mes de M a M+12:** la inscripción y la renovación reciben `mes` y `meses`, y el cambio de horario puede aplicarse a ese mes y a los siguientes (`aplicarA`). El formulario pregunta «¿Desde qué mes?» y «¿Cuántos meses?», y muestra el total con su periodo, por ejemplo «3 meses · enero a marzo de 2027 · S/ 300». Todo se cobra junto, en un solo cobro y con un solo pago.
+- **Cupo en todos los meses, o en ninguno:** un lugar se aparta en cada mes de la racha, o no se aparta en ninguno (`SIN_CUPO` con los meses que están llenos). Quien pagó el mes en curso conserva su hora en los meses futuros: esa prioridad se calcula en cada lectura, y el día 1 la pierde quien no pagó el mes que empieza.
+- **Desde el día 15,** el mes en curso solo se inscribe en recepción. El formulario lo avisa con «faltan dos semanas» y, del 22 en adelante, «falta una semana».
+- **Sin aperturas ni días de prioridad:** se quitan «Inscripción anticipada» de Clases y el campo «Días de prioridad para renovar» de Configuración. La renovación se puede hacer cualquier día.
+- **Cambiar el horario «en adelante»:** «Este mes y los siguientes ya pagados» cambia el horario de los meses registrados desde el mes elegido, todo o nada.
+- **Liberar meses (solo administrador):** deja libre el lugar de los meses que la persona no va a usar, con un motivo. **No devuelve dinero ni cambia la caja**; si se devuelve dinero, es un egreso aparte. Queda en la auditoría.
+- **«Pagado hasta»:** la ficha, el listado de mensualidades, la renovación y el panel del alumno dicen hasta qué día está pagado.
+- **Nivel en meses futuros:** al cambiar de nivel, los meses pagados por delante pasan solos al nivel nuevo, sin pedir cupo.
+- **Una migración:** `20261225120000_sin_aperturas`. Borra la tabla de aperturas y la clave de días de prioridad, y agrega `matriculas.liberada_en`, que marca las matrículas liberadas. **No convierte datos y no hace falta recrear la base.** Hace falta `npm ci`, porque el esquema de Prisma cambió.
+- **Datos de ejemplo:** `delfines` tiene dos alumnos con meses pagados por delante, inventados: Lucía Ramos Ortiz (tres meses) y Joaquín Salazar Nieto (un mes futuro).
+- **Lo que todavía no trae:** renovar o pagar desde el panel del alumno (D-14), ni clases extra, ni devolver dinero. El listado de mensualidades no muestra a quien solo tiene meses futuros pagados, y el panel del alumno solo muestra los cierres de este mes y del siguiente; las dos cosas están en `specs/backlog.md` (deuda de la 039c). La corrida de carga con ofertas de 12 meses cumple todas las metas medidas, sin medir el QR ([informe](specs/026-pruebas-de-carga/informes/2026-12-25-039c-nube.md)).
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 039c» en la guía local.
 
 ## Cómo levantarlo en Windows
 

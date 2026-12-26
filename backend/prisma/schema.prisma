@@ -99,7 +99,6 @@ model Academia {
   pagosEntrenadores       PagoEntrenador[]
   logo                    LogoAcademia?
   qrYape                  QrYapeAcademia?
-  aperturasInscripcion    AperturaInscripcion[]
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
 
@@ -238,7 +237,6 @@ model Usuario {
   pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
   logosActualizados              LogoAcademia[]
   qrsYapeActualizados            QrYapeAcademia[]
-  aperturasActualizadas          AperturaInscripcion[]
 
   cuposPorHora CupoPorHora[]
 
@@ -610,6 +608,8 @@ model Matricula {
   clasesUsadas   Int             @default(0) @map("clases_usadas") @db.SmallInt
   estado         EstadoMatricula
   reservaVenceEn DateTime?       @map("reserva_vence_en") @db.Timestamptz(3)
+  /// Cuándo se liberó con «Liberar meses» (039c, DT-15); solo en una `CANCELADA`. La escribe un disparador.
+  liberadaEn     DateTime?       @map("liberada_en") @db.Timestamptz(3)
   creadoEn       DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
@@ -1427,27 +1427,6 @@ model QrYapeAcademia {
   actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("qrs_yape_academia")
-}
-
-/// La apertura anticipada de la inscripción de un mes (spec 031b, D-40): una fila por academia y mes con `abre_el`, un día del mes anterior desde el que se abre ese mes. `abre_el` nula es «sin apertura»:
-/// quitarla no borra la fila. El CHECK `aperturas_abre_el_mes_anterior` y el de `mes` (1 a 12) viven en la base. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `abre_el`,
-/// `actualizado_por` y `actualizado_en`; nunca `DELETE`.
-model AperturaInscripcion {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId       String    @map("academia_id") @db.Uuid
-  anio             Int       @db.SmallInt
-  mes              Int       @db.SmallInt
-  abreEl           DateTime? @map("abre_el") @db.Date
-  actualizadoPorId String    @map("actualizado_por") @db.Uuid
-  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn    DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
-
-  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@unique([academiaId, id])
-  @@unique([academiaId, anio, mes])
-  @@map("aperturas_inscripcion")
 }
 
 /// Spec 038b (D-43 punto 9): el cupo de la piscina por hora, igual de lunes a sábado, para todos los niveles y planes. Una fila por academia y hora; `cupo` nulo (o sin fila) es una hora cerrada.

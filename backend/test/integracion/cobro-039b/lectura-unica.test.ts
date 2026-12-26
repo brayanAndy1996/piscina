@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): las inscripciones en línea son para enero. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { sembrarPagoPendiente, sembrarPagoRechazado } from '../../utilidades/cobros';
@@ -51,7 +52,11 @@ describe('039b, criterio 27: la lectura única de un pago con su solicitud y sus
   async function inscribir(cookie?: string) {
     const respuesta = await ctx.http.post(
       rutaPublica('academia-a', '/inscripcion'),
-      await cuerpoInscripcion(esc.e, { ahora: ctx.reloj.ahora() }),
+      // El 28/12 el mes en curso solo se inscribe en recepción (039, criterio 30): la inscripción en línea es para enero.
+      await cuerpoInscripcion(esc.e, {
+        ahora: ctx.reloj.ahora(),
+        ...(cookie === undefined ? { sobre: { inscripcion: { mes: '2027-01' } } } : {}),
+      }),
       cookie === undefined ? {} : { cookie },
     );
     expect(respuesta.status, respuesta.texto).toBe(201);

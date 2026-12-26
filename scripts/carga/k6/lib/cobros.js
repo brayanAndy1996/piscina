@@ -119,7 +119,8 @@ export function renovar(contexto) {
   const { cookie, academia, alumno, hoy } = contexto;
   const etiquetas = { academia };
   const mesPedido = contexto.mes || hoy.slice(0, 7);
-  const ofertaRespuesta = llamar('GET', `/api/alumnos/${alumno.id}/renovacion?mes=${mesPedido}`, {
+  // La oferta más cara: la de 12 meses (039, criterio 53); lo que se cobra es un mes.
+  const ofertaRespuesta = llamar('GET', `/api/alumnos/${alumno.id}/renovacion?mes=${mesPedido}&meses=12`, {
     cookie,
     tipo: 'lectura',
     academia,
@@ -142,7 +143,7 @@ export function renovar(contexto) {
   const { plan, horario } = eleccion;
   const cotizacion = llamar('POST', `/api/alumnos/${alumno.id}/renovacion/cotizacion`, {
     cookie,
-    json: { mes: mesPedido, planId: plan.id, horario },
+    json: { mes: mesPedido, meses: 1, planId: plan.id, horario },
     tipo: 'lectura',
     academia,
     endpoint: 'cotizacion-renovacion',
@@ -154,7 +155,14 @@ export function renovar(contexto) {
 
   if (contexto.medio === 'efectivo') {
     const clave = uuid();
-    const datos = { claveIdempotencia: clave, mes: mesPedido, planId: plan.id, horario, montoMostrado: monto };
+    const datos = {
+      claveIdempotencia: clave,
+      mes: mesPedido,
+      meses: 1,
+      planId: plan.id,
+      horario,
+      montoMostrado: monto,
+    };
     // La caja puede cerrarse o el cupo agotarse mientras otros cobran: esos rechazos de negocio (409) no son errores del arnés.
     const respuesta = llamar('POST', `/api/alumnos/${alumno.id}/renovacion/efectivo`, {
       cookie,
@@ -195,6 +203,7 @@ export function renovar(contexto) {
   const datos = {
     claveIdempotencia: uuid(),
     mes: mesPedido,
+    meses: 1,
     planId: plan.id,
     horario,
     metodo,

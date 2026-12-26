@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `diasPrioridadRenovacion` de la configuración (quedan cinco campos).
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -104,11 +105,10 @@ describe('PATCH /api/configuracion (criterios 7 a 10)', () => {
       expect(identidad.body).toEqual({ academia: { nombre: 'Academia A', nombreCorto: 'academia-a', telefono: null } });
     });
 
-    it('el siguiente GET ve el cambio y los seis campos a la vez se aceptan', async () => {
+    it('el siguiente GET ve el cambio y los cinco campos a la vez se aceptan', async () => {
       const cuerpo = {
         toleranciaTardanzaMinutos: 0,
         diasPorVencer: 15,
-        diasPrioridadRenovacion: 1,
         intentosInicioSesion: 10,
         minutosBloqueo: 5,
         telefono: '+51 (01) 555-0199',
@@ -129,11 +129,11 @@ describe('PATCH /api/configuracion (criterios 7 a 10)', () => {
         .patch('/api/configuracion')
         .set('Cookie', admin)
         .set('Content-Type', 'application/json')
-        .send('{"diasPorVencer":1e1,"diasPrioridadRenovacion":10.0}');
+        .send('{"diasPorVencer":1e1,"minutosBloqueo":10.0}');
 
       expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
       expect((await leerFilaConfiguracion(e.A.id, 'dias_por_vencer'))?.valor).toBe(10);
-      expect((await leerFilaConfiguracion(e.A.id, 'dias_prioridad_renovacion'))?.valor).toBe(10);
+      expect((await leerFilaConfiguracion(e.A.id, 'minutos_bloqueo'))?.valor).toBe(10);
     });
   });
 
@@ -157,14 +157,12 @@ describe('PATCH /api/configuracion (criterios 7 a 10)', () => {
       ['un decimal', { toleranciaTardanzaMinutos: 10.5 }, 'toleranciaTardanzaMinutos'],
       ['un texto con dígitos', { toleranciaTardanzaMinutos: '10' }, 'toleranciaTardanzaMinutos'],
       ['un booleano', { diasPorVencer: true }, 'diasPorVencer'],
-      ['null en un campo numérico', { diasPrioridadRenovacion: null }, 'diasPrioridadRenovacion'],
+      ['null en un campo numérico', { minutosBloqueo: null }, 'minutosBloqueo'],
       ['un objeto en un campo numérico', { intentosInicioSesion: { valor: 5 } }, 'intentosInicioSesion'],
       ['tolerancia 31', { toleranciaTardanzaMinutos: 31 }, 'toleranciaTardanzaMinutos'],
       ['tolerancia -1', { toleranciaTardanzaMinutos: -1 }, 'toleranciaTardanzaMinutos'],
       ['por vencer 0', { diasPorVencer: 0 }, 'diasPorVencer'],
       ['por vencer 16', { diasPorVencer: 16 }, 'diasPorVencer'],
-      ['prioridad 0', { diasPrioridadRenovacion: 0 }, 'diasPrioridadRenovacion'],
-      ['prioridad 16', { diasPrioridadRenovacion: 16 }, 'diasPrioridadRenovacion'],
       ['intentos 2', { intentosInicioSesion: 2 }, 'intentosInicioSesion'],
       ['intentos 11', { intentosInicioSesion: 11 }, 'intentosInicioSesion'],
       ['minutos 4', { minutosBloqueo: 4 }, 'minutosBloqueo'],
@@ -213,7 +211,6 @@ describe('PATCH /api/configuracion (criterios 7 a 10)', () => {
     it.each([
       ['toleranciaTardanzaMinutos', 0, 30],
       ['diasPorVencer', 1, 15],
-      ['diasPrioridadRenovacion', 1, 15],
       ['intentosInicioSesion', 3, 10],
       ['minutosBloqueo', 5, 60],
     ])('los límites de %s son inclusivos: se aceptan %i y %i', async (campo, minimo, maximo) => {

@@ -2,6 +2,7 @@
 // Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 4.1; D-43, punto 4): el tipo de sangre deja de ser obligatorio. No se quitó ni se cambió nada más.
 // Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): el criterio 12 quita `fichaMedica.contactoEmergencia` de los campos obligatorios y suma dos casos (el contacto con solo el nombre responde 400 en `…telefono` y con solo el teléfono, en `…nombre`). No se quitó ni se cambió nada más.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato de la selección es `horario` (antes `claseIds`).
+// Actualizada por la 039c (spec 039-cobro, criterio 30; D-43 punto 7, aprobada por Bryan el 23/12/2026): el envío público del 28/02 es para marzo. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 import {
@@ -452,7 +453,9 @@ describe('envío: validación del formulario (criterios 12, 13 y 14)', () => {
 
       ctx.reloj.fijar(new Date('2026-02-28T15:00:00.000Z')); // sábado 28 de febrero de 2026, 10:00 en Lima
       await rechazado(await cuerpoInscripcion(e, opciones(ctx.reloj.ahora())), ['apoderado']);
-      const vispera = await enviar(await cuerpoInscripcionMenor(e, opciones(ctx.reloj.ahora())));
+      // El día 28 el mes en curso ya solo se inscribe en recepción (039, criterio 30): el envío público va a marzo.
+      const aMarzo = { ...nacimiento, inscripcion: { mes: '2026-03' } };
+      const vispera = await enviar(await cuerpoInscripcionMenor(e, opciones(ctx.reloj.ahora(), aMarzo)));
       expect(vispera.status, vispera.texto).toBe(201);
 
       ctx.reloj.fijar(new Date('2026-03-01T15:00:00.000Z')); // domingo 1 de marzo de 2026, 10:00 en Lima

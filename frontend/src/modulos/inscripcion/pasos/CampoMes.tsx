@@ -1,84 +1,135 @@
-import type { MesInscripcion } from '@aquagestion/contratos';
-import { capitalizar, formatearDiaYMes, formatearMes, nombreDelMes } from '../../../lib/fechas';
+import { periodoDeMeses } from '@aquagestion/contratos';
+import { Aviso } from '../../../componentes/ui';
+import { CampoCantidadDeMeses } from '../../../componentes/CampoCantidadDeMeses';
+import { formatearSoles } from '../../../lib/dinero';
+import { capitalizar, formatearDiaYMes, formatearMes, formatearPeriodo, nombreDelMes } from '../../../lib/fechas';
+import { mesesSeguidos } from '../../../lib/meses';
 
 interface Propiedades {
-  /** Los meses en que se puede elegir el plan (uno o dos). */
-  meses: readonly MesInscripcion[];
-  /** El mes en curso (`AAAA-MM`). */
+  /** Todos los meses del plan (`AAAA-MM`, en orden), tal como los dice la API. */
+  meses: readonly string[];
+  /** Los que se pueden elegir aquí: sin el mes en curso cuando ya solo se elige en recepción. */
+  posibles: readonly string[];
+  /** El mes en curso (`AAAA-MM`) y la fecha de hoy (`AAAA-MM-DD`), de la API. */
   mesEnCurso: string;
-  /** El mes elegido, o `null` si hay dos y todavía no eligió. */
+  hoy: string;
+  /** El mes elegido, o `null` si hay varios y todavía no eligió. */
   valor: string | null;
-  alElegir: (mes: string) => void;
+  cantidad: number;
+  alElegirMes: (mes: string) => void;
+  alElegirCantidad: (meses: number) => void;
+  /** «Diciembre ya no se puede elegir en línea…» o `null` si el mes en curso sí se puede (o el plan no lo tiene). */
+  mensajeDelMesCerrado: string | null;
+  /** Con sesión de recepción y el día 15 pasado: el mes en curso se cobra completo. */
+  avisoDeRecepcion: boolean;
+  /** El monto de la cotización de lo elegido, cuando ya está todo; mientras no, `null`. */
+  total: string | null;
   error: string | undefined;
+  errorDeMeses: string | undefined;
 }
 
-/** «Diciembre, desde hoy» o «Enero completo», con desde cuándo se empieza. Las fechas son las que dio la API, nunca el reloj del navegador. */
-function textos(mes: MesInscripcion, mesEnCurso: string): { titulo: string; detalle: string } {
-  const nombre = capitalizar(nombreDelMes(mes.mes));
-  const cuando = capitalizar(formatearMes(mes.mes));
-  return mes.mes === mesEnCurso
-    ? {
-        titulo: `${nombre}, desde hoy`,
-        detalle: `${cuando}. Empiezas hoy, ${formatearDiaYMes(mes.fechaInicio)}, y pagas el mes completo.`,
-      }
-    : {
-        titulo: `${nombre} completo`,
-        detalle: `${cuando}. Empiezas el ${formatearDiaYMes(mes.fechaInicio)} con el mes entero.`,
-      };
+/** «Diciembre, desde hoy» o «Enero completo», con el año, y desde cuándo se empieza. Las fechas son las que dio la API. */
+function tituloDeMes(mes: string, mesEnCurso: string): string {
+  const nombre = capitalizar(nombreDelMes(mes));
+  return mes === mesEnCurso ? `${nombre}, desde hoy` : `${nombre} completo`;
 }
+
+function detalleDeMes(mes: string, mesEnCurso: string, hoy: string): string {
+  return mes === mesEnCurso
+    ? `${capitalizar(formatearMes(mes))}. Empiezas hoy, ${formatearDiaYMes(hoy)}, y pagas el mes completo.`
+    : `${capitalizar(formatearMes(mes))}. Empiezas el ${formatearDiaYMes(`${mes}-01`)} con el mes entero.`;
+}
+
+const ESTILO_MES =
+  'flex min-h-11 items-center gap-2 rounded-control border border-borde-suave bg-superficie px-2 py-2 text-sm has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo';
 
 /**
- * El mes dentro del paso del plan (038c, criterio 48): solo se pregunta si el plan tiene dos, sin marcar ninguno por la persona (DR-5 de 010d);
- * con uno, se muestra.
+ * «¿Desde qué mes?» y «¿Cuántos meses?» dentro del paso del plan (039, criterios 49 y 50): los meses que permite el plan, sin marcar ninguno por
+ * la persona si hay varios (con uno solo, se muestra), y el total de lo elegido. Desde el día 15, sin sesión de recepción, el mes en curso sale
+ * desactivado con su mensaje.
  */
-export function CampoMes({ meses, mesEnCurso, valor, alElegir, error }: Propiedades) {
-  const [unico, siguiente] = meses;
-  if (!unico) return null;
-  if (!siguiente) {
-    const { titulo, detalle } = textos(unico, mesEnCurso);
-    return (
-      <div>
-        <p className="text-etiqueta font-semibold text-noche">Mes</p>
-        <p className="titulo-tarjeta">{titulo}</p>
-        <p className="text-sm text-pizarra">{detalle}</p>
-      </div>
-    );
-  }
+export function CampoMes({
+  meses,
+  posibles,
+  mesEnCurso,
+  hoy,
+  valor,
+  cantidad,
+  alElegirMes,
+  alElegirCantidad,
+  mensajeDelMesCerrado,
+  avisoDeRecepcion,
+  total,
+  error,
+  errorDeMeses,
+}: Propiedades) {
+  const unico = posibles.length === 1 && meses.length === 1 ? posibles[0] : undefined;
+  const maximo = valor === null ? 0 : mesesSeguidos(posibles, valor);
   return (
-    <fieldset className="min-w-0" aria-describedby={error ? 'error-mes' : undefined}>
-      <legend className="text-etiqueta font-semibold text-noche">Mes</legend>
-      <div className="mt-1 grid gap-2 sm:grid-cols-2">
-        {meses.map((mes) => {
-          const { titulo, detalle } = textos(mes, mesEnCurso);
-          return (
-            <label
-              key={mes.mes}
-              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-borde-suave bg-superficie p-3 text-base text-noche has-[:checked]:border-aqua-profundo has-[:checked]:bg-estado-aqua-fondo has-[:checked]:ring-1 has-[:checked]:ring-aqua-profundo"
-            >
-              <input
-                type="radio"
-                name="mes-de-inscripcion"
-                value={mes.mes}
-                checked={valor === mes.mes}
-                onChange={() => alElegir(mes.mes)}
-                className="mt-1 size-5 shrink-0 accent-aqua-profundo"
-              />
-              <span className="min-w-0">
-                <span className="titulo-tarjeta block">{titulo}</span>
-                <span className="block text-sm text-pizarra">{detalle}</span>
-              </span>
-            </label>
-          );
-        })}
-      </div>
-      <p className="mt-1 text-sm text-pizarra">
-        Puedes elegir {nombreDelMes(siguiente.mes)} hasta el {formatearDiaYMes(siguiente.inscripcionHasta)}.
-      </p>
-      {error ? (
-        <p id="error-mes" role="alert" className="mt-1 text-etiqueta font-medium text-error">
-          {error}
-        </p>
+    <div className="space-y-3">
+      {unico !== undefined ? (
+        <div>
+          <p className="text-etiqueta font-semibold text-noche">¿Desde qué mes?</p>
+          <p className="titulo-tarjeta">{tituloDeMes(unico, mesEnCurso)}</p>
+          <p className="text-sm text-pizarra">{detalleDeMes(unico, mesEnCurso, hoy)}</p>
+        </div>
+      ) : (
+        <fieldset
+          className="min-w-0"
+          aria-describedby={error ? 'error-mes' : mensajeDelMesCerrado ? 'mes-cerrado' : undefined}
+        >
+          <legend className="text-etiqueta font-semibold text-noche">¿Desde qué mes?</legend>
+          <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {meses.map((mes) => {
+              const desactivado = !posibles.includes(mes);
+              return (
+                <label
+                  key={mes}
+                  className={`${ESTILO_MES} ${desactivado ? 'cursor-not-allowed bg-hundido text-pizarra' : 'cursor-pointer text-noche'}`}
+                >
+                  <input
+                    type="radio"
+                    name="mes-de-inscripcion"
+                    value={mes}
+                    disabled={desactivado}
+                    checked={valor === mes}
+                    onChange={() => alElegirMes(mes)}
+                    className="size-5 shrink-0 accent-aqua-profundo"
+                  />
+                  <span className="min-w-0">
+                    <span className="block break-words font-medium">{tituloDeMes(mes, mesEnCurso)}</span>
+                    <span className="block text-xs tabular-nums text-pizarra">{mes.slice(0, 4)}</span>
+                  </span>
+                </label>
+              );
+            })}
+          </div>
+          {valor !== null ? <p className="mt-1 text-sm text-pizarra">{detalleDeMes(valor, mesEnCurso, hoy)}</p> : null}
+          {error ? (
+            <p id="error-mes" role="alert" className="mt-1 text-etiqueta font-medium text-error">
+              {error}
+            </p>
+          ) : null}
+        </fieldset>
+      )}
+
+      {mensajeDelMesCerrado ? (
+        <div id="mes-cerrado">
+          <Aviso>{mensajeDelMesCerrado}</Aviso>
+        </div>
       ) : null}
-    </fieldset>
+      {avisoDeRecepcion ? <p className="text-sm font-medium text-noche">Precio completo del mes</p> : null}
+
+      {valor !== null && maximo > 0 ? (
+        <>
+          <CampoCantidadDeMeses maximo={maximo} valor={cantidad} alElegir={alElegirCantidad} error={errorDeMeses} />
+          <p className="titulo-tarjeta tabular-nums" role="status">
+            {cantidad === 1 ? '1 mes' : `${cantidad} meses`} · {formatearPeriodo(periodoDeMeses(valor, cantidad))}
+            {total !== null ? ` · ${formatearSoles(total)}` : ''}
+          </p>
+          {total === null ? <p className="text-sm text-pizarra">El total sale al elegir tus días y tu hora.</p> : null}
+        </>
+      ) : null}
+    </div>
   );
 }

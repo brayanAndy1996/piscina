@@ -1,3 +1,4 @@
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `diasPrioridadRenovacion` de la configuración (quedan cinco campos).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerFilasConfiguracion } from '../../utilidades/configuracion';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -46,13 +47,12 @@ describe('datos de pago de la academia (criterio 53)', () => {
 
   const guardar = (cuerpo: unknown, cookie = cookies.admin) => ctx.http.patch('/api/configuracion', cookie, cuerpo);
 
-  it('sin datos de pago, GET /api/configuracion trae solo los seis campos de siempre', async () => {
+  it('sin datos de pago, GET /api/configuracion trae solo los cinco campos de siempre', async () => {
     const respuesta = await ctx.http.get('/api/configuracion', { cookie: cookies.admin });
 
     expect(respuesta.status, respuesta.texto).toBe(200);
     expect(Object.keys(respuesta.body?.['configuracion'] ?? {}).sort()).toEqual([
       'diasPorVencer',
-      'diasPrioridadRenovacion',
       'intentosInicioSesion',
       'minutosBloqueo',
       'telefono',

@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): diciembre ya es elegible; el mes fuera de rango es M+13.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearDestinoDeRegistro, esperarHasta } from '../../utilidades/modulos';
 import {
@@ -95,7 +96,7 @@ describe('envío: el correo se envía después de confirmar (criterio 27)', () =
     const casos = [
       await conCorreo({ alumno: { dni: '1' } }), // 400
       await conCorreo({ consentimientos: { version: 'vieja' } }), // 409 TEXTOS_ACTUALIZADOS
-      await conCorreo({ inscripcion: { mes: '2026-12' } }), // 409 MES_CAMBIO
+      await conCorreo({ inscripcion: { mes: '2027-12' } }), // 409 MES_CAMBIO (M+13)
       await conCorreo(), // 409 SIN_CUPO (el viernes está lleno)
     ];
     for (const cuerpo of casos) await enviar(cuerpo);

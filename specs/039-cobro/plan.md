@@ -145,6 +145,8 @@ recomendación (013) toma ahora las matrículas del alumno después de su fila.
 | **DT-12.** El tope de un total de varios meses es S/ 99 999 | Subir los CHECK de pagos y caja | Es el máximo del ajuste y del comprobante; ningún plan real llega |
 | **DT-13.** Liberar recibe `desde`, no una lista | Elegir meses sueltos | Quien se retira deja de venir desde un mes; menos formas de equivocarse |
 | **DT-14.** El envío público lee «ahora» antes de bloquear, como DT-6 de 010d | Leerlo después | El mes y el día 15 se deciden con la hora de la petición; el cupo, con las filas bloqueadas |
+| **DT-15.** `matriculas.liberada_en` distingue la cancelación por «Liberar meses»; `titularesDelMesSql` la mira para quitar la prioridad. La escribe un disparador en el paso `VIGENTE` a `CANCELADA`, con el reloj de la app: así la app no gana privilegios. Si coincide con la creación de la base, se pierde la prioridad | Deducirlo de la auditoría o de `CANCELADA` | Un rechazo también cancela y conserva la prioridad; la auditoría no es una fuente para el cupo |
+| **DT-16.** `SIN_CUPO` de un solo mes no lleva `meses`; `mesesSinCupo` va siempre en la oferta, aunque vacío; repetir una liberación da 200 con `[]` y no haber tenido nada que liberar, 409 | Llevarlo siempre; omitirlo vacío | Conserva las respuestas de hoy; la web no distingue ausente de vacío |
 
 ## Migraciones
 
@@ -152,7 +154,7 @@ recomendación (013) toma ahora las matrículas del alumno después de su fila.
    `ajustado_por` y `ajustado_en` con su CHECK.
 2. `<marca>_cobros` (039b): comprueba lo mismo; crea `cobros` con políticas, privilegios, CHECK y triggers; cambia `matriculas` y
    `pagos`, sus índices y su CHECK de «cobro o clase particular».
-3. `<marca>_sin_aperturas` (039c): borra `aperturas_inscripcion` y la clave de configuración; crea el índice de la prioridad. No exige
+3. `<marca>_sin_aperturas` (039c): borra `aperturas_inscripcion` y la clave de configuración; crea el índice de la prioridad y `matriculas.liberada_en`. No exige
    recrear la base.
 
 Prisma no conoce los CHECK, los triggers ni las políticas: van a mano, como siempre.

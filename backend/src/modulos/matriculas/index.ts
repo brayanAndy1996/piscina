@@ -5,7 +5,8 @@
 //   contarMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  solo las matrículas.
 //   leerMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  las personas detrás de ese conteo, una fila por (clase, persona), con el mismo fragmento SQL (025b, DT-7).
 //   leerMatriculasQueOcupanElBloque(tx, { nivel, diaSemana, horaInicio }, mes, ahora)  las personas de un día y una hora, tengan clase o no.
-//   Por día y hora (`ocupacion-por-hora.ts`, el cupo de la piscina): leerOcupacionDeUnMes, leerOcupacionDelDia y contarOcupacionDeLaHoraElDia (matrículas, reservas y extras en una sola sentencia), cuposParaInscripcionNueva y contarInscritosPorHora;
+//   Por día y hora (`ocupacion-por-hora.ts`, el cupo de la piscina): leerOcupacionDeMeses, leerOcupacionDeUnMes, leerOcupacionDelDia y contarOcupacionDeLaHoraElDia (matrículas, reservas y extras de uno o varios meses en una sola sentencia), cuposParaInscripcionNueva y contarInscritosPorHora;
+//   `titularesDelMesSql` (la única definición de titular de prioridad de todo mes futuro, 039c) y `leerTitularidadDelAlumno`;
 //   leerOcupacionDeLaSemana (`ocupacion-semana.ts`) es la lectura única del dashboard, R11 y la ocupación de la semana.
 //   leerHorarioDeLaMatricula(tx, matriculaId), leerDiasYHorasDeMatriculas, insertarHorario y reemplazarHorario  el horario (día, hora y nivel) de una matrícula (038a, `horario.ts`).
 // Cuentan sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo` (de `clases/`). Sin Nest, como `leerConfiguracion`.
@@ -24,13 +25,17 @@ export {
   contarInscritosPorHora,
   contarOcupacionDeLaHoraElDia,
   cuposParaInscripcionNueva,
+  type CuposPorMes,
   type DiaYHoraDeCupo,
   leerOcupacionDelDia,
+  leerOcupacionDeMeses,
   leerOcupacionDeUnMes,
+  leerTitularidadDelAlumno,
   type LugaresDelDia,
   type OcupacionDeUnMes,
   ocupadosDe,
   ocupadosSinCierresDe,
+  titularesDelMesSql,
 } from './ocupacion-por-hora';
 export {
   type HoraDeLaSemana,
@@ -52,11 +57,13 @@ export {
   vencimientoDeReserva,
   vencimientoDeReservaDelMes,
 } from './dominio/reserva';
+export { insertarMatriculasDelCobro, type MatriculasDelCobro } from './matriculas-del-cobro';
 export {
   insertarHorario,
   leerDiasYHorasDeMatriculas,
   leerHorariosPorMatricula,
   leerHorarioDeLaMatricula,
+  pasarElNivelALosMesesFuturos,
   reemplazarHorario,
   type DiaYHoraDelHorario,
   type FilaDelHorario,
