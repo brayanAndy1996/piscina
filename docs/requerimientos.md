@@ -235,7 +235,7 @@ esperado. Se reportan por separado según el método de pago.
 1. Al acercarse el fin de mes, el sistema marca a los alumnos por vencer.  
 2. El alumno renueva: paga el siguiente mes y puede elegir de nuevo días y horario para el nuevo  
 periodo.  
-3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja.  
+3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja. El alumno ve el aviso en su panel y, si no paga, su cuenta se bloquea el día 16 (D-43, punto 20).  
 
 ### 4.6 Proceso de seguimiento del rendimiento
 

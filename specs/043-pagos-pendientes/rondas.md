@@ -38,3 +38,6 @@ y ningún 5xx ni interbloqueo; el cupo, el tope, el descuento y el estado de la 
 los reintentos, la RLS, los privilegios y los reportes R4 y R5. No se atacó la web ni la carga con k6.
 
 Visto al hacer la web (baja, deuda): si asistió a más clases que las del plan que paga, «Renovar» anuncia todas, aunque el pago solo descuenta las del plan.
+
+Anotado en la revisión (baja, deuda, sin efecto para quien usa el sistema): «permiso vigente», «mes pagado» y «no contar dos veces la asistencia sin pago» están
+escritos dos veces cada uno en el servidor (`asistencia/`, `cuentas/lectura.ts` y las dos consultas de ocupación); si cambia una regla, hay que cambiar ambas.
