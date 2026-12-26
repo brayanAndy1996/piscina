@@ -83,3 +83,21 @@ Ninguna.
 - **Cruce con la 043b:** solo si toca `reportes/`; la segunda en unirse actualiza su rama.
 - **Respuestas de Bryan:** con P-1 B, el fragmento suma `p.registrado_por IS NULL` y desaparece `comprobantePor`. Con P-2 B, cambian la lectura, el esquema y la tabla del criterio 10. Con P-3 en no,
   desaparecen `antesDeEntregar` y el criterio 14.
+
+## Medición (T8, criterio 17)
+
+26/12/2026, en el contenedor de la nube (4 CPU). Una descarga de 200 inscripciones, cada una con un voucher de 1125 × 2000 píxeles y una foto de 600 × 800, generadas
+con ruido para que no se compriman de más. Mientras se armaba, otra academia pedía sin parar la pantalla de este reporte y la de R1. La memoria es la del proceso entero
+de la prueba (API y Vitest), con el aumento sobre lo que había antes de descargar.
+
+| Caso | Voucher guardado | Tiempo | Memoria máxima | Archivo | Otra petición, la más lenta |
+| --- | --- | --- | --- | --- | --- |
+| Realista (como una captura o una foto nítida) | 233 KB | 8,2 s | 549 MB (+118) | 10 MB | 43 ms |
+| Estrés (ruido fuerte) | 987 KB | 16,8 s | 727 MB (+295) | 48 MB | 57 ms |
+
+Cumple (menos de 60 s y de 1 s de espera, y el aumento no llega a 400 MB): **el tope sigue en 200** y no hace falta tocar la guía del proxy (no llega a 30 s).
+
+Para llegar ahí hubo dos cambios, solo en este reporte. La primera medición del estrés dio 55 s y +590 MB:
+
+- Las imágenes se reducen sin `mozjpeg` (calidad 80): tardaba de 2,5 a 4 veces más por un peso parecido y era casi todo el tiempo.
+- El zip del `.xlsx` no comprime: los JPEG no se achican y comprimirlos gastaba unos 3 s y cientos de MB.

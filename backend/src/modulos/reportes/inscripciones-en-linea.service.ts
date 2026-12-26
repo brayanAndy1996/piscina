@@ -166,7 +166,7 @@ export class InscripcionesEnLineaService {
   /** La imagen guardada, reducida y sin metadatos, o `null` si falta o no se puede leer. */
   private async leerImagen(academiaId: string, clave: string, lado: number): Promise<ImagenDeReporte | null> {
     try {
-      const contenido = await reducirJpeg(await this.almacen.leer(academiaId, clave), lado);
+      const contenido = await reducirJpeg(await this.almacen.leer(academiaId, clave), lado, { rapido: true });
       return { contenido, ...(await medirJpeg(contenido)) };
     } catch (error) {
       // Solo el tipo del error: su mensaje lleva la ruta del archivo (como `leerFotoComoData`).

@@ -18,6 +18,7 @@ const FIRMA_JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 const FIRMA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const FORMATO_DE_SHARP: Readonly<Record<FotoTipo, string>> = { 'image/jpeg': 'jpeg', 'image/png': 'png' };
 const CALIDAD_JPEG = 85;
+const CALIDAD_JPEG_RAPIDA = 80;
 
 /**
  * Valida una imagen subida por una persona y la vuelve a codificar (criterios 34 g y 35 de 005; 40 de 007): firma coherente con el tipo
@@ -124,11 +125,13 @@ async function abrirImagenValida(
  * La miniatura de una foto que ya pasó por `recodificarImagen` (spec 014, DT-13): un JPEG de como mucho `ladoMaximo` píxeles de lado mayor, sin agrandar y sin metadatos. Parte del JPEG ya
  * recodificado (válido, sin metadatos y con la orientación aplicada), no del archivo que subió la persona. Un fallo de `sharp` es un error interno (500), no una imagen inválida: la
  * entrada la generó el servidor.
+ *
+ * Con `rapido` (044: cientos de imágenes en una petición) codifica sin `mozjpeg`, que tarda de 2,5 a 4 veces más, y con algo menos de calidad para que pese parecido.
  */
-export async function reducirJpeg(jpeg: Buffer, ladoMaximo: number): Promise<Buffer> {
+export async function reducirJpeg(jpeg: Buffer, ladoMaximo: number, { rapido = false } = {}): Promise<Buffer> {
   return sharp(jpeg, { failOn: 'error' })
     .resize({ width: ladoMaximo, height: ladoMaximo, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: CALIDAD_JPEG, mozjpeg: true })
+    .jpeg(rapido ? { quality: CALIDAD_JPEG_RAPIDA } : { quality: CALIDAD_JPEG, mozjpeg: true })
     .toBuffer();
 }
 

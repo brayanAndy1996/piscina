@@ -37,6 +37,8 @@ const ALTO_MAXIMO_DE_IMAGEN = 200;
 const PIXELES_POR_CARACTER = 7;
 /** Excel mide el alto de las filas en puntos: 0,75 por píxel. */
 const PUNTOS_POR_PIXEL = 0.75;
+/** Las opciones del zip de un libro con imágenes: `exceljs` las pasa tal cual a `jszip`, aunque sus tipos no las declaren. */
+const SIN_COMPRIMIR = { zip: { compression: 'STORE' } } as unknown as Partial<ExcelJS.XlsxWriteOptions>;
 const MAXIMO_DEL_NOMBRE_DE_HOJA = 31;
 
 // eslint-disable-next-line no-control-regex
@@ -223,5 +225,7 @@ export async function generarExcelDeReporte(documento: DocumentoDeReporte, senal
     }
   }
   if (senal?.aborted) throw errorDeAborto();
-  return Buffer.from(await libro.xlsx.writeBuffer());
+  // Con imágenes, el zip no comprime: los JPEG no se achican, y comprimirlos en JavaScript cuesta segundos y cientos de MB (044, criterio 17).
+  const conImagenes = (documento.imagenes?.length ?? 0) > 0;
+  return Buffer.from(await libro.xlsx.writeBuffer(conImagenes ? SIN_COMPRIMIR : undefined));
 }
