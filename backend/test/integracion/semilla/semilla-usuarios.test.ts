@@ -9,6 +9,7 @@ import { leerAcademias } from '../../utilidades/datos';
 // la salida no muestra claves (la clave inicial es el DNI).
 // Actualizada por el criterio 30 de la historia 004: `delfines` suma un segundo ENTRENADOR (DNI 10000005, inventado) para tener dos clases
 // en el mismo bloque con entrenadores distintos; son 5 usuarios en `delfines` y 6 en total (dos ENTRENADOR: 10000003 y 10000005).
+// Actualizada por el criterio 21 de la historia 043a: `delfines` suma las tres cuentas de ejemplo de pagos pendientes (ALUMNO); son 8 usuarios en `delfines` y 9 en total.
 
 const TIMEOUT = 120_000;
 
@@ -46,7 +47,16 @@ describe('npm run db:semilla: usuarios de ejemplo (criterio 45)', () => {
       expect(resultado.estado, resultado.salida).toBe(0);
       const delfines = await usuariosDe('delfines');
       const tiburones = await usuariosDe('tiburones');
-      expect(delfines.map((u) => u.rol).sort()).toEqual(['ADMIN', 'ALUMNO', 'ENTRENADOR', 'ENTRENADOR', 'SECRETARIA']);
+      expect(delfines.map((u) => u.rol).sort()).toEqual([
+        'ADMIN',
+        'ALUMNO',
+        'ALUMNO',
+        'ALUMNO',
+        'ALUMNO',
+        'ENTRENADOR',
+        'ENTRENADOR',
+        'SECRETARIA',
+      ]);
       expect(
         delfines
           .filter((u) => u.rol === 'ENTRENADOR')
@@ -63,7 +73,7 @@ describe('npm run db:semilla: usuarios de ejemplo (criterio 45)', () => {
       const adminDelfines = delfines.find((u) => u.rol === 'ADMIN');
       expect(tiburones[0]?.dni, 'la misma persona en dos academias es dos cuentas (D-28)').toBe(adminDelfines?.dni);
       expect(tiburones[0]?.id).not.toBe(adminDelfines?.id);
-      expect(new Set(delfines.map((u) => u.dni)).size).toBe(5);
+      expect(new Set(delfines.map((u) => u.dni)).size).toBe(8);
     },
     TIMEOUT,
   );
@@ -75,7 +85,7 @@ describe('npm run db:semilla: usuarios de ejemplo (criterio 45)', () => {
 
       expect(resultado.estado, resultado.salida).toBe(0);
       const usuarios = [...(await usuariosDe('delfines')), ...(await usuariosDe('tiburones'))];
-      expect(usuarios).toHaveLength(6);
+      expect(usuarios).toHaveLength(9);
       for (const usuario of usuarios) {
         expect(usuario.clave_hash.startsWith('$argon2id$')).toBe(true);
         expect(await verify(usuario.clave_hash, usuario.dni)).toBe(true);
@@ -108,7 +118,7 @@ describe('npm run db:semilla: usuarios de ejemplo (criterio 45)', () => {
       expect(repetida.salida).toContain('El usuario de ejemplo ya existía: delfines, ADMIN');
       expect(repetida.salida).not.toContain('Usuario de ejemplo creado');
       const despues = await usuariosDe('delfines');
-      expect(despues).toHaveLength(5);
+      expect(despues).toHaveLength(8);
       expect(despues.find((u) => u.rol === 'ADMIN')).toMatchObject({
         id: admin?.id,
         clave_hash: 'hash-cambiado-por-el-usuario',

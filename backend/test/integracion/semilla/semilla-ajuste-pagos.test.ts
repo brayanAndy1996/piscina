@@ -9,6 +9,7 @@ import { leerAlumnos, leerMatriculas } from '../../utilidades/inscripciones';
 // en la solicitud de ejemplo del DNI 20000001; repetirla no lo duplica ni pisa un ajuste editado; `tiburones` queda sin pagos (el Yape pendiente
 // de la 007b está en otra solicitud: ver `semilla-pago-007b.test.ts`). Desde la 039a (criterio 14) la semilla trae además una renovación con rebaja,
 // la de la alumna de ejemplo sin entrenador (DNI 20000005), cobrada en efectivo: es el único pago confirmado.
+// Desde la 043a (criterio 21), además, el de la cuenta de ejemplo por reactivar (`semilla-cuentas.test.ts`): son dos pagos confirmados.
 
 const TIMEOUT = 120_000;
 const VARIABLES = {
@@ -59,7 +60,7 @@ describe('semilla: ajustes de ejemplo y pagos (criterio 57, 007a; 039, criterio 
   beforeEach(limpiarBase);
 
   it(
-    'delfines queda con el ajuste de ejemplo de la solicitud y con la renovación con rebaja (el único pago confirmado); tiburones sin pagos',
+    'delfines queda con el ajuste de ejemplo de la solicitud y con la renovación con rebaja; tiburones sin pagos',
     async () => {
       const resultado = ejecutarComando('db:semilla', VARIABLES);
 
@@ -69,7 +70,7 @@ describe('semilla: ajustes de ejemplo y pagos (criterio 57, 007a; 039, criterio 
         { dni: DNI_CON_AJUSTE, monto: '60.00', motivo: MOTIVO_DE_EJEMPLO, estado: 'RESERVADA' },
         RENOVACION_CON_REBAJA,
       ]);
-      expect(await contarPagos(delfinesId), 'un solo pago resuelto: el de la renovación con rebaja').toBe(1);
+      expect(await contarPagos(delfinesId), 'los de la renovación con rebaja y de la cuenta por reactivar').toBe(2);
       const tiburonesId = await idDe('tiburones');
       expect(await contarPagos(tiburonesId), 'tiburones queda sin pagos').toBe(0);
       const { rows } = await ejecutarComo(
@@ -110,7 +111,7 @@ describe('semilla: ajustes de ejemplo y pagos (criterio 57, 007a; 039, criterio 
         { dni: DNI_CON_AJUSTE, monto: '70.00', motivo: 'Ajuste editado por el administrador', estado: 'RESERVADA' },
         RENOVACION_CON_REBAJA,
       ]);
-      expect(await contarPagos(delfinesId)).toBe(1);
+      expect(await contarPagos(delfinesId)).toBe(2);
     },
     TIMEOUT,
   );

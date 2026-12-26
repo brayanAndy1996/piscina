@@ -26,6 +26,7 @@ import { finDelMesEnLima } from '../src/modulos/matriculas/dominio/reserva';
 import { guardarSuperadmin, hayDatosDeSuperadmin, leerDatosSuperadmin } from '../src/cli/superadmin-datos';
 import { leerNodeEnv } from '../src/infraestructura/entorno/node-env';
 import { hashearClave } from '../src/infraestructura/seguridad/claves';
+import { sembrarCuentasDeEjemplo } from './semilla-cuentas';
 
 const ACADEMIAS_DE_EJEMPLO = [
   { nombreCorto: 'delfines', nombre: 'Academia de Natación Los Delfines' },
@@ -1416,6 +1417,8 @@ async function sembrar(): Promise<number> {
           ? `Pagos a entrenadores de ejemplo agregados a delfines: ${pagosAEntrenadoresCreados}`
           : 'Los pagos a entrenadores de ejemplo de delfines ya existían',
     );
+    // Las cuentas de ejemplo de pagos pendientes (spec 043a, criterio 21): con aviso, bloqueada y por reactivar. Al final, así su ticket sigue al de la renovación con rebaja.
+    for (const linea of await sembrarCuentasDeEjemplo(cliente, delfinesId, ahora)) console.log(linea);
     return 0;
   } catch (error) {
     const secretos = [
