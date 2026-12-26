@@ -51,7 +51,7 @@ export type CambiarClave = z.infer<typeof cambiarClaveSchema>;
 
 export const rolUsuarioSchema = z.enum(ROLES_USUARIO);
 
-/** El usuario de la sesión: nunca lleva el DNI, el hash, la versión de token ni el estado de bloqueo. */
+/** El usuario de la sesión: nunca lleva el DNI, el hash, la versión de token ni el estado del bloqueo por intentos fallidos. */
 export const usuarioSesionSchema = z.strictObject({
   id: z.uuid(),
   nombres: z.string(),
@@ -59,6 +59,8 @@ export const usuarioSesionSchema = z.strictObject({
   rol: rolUsuarioSchema,
   debeCambiarClave: z.boolean(),
   academia: z.strictObject({ nombreCorto: z.string(), nombre: z.string() }),
+  /** Solo aparece, con `true`, si la cuenta del alumno está bloqueada por falta de pago (spec 043a, criterio 8); en las demás respuestas la clave no viaja. */
+  cuentaBloqueada: z.literal(true).optional(),
 });
 export type UsuarioSesion = z.infer<typeof usuarioSesionSchema>;
 

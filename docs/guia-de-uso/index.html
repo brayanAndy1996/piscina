@@ -556,7 +556,7 @@ docker compose ps</code></pre>
       <tr>
         <td><strong>Caja</strong></td>
         <td>
-          Dos cajas cerradas; la semilla no deja ninguna abierta. La de la secretaria, del 02/11/2026, con
+          Cajas cerradas; la semilla no deja ninguna abierta. La de la secretaria, del 02/11/2026, con
           un egreso de S/ 15.50 y un sobrante de S/ 0.50. Y la del administrador, del día en que ejecutaste la semilla, con un
           ajuste de S/ 20.00 que corrige la de la secretaria. Si ese día el administrador ya tenía una caja abierta, la semilla
           no agrega la suya.<br />
@@ -586,6 +586,14 @@ docker compose ps</code></pre>
           recuperación agendada
         </td>
         <td><a href="#recuperables">Clases recuperables</a></td>
+      </tr>
+      <tr>
+        <td><strong>Cuentas con pagos pendientes (043a)</strong></td>
+        <td>
+          <code>20000008</code> Andrea Flores Díaz, con el aviso de renovación; <code>20000009</code> Bruno García León, con la cuenta bloqueada; y <code>20000010</code> Carla Herrera Poma, bloqueada, que ya pagó el mes en curso en efectivo y se reactiva desde su ficha. Cada una entra con su DNI como contraseña inicial, y debe cambiarla.<br />
+          Además, la caja de hoy de la secretaria, cerrada, con el cobro en efectivo de Carla. Si la secretaria ya tenía una caja abierta cuando sembraste, la semilla no agrega a Carla y lo dice.
+        </td>
+        <td><a href="#mensualidades">Mensualidades y renovación</a></td>
       </tr>
       <tr>
         <td><strong>Pagos a entrenadores</strong></td>
@@ -1126,6 +1134,7 @@ npm ci</code></pre>
   </figure>
   <div class="regla"><p>El bloqueo protege tu cuenta de quien intente adivinar la contraseña. Cuántos intentos se permiten (de 3 a 10, normalmente 5) y cuánto dura el bloqueo (de 5 a 60 minutos, normalmente 15) lo decide el administrador en <a href="#configuracion">Configuración</a>. Un ingreso correcto vuelve a poner el conteo en cero.</p></div>
   <div class="consejo"><p>¿No quieres esperar? Pide al administrador o a la secretaria que restablezca tu contraseña (<a href="#usuarios">ver Usuarios y contraseñas</a>). Con eso tu cuenta también se desbloquea y vuelves a entrar con tu DNI.</p></div>
+  <div class="regla"><p>Este bloqueo es por intentos fallidos. Si tu cuenta está bloqueada por falta de pago, verás otra pantalla, «Tu cuenta está bloqueada por falta de pago» (ver <a href="#mi-panel">Mi panel (alumno y apoderado)</a>).</p></div>
 
   <h3>Cerrar sesión</h3>
   <ol class="pasos">
@@ -3366,6 +3375,23 @@ npm ci</code></pre>
   </ol>
   <div class="peligro"><p>Liberar meses <strong>no devuelve dinero ni cambia la caja</strong>. Si devuelves dinero a la persona, es un egreso aparte: regístralo en tu caja. Repetir la liberación no cambia nada.</p></div>
 
+  <h3>Reactivar la cuenta de un alumno bloqueado</h3>
+  <p>Un alumno tiene la cuenta <strong>bloqueada</strong> cuando pasan 15 días desde el último día de su último mes pagado y no paga. Entonces no puede entrar a su panel y solo ve el mensaje para pagar. Pagar no la abre sola: después del pago, alguien de recepción tiene que reactivarla.</p>
+  <ol class="pasos">
+    <li>Abre la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>, y busca su nombre o su DNI).</li>
+    <li>En la sección <strong>Mensualidad</strong>, mira <strong>Estado de la cuenta</strong>. Si dice «Ya pagó: puedes reactivar su cuenta.», aparece el botón <kbd>Reactivar cuenta</kbd>.</li>
+    <li>Pulsa <kbd>Reactivar cuenta</kbd>. Aparece «Se reactivó la cuenta. Ya puede entrar sin volver a ingresar.». El alumno ve su panel sin volver a entrar.</li>
+  </ol>
+  <p>El botón también aparece al terminar <kbd>Renovar</kbd> y al aprobar un Yape o una transferencia de un alumno bloqueado, si ya se puede reactivar. Un pago que todavía no está aprobado no sirve: primero apruébalo o recházalo en <a href="#pagos">Verificación de pagos</a>.</p>
+  <div class="regla"><p>Si el alumno no ha pagado desde que se bloqueó, no aparece <kbd>Reactivar cuenta</kbd>. Cóbrale el mes en curso con <kbd>Renovar</kbd> y, al terminar, el botón aparece. Solo la secretaria y el administrador reactivan: el alumno no puede hacerlo por su cuenta.</p></div>
+
+  <h3>Las listas «Por empezar» y «Por reactivar»</h3>
+  <p>En <span class="ruta">Menú → Mensualidades</span>, cuando el filtro <strong>Mes</strong> es el mes en curso, debajo de los totales hay dos listas plegadas, cada una con su cantidad. Pulsa su título para verla. Cada fila tiene el apellido y el nombre del alumno, y al pulsarla se abre su ficha.</p>
+  <ul>
+    <li><strong>Por reactivar:</strong> los alumnos con la cuenta bloqueada que ya pagaron. Dice desde cuándo están bloqueados y hasta cuándo tienen pagado. Falta que alguien pulse <kbd>Reactivar cuenta</kbd> en su ficha.</li>
+    <li><strong>Por empezar:</strong> los alumnos que solo tienen pagados meses que todavía no empiezan. Dice su plan y la fecha en que empieza. No es un estado nuevo: quien ya tiene un estado este mes (Al día, Por vencer, Vencido o Pendiente de verificación) sale solo en el listado de arriba.</li>
+  </ul>
+
   <h3>Cierre de mes</h3>
   <p>El cierre de mes es automático: no tienes que hacer nada. Ocurre al empezar el día 1, a la medianoche en hora de Lima.</p>
   <ul>
@@ -3387,6 +3413,7 @@ npm ci</code></pre>
     <tr><td>Renovar una mensualidad</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Cambiar el horario de una matrícula</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Ajustar los días «por vencer»</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Reactivar la cuenta de un alumno bloqueado por falta de pago</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Liberar meses (no devuelve dinero)</td><td class="si">✔</td><td class="no">—</td></tr>
   </table></div>
 
@@ -3404,6 +3431,10 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Los días y la hora elegidos no sirven para este plan.»?</summary><div><p>Revisa que marcaste tantos días como veces por semana, y una hora que el plan permita, del nivel del alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué el botón «Renovar» está desactivado?</summary><div><p>El alumno está inactivo («El alumno está inactivo y no puede renovar.») o ya tiene registrados todos los meses que se pueden renovar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar el listado. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión un momento. Espera o recarga. Si el listado no cargó, usa <kbd>Volver a intentar</kbd>.</p></div></details>
+
+  <details class="faq"><summary>¿Por qué no aparece el botón «Reactivar cuenta»?</summary><div><p>La cuenta no está bloqueada, o el alumno no tiene un pago confirmado después del bloqueo. Si ya pagó, revisa en <a href="#pagos">Verificación de pagos</a> que el pago esté aprobado.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Su pago todavía está en revisión. Apruébalo en «Pagos por verificar» y vuelve a intentarlo.»?</summary><div><p>El alumno tiene un Yape o una transferencia sin aprobar. Abre <a href="#pagos">Verificación de pagos</a>, aprueba o rechaza ese pago y vuelve a pulsar <kbd>Reactivar cuenta</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No hay un pago confirmado después del bloqueo. Registra el pago y vuelve a intentarlo.»?</summary><div><p>Desde que se bloqueó, la cuenta no tiene ningún pago confirmado. Registra el pago del mes (en efectivo, o un Yape o transferencia aprobado) y vuelve a intentarlo.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -3968,6 +3999,7 @@ npm ci</code></pre>
     <table class="tabla">
       <tr><th>Sección</th><th>Qué muestra</th></tr>
       <tr><td>Mis datos</td><td>Tu nombre, DNI, edad y nivel.</td></tr>
+      <tr><td>Aviso de la cuenta</td><td>Solo aparece si tu mensualidad terminó y todavía no está pagada: el aviso de renovación, la cuenta regresiva o, si tienes un comprobante en revisión, «Estamos revisando tu pago». Ver «El aviso de tu cuenta» más abajo.</td></tr>
       <tr><td>Mi mensualidad</td><td>El estado, tu plan, los días y horas de tus clases, las clases usadas y las que te quedan, y cuándo vence. También avisa si el mes siguiente está pagado o con el pago en verificación. Desde la 039c, también muestra «Pagado hasta el dd/mm/aaaa».</td></tr>
       <tr><td>Cierres y recuperaciones</td><td>Solo aparece si una clase tuya cayó en un día de cierre (por ejemplo, un feriado): cuándo se recupera, o «Recuperación por definir». La clase cerrada no gasta ninguna clase de tu mensualidad.</td></tr>
       <tr><td>Clases recuperables</td><td>Solo aparece si la academia te habilitó clases recuperables: cuántas te quedan, hasta cuándo valen y el motivo. Ver <a href="#recuperables">Clases recuperables</a>.</td></tr>
@@ -3999,6 +4031,27 @@ npm ci</code></pre>
   <h3>Ver tu nivel</h3>
   <p>En <kbd>Mi progreso</kbd> ves «Nivel: Básico» (o Intermedio, Avanzado), tu nivel en cada estilo (Crol, Espalda, Pecho y Mariposa; «Sin evaluar» si aún no te evaluaron) y, bajo <kbd>Evaluaciones por mes</kbd>, lo que registró tu entrenador. Si aún no hay evaluaciones, dice «Tu entrenador todavía no registró evaluaciones.». Si hay comentarios de los entrenadores que ya confirmó recepción, aparecen en <kbd>Comentarios de los entrenadores</kbd>, con el texto, el nombre del entrenador y la fecha. Lo que todavía no se confirma no aparece: ni las evaluaciones nuevas, ni las recomendaciones, ni los comentarios pendientes.</p>
 
+  <h3>El aviso de tu cuenta</h3>
+  <p>Si tu mensualidad terminó y no renovaste, verás un aviso arriba de tu panel. Los días se cuentan desde el último día del último mes que pagaste:</p>
+  <div class="tabla-envoltura"><table class="tabla">
+    <tr><th>Lo que dice el aviso</th><th>Qué significa</th></tr>
+    <tr><td>«Renueva tu plan o tu cuenta será bloqueada»</td><td>Los primeros 12 días sin pagar. Acércate a recepción para renovar.</td></tr>
+    <tr><td>«Tu cuenta se bloqueará en 3 días…», «en 2 días» o «mañana»</td><td>Los días 13, 14 y 15. Cancela tu pago o acércate a la academia.</td></tr>
+    <tr><td>«Estamos revisando tu pago.»</td><td>Tu mensualidad terminó y enviaste tu comprobante de Yape o transferencia, que recepción todavía no aprueba. Tu cuenta sigue abierta mientras tanto.</td></tr>
+  </table></div>
+  <p>Si pagas a tiempo, el aviso desaparece. El pago no se hace desde el panel: para renovar, acércate a recepción.</p>
+
+  <h3>Cuenta bloqueada por falta de pago</h3>
+  <p>Si pasan 15 días desde el último día de tu último mes pagado y no renovaste, tu cuenta queda bloqueada. Cuando entras, solo ves esto:</p>
+  <ul>
+    <li><strong>«Tu cuenta está bloqueada por falta de pago»</strong> y la fecha hasta la que pagaste («Pagado hasta el dd/mm/aaaa»).</li>
+    <li>«Para volver a entrar, paga tu mensualidad en la academia». Si la academia tiene teléfono o WhatsApp, también los ves.</li>
+    <li><kbd>Cambiar contraseña</kbd>. Para salir, usa <kbd>Cerrar sesión</kbd>, que está arriba.</li>
+  </ul>
+  <p>Mientras la cuenta esté bloqueada, no hay menú, ni carnet, ni asistencia. Tu apoderado usa tu misma cuenta, así que también la ve bloqueada.</p>
+  <p>Cuando pagas, recepción reactiva tu cuenta. Si ya tienen tu pago confirmado, la pantalla dice «Ya recibimos tu pago. Pide en recepción que reactiven tu cuenta.». Si tenías abierta la pantalla de cuenta bloqueada, tu panel aparece al volver a la pestaña, sin volver a entrar.</p>
+  <div class="consejo"><p>Pagar no basta: la academia tiene que reactivar tu cuenta. Si ya pagaste y sigues viendo la pantalla de cuenta bloqueada, pide en recepción que la reactiven.</p></div>
+
   <h3>Qué no puedes hacer desde tu panel</h3>
   <p>Tu panel es solo de lectura. No puedes cambiar tu horario, tu nivel, tus datos ni marcar asistencia. La pantalla lo recuerda al final: «Para corregir tus datos o cambiar tu horario, acércate a recepción.».</p>
   <div class="tabla-envoltura">
@@ -4027,6 +4080,10 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar tu asistencia…» o «No encontramos tu progreso. Acércate a recepción.»?</summary><div><p>Es un problema temporal de conexión o de datos. Usa <kbd>Volver a intentar</kbd>; si sigue, acércate a recepción.</p></div></details>
   <details class="faq"><summary>Mi hijo ya vino y no aparece su asistencia. ¿Qué hago?</summary><div><p>Es posible que no se haya marcado. Pide en recepción que revisen y, si corresponde, registren la asistencia posterior (ver <a href="#asistencia">Asistencia</a>).</p></div></details>
   <details class="faq"><summary>Tengo dos hijos en la academia y solo veo a uno. ¿Es normal?</summary><div><p>Sí. Cada hijo tiene su propia cuenta. Cierra sesión y entra con la cuenta del otro.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Renueva tu plan o tu cuenta será bloqueada»?</summary><div><p>Tu último mes pagado ya terminó. Acércate a recepción para renovar: el pago no se hace desde el panel. Si pasan 15 días sin pagar, la cuenta queda bloqueada.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Estamos revisando tu pago.»?</summary><div><p>Enviaste tu comprobante de Yape o transferencia, y recepción todavía no lo aprueba. Tu cuenta sigue abierta mientras se revisa. Si lo rechazan, el aviso vuelve según los días que lleves sin pagar.</p></div></details>
+  <details class="faq"><summary>¿Por qué solo veo «Tu cuenta está bloqueada por falta de pago»?</summary><div><p>Pasaron 15 días desde el último día de tu último mes pagado y todavía no hay un pago confirmado después. Paga tu mensualidad en la academia y pide en recepción que reactiven tu cuenta.</p></div></details>
+
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -5021,6 +5078,14 @@ npm ci</code></pre>
           <dd>El registro de dinero del día: abrir, cobrar, anotar egresos y cerrar.</dd>
           <dt>Puntual y tarde</dt>
           <dd>Puntual es llegar dentro de la tolerancia (10 minutos por defecto, configurable); después es tarde.</dd>
+          <dt>Cuenta bloqueada</dt>
+          <dd>La cuenta del alumno que no paga: pasan 15 días desde el último día de su último mes pagado. Solo ve el mensaje para pagar, y recepción la reactiva después del pago con <kbd>Reactivar cuenta</kbd>.</dd>
+          <dt>Aviso de renovación</dt>
+          <dd>El mensaje que ve el alumno en su panel cuando su mensualidad terminó y todavía no está bloqueada: «Renueva tu plan o tu cuenta será bloqueada».</dd>
+          <dt>Por empezar</dt>
+          <dd>En el listado de Mensualidades, los alumnos que solo tienen pagados meses que todavía no empiezan.</dd>
+          <dt>Por reactivar</dt>
+          <dd>En el listado de Mensualidades, los alumnos con la cuenta bloqueada que ya pagaron. Falta que alguien pulse «Reactivar cuenta».</dd>
           <dt>QR</dt>
           <dd>El código cuadrado del carnet que se escanea para marcar asistencia. Es un código al azar, no el DNI.</dd>
         </dl>

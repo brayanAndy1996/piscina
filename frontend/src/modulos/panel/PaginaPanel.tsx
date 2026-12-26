@@ -2,6 +2,7 @@ import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { Link } from 'react-router';
 import { ESTILO_BOTON } from '../../componentes/ui';
 import { alcanceDe } from '../../lib/permisos';
+import { AvisoDeCuenta } from '../cuenta/AvisoDeCuenta';
 import { IndicadoresDeLaAcademia } from '../dashboard/IndicadoresDeLaAcademia';
 import { PanelDelAlumno } from '../panel-alumno/PanelDelAlumno';
 import { InicioDelEntrenador } from '../panel-entrenador/InicioDelEntrenador';
@@ -23,8 +24,13 @@ export function PaginaPanel() {
   // Los indicadores de la academia son solo del alcance `TODO` (hoy, el administrador): para los demás roles ni se monta ni se pide (032, criterio 17).
   const verIndicadores = alcanceDe(usuario.rol, 'VER_REPORTES_FINANCIEROS') === 'TODO';
 
+  const veMiPanel = MATRIZ_PERMISOS.VER_CARNET[usuario.rol] === 'PROPIO';
+
   return (
     <div className="space-y-6">
+      {/* El aviso de la cuenta del alumno va arriba de todo el inicio (043a, criterio 20 a). */}
+      {veMiPanel ? <AvisoDeCuenta /> : null}
+
       <section className="seccion destacada animate-entrar p-5 sm:p-7">
         <p className="text-sm text-pizarra">Tu panel</p>
         <h1 className="titulo-pagina mt-1 break-words">
@@ -50,7 +56,7 @@ export function PaginaPanel() {
 
       {MATRIZ_PERMISOS.VER_FICHA_ALUMNO[usuario.rol] === 'DATOS_LIMITADOS' ? <InicioDelEntrenador /> : null}
 
-      {MATRIZ_PERMISOS.VER_CARNET[usuario.rol] === 'PROPIO' ? <PanelDelAlumno /> : null}
+      {veMiPanel ? <PanelDelAlumno /> : null}
     </div>
   );
 }

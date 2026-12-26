@@ -8,6 +8,7 @@ import type { Decimal, TransaccionAcademia } from '../../infraestructura/prisma'
 import { nuevoTokenQr } from '../alumnos/dominio/token-qr';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { registrarIngresoEnCaja } from '../caja/movimientos';
+import { guardarBloqueoSiCorresponde } from '../cuentas/bloqueo';
 import type { UsuariosService } from '../usuarios/usuarios.service';
 import { dniDelPersonal } from './errores';
 
@@ -24,6 +25,7 @@ import { dniDelPersonal } from './errores';
  *    tiene su caja, así que la caja ya no ordena las confirmaciones de la academia (antes, DT-13 de 007: toda confirmación bloqueaba la única caja
  *    abierta): este bloqueo las ordena, sin dejar huecos en los tickets (una secuencia los dejaría al revertir). Quien lo toma ya tiene su caja y después
  *    solo inserta: nadie toma el del ticket y luego espera una caja, así que no hay interbloqueo; el índice único es el respaldo (criterio 20 de 030);
+ *    Antes de escribirlo, si el alumno (que ya tiene cuenta) está bloqueado por falta de pago, se guarda el bloqueo para que siga así hasta que lo reactiven (043a);
  * 4. el pago queda `CONFIRMADO`, con `verificado_por`, `verificado_en` y su ticket: `INSERT` si es un cobro en efectivo (nace confirmado y va
  *    después de su movimiento porque el `CHECK` exige el ticket; la llave y el trigger del criterio 5 se comprueban al `COMMIT`), o `UPDATE`
  *    del pago pendiente (007b);
@@ -127,6 +129,12 @@ export async function confirmarPagoEnTransaccion(
     SELECT (coalesce(max(numero_ticket), 0) + 1)::int AS numero FROM pagos WHERE academia_id = ${tx.academiaId}::uuid`;
   const numeroTicket = numeros[0]?.numero ?? 1;
   const monto = aTextoMonto(entrada.monto);
+
+  // Pagar no reactiva (043a, criterio 11): si a esta persona le toca estar bloqueada, el bloqueo se guarda antes de que el pago y sus matrículas la abran. Se decide con el «ahora» de quien llama, leído
+  // después de sus bloqueos. Un `CLIENTE` todavía no tiene cuenta y una clase particular no paga ninguna mensualidad.
+  if (cobroId !== null && alumno.estado !== 'CLIENTE') {
+    await guardarBloqueoSiCorresponde(tx, entrada.alumnoId, ahora);
+  }
 
   // 4. El pago, confirmado y completo.
   if (entrada.nuevo !== undefined) {

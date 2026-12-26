@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UsuariosModule } from '../usuarios';
+import { MensualidadesAparteService } from './aparte.service';
 import { CierreDeMesService } from './cierre-de-mes.service';
 import { HorarioDelAlumnoController } from './horario-alumno.controller';
 import { HorarioController } from './horario.controller';
@@ -30,6 +31,7 @@ import { RenovacionService } from './renovacion.service';
     RenovacionService,
     RenovacionComprobanteService,
     ListadoDeMensualidadesService,
+    MensualidadesAparteService,
     CierreDeMesService,
     HorarioService,
     LiberacionService,

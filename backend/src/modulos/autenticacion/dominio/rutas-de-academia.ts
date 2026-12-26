@@ -30,3 +30,22 @@ export function esRutaPermitidaConCambioPendiente(metodo: string, rutaBajoElPref
     (metodo === 'POST' && CAMBIO_DE_CLAVE.test(rutaBajoElPrefijo))
   );
 }
+
+/**
+ * Lo único que se puede hacer con la cuenta bloqueada por falta de pago (spec 043a, criterio 6; D-43 punto 20): ver y cerrar la sesión, cambiar la contraseña, y leer la cuenta y la academia.
+ */
+const PERMITIDAS_CON_CUENTA_BLOQUEADA: ReadonlySet<string> = new Set([
+  'GET /sesion',
+  'DELETE /sesion',
+  'POST /sesion/clave',
+  'GET /mi-cuenta',
+  'GET /mi-academia',
+]);
+
+/**
+ * ¿Responde esta petición con la cuenta bloqueada? La comparación es **estricta** (método y ruta exactos): ante mayúsculas, barra final o cualquier otra forma dudosa, se bloquea. Todo lo demás, también
+ * las rutas que no existan todavía y los demás métodos (incluido `HEAD`), queda bloqueado: una ruta nueva no hay que recordarla.
+ */
+export function esRutaPermitidaConCuentaBloqueada(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return PERMITIDAS_CON_CUENTA_BLOQUEADA.has(`${metodo} ${rutaBajoElPrefijo}`);
+}

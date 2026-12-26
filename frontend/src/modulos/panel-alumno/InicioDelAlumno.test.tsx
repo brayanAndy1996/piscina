@@ -19,6 +19,15 @@ const RUTA_CIERRES = 'GET /api/mi-panel/cierres';
 const RUTA_RECUPERABLES = 'GET /api/mi-panel/clases-recuperables';
 const RUTA_RECUPERACIONES = 'GET /api/mi-panel/recuperaciones-agendadas';
 const RUTA_CARNET = 'GET /api/mi-carnet';
+const RUTA_CUENTA = 'GET /api/mi-cuenta';
+const CUENTA_SIN_AVISO = {
+  hoy: '2026-11-26',
+  estado: 'SIN_AVISO',
+  diasParaBloqueo: null,
+  pagadoHasta: null,
+  pagoRecibido: false,
+  contacto: { telefono: null, whatsapp: null },
+};
 const UUID_EN_TEXTO = /[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i;
 
 const CLASES = [
@@ -113,6 +122,8 @@ function servidor(rutas: Parameters<typeof simularApi>[0] = {}, rol: Parameters<
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
     'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     [RUTA_CARNET]: () => ({ estado: 200, cuerpo: carnetDePrueba() }),
+    // Spec 043a: la cuenta del alumno para el aviso (su contenido lo prueba `cuenta/Cuenta.test.tsx`); aquí no hay aviso.
+    [RUTA_CUENTA]: () => ({ estado: 200, cuerpo: CUENTA_SIN_AVISO }),
     ...rutas,
   });
 }
@@ -488,6 +499,8 @@ describe('las peticiones del inicio del alumno (criterio 93)', () => {
         'GET /api/mi-academia',
         'GET /api/sesion',
         RUTA_CARNET,
+        // Spec 043a, criterio 20: el aviso de la cuenta.
+        RUTA_CUENTA,
         RUTA_CIERRES,
         // Spec 041a, criterio 34: los comentarios de «Mi progreso».
         'GET /api/mi-panel/comentarios',
@@ -512,7 +525,7 @@ describe('las peticiones del inicio del alumno (criterio 93)', () => {
       await new Promise((resolver) => setTimeout(resolver, 50));
       const pedidas = api.mock.calls.map(([url]) => url);
       for (const url of pedidas) {
-        expect(url, url).not.toMatch(/\/api\/(mi-panel|mi-carnet)/);
+        expect(url, url).not.toMatch(/\/api\/(mi-panel|mi-carnet|mi-cuenta)/);
       }
       expect(screen.queryByRole('region', { name: 'Carnet digital' })).not.toBeInTheDocument();
     },

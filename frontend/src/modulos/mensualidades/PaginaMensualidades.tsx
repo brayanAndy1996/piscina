@@ -30,6 +30,7 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { textoDeClase, textoDeHorario } from './campos';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD, textoDeClasesUsadas } from './etiquetas';
 import { useListadoMensualidades } from './hooks';
+import { ListasAparte } from './ListasAparte';
 
 /** Cuántos meses hacia atrás ofrece el filtro «Mes»: el mes en curso y los 11 anteriores. */
 const MESES_OFRECIDOS = 12;
@@ -242,6 +243,8 @@ function ContenidoMensualidades() {
               <Total key={estado} estado={estado} cantidad={listado.totales[estado]} indice={indice} />
             ))}
           </dl>
+
+          {filtros.mes === mesEnCurso ? <ListasAparte /> : null}
 
           {listado.hayMas ? (
             <Aviso>

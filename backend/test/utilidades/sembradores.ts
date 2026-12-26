@@ -23,6 +23,7 @@
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): se suma el sembrador de `public.cambios_datos_alumno` (una entrada de auditoría y su fila de historial), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 040 (spec 040-cierre-caja, «Cambios al modelo de datos»): el cierre que siembra `public.cierres_caja` llena las columnas nuevas. No se quitó ni se cambió nada más.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): se suman los sembradores de `public.propuestas_evaluacion` y `public.comentarios_alumno`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suma el sembrador de `public.bloqueos_cuenta`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -705,6 +706,17 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 'Comentario sembrado', 'PENDIENTE', $5::uuid,
                TIMESTAMPTZ '2026-11-10 10:00:00-05', TIMESTAMPTZ '2026-11-10 10:00:00-05')`,
       [randomUUID(), academiaId, cliente.alumnoId, entrenadorId, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 043a, criterio 13: un bloqueo abierto de un alumno nuevo (así ninguna llamada choca con «un bloqueo abierto por alumno»).
+  'public.bloqueos_cuenta': async (academiaId) => {
+    const alumnoId = await crearAlumnoSolo(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.bloqueos_cuenta (id, academia_id, alumno_id, bloqueada_desde, pagado_hasta, creado_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, '2027-02-16', '2027-01-31', TIMESTAMPTZ '2027-02-20 10:00:00-05')`,
+      [randomUUID(), academiaId, alumnoId],
       { academiaId },
     );
   },

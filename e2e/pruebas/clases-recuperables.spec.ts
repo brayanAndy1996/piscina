@@ -1,4 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 21; D-43 punto 20): la siembra le suma a B un mes futuro pagado, para que su panel no esté bloqueado desde el día 16; la comprobación de sus matrículas
+// sigue siendo exacta: la `FINALIZADA` del mes anterior y la `VIGENTE` sembrada dentro de dos meses, y ninguna más.
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
@@ -20,7 +22,7 @@ import {
 //   4. B entra y ve en su panel la sección «Clases recuperables» con su habilitación vigente (2 clases del mes anterior, «Usadas: 0 · Te quedan: 2», «Vence el …» y el motivo),
 //      sin ningún botón y sin quién la autorizó.
 // En la base: la habilitación de B sigue igual; la de A quedó anulada con su motivo; la auditoría tiene solo `CLASES_RECUPERABLES_HABILITADAS` y `CLASES_RECUPERABLES_ANULADAS`
-// (lo sembrado no audita); las matrículas del mes anterior no cambian (ni sus clases ni su estado); y no hay asistencias, faltas ni pagos.
+// (lo sembrado no audita); las matrículas sembradas no cambian (ni sus clases ni su estado) ni aparece ninguna otra; y no hay asistencias, faltas ni pagos.
 // Lo que la web debe llamar así (la spec dice «Clases recuperables», «Habilitar», «Anular», «Recuperables: 2, vencen el 15/11» y «Vigente»; lo demás lo fija esta prueba): la
 // región `Clases recuperables` (en la ficha y en el panel) con la lista de habilitaciones (`li` con `data-testid="clase-recuperable"` en la ficha y `"mi-clase-recuperable"` en
 // el panel, y `data-estado` con `VIGENTE`, `AGOTADA`, `VENCIDA` o `ANULADA`), el texto `N clases de <mes> de <año>`, `Usadas: U · Disponibles: D` (`Te quedan: D` en el
@@ -181,8 +183,12 @@ test('el administrador habilita y anula clases recuperables; la secretaria no ve
   expect(matricula(datos.alumnoA.id)).toEqual([
     expect.objectContaining({ clases_totales: 4, clases_usadas: 1, estado: 'FINALIZADA' }),
   ]);
+  // B tiene además el mes futuro sembrado (043a), dos meses después del mes en curso: tres después del anterior.
+  const mesDelAnterior = Number(datos.mesAnterior.mes.slice(5));
+  const mesFuturo = ((mesDelAnterior - 1 + 3) % 12) + 1;
   expect(matricula(datos.alumnoB.id)).toEqual([
-    expect.objectContaining({ clases_totales: 4, clases_usadas: 2, estado: 'FINALIZADA' }),
+    expect.objectContaining({ mes: mesDelAnterior, clases_totales: 4, clases_usadas: 2, estado: 'FINALIZADA' }),
+    expect.objectContaining({ mes: mesFuturo, clases_totales: 4, clases_usadas: 0, estado: 'VIGENTE' }),
   ]);
   expect([estado.asistencias, estado.faltas, estado.pagos]).toEqual([0, 0, 0]);
 

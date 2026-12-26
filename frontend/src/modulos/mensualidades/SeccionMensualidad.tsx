@@ -12,6 +12,7 @@ import {
 import { mesesSeguidos } from '../../lib/meses';
 import { useAsistenciaDelMes } from '../asistencia/hooks';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from '../carnet/etiquetas';
+import { CuentaEnLaFicha } from '../cuenta/CuentaEnLaFicha';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { DialogoLiberarMeses } from './DialogoLiberarMeses';
@@ -90,6 +91,11 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
             </p>
           ) : null}
         </div>
+      ) : estado.data && oferta.proximoInicio !== null ? (
+        // Solo tiene meses pagados que aún no empiezan (043a, criterio 20 b): la fecha está en «Renovación».
+        <p>
+          <Insignia color="azul">Por empezar</Insignia>
+        </p>
       ) : estado.data ? (
         <p className="text-pizarra">
           Sin mensualidad pagada ni por verificar en {formatearMes(mesEnCurso)} ni en{' '}
@@ -113,7 +119,7 @@ function EstadoDeLaMensualidad({ alumnoId, oferta }: { alumnoId: string; oferta:
 
 /**
  * La sección «Mensualidad» de `/panel/alumnos/{id}` (010a, criterio 20; 039, criterio 51): la mensualidad del mes en curso (plan y clases),
- * «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
+ * el estado de la cuenta con «Reactivar cuenta» (043a), «Pagado hasta», desde qué mes se puede renovar, el botón «Renovar» y, solo para el administrador, «Liberar meses». Solo para quien puede cobrar (`REGISTRAR_INSCRIPCION_Y_COBRO`); la página decide si la muestra.
  * Todo lo que dice sale de la oferta de la API: la web no calcula montos.
  */
 export function SeccionMensualidad({ alumnoId }: Propiedades) {
@@ -164,6 +170,7 @@ export function SeccionMensualidad({ alumnoId }: Propiedades) {
               {ETIQUETA_ESTADO_ALUMNO[oferta.alumno.estado]}
             </Insignia>
           </div>
+          <CuentaEnLaFicha alumnoId={alumnoId} />
           <EstadoDeLaMensualidad alumnoId={alumnoId} oferta={oferta} />
           <div>
             <p className="text-etiqueta font-semibold text-pizarra">Mes en curso: {formatearMes(mesEnCurso)}</p>

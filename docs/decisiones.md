@@ -838,3 +838,19 @@ propuestas de sus preguntas:
 - **039 P-6.** Sin ninguna clase de su horario por delante, no se puede inscribir en ese mes. Con una, sí, al precio completo.
 
 Con P5, el número de «Días de prioridad» de la D-06 deja de tener efecto y sale de Configuración (039c).
+
+**Respuestas de la 043 (Bryan, 26/12/2026).** Aprobó la [especificación](../specs/043-pagos-pendientes/spec.md), en dos entregas, y las
+propuestas de sus preguntas:
+
+- **043 P-1.** Quien solo tiene pagados meses que aún no empiezan sale en una lista aparte de «Mensualidades», «Por empezar».
+- **043 P-2.** El tope para asistir sin pagar es una cantidad de clases y vale solo hasta fin de ese mes.
+- **043 P-3.** Con un pago en revisión la cuenta no se bloquea. Si se rechaza y ya pasaron los 15 días, se bloquea en ese momento.
+- **043 P-4.** El alumno con permiso va a su mismo día y hora, y solo si queda lugar.
+- **043 P-5.** El permiso abre una cuenta bloqueada mientras dure; al terminarse, se vuelve a bloquear.
+- **043 P-6.** A quien ya asistió ese mes sin pagar sí se le puede cobrar aunque no le quede ninguna clase por delante (precisa la 039 P-6).
+
+**Respuestas de la 044 (Bryan, 26/12/2026).** Aprobó la [especificación](../specs/044-reporte-inscripciones-en-linea/spec.md) y las propuestas de sus preguntas:
+
+- **044 P-1.** También sale quien se inscribió por la página y mandó su voucher por WhatsApp; una columna dice quién lo envió.
+- **044 P-2.** Salen solo los datos necesarios: nombre y DNI del alumno, nombre del apoderado, un celular, plan, meses y datos del pago.
+- **044 P-3.** Se guarda quién descargó el Excel y cuándo, solo en este reporte.

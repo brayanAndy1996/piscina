@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 21; D-43 punto 20): la siembra le suma a F un mes futuro pagado, para que su panel no esté bloqueado desde el día 16. No cambia lo que comprueba la prueba.
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import { ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';

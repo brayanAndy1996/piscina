@@ -23,7 +23,8 @@ function iniciales(nombres: string, apellidos: string): string {
 /**
  * Marco de las páginas con sesión (spec 021, criterios 19 a 30): «Saltar al contenido», la cabecera con la marca de la academia, su
  * teléfono, la ficha de quien entró y «Cerrar sesión», el menú adaptable según el rol y el contenido. Cerrar sesión cierra la cuenta en
- * todos los dispositivos (DR-8) y lleva al ingreso de la misma academia. Con el cambio de contraseña obligatorio no hay menú.
+ * todos los dispositivos (DR-8) y lleva al ingreso de la misma academia. Con el cambio de contraseña obligatorio, o con la cuenta bloqueada por
+ * falta de pago, no hay menú.
  */
 export function LayoutPanel({
   children,
@@ -47,7 +48,8 @@ export function LayoutPanel({
   const nombre = propia?.nombre ?? usuario.academia.nombre;
   const telefono = propia?.telefono ?? null;
   const rutaIngreso = `/a/${encodeURIComponent(usuario.academia.nombreCorto)}/ingresar`;
-  const conMenu = !usuario.debeCambiarClave;
+  // Sin menú con el cambio de contraseña obligatorio ni con la cuenta bloqueada por falta de pago (043a).
+  const conMenu = !usuario.debeCambiarClave && !usuario.cuentaBloqueada;
   const primerNombre = usuario.nombres.trim().split(/\s+/)[0] ?? '';
   const primerApellido = usuario.apellidos.trim().split(/\s+/)[0] ?? '';
 

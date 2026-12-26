@@ -2,6 +2,7 @@
 // Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración. No cambia lo que comprueban las pruebas.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 21; D-43 punto 20): F solo tiene pagado el mes anterior y desde el día 16 su cuenta se bloquearía: se le suma un mes futuro pagado (nunca el de mañana). No cambia lo que comprueban las pruebas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
@@ -10,6 +11,7 @@ import { conLaAcademia } from './sembrar-evaluaciones';
 import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
 import { sqlMatriculaConCobro } from './cobros';
+import { pagarUnMesFuturo } from './mes-futuro';
 import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones agendadas (historia 018b, criterio 40). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por
@@ -17,7 +19,7 @@ import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 //   - Un administrador y una secretaria (clave inicial igual al DNI y cambio obligatorio) y un entrenador.
 //   - Una clase base del martes de las 08:00 (BASICO) a la que están ligadas las matrículas de origen de los dos alumnos (solo para que existan: nadie las usa) y un plan que las admite.
 //   - Escenario 1, agendar: la clase de MAÑANA (el día de la semana de mañana, a las 17:00 de 17:00 a 18:00, BASICO, cupo 20 en su hora) y el alumno F con su matrícula del MES ANTERIOR `FINALIZADA` (4 clases, 1 usada) y una habilitación `VIGENTE` de 2 clases hasta el último día
-//     del mes de mañana (sembrada a mano, sin auditoría). F no tiene matrícula del mes de mañana: es `ALUMNO_VENCIDO` (DR-8), tiene su cuenta de `ALUMNO` (clave inicial igual al DNI) y la secretaria le agenda la clase de mañana con la oferta.
+//     del mes de mañana (sembrada a mano, sin auditoría). F no tiene matrícula del mes de mañana (su único mes pagado además del anterior es el de dentro de dos meses, 043a): es `ALUMNO_VENCIDO` (DR-8), tiene su cuenta de `ALUMNO` (clave inicial igual al DNI) y la secretaria le agenda la clase de mañana con la oferta.
 //   - Escenario 2, registro posterior: la clase de AYER (el día de la semana de ayer, de 10:00 a 11:00, BASICO, cupo 20 en su hora) y el alumno G, con su matrícula del mes anterior `FINALIZADA`, una habilitación `VIGENTE` de 2 clases hasta el último día del mes en curso y una agendada
 //     `AGENDADA` de ayer en esa clase, sembrada el primer día del mes, ya terminada y sin asistencia. El día 1 de cada mes ayer es del mes anterior y el registro posterior solo vale en el mes en curso: ese día no hay escenario 2 (`ayer` es `null`).
 // Cada escritura corre con `app.academia_id` de la academia y lo que se lee de vuelta filtra por `academia_id`.
@@ -291,6 +293,8 @@ export async function sembrarRecuperacionesAgendadas(
       );
     }
   });
+  // F entra a su panel: con solo el mes anterior pagado quedaría bloqueada desde el día 16 (043a).
+  await pagarUnMesFuturo(academiaId, alumnoFId);
 
   return {
     nombreCorto,

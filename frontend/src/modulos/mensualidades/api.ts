@@ -7,6 +7,7 @@ import {
   horarioDelAlumnoSchema,
   type LiberarMeses,
   listadoMensualidadesSchema,
+  mensualidadesAparteSchema,
   ofertaRenovacionSchema,
   type RenovarEnEfectivo,
   respuestaCambioHorarioSchema,
@@ -75,6 +76,11 @@ export async function listarMensualidades(filtro: ConsultaListadoMensualidades) 
   const texto = parametros.toString();
   return (await pedirJson(texto ? `/api/mensualidades?${texto}` : '/api/mensualidades', listadoMensualidadesSchema))
     .datos;
+}
+
+/** `GET /api/mensualidades/aparte` (043a, criterio 19): «Por empezar» y «Por reactivar». No lleva filtros. */
+export async function obtenerMensualidadesAparte() {
+  return (await pedirJson('/api/mensualidades/aparte', mensualidadesAparteSchema)).datos;
 }
 
 /** `GET /api/alumnos/{id}/horario` (010c, criterio 46): las matrículas que se pueden cambiar, con sus clases y los cupos. Lo calcula la API. */

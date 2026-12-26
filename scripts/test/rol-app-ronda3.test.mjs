@@ -43,6 +43,7 @@
 //    en claro: el texto no contiene la contrasena, ni escapada ni codificada como en la URL; con caracteres fuera de ASCII
 //    imprimible el paso falla nombrando la variable (DATABASE_URL_APP o DATABASE_URL) sin mostrar la contrasena.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -433,6 +434,11 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'comentarios_alumno|anulada_en|UPDATE',
       'comentarios_alumno|motivo_anulacion|UPDATE',
       'comentarios_alumno|actualizado_en|UPDATE',
+      // Historia 043a, criterio 13: `bloqueos_cuenta` (se guarda y se cierra una vez; sin DELETE).
+      'bloqueos_cuenta|*|SELECT',
+      'bloqueos_cuenta|*|INSERT',
+      'bloqueos_cuenta|reactivada_en|UPDATE',
+      'bloqueos_cuenta|reactivada_por|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

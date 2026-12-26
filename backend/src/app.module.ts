@@ -22,6 +22,7 @@ import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
 import { ComentariosModule } from './modulos/comentarios';
 import { ConfiguracionModule } from './modulos/configuracion';
+import { CuentasModule } from './modulos/cuentas';
 import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
@@ -78,6 +79,7 @@ export class AppModule {
         CierresModule,
         RecuperablesModule,
         AlumnosModule,
+        CuentasModule,
         AsistenciaModule,
         MensualidadesModule,
         PanelAlumnoModule,
