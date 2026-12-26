@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, pulsarIngresar } from '../ayudas-caja';
+import { pagarUnMesFuturo } from '../utilidades/mes-futuro';
 import {
   sembrarClasesRecuperables,
   type DatosDeLasClasesRecuperables,
@@ -90,6 +91,8 @@ test('corregir el DNI cambia el usuario y el carnet, y pasar a menor exige apode
   test.setTimeout(240_000);
   const datos = await sembrarClasesRecuperables();
   const x = datos.alumnoB;
+  // X entra a su panel y solo tiene pagado el mes anterior: sin un mes futuro quedaría bloqueado desde el día 16 (043a).
+  await pagarUnMesFuturo(datos.academiaId, x.id);
   const nombreDeX = `${x.nombres} ${x.apellidos}`;
   const otro = datos.alumnoA;
   let dniNuevo = dniInventado();

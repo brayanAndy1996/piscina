@@ -121,9 +121,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
   requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador
   ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que
   recepción lo confirme; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
-  muestra solo a ese alumno y en solo lectura; la multimedia solo la ven el alumno, el administrador y el
-  entrenador que la subió; auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06,
-  D-14).
+  muestra solo a ese alumno y en solo lectura; las fotos las ven el alumno (solo las aprobadas), la
+  secretaria, el administrador y el entrenador (las aprobadas de cualquiera y las suyas pendientes; lo pendiente no lo
+  ve la familia); auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06, D-14).
 - **Autenticación:** contraseña inicial igual al DNI con cambio obligatorio en el primer ingreso, bloqueo tras
   varios intentos fallidos, contraseñas con argon2 (RN-02, HU-05, RNF-03, RNF-04, D-07, D-10).
 - **Entradas públicas:** formulario de inscripción, subida de comprobantes (JPG o PNG de hasta 5 MB) y enlace de

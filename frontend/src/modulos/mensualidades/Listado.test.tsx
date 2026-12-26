@@ -146,7 +146,11 @@ describe('/panel/mensualidades: listado (criterio 32)', () => {
       expect(tercera.getByText('Mes siguiente, diciembre de 2026: pago por verificar')).toBeInTheDocument();
 
       // Sin DNI ni datos de la academia en la dirección: solo el mes.
-      expect(pedidas(api).filter((p) => p.startsWith('GET /api/mensualidades'))).toEqual([RUTA_LISTADO]);
+      // «Por empezar» y «Por reactivar» (043a) son una petición aparte, sin parámetros.
+      expect(pedidas(api).filter((p) => p.startsWith('GET /api/mensualidades'))).toEqual([
+        RUTA_LISTADO,
+        'GET /api/mensualidades/aparte',
+      ]);
       expect(screen.getByRole('status')).toHaveTextContent('Mensualidades de noviembre de 2026. Hoy es 27/11/2026.');
     },
   );
