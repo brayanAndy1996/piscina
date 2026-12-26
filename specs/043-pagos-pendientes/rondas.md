@@ -36,3 +36,5 @@ las pruebas protegidas.
 Resistió: 37 rondas de operaciones simultáneas al azar (32 con el proceso, o el proceso y la base, en otra zona horaria), con más de 420 asistencias sin pago
 y ningún 5xx ni interbloqueo; el cupo, el tope, el descuento y el estado de la cuenta coincidieron siempre con un modelo aparte. También los bordes de mes,
 los reintentos, la RLS, los privilegios y los reportes R4 y R5. No se atacó la web ni la carga con k6.
+
+Visto al hacer la web (baja, deuda): si asistió a más clases que las del plan que paga, «Renovar» anuncia todas, aunque el pago solo descuenta las del plan.
