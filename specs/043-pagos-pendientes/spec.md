@@ -5,7 +5,8 @@
 - **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md) (D-43). Va después de la [039](../039-cobro/spec.md) completa (criterio 46:
   «pagado hasta» y «próximo inicio») y responde su pregunta F2 ([`rondas.md`](../039-cobro/rondas.md)).
 - **Ruta crítica:** sí. Autenticación y acceso, asistencia, aforo, pagos, permisos y aislamiento entre academias.
-- **Estado:** borrador. Esperan respuesta P-1 a P-6 (al final). Los criterios que dependen de una llevan su marca (P-n).
+- **Estado:** aprobada por Bryan el 26/12/2026, con las propuestas de P-1 a P-6 (anotadas en D-43). Los criterios que salen de cada
+  una llevan su marca (P-n).
 
 ## Objetivo
 
@@ -339,9 +340,9 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-9.** El plazo de 15 días es una constante: D-43 lo fija.
 - **DT-10.** Sin meses pagados por una liberación, se cuenta desde el día en que se liberó: es el primer día en que dejó de tener algo pagado.
 
-## Preguntas abiertas
+## Preguntas respondidas
 
-Ninguna bloquea el trabajo previo: cada criterio está escrito con la propuesta.
+Bryan aprobó las seis propuestas el 26/12/2026. No quedan preguntas abiertas.
 
 - **P-1. Quien solo tiene pagados meses que aún no empiezan no aparece en «Mensualidades». ¿Dónde lo ponemos?** A) En una lista aparte, «Por empezar». B) Un
   estado nuevo junto a «Al día» y «Vencido». C) Contarlo como «Al día». D) Dejarlo como está. **Propuesta: A.** Se ve quién viene y desde cuándo, sin mezclarlo con

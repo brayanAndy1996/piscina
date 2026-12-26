@@ -1173,7 +1173,8 @@ Van antes que la 035 y la 036 (D-43, P12).
 | 041a | Entrenador: datos limitados y aprobaciones | Sí | ✅ (PR #78) |
 | 041b | Entrenador: fotos con aprobación | Sí | ⬜ |
 | 042 | Edición de los datos del alumno | Sí | ✅ (PR #76) |
-| 043 | Pagos pendientes y bloqueo de la cuenta | Sí | ⬜ (sin especificar) |
+| 043a | Avisos, bloqueo y reactivación de la cuenta | Sí | 🟨 |
+| 043b | Asistencia sin pago | Sí | ⬜ (especificada) |
 | 044 | Reporte de inscripciones en línea | Sí | ⬜ (sin especificar) |
 
 ### Notas
