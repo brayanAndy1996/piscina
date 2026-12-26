@@ -226,7 +226,7 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
     pasar en A a la misma persona. _(crítico)_ (sección 2.1, D-23, D-29)
 37. **[b] Lecturas.** La asistencia del mes (recepción, panel y R5) muestra estas asistencias con `sinPago: true`; R4 las cuenta como asistentes; la ocupación
     del dashboard, R11 y el cupo las cuentan en su día; R13 no las lista. Después de pagar, «Asistencia de hoy» del entrenador muestra la llegada de ese
-    día. El estado de la mensualidad, «alumno activo» (D-42) y la prioridad no cambian por tener permiso. No se registran faltas sin mensualidad ni
+    día; el entrenador no recibe `sinPago`. El estado de la mensualidad, «alumno activo» (D-42) y la prioridad no cambian por tener permiso. No se registran faltas sin mensualidad ni
     anteriores al pago. `GET /api/alumnos/{id}/cuenta` suma `permiso` y `asistenciasSinPago` (cuántas descontará el pago) de M, solo si
     hay y M no está pagado. _(prueba obligatoria)_
 38. **[b] Web.** En «Mensualidad» de la ficha, si M no está pagado, «Permitir asistir sin pago» pide «¿Cuántas clases?» y dice hasta cuándo vale; con

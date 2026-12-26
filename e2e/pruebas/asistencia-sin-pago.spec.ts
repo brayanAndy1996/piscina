@@ -34,7 +34,6 @@ test('permitir 2 clases, entrar con el QR, avisar, cobrar el mes y ver el descue
   const datos = await sembrarAlumnaSinPagar();
   const { alumna } = datos;
   const nombre = `${alumna.nombres} ${alumna.apellidos}`;
-  const enCurso = horaDeClaseEnCurso(ahoraEnLima());
 
   const secretaria = await nuevaPagina(browser);
   await ingresarYCambiarClave(secretaria, datos.nombreCorto, datos.secretaria.dni, clave());
@@ -60,10 +59,11 @@ test('permitir 2 clases, entrar con el QR, avisar, cobrar el mes y ver el descue
   await verificarSinDesplazamientoHorizontal(secretaria);
 
   // 3. El escáner deja pasar (con clase en curso).
-  if (enCurso === null) {
+  // La clase es la de la hora de la siembra: si desde entonces cambió la hora, tampoco hay clase suya en curso.
+  if (horaDeClaseEnCurso(ahoraEnLima()) !== datos.hora) {
     test.info().annotations.push({
       type: 'escáner sin probar',
-      description: 'No hay ninguna clase en curso en America/Lima: la asistencia sin pago se sembró sin escanear.',
+      description: 'No hay una clase suya en curso en America/Lima: la asistencia sin pago se sembró sin escanear.',
     });
     await sembrarAsistenciaSinPagoDeHoy(datos);
   } else {

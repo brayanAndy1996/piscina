@@ -141,8 +141,8 @@ export async function sembrarAlumnaSinPagar(): Promise<DatosDeSinPago> {
 }
 
 /**
- * Sin clase en curso (domingo o de noche) el escáner no puede dejar pasar: la asistencia sin pago de hoy se escribe como la habría escrito la API, con su
- * detalle y una clase usada del permiso, para que lo demás del recorrido (avisar, cobrar y descontar) se pruebe a cualquier hora.
+ * Sin clase en curso (domingo o de noche) el escáner no puede dejar pasar: la asistencia sin pago de hoy se escribe con las mismas filas que la API, con su
+ * detalle y una clase usada del permiso (en domingo, un día en que la API no la registraría), para que lo demás del recorrido (avisar, cobrar y descontar) se pruebe a cualquier hora.
  */
 export async function sembrarAsistenciaSinPagoDeHoy(datos: DatosDeSinPago): Promise<void> {
   const ahora = ahoraEnLima();

@@ -44,7 +44,7 @@ export class SinPagoService {
     this.registro.setContext(SinPagoService.name);
   }
 
-  /** Del alumno con el pendiente más antiguo al más nuevo. Una sola lectura, sin bloqueos. */
+  /** Del alumno con el pendiente más antiguo al más nuevo, con su permiso del mes en curso si todavía vale (sin retirar y con el mes sin pagar). Una sola lectura, sin bloqueos. */
   async pendientes(academiaId: string): Promise<AsistenciasSinPago> {
     const mes = anioYMesEnLima(this.reloj.ahora());
     const filas = await this.baseDatos.conAcademia(
@@ -65,6 +65,9 @@ export class SinPagoService {
           JOIN alumnos al ON al.academia_id = ${tx.academiaId}::uuid AND al.id = f.alumno_id
           LEFT JOIN permisos_sin_pago pe ON pe.academia_id = al.academia_id AND pe.alumno_id = al.id AND pe.anio = ${mes.anio}::smallint
            AND pe.mes = ${mes.mes}::smallint AND pe.retirado_en IS NULL
+           AND NOT EXISTS (SELECT 1 FROM matriculas m
+                            WHERE m.academia_id = pe.academia_id AND m.alumno_id = pe.alumno_id AND m.anio = pe.anio AND m.mes = pe.mes
+                              AND m.estado IN ('VIGENTE'::estado_matricula, 'FINALIZADA'::estado_matricula))
          ORDER BY f.desde, f.alumno_id, p.fecha, p.llegada_en, p.asistencia_id`,
     );
     const porAlumno = new Map<string, AsistenciasSinPago['alumnos'][number]>();

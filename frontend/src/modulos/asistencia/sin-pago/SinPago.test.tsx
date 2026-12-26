@@ -106,8 +106,12 @@ describe('el permiso en la ficha', () => {
     expect(llamadas(api, RUTA_PERMISO)).toEqual([{ tope: 4 }]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await within(await seccion()).findByText('Usó 0 de 4')).toBeInTheDocument();
-    expect(within(await seccion()).getByRole('button', { name: 'Cambiar' })).toBeInTheDocument();
-    expect(within(await seccion()).getByRole('button', { name: 'Quitar' })).toBeInTheDocument();
+    expect(
+      within(await seccion()).getByRole('button', { name: 'Cambiar el permiso para asistir sin pago' }),
+    ).toBeInTheDocument();
+    expect(
+      within(await seccion()).getByRole('button', { name: 'Quitar el permiso para asistir sin pago' }),
+    ).toBeInTheDocument();
   });
 
   it.each(['', '0', '32', '1.5'])('con «%s» no envía nada y lo dice en el campo', async (texto) => {
@@ -131,7 +135,9 @@ describe('el permiso en la ficha', () => {
     });
     const usuario = userEvent.setup();
     ficha();
-    await usuario.click(await within(await seccion()).findByRole('button', { name: 'Cambiar' }));
+    await usuario.click(
+      await within(await seccion()).findByRole('button', { name: 'Cambiar el permiso para asistir sin pago' }),
+    );
     const dialogo = await screen.findByRole('dialog', { name: 'Cambiar el permiso' });
     const campo = within(dialogo).getByLabelText('¿Cuántas clases?');
     expect(campo).toHaveValue(4);
@@ -167,7 +173,9 @@ describe('el permiso en la ficha', () => {
     });
     const usuario = userEvent.setup();
     ficha();
-    const quitar = await within(await seccion()).findByRole('button', { name: 'Quitar' });
+    const quitar = await within(await seccion()).findByRole('button', {
+      name: 'Quitar el permiso para asistir sin pago',
+    });
     expect(within(await seccion()).getByText('Usó 1 de 4')).toBeInTheDocument();
     await usuario.click(quitar);
     await screen.findByRole('dialog', { name: '¿Quitar el permiso?' });
@@ -175,7 +183,9 @@ describe('el permiso en la ficha', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_QUITAR)).toEqual([]);
 
-    await usuario.click(within(await seccion()).getByRole('button', { name: 'Quitar' }));
+    await usuario.click(
+      within(await seccion()).getByRole('button', { name: 'Quitar el permiso para asistir sin pago' }),
+    );
     await usuario.click(await screen.findByRole('button', { name: 'Quitar el permiso' }));
     expect(await within(await seccion()).findByText('Se quitó el permiso.')).toHaveAttribute('role', 'status');
     expect(peticiones(api, RUTA_QUITAR)).toHaveLength(1);

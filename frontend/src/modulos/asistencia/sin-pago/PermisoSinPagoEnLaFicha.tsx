@@ -60,10 +60,20 @@ export function PermisoSinPagoEnLaFicha({ alumnoId, disponible }: { alumnoId: st
             <p className="text-sm text-atencion">Ya usó todas: súbelo con «Cambiar» si puede seguir viniendo.</p>
           ) : null}
           <div className="flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={() => abrir('CAMBIAR')} className={ESTILO_BOTON.secundario}>
+            <button
+              type="button"
+              aria-label="Cambiar el permiso para asistir sin pago"
+              onClick={() => abrir('CAMBIAR')}
+              className={ESTILO_BOTON.secundario}
+            >
               Cambiar
             </button>
-            <button type="button" onClick={() => abrir('QUITAR')} className={ESTILO_BOTON.peligro}>
+            <button
+              type="button"
+              aria-label="Quitar el permiso para asistir sin pago"
+              onClick={() => abrir('QUITAR')}
+              className={ESTILO_BOTON.peligro}
+            >
               Quitar
             </button>
           </div>
