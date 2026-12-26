@@ -30,6 +30,7 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -310,6 +311,10 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
     'motivo_anulacion',
     'actualizado_en',
   ].map((c) => efectivo('comentarios_alumno', c, 'UPDATE')),
+  // Historia 043a, criterio 13: `bloqueos_cuenta` (un bloqueo se guarda y se cierra una vez: SELECT, INSERT y UPDATE solo de las columnas del cierre; sin DELETE).
+  efectivo('bloqueos_cuenta', null, 'SELECT'),
+  efectivo('bloqueos_cuenta', null, 'INSERT'),
+  ...['reactivada_en', 'reactivada_por'].map((c) => efectivo('bloqueos_cuenta', c, 'UPDATE')),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {

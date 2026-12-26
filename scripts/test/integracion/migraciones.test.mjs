@@ -37,6 +37,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases` y se suma la vista `horarios_con_clase` (`information_schema.tables` también la lista). No se quitó ni se cambió nada más.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): suma `cambios_datos_alumno`. No se quitó ni se cambió nada más.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): suma `propuestas_evaluacion` y `comentarios_alumno`. No se quitó ni se cambió nada más.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `bloqueos_cuenta`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -79,6 +80,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   // Historia 041a, criterios 10 y 11.
   'comentarios_alumno',
   'propuestas_evaluacion',
+  // Historia 043a, criterio 13.
+  'bloqueos_cuenta',
 ].sort();
 const creadas = [];
 
