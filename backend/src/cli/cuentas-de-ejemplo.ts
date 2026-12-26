@@ -3,6 +3,7 @@
  * sea cual sea el día en que se siembre; después avanzan solas con el reloj, como cualquier cuenta. La semilla solo agrega lo que falta, así que repetirla no mueve estas fechas.
  */
 import { hoyEnLima } from '../comun/fechas';
+import { diaIsoEnLima } from '../modulos/asistencia/dominio/ventana';
 import { sumarDias } from '../modulos/cierres/dominio/calendario';
 import { DIAS_DE_PLAZO } from '../modulos/cuentas/dominio/cuenta';
 import {
@@ -47,4 +48,25 @@ export function calendarioDeLasCuentas(ahora: Date): CalendarioDeLasCuentas {
       mesPagado: enCurso,
     },
   };
+}
+
+/** Cuántas clases puede asistir sin pagar la alumna de ejemplo con permiso, y cuántas asistencias sin pago se le siembran como mucho. */
+export const TOPE_DE_EJEMPLO = 4;
+export const ASISTENCIAS_SIN_PAGO_DE_EJEMPLO = 2;
+
+/**
+ * Las fechas ya pasadas del mes en curso (de Lima) en las que la alumna con permiso habría asistido sin pagar (spec 043b, criterio 39): las últimas de su horario (`dias`, ISO), de la más antigua a la más
+ * nueva, sin las `cerradas`. Solo días anteriores a hoy, así su clase ya terminó a cualquier hora en que se siembre; a comienzos de mes puede no haber ninguna.
+ */
+export function fechasDeAsistenciaSinPago(
+  ahora: Date,
+  dias: readonly number[],
+  cerradas: readonly string[] = [],
+): string[] {
+  const hoy = hoyEnLima(ahora);
+  const fechas: string[] = [];
+  for (let fecha = `${hoy.slice(0, 7)}-01`; fecha < hoy; fecha = sumarDias(fecha, 1)) {
+    if (dias.includes(diaIsoEnLima(fecha)) && !cerradas.includes(fecha)) fechas.push(fecha);
+  }
+  return fechas.slice(-ASISTENCIAS_SIN_PAGO_DE_EJEMPLO);
 }

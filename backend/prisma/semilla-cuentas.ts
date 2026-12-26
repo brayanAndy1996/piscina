@@ -1,18 +1,25 @@
-// Las tres cuentas de ejemplo de pagos pendientes de `delfines` (spec 043a, criterio 21), inventadas: una con aviso, una bloqueada y una por reactivar. Cada una es un alumno con su cuenta (usuario y contraseña = DNI, con el
-// cambio obligatorio, como las que crea un pago), su QR y su horario de martes y jueves a las 18:00 (Básico), con el plan de 2 veces por semana. Las fechas salen de `calendarioDeLasCuentas` (desde «hoy» en Lima). Como el
-// resto de la semilla, solo agrega lo que falta (cada una se reconoce por su DNI) y no deja auditoría. `tiburones` queda sin ellas.
+// Las cuentas de ejemplo de pagos pendientes de `delfines` (spec 043a, criterio 21, y 043b, criterio 39), inventadas: una con aviso, una bloqueada, una por reactivar y una con permiso para asistir sin pagar. Cada una es un alumno con su cuenta (usuario y contraseña = DNI, con el
+// cambio obligatorio, como las que crea un pago), su QR y su horario de martes y jueves a las 18:00 (Básico), con el plan de 2 veces por semana. Las fechas salen de `calendarioDeLasCuentas` y `fechasDeAsistenciaSinPago` (desde «hoy» en Lima). Como el
+// resto de la semilla, solo agrega lo que falta (cada una se reconoce por su DNI) y no deja auditoría. `tiburones` queda sin ellas. El permiso es del mes en que se siembra: en los meses siguientes ya no vale.
 import { DENOMINACIONES, sumarDesglose, type Desglose } from '@aquagestion/contratos';
 import { randomUUID } from 'node:crypto';
 import { type crearClienteDelDueno, enAcademia } from '../src/cli/conexion';
-import { calendarioDeLasCuentas } from '../src/cli/cuentas-de-ejemplo';
+import { calendarioDeLasCuentas, fechasDeAsistenciaSinPago, TOPE_DE_EJEMPLO } from '../src/cli/cuentas-de-ejemplo';
 import { aTextoMonto } from '../src/comun/dinero';
 import { hoyEnLima } from '../src/comun/fechas';
 import { Decimal } from '../src/infraestructura/prisma';
 import { hashearClave } from '../src/infraestructura/seguridad/claves';
 import { nuevoTokenQr } from '../src/modulos/alumnos/dominio/token-qr';
+import { instanteEnLima } from '../src/modulos/asistencia/dominio/ventana';
 import { calcularDiferencia, calcularResumen } from '../src/modulos/caja/dominio/esperado';
 import { totalDelCobro } from '../src/modulos/matriculas/dominio/cobro';
-import { type MesDeCalendario, primerDiaDelMes, ultimoDiaDelMes } from '../src/modulos/mensualidades/dominio/ventana';
+import {
+  type MesDeCalendario,
+  mesAnterior,
+  mesDeTexto,
+  primerDiaDelMes,
+  ultimoDiaDelMes,
+} from '../src/modulos/mensualidades/dominio/ventana';
 
 type Cliente = ReturnType<typeof crearClienteDelDueno>;
 type Transaccion = Parameters<Parameters<typeof enAcademia>[2]>[0];
@@ -27,6 +34,14 @@ export const CUENTAS_DE_EJEMPLO = {
   conAviso: { dni: '20000008', nombres: 'Andrea', apellidos: 'Flores Díaz', fechaNacimiento: '1995-02-14' },
   bloqueada: { dni: '20000009', nombres: 'Bruno', apellidos: 'García León', fechaNacimiento: '1990-06-23' },
   porReactivar: { dni: '20000010', nombres: 'Carla', apellidos: 'Herrera Poma', fechaNacimiento: '1997-10-08' },
+} as const;
+
+/** 043b: la que puede asistir sin pagar este mes. Pagó el mes anterior. */
+export const ALUMNA_CON_PERMISO = {
+  dni: '20000011',
+  nombres: 'Diana',
+  apellidos: 'Ibáñez Rojas',
+  fechaNacimiento: '1993-04-17',
 } as const;
 
 /** La caja de la secretaria donde entró el efectivo de la cuenta por reactivar: cerrada y cuadrada. Claves fijas. */
@@ -65,7 +80,7 @@ interface Contexto {
   readonly ahora: Date;
 }
 
-type Persona = (typeof CUENTAS_DE_EJEMPLO)[keyof typeof CUENTAS_DE_EJEMPLO];
+type Persona = (typeof CUENTAS_DE_EJEMPLO)[keyof typeof CUENTAS_DE_EJEMPLO] | typeof ALUMNA_CON_PERMISO;
 
 /** `true` si ya hay un alumno o un usuario con ese DNI: entonces no se toca nada. */
 async function yaExiste({ tx, academiaId }: Contexto, dni: string): Promise<boolean> {
@@ -236,6 +251,49 @@ async function cerrarCaja(
     UPDATE cajas SET estado = 'CERRADA'::estado_caja, actualizado_en = ${ahora}::timestamptz WHERE academia_id = ${academiaId}::uuid AND id = ${cajaId}::uuid`;
 }
 
+/**
+ * La alumna con permiso (043b): pagó el mes anterior, tiene permiso este mes y, si el calendario ya dio alguna clase de su horario, las asistió sin pagar (pendientes de avisar).
+ */
+async function sembrarConPermiso(contexto: Contexto, claveHash: string, secretariaId: string): Promise<boolean> {
+  if (await yaExiste(contexto, ALUMNA_CON_PERMISO.dni)) return false;
+  const { tx, academiaId, ahora } = contexto;
+  const enCurso = mesDeTexto(hoyEnLima(ahora).slice(0, 7));
+  const alumnoId = await crearAlumnoConCuenta(contexto, ALUMNA_CON_PERMISO, claveHash, 'ALUMNO_VENCIDO');
+  const { matriculaId } = await crearMes(contexto, alumnoId, mesAnterior(enCurso), ahora);
+  await finalizar(contexto, matriculaId);
+
+  const cierres = await tx.$queryRaw<{ fecha: string }[]>`
+    SELECT to_char(fecha, 'YYYY-MM-DD') AS fecha FROM cierres
+     WHERE academia_id = ${academiaId}::uuid AND estado = 'VIGENTE'::estado_cierre
+       AND (todo_el_dia OR (hora_inicio < ${HORA}::time(0) + INTERVAL '1 hour' AND ${HORA}::time(0) < hora_fin))`;
+  const fechas = fechasDeAsistenciaSinPago(
+    ahora,
+    DIAS,
+    cierres.map((cierre) => cierre.fecha),
+  );
+  const permiso = await tx.$queryRaw<{ id: string }[]>`
+    INSERT INTO permisos_sin_pago (academia_id, alumno_id, anio, mes, tope, usadas, concedido_por, concedido_en, actualizado_en)
+    VALUES (${academiaId}::uuid, ${alumnoId}::uuid, ${enCurso.anio}::smallint, ${enCurso.mes}::smallint, ${TOPE_DE_EJEMPLO}::smallint,
+            ${fechas.length}::smallint, ${secretariaId}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)
+    RETURNING id::text AS id`;
+  for (const fecha of fechas) {
+    const llegada = instanteEnLima(fecha, '18:05');
+    const asistencia = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO asistencias (academia_id, alumno_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada,
+                               registrado_por, clave_idempotencia)
+      VALUES (${academiaId}::uuid, ${alumnoId}::uuid,
+              (SELECT id FROM clases WHERE academia_id = ${academiaId}::uuid AND activo AND nivel = 'BASICO'::nivel_natacion
+                  AND dia_semana = EXTRACT(ISODOW FROM ${fecha}::date) AND hora_inicio = ${HORA}::time(0)),
+              'BASICO'::nivel_natacion, ${HORA}::time(0), ${fecha}::date, ${llegada}::timestamptz, ${llegada}::timestamptz, 'QR'::metodo_asistencia,
+              'SIN_PAGO'::tipo_asistencia, 'PUNTUAL'::estado_llegada, ${secretariaId}::uuid, ${randomUUID()}::uuid)
+      RETURNING id::text AS id`;
+    await tx.$executeRaw`
+      INSERT INTO asistencias_sin_pago (academia_id, asistencia_id, alumno_id, permiso_id)
+      VALUES (${academiaId}::uuid, ${asistencia[0]!.id}::uuid, ${alumnoId}::uuid, ${permiso[0]!.id}::uuid)`;
+  }
+  return true;
+}
+
 /** El efectivo contado, en billetes y monedas de mayor a menor. El total siempre es exacto: el cobro se redondea al sol entero. */
 function desgloseDe(total: Decimal): Desglose {
   let centimos = total.times(100).toNumber();
@@ -263,6 +321,7 @@ export async function sembrarCuentasDeEjemplo(cliente: Cliente, academiaId: stri
     conAviso: await hashearClave(CUENTAS_DE_EJEMPLO.conAviso.dni),
     bloqueada: await hashearClave(CUENTAS_DE_EJEMPLO.bloqueada.dni),
     porReactivar: await hashearClave(CUENTAS_DE_EJEMPLO.porReactivar.dni),
+    conPermiso: await hashearClave(ALUMNA_CON_PERMISO.dni),
   };
   const enTransaccion = <T>(trabajo: (contexto: Contexto) => Promise<T>): Promise<T> =>
     enAcademia(cliente, academiaId, (tx) => trabajo({ tx, academiaId, plan, ahora }));
@@ -279,6 +338,9 @@ export async function sembrarCuentasDeEjemplo(cliente: Cliente, academiaId: stri
   const porReactivar = secretariaId
     ? await enTransaccion((contexto) => sembrarPorReactivar(contexto, hashes.porReactivar, secretariaId))
     : null;
+  const conPermiso = secretariaId
+    ? await enTransaccion((contexto) => sembrarConPermiso(contexto, hashes.conPermiso, secretariaId))
+    : null;
 
   const linea = (cuenta: string, creada: boolean) =>
     creada
@@ -292,5 +354,8 @@ export async function sembrarCuentasDeEjemplo(cliente: Cliente, academiaId: stri
       : porReactivar === 'SIN_CAJA'
         ? 'No se agregó la cuenta de ejemplo por reactivar a delfines: la secretaria de ejemplo tiene una caja abierta (ciérrala y repite la semilla)'
         : linea('por reactivar', porReactivar === 'CREADA'),
+    conPermiso === null
+      ? 'No se agregó la cuenta de ejemplo con permiso a delfines: falta la secretaria de ejemplo'
+      : linea('con permiso para asistir sin pagar', conPermiso),
   ];
 }
