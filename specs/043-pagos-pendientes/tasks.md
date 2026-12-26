@@ -9,7 +9,7 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 039 completa 
 - [x] T3 · test-writer · Nuevas en rojo: rutas permitidas (con el inventario real de rutas de la aplicación), sesión abierta, ingreso, intentos fallidos y contraseña
   (criterios 6 a 10)
 - [x] T4 · test-writer · Nuevas en rojo: pagar, reactivar, tabla, carreras, lo que no cambia, dos academias y permisos (criterios 11 a 17)
-- [ ] T5 · tester · Confirma que fallan por la razón esperada
+- [x] T5 · tester · Confirma que fallan por la razón esperada
 - [x] T6 · backend · Contratos, migración 1, `schema.prisma`, `PRIVILEGIOS_APP` y `rol-app.mjs` (criterios 8, 13, 18)
 - [x] T7 · backend · Dominio puro con unitarias, lectura en la sesión, middleware y `mi-cuenta` (criterios 1 a 10, 18)
 - [x] T8 · backend · Guardar el bloqueo al pagar, reactivar, cuenta de la ficha y listas aparte (criterios 11 a 19)
