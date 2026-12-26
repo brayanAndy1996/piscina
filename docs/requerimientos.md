@@ -89,7 +89,7 @@ Ver la ficha de sus alumnos ✅ ✅ ✅  (solo los
 suyos)  
 ❌ ❌  
 Editar el rendimiento del alumno❌ ❌ ✅ ❌ ❌  
-Subir fotos y videos ✅ ❌ ✅ ❌ ❌  
+Subir fotos y videos ✅ ❌ ✅  (de cualquier alumno, con aprobación; D-43) ❌ ❌  
 Ver reportes financieros ✅ Parcial (su  
 caja)  
 ❌ ❌ ❌  
@@ -105,8 +105,8 @@ Registrar días de cierre y fechas de
 recuperación  
 ✅ ❌ ❌ ❌ ❌  
 Emitir certificados ✅ ❌ ❌ ❌ ❌  
-Ver fotos y videos del alumno ✅ ❌ ✅  (los que  
-sube)  
+Ver fotos y videos del alumno ✅ ✅  (solo ver) ✅  (las aprobadas de cualquiera  
+y las suyas pendientes; D-43)  
 ✅  (solo los  
 suyos)  
 ❌  
@@ -296,8 +296,9 @@ límite de usos.
 - RN-17 La caja debe abrirse antes de registrar cobros y cerrarse al final del día. Una caja cerrada no admite  
 movimientos.  
 - RN-18 El entrenador solo ve y edita el rendimiento de sus propios alumnos.  
-- RN-19 Las fotos y videos se organizan por mes y por alumno. Solo los ve la cuenta del alumno, además del  
-administrador y el entrenador que los subió. No hay galerías por clase ni públicas.  
+- RN-19 Las fotos y videos se organizan por mes y por alumno. Los ven la cuenta del  
+alumno (solo las aprobadas), la secretaria y el administrador; el entrenador, las aprobadas de cualquiera y las suyas  
+pendientes (D-43, punto 16). No hay galerías por clase ni públicas.  
 - RN-20 Si el alumno es menor de edad, los datos del padre o apoderado son obligatorios.  
 - RN-21 Los datos médicos y las alergias son visibles para la secretaria, el administrador y el entrenador del alumno, y  
 deben destacarse en la ficha.  
@@ -632,12 +633,13 @@ El entrenador puede recomendar un cambio de nivel, que el administrador o la sec
 Se guarda el historial para ver la evolución.  
 
 #### HU-22: Fotos y videos mensuales  
-Como entrenador, quiero subir fotos y videos de cada uno de mis alumnos cada mes, para mostrar su  
-progreso. Prioridad: S Criterios de aceptación:  
+Como entrenador, quiero subir fotos y videos de cualquier alumno de la academia cada mes, que quedan  
+pendientes hasta que recepción las apruebe (D-43, punto 16), para mostrar su progreso. Prioridad: S Criterios de aceptación:  
 El material se organiza por alumno y por mes.  
 Se fijan límites de tamaño (por ejemplo, video de 200 MB como máximo) y formatos (JPG, PNG,  
 MP4).  
-Solo la cuenta del alumno ve su galería (además del administrador y el entrenador que la subió).  
+Solo la cuenta del alumno ve su galería, con lo aprobado (además de la secretaria, el administrador y el entrenador:  
+las aprobadas de cualquiera y las suyas pendientes; D-43, punto 16).  
 No es pública ni se comparte con la clase.  
 Se requiere consentimiento de imagen del padre o apoderado en el caso de menores.  
 
@@ -1172,7 +1174,8 @@ puede ver que su pago fue cancelado y su historial de pagos.
 <!-- Página 34 -->
 # Pregunta Respuesta del cliente Dónde se  
 refleja  
-Q11 ¿Quién ve las fotos y videos?Solo la cuenta del alumno. RN-19 y HU-22  
+Q11 ¿Quién ve las fotos y videos?Solo la cuenta del alumno, la secretaria y el administrador; el entrenador, las aprobadas  
+de cualquiera y las suyas pendientes (D-43, punto 16). RN-19 y HU-22  
 Q12 ¿Habrá certificados? Lo decide el administrador. RN-32 y HU-40  
 Q13 ¿Qué pasa con los feriados y  
 cierres?  
