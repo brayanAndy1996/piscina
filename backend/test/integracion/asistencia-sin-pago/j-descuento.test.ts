@@ -15,6 +15,7 @@ import { conRetencion, llenarClase } from '../../utilidades/inscripciones';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { leerPagos } from '../../utilidades/pagos';
 import { enLima } from '../../utilidades/caja';
+import { cuerpo200, fichaDeCuenta } from '../cuenta-pago/utilidades-a';
 import {
   aprobar,
   estadoYCodigo,
@@ -183,6 +184,9 @@ describe('043b: descuento al pagar (criterios 33 a 35)', () => {
 
       expect(pago.status, pago.texto).toBe(201);
       expect(await matriculaDe(ana, FEBRERO)).toMatchObject({ usadas: 4, totales: 4 });
+      // F2 de la ronda 1: pagado el mes, la ficha no anuncia un descuento de la que sobró: ningún pago la descontará.
+      const ficha = cuerpo200(await fichaDeCuenta(ctx, cookies.secretaria, ana.alumnoId));
+      expect(ficha).not.toHaveProperty('asistenciasSinPago');
     });
 
     it('pagar solo marzo no descuenta las de febrero', async () => {
