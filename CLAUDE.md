@@ -113,10 +113,10 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Aforo y reservas:** nunca más inscritos que el aforo, aunque dos personas tomen el último cupo a la vez; el cupo
   queda reservado mientras el pago está pendiente; prioridad para conservar el horario al renovar (RN-11, RN-28,
   HU-02, HU-03, D-06).
-- **Asistencia:** QR con un token aleatorio y no el DNI; rechazo si la mensualidad está vencida o no quedan clases;
-  una asistencia por día; marcado solo mientras dura la clase; puntual hasta los 10 minutos configurables y tarde
-  después; cada asistencia descuenta una clase; registro de faltas (RN-06, RN-14 a RN-16, HU-13 a HU-15, D-11,
-  D-16).
+- **Asistencia:** QR con un token aleatorio y no el DNI; rechazo si la mensualidad está vencida, salvo con un permiso
+  vigente para asistir sin pago (D-43), o si no quedan clases; una asistencia por día; marcado solo mientras dura la
+  clase; puntual hasta los 10 minutos configurables y tarde después; cada asistencia descuenta una clase; registro de
+  faltas (RN-06, RN-14 a RN-16, HU-13 a HU-15, D-11, D-16).
 - **Permisos y datos sensibles:** cada rol solo hace lo que permite la matriz de permisos (sección 2.1 de los
   requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador
   ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que
