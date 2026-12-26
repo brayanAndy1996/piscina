@@ -74,12 +74,12 @@ export interface EntradaDeReactivacion extends EntradaDeCuenta {
 
 /**
  * ¿Se puede reactivar la cuenta? (criterio 12). Hace falta un bloqueo guardado, un pago confirmado después de él (L posterior al que tenía al bloquearse o, si no tenía ningún mes pagado, algún
- * mes pagado) y que hoy no le toque estar bloqueada por su cuenta.
+ * mes pagado) y que hoy no le toque estar bloqueada por su cuenta **sin contar los pagos en revisión** (DT-11): un Yape sin aprobar mantiene abierta una cuenta que nadie bloqueó, pero no reactiva una bloqueada.
  */
 export function puedeReactivarse(entrada: EntradaDeReactivacion): boolean {
   const { bloqueoGuardado, ultimoDiaCubierto } = entrada;
   if (bloqueoGuardado === null || !entrada.tieneMesPagado || ultimoDiaCubierto === null) return false;
   const { pagadoHasta } = bloqueoGuardado;
   if (pagadoHasta !== null && ultimoDiaCubierto <= pagadoHasta) return false;
-  return estadoDeLaCuenta({ ...entrada, bloqueoGuardado: null }).estado !== 'BLOQUEADA';
+  return estadoDeLaCuenta({ ...entrada, bloqueoGuardado: null, pagoEnRevision: false }).estado !== 'BLOQUEADA';
 }
