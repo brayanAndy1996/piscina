@@ -151,13 +151,15 @@ export async function leerMatriculasQueOcupan(
 
 /**
  * Cuántas excepciones tiene cada clase en cada fecha entre `desde` (incluida) y `hasta` (excluida; sin tope si es `null`): las recuperaciones agendadas (`AGENDADA`, asistidas o no, 018b) más las asistencias
- * autorizadas en otro horario (`FUERA_HORARIO`, 020). Las fechas son `AAAA-MM-DD` de Lima, como texto: ni la zona del proceso ni la de la base intervienen.
+ * autorizadas en otro horario (`FUERA_HORARIO`, 020) y las sin pago (`SIN_PAGO`, 043b), salvo las de quien ya ocupa esa fecha y hora con su matrícula. Las fechas son `AAAA-MM-DD` de Lima, como texto: ni la
+ * zona del proceso ni la de la base intervienen.
  */
 async function contarExcepcionesPorFecha(
   tx: TransaccionAcademia,
   ids: readonly string[],
   desde: string,
   hasta: string | null,
+  ahora: Date,
 ): Promise<FilaDeExcepcionesDelDia[]> {
   return tx.cliente.$queryRaw<FilaDeExcepcionesDelDia[]>`
     SELECT clase_id::text AS clase_id, to_char(fecha, 'YYYY-MM-DD') AS fecha, count(*)::int AS excepciones
@@ -165,9 +167,18 @@ async function contarExcepcionesPorFecha(
              WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ANY(${ids}::uuid[]) AND estado = 'AGENDADA'::estado_recuperacion_agendada
                AND fecha >= ${desde}::date AND (${hasta}::date IS NULL OR fecha < ${hasta}::date)
             UNION ALL
-            SELECT clase_id, fecha FROM asistencias
-             WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ANY(${ids}::uuid[]) AND tipo = 'FUERA_HORARIO'::tipo_asistencia
-               AND fecha >= ${desde}::date AND (${hasta}::date IS NULL OR fecha < ${hasta}::date)) AS excepciones
+            SELECT s.clase_id, s.fecha FROM asistencias s
+             WHERE s.academia_id = ${tx.academiaId}::uuid AND s.clase_id = ANY(${ids}::uuid[])
+               AND s.tipo IN ('FUERA_HORARIO'::tipo_asistencia, 'SIN_PAGO'::tipo_asistencia)
+               AND s.fecha >= ${desde}::date AND (${hasta}::date IS NULL OR s.fecha < ${hasta}::date)
+               AND CASE WHEN s.tipo = 'SIN_PAGO'::tipo_asistencia THEN
+                     (SELECT true FROM matriculas m
+                        JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
+                       WHERE m.academia_id = s.academia_id AND m.alumno_id = s.alumno_id AND ${ocupaCupo(ahora)}
+                         AND m.anio = EXTRACT(YEAR FROM s.fecha)::int AND m.mes = EXTRACT(MONTH FROM s.fecha)::int
+                         AND h.dia_semana = EXTRACT(ISODOW FROM s.fecha)::int AND h.hora_inicio = s.hora_inicio
+                       LIMIT 1) IS NULL
+                   ELSE true END) AS excepciones
      GROUP BY clase_id, fecha`;
 }
 
@@ -187,7 +198,7 @@ export async function contarOcupacion(
   const hoy = hoyEnLima(ahora);
   const inicio = primerDia(mes);
   const desde = hoy > inicio ? hoy : inicio;
-  const excepciones = await contarExcepcionesPorFecha(tx, ids, desde, primerDiaDelSiguiente(mes));
+  const excepciones = await contarExcepcionesPorFecha(tx, ids, desde, primerDiaDelSiguiente(mes), ahora);
   const mayores = new Map<string, number>();
   for (const fila of excepciones) {
     mayores.set(fila.clase_id, Math.max(mayores.get(fila.clase_id) ?? 0, fila.excepciones));
@@ -227,7 +238,7 @@ async function contarOcupacionPorMes(
     porClase.set(claseId, meses);
   };
   for (const fila of filas) sumar(fila.clase_id, `${fila.anio}-${dos(fila.mes)}`, fila.ocupacion);
-  const excepciones = await contarExcepcionesPorFecha(tx, ids, hoyEnLima(ahora), null);
+  const excepciones = await contarExcepcionesPorFecha(tx, ids, hoyEnLima(ahora), null, ahora);
   const mayoresPorMes = new Map<string, { claseId: string; texto: string; mayor: number }>();
   for (const fila of excepciones) {
     const texto = fila.fecha.slice(0, 7);

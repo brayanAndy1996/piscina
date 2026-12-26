@@ -98,7 +98,8 @@ export class ConsultaDeAsistenciaService {
       academiaId,
       async (tx) => {
         const alumno = await leerAlumnoDelEntrenador(tx, entrenadorId, alumnoId, ahora);
-        return leerDelMes(tx, alumno.id, pedido, { claseIds: alumno.claseIdsDelEntrenador });
+        // El entrenador no ve si la asistencia fue sin pago: es un dato de cobranza.
+        return leerDelMes(tx, alumno.id, pedido, { claseIds: alumno.claseIdsDelEntrenador, sinMarcaDeSinPago: true });
       },
       { aislamiento: 'RepeatableRead' },
     );
@@ -138,6 +139,8 @@ interface MesPedido {
 /** Opciones de `leerDelMes`: con `claseIds`, solo las asistencias y faltas de esas clases (spec 012, DT-9); sin él, todas (009b y 011). */
 interface OpcionesDeLectura {
   readonly claseIds?: readonly string[];
+  /** Con `true`, las asistencias sin pago no llevan la marca `sinPago` (043b). */
+  readonly sinMarcaDeSinPago?: boolean;
 }
 
 /**
@@ -210,6 +213,8 @@ async function leerDelMes(
         ...marcaDeLaAgendada(fila),
         // 020 (criterio 28): una autorizada en otro horario lo dice, sin quién la autorizó ni el motivo; las demás no llevan la clave.
         ...(fila.tipo === 'FUERA_HORARIO' ? { fueraDeHorario: true as const } : {}),
+        // 043b (criterio 37): asistida sin pagar, también después de pagar el mes.
+        ...(fila.tipo === 'SIN_PAGO' && opciones.sinMarcaDeSinPago !== true ? { sinPago: true as const } : {}),
       },
     })),
     ...faltas.map((fila) => ({

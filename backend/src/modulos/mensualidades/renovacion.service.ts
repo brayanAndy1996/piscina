@@ -44,6 +44,7 @@ import {
 import { aClaseDeMensualidad, leerAlumno, leerMatriculasDelAlumno, registraElMes } from './lectura';
 import { horarioDelPlan, unirHorarios } from './cambio-de-clases';
 import { cuposDelHorario, mesesSinLugar } from './cupo-del-horario';
+import { asistioSinPagar } from './sin-pago-por-cobrar';
 import { leerMesesPagados } from './lectura-de-estado';
 import { exigirPermisoDeAjuste, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
@@ -222,7 +223,10 @@ export class RenovacionService {
         ...validarTotalDeLaRacha(cotizacion.monto, datos.meses, 'meses'),
       ];
       if (errores.length > 0) throw seleccionNoValida(errores);
-      if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
+      // Como en el registro: quien ya asistió sin pagar este mes puede pagar aunque no le queden fechas (043b, criterio 35).
+      if (cotizacion.clasesRestantes === 0 && !(await asistioSinPagar(tx, alumno.id, datos.mes, ahora))) {
+        throw sinClasesEnElMes();
+      }
       return { cotizacion };
     });
   }

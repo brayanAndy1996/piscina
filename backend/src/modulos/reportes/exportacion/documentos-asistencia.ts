@@ -253,6 +253,7 @@ function observaciones(registro: RegistroDeAsistencia | RegistroDeFalta): string
     notas.push(`Recuperación agendada (clases de ${mesEnPalabras(registro.recuperacionAgendada.mesOrigen)})`);
   if (registro.tipo === 'ASISTENCIA') {
     if (registro.fueraDeHorario === true) notas.push('Otro horario');
+    if (registro.sinPago === true) notas.push('Sin pago');
     if (registro.faltaCubierta) notas.push('Cubrió una falta');
   }
   return notas.join('; ');

@@ -16,7 +16,7 @@ export interface EntradaDeCuenta {
   /** L: el último día del último mes pagado o, si se le liberaron todos, el día de la última liberación; `null` si no hay nada de eso. */
   readonly ultimoDiaCubierto: string | null;
   readonly pagoEnRevision: boolean;
-  /** El permiso para asistir sin pagar (043b): en la 043a, siempre `false`. */
+  /** Un permiso para asistir sin pagar del mes en curso, con clases por usar (043b, criterio 30). */
   readonly permisoVigente: boolean;
   /** El bloqueo abierto de `bloqueos_cuenta`, o `null`. */
   readonly bloqueoGuardado: { readonly bloqueadaDesde: string } | null;

@@ -33,6 +33,13 @@ export interface EntradaDeLaDecision {
    * cambiar el orden de las demás validaciones. Con la API no ocurre (la agendada aparta su unidad); lo produce una escritura directa en la base. Ausente: no.
    */
   readonly agendadaSinUnidades?: boolean;
+  /**
+   * Sin matrícula del día, el alumno tiene un permiso vigente para asistir sin pagar (043b, criterios 25 y 28): no se miran la mensualidad ni `CLASE_NO_INCLUIDA` y `claseDeHoy` es la de su horario de
+   * siempre. Ausente: no. No vale para una sesión agendada.
+   */
+  readonly permisoVigente?: boolean;
+  /** Solo con `permisoVigente`: la piscina ya está llena a esa hora ese día y su lugar no está apartado (043b, criterio 27). */
+  readonly horaLlena?: boolean;
 }
 
 /**
@@ -53,7 +60,8 @@ export type DecisionDeMarcado =
  * Qué hacer con una lectura (spec 009a, criterio 7; HU-14, RN-15, RN-16, D-16): la primera validación que falla decide, en este orden:
  * alumno inactivo → ya marcó hoy → pago en verificación → sin matrícula del día → sin clases restantes → sin clase hoy o fuera de la ventana
  * `[inicio, fin)` → la ocurrencia de hoy está cerrada (`CLASE_CERRADA`, 017a, criterio 13) → ocurrencia no incluida en la mensualidad (su inicio no es posterior a la creación de la matrícula, DT-14, ni a la hora en que la clase entró con un cambio de horario, criterio 38 de 010c). Si pasan todas,
- * registrar con el estado de llegada. Con una sesión agendada (018b, criterio 28) solo valen `ALUMNO_INACTIVO`, `ASISTENCIA_YA_REGISTRADA`, `FUERA_DE_HORARIO` y `CLASE_CERRADA`, más al final la defensa `SIN_CLASES_RESTANTES` si su habilitación ya usó todas sus
+ * registrar con el estado de llegada. Con un permiso vigente y sin matrícula del día (043b, criterio 28) el orden es alumno inactivo → ya marcó hoy → `FUERA_DE_HORARIO` → `CLASE_CERRADA` → `HORA_LLENA`.
+ * Con una sesión agendada (018b, criterio 28) solo valen `ALUMNO_INACTIVO`, `ASISTENCIA_YA_REGISTRADA`, `FUERA_DE_HORARIO` y `CLASE_CERRADA`, más al final la defensa `SIN_CLASES_RESTANTES` si su habilitación ya usó todas sus
  * clases (criterio 43, DT-28). Pura: sin base de datos, sin reloj propio.
  */
 export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado {
@@ -63,7 +71,8 @@ export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado 
   if (entrada.yaMarcoHoy) return rechazo('ASISTENCIA_YA_REGISTRADA');
   const agendada = entrada.sesionAgendada === true;
   const { matricula } = entrada;
-  if (!agendada) {
+  const conPermiso = !agendada && matricula === null && entrada.permisoVigente === true;
+  if (!agendada && !conPermiso) {
     if (matricula === null)
       return rechazo(entrada.pagoEnVerificacion ? 'PAGO_EN_VERIFICACION' : 'MENSUALIDAD_NO_VIGENTE');
     if (matricula.clasesTotales - matricula.clasesUsadas <= 0) return rechazo('SIN_CLASES_RESTANTES');
@@ -72,6 +81,7 @@ export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado 
   const ventana = ventanaDeLaClase(entrada.hoy, entrada.claseDeHoy.horaInicio, entrada.claseDeHoy.horaFin);
   if (!dentroDeLaVentana(entrada.ahora, ventana)) return rechazo('FUERA_DE_HORARIO');
   if (entrada.claseCerrada === true) return rechazo('CLASE_CERRADA');
+  if (conPermiso && entrada.horaLlena === true) return rechazo('HORA_LLENA');
   if (agendada && entrada.agendadaSinUnidades === true) return rechazo('SIN_CLASES_RESTANTES');
   if (
     !agendada &&

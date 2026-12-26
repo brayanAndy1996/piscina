@@ -13,7 +13,8 @@ import { ocupaCupo } from './ocupacion';
  * La ocupación por **día y hora** (spec 038b, criterios 21, 22 y 35 a 39; 039c, criterios 31 a 35, 37 y 44; D-43 puntos 6 y 9, D-06, P-1). El cupo es de toda la piscina en esa hora: cuentan las
  * matrículas de cualquier nivel y plan, tengan o no clase, y los «extras» de cada día:
  *
- * - las recuperaciones agendadas `AGENDADA` de ese día (018b) y las asistencias `FUERA_HORARIO` de ese día (020), de clases o sesiones que empiezan a esa hora;
+ * - las recuperaciones agendadas `AGENDADA` de ese día (018b) y las asistencias `FUERA_HORARIO` (020) y `SIN_PAGO` (043b) de ese día, de clases o sesiones que empiezan a esa hora; la `SIN_PAGO` de quien ya ocupa esa
+ *   fecha y hora con su matrícula no se repite, y en la renovación o el cambio de un alumno tampoco cuentan las suyas (se le mide como la matrícula que va a tener);
  * - por cada recuperación de cierre vigente de ese día a esa hora, los afectados de su clase (017b, P-1, 30 b). Su única definición está en `extrasSql`, y la usan todas las vías y lecturas.
  *
  * Un alumno cuenta una sola vez por fecha y hora (criterio 30 b).
@@ -189,9 +190,12 @@ function extrasSql(
   desde: string,
   hasta: string | null,
   ahora: Date,
-  opciones: CambioDeRecuperacion & { readonly mesesConReserva: readonly number[] },
+  opciones: CambioDeRecuperacion & {
+    readonly mesesConReserva: readonly number[];
+    readonly sinPagoDeAlumno?: string | null;
+  },
 ): Fragmento {
-  const { excluirRecuperacionId = null, simulada = null, mesesConReserva } = opciones;
+  const { excluirRecuperacionId = null, simulada = null, mesesConReserva, sinPagoDeAlumno = null } = opciones;
   const indiceEnCurso = indiceDeMes(anioYMesEnLima(ahora));
   const enElRango = (fecha: Fragmento): Fragmento =>
     sql`${fecha} >= ${desde}::date AND (${hasta}::date IS NULL OR ${fecha} < ${hasta}::date)`;
@@ -249,8 +253,17 @@ function extrasSql(
     UNION ALL
     SELECT s.fecha, s.hora_inicio, s.alumno_id, false
       FROM asistencias s
-     WHERE s.academia_id = ${tx.academiaId}::uuid AND s.tipo = 'FUERA_HORARIO'::tipo_asistencia
-       AND ${enElRango(sql`s.fecha`)} ${enLasHoras(sql`s.hora_inicio`, horas)}`;
+     WHERE s.academia_id = ${tx.academiaId}::uuid AND s.tipo IN ('FUERA_HORARIO'::tipo_asistencia, 'SIN_PAGO'::tipo_asistencia)
+       AND ${enElRango(sql`s.fecha`)} ${enLasHoras(sql`s.hora_inicio`, horas)}
+       AND CASE WHEN s.tipo = 'SIN_PAGO'::tipo_asistencia THEN
+             s.alumno_id IS DISTINCT FROM ${sinPagoDeAlumno}::uuid
+             AND (SELECT true FROM matriculas m
+                    JOIN matricula_horarios h ON h.academia_id = m.academia_id AND h.matricula_id = m.id
+                   WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = s.alumno_id AND ${ocupaCupo(ahora)}
+                     AND m.anio = EXTRACT(YEAR FROM s.fecha)::int AND m.mes = EXTRACT(MONTH FROM s.fecha)::int
+                     AND h.dia_semana = EXTRACT(ISODOW FROM s.fecha)::int AND h.hora_inicio = s.hora_inicio
+                   LIMIT 1) IS NULL
+           ELSE true END`;
 }
 
 interface PedidoDeLugares extends CambioDeRecuperacion {
@@ -265,6 +278,8 @@ interface PedidoDeLugares extends CambioDeRecuperacion {
   readonly mesesConReserva: readonly number[];
   /** Pide también, para estos meses (índices), los días y horas que reciben, entre `desde` y `hasta`, la recuperación de un cierre de ese mes. */
   readonly cierresDeLosMeses?: readonly number[];
+  /** Las asistencias sin pago de este alumno no cuentan: es quien renueva o cambia su horario (043b, criterio 27). */
+  readonly sinPagoDeAlumno?: string | null;
 }
 
 interface Lugares {
@@ -387,7 +402,7 @@ export async function leerOcupacionDeMeses(
   horas: readonly string[] | null,
   meses: readonly Mes[],
   ahora: Date,
-  opciones: { readonly conCierresDelMes?: boolean } = {},
+  opciones: { readonly conCierresDelMes?: boolean; readonly sinPagoDeAlumno?: string } = {},
 ): Promise<Map<string, OcupacionDeUnMes>> {
   if (meses.length === 0) return new Map();
   const hoy = hoyEnLima(ahora);
@@ -405,6 +420,7 @@ export async function leerOcupacionDeMeses(
       hasta: primerDiaDelMes(mesSiguiente(ultimo)),
       mesesConReserva: indices.filter((indice) => indice > indiceEnCurso),
       cierresDeLosMeses: opciones.conCierresDelMes === true ? indices : [],
+      sinPagoDeAlumno: opciones.sinPagoDeAlumno ?? null,
     },
     ahora,
   );

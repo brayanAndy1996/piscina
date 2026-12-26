@@ -22,6 +22,7 @@ import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import { claveDeDiaYHora, insertarMatriculasDelCobro, totalDelCobro } from '../matriculas';
 import { confirmarPagoEnTransaccion, type CreadorDeCuentas } from '../pagos';
 import { cotizarRenovacion } from './dominio/cotizacion';
+import { asistioSinPagar } from './sin-pago-por-cobrar';
 import { cuposDelHorario, mesesSinLugar } from './cupo-del-horario';
 import { horarioOrdenado, mismoHorario } from './dominio/horario';
 import { estaEnElRango, mesesDelRango, mesesSinPlan, rachaDeMeses } from './dominio/meses';
@@ -63,7 +64,7 @@ import {
  * Desde la 039c se registra una racha de uno a doce meses (`mes` y `meses`) sin ventana: desde M, cualquier día.
  *
  * Orden de las decisiones (criterio 8): el alumno (404) → la clave (200 o `CLAVE_YA_USADA`) → `ALUMNO_INACTIVO` → `MES_NO_PERMITIDO` →
- * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
+ * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` (no vale para quien ya asistió sin pagar en M, 043b) → `SIN_CUPO` → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
  * deja nada escrito: quien llama revierte la transacción.
  *
  * Se bloquean todas las matrículas del alumno y no solo las de M y M+1: M sale de «ahora», que se lee después de los bloqueos (DT-10 de la 007).
@@ -255,7 +256,10 @@ export async function registrarRenovacion(
   ];
   if (errores.length > 0) throw seleccionNoValida(errores);
   const cotizacion = cotizarRenovacion(plan, pedido.horario, pedido.mes, ahora, pedido.meses);
-  if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
+  // Sin clases por delante no se cobra, salvo a quien ya asistió sin pagar este mes (043b, criterio 35).
+  if (cotizacion.clasesRestantes === 0 && !(await asistioSinPagar(tx, alumno.id, pedido.mes, ahora))) {
+    throw sinClasesEnElMes();
+  }
 
   // El cupo (criterio 9, DT-4; 038b; 039c, criterios 31 y 34): el de cada día y hora en cada mes; en un mes futuro aparta el lugar de los titulares de prioridad y le devuelve al alumno el suyo. Todo o nada.
   const { libres, titulares } = await cuposDelHorario(tx, {

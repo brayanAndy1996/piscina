@@ -10,7 +10,7 @@ import {
   tokenDelContenidoQr,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { horaEnLima, hoyEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, horaEnLima, hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import {
@@ -25,7 +25,9 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
+import { bloquearHorasParaCupo } from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { contarOcupacionDeLaHoraElDia } from '../matriculas';
 import { contarApartadas, resumenParaElEscaneo } from '../recuperables';
 import { textoDelMes } from '../mensualidades/dominio/ventana';
 import { asistenciaDeGrupoEn, asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
@@ -57,6 +59,25 @@ import {
   leerSesionesDelDia,
   type SesionDelDia,
 } from './lectura';
+import {
+  type HoraConPermiso,
+  leerHorasConPermiso,
+  leerPermisoDelMes,
+  leerUsoDelPermisoDeLaAsistencia,
+  type PermisoDelMes,
+  permisoVigente,
+  yaOcupaLaHora,
+} from './sin-pago';
+
+/** El permiso de este mes y, si es vigente, las horas que se tomaron con él (043b). */
+interface PermisoTomado {
+  readonly mes: { readonly anio: number; readonly mes: number };
+  readonly permiso: PermisoDelMes;
+  /** El cupo de las horas de su horario de hoy, leído con bloqueo; vacío sin permiso vigente. */
+  readonly cupos: ReadonlyMap<string, number>;
+  /** Las clases de esas horas, para tomarlas con `FOR KEY SHARE`. */
+  readonly claseIds: readonly string[];
+}
 
 /**
  * De dónde sale el alumno y qué se registra: el contenido del QR (el token sale solo de él), el id de la búsqueda (criterios 2 y 5) o, en el registro
@@ -123,6 +144,8 @@ type SalidaDeLaTransaccion =
       readonly recuperables?: RecuperablesDelEscaneo;
       /** Solo en la asistencia de una recuperación agendada (018b, criterio 28). */
       readonly recuperacionAgendada?: NonNullable<ResultadoAsistencia['recuperacionAgendada']>;
+      /** Solo en una asistencia sin pago (043b, criterio 25): las clases del permiso. */
+      readonly sinPago?: NonNullable<ResultadoAsistencia['sinPago']>;
     }
   | {
       readonly tipo: 'RECHAZO';
@@ -139,6 +162,8 @@ type SalidaDeLaTransaccion =
       readonly recuperables?: RecuperablesDelEscaneo;
       /** La sesión elegida es una recuperación agendada (018b): el mensaje de `SIN_CLASES_RESTANTES` habla de las recuperables. */
       readonly sesionAgendada: boolean;
+      /** Solo si el permiso del mes está agotado o retirado y el rechazo es el de la mensualidad (043b, criterio 28). */
+      readonly permisoSinPago?: { usadas: number; tope: number };
     };
 
 /**
@@ -164,6 +189,10 @@ type SalidaDeLaTransaccion =
  * arma el 201, el 200 o el 409 con `detalles`. Un choque de unicidad (`asistencias_un_dia_key` o la clave) se resuelve con el nombre de la
  * restricción, después del `ROLLBACK`, volviendo a decidir con lo que la otra transacción confirmó. No audita: la fila ya dice quién, cuándo y
  * cómo (criterio 18); el posterior sí. Nunca se escribe en el registro técnico el contenido del QR, el token ni el DNI (criterio 17).
+ *
+ * Desde la 043b (criterios 25 a 29), sin matrícula del día y con un permiso de M para asistir sin pagar, después de la matrícula y de las agendadas se toman el permiso `FOR UPDATE`, las filas de cupo de
+ * las horas de su horario de siempre y sus clases, y solo entonces se lee «ahora»; la clave se vuelve a mirar tras el permiso. Con el permiso vigente la sesión es la de su horario, la piscina tiene que
+ * tener lugar ese día (`HORA_LLENA`) y la fila es `SIN_PAGO`, sin matrícula. Con matrícula del día nada de esto ocurre: el marcado normal hace las mismas sentencias de antes.
  *
  * Desde la 018a (criterio 14), un escaneo que no es posterior (registro o rechazo) lleva `recuperables` (lectura de solo lectura con «hoy» de Lima, tomada después de «ahora»): no decide nada ni
  * cambia el resultado, solo informa las clases recuperables vigentes del alumno.
@@ -260,9 +289,18 @@ export class MarcadoService {
         ]);
         await bloquearAgendadasDelDia(tx, alumno.id, diaProvisional);
       }
-      // Las clases de la matrícula y de las agendadas con `FOR KEY SHARE`, antes de leer «ahora»: el `INSERT` ya no espera ninguna fila después de la hora (criterio 37).
+    }
+    // 4b. Sin matrícula del día, el permiso para asistir sin pagar y la hora de su horario (043b): después de las agendadas y antes de las clases.
+    const tomado = !posterior && bloqueada === null ? await this.tomarElPermiso(tx, alumno, diaProvisional) : null;
+    if (tomado) {
+      // Otra lectura con la misma clave pudo estar esperando este permiso: lo que confirmó ya se ve.
+      const confirmada = await leerAsistenciaPorClave(tx, clave);
+      if (confirmada) return this.repetir(tx, alumno, confirmada, posterior);
+    }
+    if (bloqueada || hayAgendadas || (tomado && tomado.claseIds.length > 0)) {
+      // Las clases de la matrícula, de las agendadas y del permiso con `FOR KEY SHARE`, antes de leer «ahora»: el `INSERT` ya no espera ninguna fila después de la hora (criterio 37).
       await bloquearClasesDeLaMatricula(tx, bloqueada?.id ?? null, [
-        ...new Set(agendadasDelDia.map((agendada) => agendada.clase_id)),
+        ...new Set([...agendadasDelDia.map((agendada) => agendada.clase_id), ...(tomado?.claseIds ?? [])]),
       ]);
       // La falta de esa clase y fecha, para cubrirla (criterio 28).
       if (entrada.tipo === 'POSTERIOR') await bloquearFaltasDelDia(tx, alumno.id, entrada.fecha);
@@ -278,12 +316,18 @@ export class MarcadoService {
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, dia);
     const pagoEnVerificacion = !posterior && matricula === null && (await hayPagoEnVerificacion(tx, alumno.id, dia));
-    const sesionesDelDia = await leerSesionesDelDia(tx, {
+    // El permiso vale si es del mes de «ahora» (043b): si el mes cambió mientras esperaba, no hay permiso tomado de ese mes.
+    const delMes = tomado !== null && esDelMes(tomado.mes, ahora) && matricula === null ? tomado : null;
+    const conPermisoVigente = delMes !== null && permisoVigente(delMes.permiso);
+    const sesionesDeLaMensualidad = await leerSesionesDelDia(tx, {
       alumnoId: alumno.id,
       matriculaId: matricula?.id ?? null,
       dia,
       diaIso: diaIsoEnLima(dia),
     });
+    const sesionesDelDia = conPermisoVigente
+      ? await conSesionesDelPermiso(tx, sesionesDeLaMensualidad, alumno, delMes.mes, diaIsoEnLima(dia))
+      : sesionesDeLaMensualidad;
     // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera. Con dos a la misma hora, la clase normal (P-1).
     const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
@@ -313,6 +357,11 @@ export class MarcadoService {
 
     // 018b (criterios 28 y 30): con una agendada no se mira la mensualidad; en el posterior, `SIN_CLASES_RESTANTES` mira las unidades de la habilitación (sin contar la agendada de esta sesión).
     const agendada = clase?.tipo === 'AGENDADA' ? (clase.agendada ?? null) : null;
+    // 043b (criterio 27): la piscina cuenta su hora ese día; quien ya la ocupa con su matrícula en verificación no pide otro lugar.
+    const horaLlena =
+      clase?.conPermiso === true && delMes !== null
+        ? await this.laHoraEstaLlena(tx, alumno.id, delMes, clase.hora_inicio, dia, ahora)
+        : false;
     const sesionAgendadaDelPosterior =
       agendada === null
         ? undefined
@@ -349,6 +398,8 @@ export class MarcadoService {
             sesionAgendada: agendada !== null,
             // Defensa del criterio 43 (DT-28): sin unidades en la habilitación, 409 `SIN_CLASES_RESTANTES` al final de las validaciones.
             agendadaSinUnidades: agendada !== null && agendada.usadas >= agendada.cantidad,
+            permisoVigente: conPermisoVigente,
+            horaLlena,
           });
 
     if (decision.tipo === 'RECHAZO') {
@@ -367,14 +418,35 @@ export class MarcadoService {
         clases: matricula ? contar(matricula.clases_usadas, matricula.clases_totales) : null,
         ...(recuperables === null ? {} : { recuperables }),
         sesionAgendada: agendada !== null,
+        // Con el permiso agotado o retirado, el código es el de la mensualidad y la pantalla dice cuántas clases usó (043b, criterio 28).
+        ...(delMes !== null &&
+        !delMes.permiso.mesPagado &&
+        (decision.codigo === 'MENSUALIDAD_NO_VIGENTE' || decision.codigo === 'PAGO_EN_VERIFICACION')
+          ? { permisoSinPago: { usadas: delMes.permiso.usadas, tope: delMes.permiso.tope } }
+          : {}),
       };
     }
 
     // 6. Registrar: la fila y el descuento, en la misma transacción. Con una agendada (018b, criterio 28) la fila es `RECUPERACION` con la matrícula de origen y el descuento es de la habilitación, no del plan.
+    const metodo = entrada.tipo === 'QR' ? 'QR' : 'MANUAL';
+    // 043b: la fila sin pago, su detalle y una clase más del permiso, en la misma transacción; ni matrícula, ni pago, ni caja.
+    if (clase?.conPermiso === true && delMes !== null) {
+      return this.registrarSinPago(tx, {
+        alumno,
+        permisoId: delMes.permiso.id,
+        clase,
+        dia,
+        ahora,
+        metodo,
+        estadoLlegada: decision.estadoLlegada,
+        actorId: actor.id,
+        clave,
+        ...(recuperables === null ? {} : { recuperables }),
+      });
+    }
     if (clase === null || (agendada === null && matricula === null))
       throw new Error('Una asistencia se registra con la matrícula y la clase del día.');
     const llegadaEn: Date = decision.llegadaEn ?? ahora;
-    const metodo = entrada.tipo === 'QR' ? 'QR' : 'MANUAL';
     const motivo = entrada.tipo === 'POSTERIOR' ? entrada.motivo : null;
     const matriculaDeLaFila = agendada === null ? (matricula?.id ?? '') : agendada.matricula_origen_id;
     // El nivel y la hora de la sesión se copian en la fila (038a, criterio 6): los de la clase, los del horario sin clase o la hora de la recuperación.
@@ -468,6 +540,101 @@ export class MarcadoService {
     };
   }
 
+  /**
+   * El permiso de M con `FOR UPDATE` y, si es vigente, la hora (o las horas) de su horario de hoy con su cupo bloqueado (043b, criterios 27 y 29). `null` sin permiso del mes o con el mes pagado.
+   */
+  private async tomarElPermiso(
+    tx: TransaccionAcademia,
+    alumno: FilaDelAlumno,
+    diaProvisional: string,
+  ): Promise<PermisoTomado | null> {
+    const [anio = 0, mes = 0] = diaProvisional.split('-').map(Number);
+    const permiso = await leerPermisoDelMes(tx, alumno.id, { anio, mes }, { bloquear: true });
+    if (!permiso || permiso.mesPagado) return null;
+    const base = { mes: { anio, mes }, permiso };
+    if (!permisoVigente(permiso)) return { ...base, cupos: new Map(), claseIds: [] };
+    const horas = await leerHorasConPermiso(tx, {
+      alumnoId: alumno.id,
+      nivel: alumno.nivel,
+      mes: base.mes,
+      diaIso: diaIsoEnLima(diaProvisional),
+    });
+    const cupos = await bloquearHorasParaCupo(
+      tx,
+      horas.map((hora) => hora.hora_inicio),
+    );
+    return { ...base, cupos, claseIds: horas.flatMap((hora) => (hora.id === null ? [] : [hora.id])) };
+  }
+
+  /** ¿La piscina ya no tiene lugar para él a esa hora ese día? Con su hora bloqueada (043b, criterio 27). */
+  private async laHoraEstaLlena(
+    tx: TransaccionAcademia,
+    alumnoId: string,
+    tomado: PermisoTomado,
+    horaInicio: string,
+    dia: string,
+    ahora: Date,
+  ): Promise<boolean> {
+    const ocupados = await contarOcupacionDeLaHoraElDia(tx, horaInicio, dia, ahora);
+    if (ocupados < (tomado.cupos.get(horaInicio) ?? 0)) return false;
+    return !(await yaOcupaLaHora(tx, { alumnoId, mes: tomado.mes, diaIso: diaIsoEnLima(dia), horaInicio }, ahora));
+  }
+
+  /** La asistencia `SIN_PAGO`, su detalle y el uso del permiso (criterios 22 y 25). El permiso ya está bloqueado. */
+  private async registrarSinPago(
+    tx: TransaccionAcademia,
+    datos: {
+      alumno: FilaDelAlumno;
+      permisoId: string;
+      clase: SesionDelDia;
+      dia: string;
+      ahora: Date;
+      metodo: MetodoAsistencia;
+      estadoLlegada: 'PUNTUAL' | 'TARDE';
+      actorId: string;
+      clave: string;
+      recuperables?: RecuperablesDelEscaneo;
+    },
+  ): Promise<SalidaDeLaTransaccion> {
+    const { alumno, permisoId, clase, dia, ahora, metodo, estadoLlegada } = datos;
+    const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
+      INSERT INTO asistencias (academia_id, alumno_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, estado_llegada, registrado_por,
+                               clave_idempotencia, tipo)
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${clase.id}::uuid, ${clase.nivel}::nivel_natacion, ${clase.hora_inicio}::time(0), ${dia}::date,
+              ${ahora}::timestamptz, ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${estadoLlegada}::estado_llegada, ${datos.actorId}::uuid,
+              ${datos.clave}::uuid, 'SIN_PAGO'::tipo_asistencia)
+      RETURNING id::text AS id`;
+    const asistenciaId = filas[0]?.id;
+    if (asistenciaId === undefined) throw new Error('El INSERT de la asistencia no devolvió la fila.');
+    await tx.cliente.$executeRaw`
+      INSERT INTO asistencias_sin_pago (academia_id, asistencia_id, alumno_id, permiso_id)
+      VALUES (${tx.academiaId}::uuid, ${asistenciaId}::uuid, ${alumno.id}::uuid, ${permisoId}::uuid)`;
+    const usados = await tx.cliente.$queryRaw<{ usadas: number; tope: number }[]>`
+      UPDATE permisos_sin_pago SET usadas = usadas + 1, actualizado_en = ${ahora}::timestamptz
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${permisoId}::uuid
+       RETURNING usadas::int AS usadas, tope::int AS tope`;
+    const uso = usados[0];
+    if (!uso) throw new Error('El UPDATE del permiso no devolvió la fila.');
+    return {
+      tipo: 'REGISTRO',
+      alumno,
+      creado: true,
+      asistencia: {
+        id: asistenciaId,
+        fecha: dia,
+        horaLlegada: horaEnLima(ahora),
+        llegadaEn: ahora.toISOString(),
+        estadoLlegada,
+        metodo,
+        registroPosterior: false,
+      },
+      clase: datosDeLaClase(clase),
+      clases: contar(uso.usadas, uso.tope),
+      ...(datos.recuperables === undefined ? {} : { recuperables: datos.recuperables }),
+      sinPago: uso,
+    };
+  }
+
   /** El alumno con `FOR SHARE`, o el 404 que corresponde a la vía: `QR_NO_RECONOCIDO` por QR y `NO_ENCONTRADO` por id (criterios 3 y 5). */
   private async bloquearAlumno(
     tx: TransaccionAcademia,
@@ -498,6 +665,7 @@ export class MarcadoService {
     // 020 (criterio 24): la clave de una autorizada en otro horario (`FUERA_HORARIO`) es de la autorización; el marcado, aunque sea del mismo alumno, no la repite.
     if (previa.tipo === 'FUERA_HORARIO') throw claveYaUsada();
     if (previa.alumno_id !== alumno.id || previa.registro_posterior !== posterior) throw claveYaUsada();
+    if (previa.tipo === 'SIN_PAGO') return this.repetirSinPago(tx, alumno, previa);
     // La asistencia de una clase particular (016b) no tiene matrícula: su clave es de otro registro.
     if (previa.matricula_id === null) throw claveYaUsada();
     const clase = previa.clase_id === null ? sesionSinClase(previa) : await leerClase(tx, previa.clase_id);
@@ -545,6 +713,36 @@ export class MarcadoService {
     };
   }
 
+  /** El reintento de una asistencia sin pago (043b, criterio 29): la misma asistencia y las clases de su permiso como están ahora. */
+  private async repetirSinPago(
+    tx: TransaccionAcademia,
+    alumno: FilaDelAlumno,
+    previa: FilaDeAsistencia,
+  ): Promise<SalidaDeLaTransaccion> {
+    const clase = previa.clase_id === null ? sesionSinClase(previa) : await leerClase(tx, previa.clase_id);
+    const uso = await leerUsoDelPermisoDeLaAsistencia(tx, previa.id);
+    if (!clase || !uso) throw new Error('La asistencia sin pago no tiene su clase o su permiso.');
+    const recuperables = await resumenParaElEscaneo(tx, alumno.id, this.reloj.ahora());
+    return {
+      tipo: 'REGISTRO',
+      alumno,
+      creado: false,
+      asistencia: {
+        id: previa.id,
+        fecha: previa.fecha,
+        horaLlegada: horaEnLima(previa.llegada_en),
+        llegadaEn: previa.llegada_en.toISOString(),
+        estadoLlegada: previa.estado_llegada,
+        metodo: previa.metodo,
+        registroPosterior: previa.registro_posterior,
+      },
+      clase: datosDeLaClase(clase),
+      clases: contar(uso.usadas, uso.tope),
+      ...(recuperables === null ? {} : { recuperables }),
+      sinPago: uso,
+    };
+  }
+
   /** Fuera de la transacción: la foto del alumno (con la academia de la sesión) y el 201, el 200 o el 409 con sus `detalles`. */
   private async responder(academiaId: string, salida: SalidaDeLaTransaccion): Promise<ResultadoDelMarcado> {
     const foto = await leerFotoComoData(this.almacen, this.registro, academiaId, salida.alumno.foto_clave);
@@ -563,6 +761,7 @@ export class MarcadoService {
         asistenciaDeHoy: salida.asistenciaDeHoy,
         clases: salida.clases,
         ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
+        ...(salida.permisoSinPago === undefined ? {} : { permisoSinPago: salida.permisoSinPago }),
       });
       throw rechazoDeAsistencia(salida.codigo, detalles, salida.sesionAgendada);
     }
@@ -575,9 +774,47 @@ export class MarcadoService {
       ...(salida.recuperacion === undefined ? {} : { recuperacion: salida.recuperacion }),
       ...(salida.recuperables === undefined ? {} : { recuperables: salida.recuperables }),
       ...(salida.recuperacionAgendada === undefined ? {} : { recuperacionAgendada: salida.recuperacionAgendada }),
+      ...(salida.sinPago === undefined ? {} : { sinPago: salida.sinPago }),
     });
     return { resultado, creado: salida.creado };
   }
+}
+
+/** ¿`mes` es el de «ahora» en Lima? */
+function esDelMes(mes: { anio: number; mes: number }, ahora: Date): boolean {
+  const enCurso = anioYMesEnLima(ahora);
+  return enCurso.anio === mes.anio && enCurso.mes === mes.mes;
+}
+
+/**
+ * Las sesiones del día de quien asiste sin pagar: las que ya tiene (solo agendadas, porque no hay matrícula) más las de su horario de siempre (043b, criterio 26). Si a esa hora tiene una recuperación
+ * agendada, se marca la agendada y no se usa el permiso.
+ */
+async function conSesionesDelPermiso(
+  tx: TransaccionAcademia,
+  sesiones: readonly SesionDelDia[],
+  alumno: FilaDelAlumno,
+  mes: { anio: number; mes: number },
+  diaIso: number,
+): Promise<SesionDelDia[]> {
+  const horas: HoraConPermiso[] = await leerHorasConPermiso(tx, {
+    alumnoId: alumno.id,
+    nivel: alumno.nivel,
+    mes,
+    diaIso,
+  });
+  const delPermiso = horas
+    .filter((hora) => !sesiones.some((sesion) => sesion.hora_inicio === hora.hora_inicio))
+    .map((hora): SesionDelDia => ({
+      ...hora,
+      tipo: 'NORMAL',
+      fecha_cerrada: null,
+      clase_hora_inicio: hora.hora_inicio,
+      clase_hora_fin: hora.hora_fin,
+      incluida: true,
+      conPermiso: true,
+    }));
+  return [...sesiones, ...delPermiso].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
 }
 
 export function contar(usadas: number, totales: number): ClasesDeLaMatricula {

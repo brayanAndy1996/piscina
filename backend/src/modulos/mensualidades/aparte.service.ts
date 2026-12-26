@@ -180,6 +180,8 @@ export class MensualidadesAparteService {
           ultimaLiberacion: null,
           pagoEnRevision: enRevision.has(fila.alumno_id),
           bloqueo: { bloqueadaDesde: fila.bloqueada_desde, pagadoHasta: fila.pagado_hasta },
+          // Un permiso no cambia si se puede reactivar: activarlo ya cierra el bloqueo (043b, criterio 30).
+          mesesConPermiso: [],
         },
         ahora,
       );

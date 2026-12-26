@@ -112,6 +112,10 @@ type SalidaDeLaTransaccion =
       readonly clases: ClasesDeLaMatricula | null;
     };
 
+/** La asistencia de la clase del día: normal, en otro horario o sin pago (043b); ni recuperación ni particular. */
+const esAsistenciaDeGrupo = (asistencia: { tipo: string }): boolean =>
+  asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO' || asistencia.tipo === 'SIN_PAGO';
+
 /**
  * La asistencia autorizada en otro horario (spec 020, criterios 1 a 19 y 20 a 21; HU-38, RN-30, D-07, D-11, D-16). La academia sale siempre de la sesión. Un solo caso de uso, en una sola transacción de la academia
  * (`READ COMMITTED`, como el marcado) y en este orden de bloqueos (criterio 11, DT-3), que respeta el orden general (usuarios → consultivo de cierres → alumnos → matrículas → clases → faltas):
@@ -285,9 +289,7 @@ export class AutorizacionService {
       diaIsoDeHoy: diaIso,
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       alumnoInactivo: alumno.estado === 'INACTIVO',
-      yaTieneAsistenciaHoy:
-        asistidaAEstaHora !== null ||
-        asistenciasDelDia.some((asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO'),
+      yaTieneAsistenciaHoy: asistidaAEstaHora !== null || asistenciasDelDia.some(esAsistenciaDeGrupo),
       matricula: matricula ? { clasesTotales: matricula.clases_totales, clasesUsadas: matricula.clases_usadas } : null,
       pagoEnVerificacion,
       sesionesDeHoy: sesionesDelDia.map((sesion) => ({ horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin })),
@@ -308,11 +310,7 @@ export class AutorizacionService {
       const delDia =
         asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, elegida) ??
         asistidaAEstaHora ??
-        (decision.codigo === 'ASISTENCIA_YA_REGISTRADA'
-          ? (asistenciasDelDia.find(
-              (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',
-            ) ?? null)
-          : null);
+        (decision.codigo === 'ASISTENCIA_YA_REGISTRADA' ? (asistenciasDelDia.find(esAsistenciaDeGrupo) ?? null) : null);
       return {
         tipo: 'RECHAZO',
         alumno,
