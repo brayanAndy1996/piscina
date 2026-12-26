@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { estadoDeLaCuenta, puedeReactivarse } from '../modulos/cuentas/dominio/cuenta';
 import { hoyEnLima } from '../comun/fechas';
 import { ultimoDiaDelMes } from '../modulos/mensualidades/dominio/ventana';
-import { calendarioDeLasCuentas } from './cuentas-de-ejemplo';
+import { calendarioDeLasCuentas, fechasDeAsistenciaSinPago } from './cuentas-de-ejemplo';
 
 // Spec 043a, criterio 21 (prueba no protegida): las fechas de las cuentas de ejemplo de la semilla dejan cada una en su estado cualquier día en que se siembre.
 
@@ -58,5 +58,28 @@ describe('calendario de las cuentas de ejemplo', () => {
       };
       expect(puedeReactivarse({ ...entrada, tieneMesPagado: true }), hoy).toBe(true);
     }
+  });
+});
+
+// Spec 043b, criterio 39: las asistencias sin pago de la alumna de ejemplo con permiso.
+describe('las fechas sin pago de la alumna de ejemplo', () => {
+  it('cualquier día del año: como mucho dos, de su horario, de este mes y antes de hoy', () => {
+    for (const ahora of INSTANTES) {
+      const hoy = hoyEnLima(ahora);
+      const fechas = fechasDeAsistenciaSinPago(ahora, [2, 4]);
+      expect(fechas.length, hoy).toBeLessThanOrEqual(2);
+      for (const fecha of fechas) {
+        expect(fecha.slice(0, 7), hoy).toBe(hoy.slice(0, 7));
+        expect(fecha < hoy, hoy).toBe(true);
+        expect([2, 4], fecha).toContain(new Date(`${fecha}T12:00:00-05:00`).getUTCDay());
+      }
+    }
+  });
+
+  it('sin las fechas cerradas y vacío el día 1', () => {
+    const ahora = new Date('2027-02-12T15:00:00.000Z');
+    expect(fechasDeAsistenciaSinPago(ahora, [2, 4])).toEqual(['2027-02-09', '2027-02-11']);
+    expect(fechasDeAsistenciaSinPago(ahora, [2, 4], ['2027-02-11'])).toEqual(['2027-02-04', '2027-02-09']);
+    expect(fechasDeAsistenciaSinPago(new Date('2027-02-01T15:00:00.000Z'), [2, 4])).toEqual([]);
   });
 });

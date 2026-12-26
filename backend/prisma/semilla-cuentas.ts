@@ -4,15 +4,21 @@
 import { DENOMINACIONES, sumarDesglose, type Desglose } from '@aquagestion/contratos';
 import { randomUUID } from 'node:crypto';
 import { type crearClienteDelDueno, enAcademia } from '../src/cli/conexion';
-import { calendarioDeLasCuentas } from '../src/cli/cuentas-de-ejemplo';
+import { calendarioDeLasCuentas, fechasDeAsistenciaSinPago, TOPE_DE_EJEMPLO } from '../src/cli/cuentas-de-ejemplo';
 import { aTextoMonto } from '../src/comun/dinero';
 import { hoyEnLima } from '../src/comun/fechas';
 import { Decimal } from '../src/infraestructura/prisma';
 import { hashearClave } from '../src/infraestructura/seguridad/claves';
 import { nuevoTokenQr } from '../src/modulos/alumnos/dominio/token-qr';
+import { diaIsoEnLima, instanteEnLima } from '../src/modulos/asistencia/dominio/ventana';
 import { calcularDiferencia, calcularResumen } from '../src/modulos/caja/dominio/esperado';
 import { totalDelCobro } from '../src/modulos/matriculas/dominio/cobro';
-import { type MesDeCalendario, primerDiaDelMes, ultimoDiaDelMes } from '../src/modulos/mensualidades/dominio/ventana';
+import {
+  type MesDeCalendario,
+  mesDeTexto,
+  primerDiaDelMes,
+  ultimoDiaDelMes,
+} from '../src/modulos/mensualidades/dominio/ventana';
 
 type Cliente = ReturnType<typeof crearClienteDelDueno>;
 type Transaccion = Parameters<Parameters<typeof enAcademia>[2]>[0];
@@ -293,4 +299,80 @@ export async function sembrarCuentasDeEjemplo(cliente: Cliente, academiaId: stri
         ? 'No se agregó la cuenta de ejemplo por reactivar a delfines: la secretaria de ejemplo tiene una caja abierta (ciérrala y repite la semilla)'
         : linea('por reactivar', porReactivar === 'CREADA'),
   ];
+}
+
+/**
+ * El permiso de ejemplo para asistir sin pagar (spec 043b, criterio 39), para una alumna que ya existe: la de la clase recuperable de ejemplo, que pagó el mes anterior y no el que corre. No agrega alumnos,
+ * usuarios ni matrículas. Le da permiso en el mes en que se siembra y, si el calendario ya pasó por algún día de su horario, deja esas clases asistidas sin pagar (pendientes de avisar). Una sola vez: con
+ * cualquier permiso suyo, de este mes o de otro, o con una matrícula de este mes, no toca nada.
+ */
+export async function sembrarPermisoDeEjemplo(
+  cliente: Cliente,
+  academiaId: string,
+  dniDeLaAlumna: string,
+  ahora: Date,
+): Promise<string> {
+  const creado = await enAcademia(cliente, academiaId, async (tx) => {
+    const enCurso = mesDeTexto(hoyEnLima(ahora).slice(0, 7));
+    // Su último mes pagado anterior al que corre, con la secretaria que concede el permiso. Sin fila, no hay a quién dárselo.
+    const [origen] = await tx.$queryRaw<{ alumno_id: string; matricula_id: string; secretaria_id: string }[]>`
+      SELECT a.id::text AS alumno_id, m.id::text AS matricula_id, u.id::text AS secretaria_id
+        FROM alumnos a
+        JOIN matriculas m ON m.academia_id = a.academia_id AND m.alumno_id = a.id AND m.estado IN ('VIGENTE'::estado_matricula, 'FINALIZADA'::estado_matricula)
+         AND (m.anio, m.mes) < (${enCurso.anio}::smallint, ${enCurso.mes}::smallint)
+        JOIN usuarios u ON u.academia_id = a.academia_id AND u.dni = ${SECRETARIA} AND u.rol = 'SECRETARIA'::rol_usuario
+       WHERE a.academia_id = ${academiaId}::uuid AND a.dni = ${dniDeLaAlumna} AND a.estado NOT IN ('CLIENTE'::estado_alumno, 'INACTIVO'::estado_alumno)
+         AND NOT EXISTS (SELECT 1 FROM permisos_sin_pago p WHERE p.academia_id = a.academia_id AND p.alumno_id = a.id)
+         AND NOT EXISTS (SELECT 1 FROM matriculas x WHERE x.academia_id = a.academia_id AND x.alumno_id = a.id
+                           AND x.anio = ${enCurso.anio}::smallint AND x.mes = ${enCurso.mes}::smallint AND x.estado <> 'CANCELADA'::estado_matricula)
+       ORDER BY m.anio DESC, m.mes DESC, m.id
+       LIMIT 1`;
+    if (!origen) return false;
+    const { alumno_id: alumnoId, secretaria_id: secretariaId } = origen;
+    const horario = await tx.$queryRaw<{ dia: number; hora: string }[]>`
+      SELECT dia_semana::int AS dia, to_char(hora_inicio, 'HH24:MI') AS hora FROM matricula_horarios
+       WHERE academia_id = ${academiaId}::uuid AND matricula_id = ${origen.matricula_id}::uuid`;
+    const cierres = await tx.$queryRaw<{ fecha: string; hora: string }[]>`
+      SELECT to_char(z.fecha, 'YYYY-MM-DD') AS fecha, to_char(h.hora_inicio, 'HH24:MI') AS hora
+        FROM cierres z
+        JOIN matricula_horarios h ON h.academia_id = z.academia_id AND h.matricula_id = ${origen.matricula_id}::uuid
+         AND (z.todo_el_dia OR (z.hora_inicio < h.hora_inicio + INTERVAL '1 hour' AND h.hora_inicio < z.hora_fin))
+       WHERE z.academia_id = ${academiaId}::uuid AND z.estado = 'VIGENTE'::estado_cierre`;
+    const horaDelDia = new Map(horario.map((fila) => [fila.dia, fila.hora]));
+    const fechas = fechasDeAsistenciaSinPago(
+      ahora,
+      [...horaDelDia.keys()],
+      cierres
+        .filter((cierre) => horaDelDia.get(diaIsoEnLima(cierre.fecha)) === cierre.hora)
+        .map((cierre) => cierre.fecha),
+    );
+    const [permiso] = await tx.$queryRaw<{ id: string }[]>`
+      INSERT INTO permisos_sin_pago (academia_id, alumno_id, anio, mes, tope, usadas, concedido_por, concedido_en, actualizado_en)
+      VALUES (${academiaId}::uuid, ${alumnoId}::uuid, ${enCurso.anio}::smallint, ${enCurso.mes}::smallint, ${TOPE_DE_EJEMPLO}::smallint,
+              ${fechas.length}::smallint, ${secretariaId}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)
+      RETURNING id::text AS id`;
+    for (const fecha of fechas) {
+      const dia = diaIsoEnLima(fecha);
+      const hora = horaDelDia.get(dia)!;
+      const llegada = instanteEnLima(fecha, `${hora.slice(0, 2)}:05`);
+      const [asistencia] = await tx.$queryRaw<{ id: string }[]>`
+        INSERT INTO asistencias (academia_id, alumno_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada,
+                                 registrado_por, clave_idempotencia)
+        SELECT ${academiaId}::uuid, a.id,
+               (SELECT c.id FROM clases c WHERE c.academia_id = a.academia_id AND c.activo AND c.nivel = a.nivel AND c.dia_semana = ${dia}::smallint
+                   AND c.hora_inicio = ${hora}::time(0)),
+               a.nivel, ${hora}::time(0), ${fecha}::date, ${llegada}::timestamptz, ${llegada}::timestamptz, 'MANUAL'::metodo_asistencia,
+               'SIN_PAGO'::tipo_asistencia, 'PUNTUAL'::estado_llegada, ${secretariaId}::uuid, ${randomUUID()}::uuid
+          FROM alumnos a
+         WHERE a.academia_id = ${academiaId}::uuid AND a.id = ${alumnoId}::uuid
+        RETURNING id::text AS id`;
+      await tx.$executeRaw`
+        INSERT INTO asistencias_sin_pago (academia_id, asistencia_id, alumno_id, permiso_id)
+        VALUES (${academiaId}::uuid, ${asistencia!.id}::uuid, ${alumnoId}::uuid, ${permiso!.id}::uuid)`;
+    }
+    return true;
+  });
+  return creado
+    ? 'Permiso para asistir sin pagar de ejemplo agregado a delfines'
+    : 'No se agregó el permiso de ejemplo a delfines: ya se había agregado o su alumna ya no lo necesita';
 }

@@ -182,7 +182,8 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
     tiene una recuperación agendada, se marca la agendada y no se usa el permiso. _(crítico)_
 27. **[b] Cupo (P-4).** Su lugar ya no está apartado desde el día 1 (P5 de D-43): antes de marcar se bloquea la hora y se cuenta. Con cupo 20 y 20 ese día,
     409 `HORA_LLENA` (roja), sin escribir. Con 19, pasa y ocupa un lugar de esa hora **ese día**, como una asistencia en otro horario. Si su matrícula de
-    M en verificación ya ocupa esa hora, no pide otro lugar. Un alumno cuenta una sola vez por fecha y hora aunque pague después. Nunca se pasa del cupo:
+    M en verificación ya ocupa esa hora, no pide otro lugar. Un alumno cuenta una sola vez por fecha y hora aunque pague después: su propia asistencia
+    sin pago no le quita el lugar al renovar. Nunca se pasa del cupo:
     con la técnica del criterio 32 de 038, dos personas sobre el último lugar (dos permisos; un permiso y una inscripción, una renovación, una agendada
     u «otro horario») dan una sola entrada. _(crítico)_ (RN-11, D-43 punto 9)
 28. **[b] Cuándo no pasa.** Orden: `ALUMNO_INACTIVO` → `ASISTENCIA_YA_REGISTRADA` → permiso → `FUERA_DE_HORARIO` → `CLASE_CERRADA` → `HORA_LLENA`. Con el
@@ -209,7 +210,7 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
 33. **[b] Descuento al pagar (P9).** Ana asistió sin pagar el 1, 3 y 5 de febrero y paga febrero el 8, con un plan de 12 clases: su matrícula queda con 3
     usadas, «Le quedan 9 de 12», y las tres asistencias, descontadas. Se hace al confirmar el pago, en la misma transacción, en efectivo o al aprobar: si
     el Yape se registró el 5 y se aprobó el 10, cuenta también la del 8. En un cobro de febrero a abril, solo en febrero. Si asistió a más clases que las
-    del plan, se descuentan hasta completarlo. Pagar solo marzo no descuenta las de febrero. La auditoría del pago suma `clasesDescontadas` si hay alguna.
+    del plan, se descuentan las más antiguas hasta completarlo; las demás siguen sin descontar y pendientes de avisar. Pagar solo marzo no descuenta las de febrero. La auditoría del pago suma `clasesDescontadas` si hay alguna.
     El monto no cambia. _(crítico)_ (D-43 P9, RN-14)
 34. **[b] Una sola vez.** Un reintento del pago, dos aprobaciones a la vez o una lectura del QR a la vez que el pago no descuentan dos veces ni pierden una:
     la asistencia queda sin pago y descontada, o ya es normal del mes. Un pago rechazado no descuenta nada. Las clases que sobran al cerrar el mes, y las
@@ -225,8 +226,9 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
     pasar en A a la misma persona. _(crítico)_ (sección 2.1, D-23, D-29)
 37. **[b] Lecturas.** La asistencia del mes (recepción, panel y R5) muestra estas asistencias con `sinPago: true`; R4 las cuenta como asistentes; la ocupación
     del dashboard, R11 y el cupo las cuentan en su día; R13 no las lista. Después de pagar, «Asistencia de hoy» del entrenador muestra la llegada de ese
-    día. El estado de la mensualidad, «alumno activo» (D-42) y la prioridad no cambian por tener permiso. No se registran faltas sin mensualidad ni
-    anteriores al pago. `GET /api/alumnos/{id}/cuenta` suma `permiso` y `asistenciasSinPago` de M. _(prueba obligatoria)_
+    día; el entrenador no recibe `sinPago`. El estado de la mensualidad, «alumno activo» (D-42) y la prioridad no cambian por tener permiso. No se registran faltas sin mensualidad ni
+    anteriores al pago. `GET /api/alumnos/{id}/cuenta` suma `permiso` y `asistenciasSinPago` (cuántas descontará el pago) de M, solo si
+    hay y M no está pagado. _(prueba obligatoria)_
 38. **[b] Web.** En «Mensualidad» de la ficha, si M no está pagado, «Permitir asistir sin pago» pide «¿Cuántas clases?» y dice hasta cuándo vale; con
     permiso, «Usó 1 de 4», «Cambiar» y «Quitar». En «Asistencia», el resultado verde suma «Sin pago: 1 de 4. Avisa a los padres.»; el rojo por falta de
     mensualidad ofrece «Ver alumno». El menú suma «Asistencias sin pago», con «Ya avisé» y el enlace a la ficha. «Renovar» dice «Ya asistió a 3 clases sin
@@ -237,6 +239,8 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
 
 ## Casos límite
 
+- **Cobrar en efectivo con la clase ya empezada y leer el QR después:** `CLASE_NO_INCLUIDA`, la regla de siempre de quien paga a mitad de clase. Con permiso, primero se
+  marca y después se cobra; la guía lo dice.
 - **Alumno que dejó la academia:** no hay forma de marcarlo como `INACTIVO` en el sistema; su cuenta sigue los avisos y se bloquea como las demás. Si vuelve,
   paga y se reactiva.
 - **Bloqueada, pagada y nunca reactivada:** sigue bloqueada aunque pasen meses. Si en marzo vuelve a deber y llega al día 16, reactivarla exige otro pago.
@@ -265,7 +269,7 @@ Se reutilizan «ahora», hoy y M (mes en curso de Lima), matrícula que ocupa, c
 | `GET /api/mensualidades/aparte` | a | igual | 200 |
 | `GET` y `POST` de sesión | a | — | `usuario.cuentaBloqueada: true`, solo si lo está |
 | `PUT` y `DELETE /api/alumnos/{id}/permiso-sin-pago` | b | igual | 200; 400; 404; 409 `MENSUALIDAD_VIGENTE`, `ALUMNO_INACTIVO`, `SIN_HORARIO_PREVIO`, `TOPE_MENOR_A_LO_USADO` |
-| `GET /api/asistencias/sin-pago` | b | igual | 200 |
+| `GET /api/asistencias/sin-pago` | b | igual | 200 `{ alumnos: [{ alumnoId, nombres, apellidos, nivel, asistencias: [{ id, fecha, horaInicio }], permiso: { tope, usadas } }], hayMas }` |
 | `POST /api/alumnos/{id}/asistencias-sin-pago/aviso` | b | igual | 200; 400; 404 |
 | `POST /api/asistencias/qr`, `/manual` | b | `REGISTRAR_ASISTENCIA` | `sinPago` en el 201 y el 200; 409 `HORA_LLENA`; `detalles.permisoSinPago` |
 | `…/alumnos/{id}/asistencias`, `mi-panel/asistencias`, R5 | b | sin cambios | `sinPago: true` en el registro |

@@ -118,7 +118,8 @@ describe('el inicio y el permiso (criterio 19)', () => {
     async (rol) => {
       servidor({}, rol);
       mostrar('/panel');
-      const opcion = await screen.findByRole('link', { name: /Asistencia/ });
+      // Con su nombre completo: el menú también tiene «Asistencias sin pago» (043b).
+      const opcion = await screen.findByRole('link', { name: 'Asistencia' });
       expect(opcion).toHaveAttribute('href', '/panel/asistencia');
       await userEvent.setup().click(opcion);
       expect(await screen.findByRole('heading', { level: 1, name: 'Asistencia' })).toBeInTheDocument();

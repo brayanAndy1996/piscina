@@ -32,6 +32,19 @@ async function entrar(dni: string) {
   return { cookie, usuario: respuesta.body?.['usuario'] as Record<string, unknown> };
 }
 
+/** La alumna de la clase recuperable, con el permiso para asistir sin pagar (043b, criterio 39). */
+const CON_PERMISO = '20000004';
+const permisosDe = (dni: string) =>
+  ejecutar(
+    `SELECT p.tope::int AS tope, p.usadas::int AS usadas,
+            (p.anio * 100 + p.mes = to_char(now() AT TIME ZONE 'America/Lima', 'YYYYMM')::int) AS del_mes_en_curso,
+            (SELECT count(*)::int FROM asistencias_sin_pago s
+              WHERE s.academia_id = p.academia_id AND s.permiso_id = p.id AND s.avisado_en IS NULL AND s.descontada_en IS NULL) AS por_avisar
+       FROM permisos_sin_pago p JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
+      WHERE p.academia_id = $1::uuid AND a.dni = $2`,
+    [delfinesId, dni],
+  );
+
 const contar = async (dni: string) =>
   (
     await ejecutar(
@@ -118,6 +131,22 @@ describe('semilla: cuentas de ejemplo de pagos pendientes (043a, criterio 21)', 
       );
       expect(reactivada.body).toEqual({ reactivada: true });
       expect((await ctx.http.get('/api/mi-panel', { cookie })).status).toBe(200);
+    },
+    TIMEOUT,
+  );
+
+  it(
+    'con permiso (043b): 4 clases del mes en curso, tantas usadas como asistencias por avisar, y repetir la semilla no lo duplica',
+    async () => {
+      const antes = await permisosDe(CON_PERMISO);
+      expect(antes).toHaveLength(1);
+      expect(antes[0]).toMatchObject({ tope: 4, del_mes_en_curso: true });
+      expect(antes[0]!['usadas']).toBe(antes[0]!['por_avisar']);
+
+      const segunda = ejecutarComando('db:semilla', {});
+
+      expect(segunda.estado, segunda.salida).toBe(0);
+      expect(await permisosDe(CON_PERMISO)).toEqual(antes);
     },
     TIMEOUT,
   );

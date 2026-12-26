@@ -94,3 +94,32 @@ describe('decidirMarcado', () => {
     ).toBe('PUNTUAL');
   });
 });
+
+// Criterios 27 y 28 de la 043b: con un permiso vigente y sin matrícula del día.
+describe('decidirMarcado con un permiso para asistir sin pagar', () => {
+  const sinPago = { matricula: null, permisoVigente: true } as const;
+
+  it('deja pasar sin mensualidad, también con el pago en verificación y sin mirar la ocurrencia incluida', () => {
+    expect(codigo(sinPago)).toBe('PUNTUAL');
+    expect(codigo({ ...sinPago, pagoEnVerificacion: true })).toBe('PUNTUAL');
+  });
+
+  it('el orden: inactivo, ya marcó, horario, piscina cerrada y hora llena', () => {
+    const todo = { ...sinPago, alumnoInactivo: true, yaMarcoHoy: true, claseCerrada: true, horaLlena: true };
+    expect(codigo(todo)).toBe('ALUMNO_INACTIVO');
+    expect(codigo({ ...todo, alumnoInactivo: false })).toBe('ASISTENCIA_YA_REGISTRADA');
+    expect(codigo({ ...todo, alumnoInactivo: false, yaMarcoHoy: false, claseDeHoy: null })).toBe('FUERA_DE_HORARIO');
+    expect(codigo({ ...todo, alumnoInactivo: false, yaMarcoHoy: false })).toBe('CLASE_CERRADA');
+    expect(codigo({ ...sinPago, horaLlena: true })).toBe('HORA_LLENA');
+  });
+
+  it('con matrícula del día el permiso no cuenta', () => {
+    expect(
+      codigo({
+        permisoVigente: true,
+        horaLlena: true,
+        matricula: { clasesTotales: 12, clasesUsadas: 12, creadaEn: new Date('2026-11-11T15:00:00.000Z') },
+      }),
+    ).toBe('SIN_CLASES_RESTANTES');
+  });
+});

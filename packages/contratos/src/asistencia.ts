@@ -38,6 +38,8 @@ export const CODIGOS_RECHAZO_ASISTENCIA = {
   CLASE_NO_INCLUIDA: 'AMARILLA',
   // 017a (RN-33, A2): la piscina está cerrada a la hora de la clase de hoy; se decide después de `FUERA_DE_HORARIO` y antes de `CLASE_NO_INCLUIDA`.
   CLASE_CERRADA: 'AMARILLA',
+  // 043b (D-43 punto 19, criterio 27): quien asiste sin pagar ya no tiene su lugar apartado y la piscina está llena a esa hora ese día; se decide después de `CLASE_CERRADA`.
+  HORA_LLENA: 'ROJA',
   // 009b, registro posterior (criterio 28): la fecha no es del mes en curso o es posterior a hoy, la clase no terminó y la hora de llegada no cae en la clase.
   FECHA_NO_PERMITIDA: 'AMARILLA',
   CLASE_NO_TERMINADA: 'AMARILLA',
@@ -106,6 +108,10 @@ export const clasesDeAsistenciaSchema = z.strictObject({
 });
 export type ClasesDeAsistencia = z.infer<typeof clasesDeAsistenciaSchema>;
 
+/** El permiso para asistir sin pagar visto por el escáner (043b): cuántas clases usó de las que puede usar en el mes. */
+export const usoDelPermisoSchema = z.strictObject({ usadas: contadorSchema, tope: z.number().int().min(1) });
+export type UsoDelPermiso = z.infer<typeof usoDelPermisoSchema>;
+
 /** `201` (o `200` con `repetida: true`) de las dos rutas de marcado (criterio 15). Estricto: lo que no está aquí no sale. */
 export const resultadoAsistenciaSchema = z.strictObject({
   asistencia: z.strictObject({
@@ -128,6 +134,8 @@ export const resultadoAsistenciaSchema = z.strictObject({
   }),
   clases: clasesDeAsistenciaSchema,
   repetida: z.boolean(),
+  /** Solo en una asistencia sin pago (043b, criterio 25): cuántas clases del permiso lleva. Con ella, `clases` son las del permiso. Sin ella, la clave no aparece. */
+  sinPago: usoDelPermisoSchema.optional(),
   /** Solo si la asistencia es de una recuperación (017b, criterio 29): la sesión de reemplazo y la fecha de la clase cerrada. Sin ella, la clave no aparece. */
   recuperacion: z
     .strictObject({ fecha: fechaSchema, horaInicio: horaSchema, horaFin: horaSchema, fechaCerrada: fechaSchema })
@@ -155,6 +163,8 @@ export const rechazoAsistenciaSchema = z.strictObject({
     .strictObject({ horaLlegada: horaSchema, estadoLlegada: estadoLlegadaSchema, metodo: metodoAsistenciaSchema })
     .nullable(),
   clases: clasesDeAsistenciaSchema.nullable(),
+  /** Solo en `MENSUALIDAD_NO_VIGENTE` o `PAGO_EN_VERIFICACION` de quien tiene un permiso de este mes agotado o retirado (043b, criterio 28). Sin él, la clave no aparece. */
+  permisoSinPago: usoDelPermisoSchema.optional(),
   /** Solo si el alumno tiene clases recuperables disponibles (018a, criterio 12). Sin ellas, la clave no aparece. */
   recuperables: recuperablesDelEscaneoSchema.optional(),
 });
@@ -186,6 +196,8 @@ export const registroDeAsistenciaSchema = z.strictObject({
   recuperacionAgendada: agendadaDelRegistroSchema.optional(),
   /** Solo en una asistencia autorizada en otro horario (020, criterio 28), sin quién la autorizó ni el motivo. */
   fueraDeHorario: z.literal(true).optional(),
+  /** Solo en una asistencia sin pago (043b, criterio 37), también después de pagar el mes. */
+  sinPago: z.literal(true).optional(),
 });
 export type RegistroDeAsistencia = z.infer<typeof registroDeAsistenciaSchema>;
 
@@ -210,3 +222,61 @@ export const asistenciaDelMesSchema = z.strictObject({
   registros: z.array(z.discriminatedUnion('tipo', [registroDeAsistenciaSchema, registroDeFaltaSchema])),
 });
 export type AsistenciaDelMes = z.infer<typeof asistenciaDelMesSchema>;
+
+/**
+ * `PUT /api/alumnos/{id}/permiso-sin-pago` (043b, criterio 23): cuántas clases puede asistir sin pagar este mes, de 1 a 31.
+ */
+export const cambiarPermisoSinPagoSchema = z.strictObject({
+  tope: z
+    .number('El número de clases debe ser un entero de 1 a 31.')
+    .int('El número de clases debe ser un entero de 1 a 31.')
+    .min(1, 'El número de clases debe ser un entero de 1 a 31.')
+    .max(31, 'El número de clases debe ser un entero de 1 a 31.'),
+});
+export type CambiarPermisoSinPago = z.infer<typeof cambiarPermisoSinPagoSchema>;
+
+/** El permiso del mes en curso, como lo responde el `PUT`: `vigenteHasta` es el último día de su mes. */
+export const permisoSinPagoSchema = z.strictObject({
+  mes: mesDeAsistenciaSchema,
+  tope: z.number().int().min(1).max(31),
+  usadas: contadorSchema,
+  vigenteHasta: fechaSchema,
+});
+export type PermisoSinPago = z.infer<typeof permisoSinPagoSchema>;
+
+/** `DELETE` sobre la misma ruta: `retirado` es `false` si no había un permiso sin retirar (no se escribe ni se audita). */
+export const retiroDePermisoSinPagoSchema = z.strictObject({ retirado: z.boolean() });
+export type RetiroDePermisoSinPago = z.infer<typeof retiroDePermisoSinPagoSchema>;
+
+/** Un alumno con asistencias sin pago por avisar a sus padres (043b, criterio 31). Sin DNI ni teléfonos. */
+export const alumnoConAsistenciasSinPagoSchema = z.strictObject({
+  alumnoId: z.uuid(),
+  nombres: z.string().min(1),
+  apellidos: z.string().min(1),
+  nivel: nivelNatacionSchema,
+  /** Las que faltan avisar (sin descontar), de la más antigua a la más nueva. */
+  asistencias: z.array(z.strictObject({ id: z.uuid(), fecha: fechaSchema, horaInicio: horaSchema })).min(1),
+  /** El permiso del mes en curso sin retirar, o `null` si no tiene. */
+  permiso: z.strictObject({ tope: z.number().int().min(1), usadas: contadorSchema }).nullable(),
+});
+export type AlumnoConAsistenciasSinPago = z.infer<typeof alumnoConAsistenciasSinPagoSchema>;
+
+/** `GET /api/asistencias/sin-pago`: como mucho 200 alumnos, del pendiente más antiguo al más nuevo; `hayMas` avisa si había más. */
+export const asistenciasSinPagoSchema = z.strictObject({
+  alumnos: z.array(alumnoConAsistenciasSinPagoSchema),
+  hayMas: z.boolean(),
+});
+export type AsistenciasSinPago = z.infer<typeof asistenciasSinPagoSchema>;
+
+/** `POST /api/alumnos/{id}/asistencias-sin-pago/aviso` (043b, criterio 32): exactamente las asistencias que se vieron y ya se avisaron. */
+export const avisarAsistenciasSinPagoSchema = z.strictObject({
+  asistenciaIds: z
+    .array(z.uuid('La asistencia no es válida.'))
+    .min(1, 'Indica qué asistencias se avisaron.')
+    .max(500, 'Son demasiadas asistencias de una vez.'),
+});
+export type AvisarAsistenciasSinPago = z.infer<typeof avisarAsistenciasSinPagoSchema>;
+
+/** Cuántas asistencias se marcaron ahora (0 si ya estaban avisadas: no se escribe ni se audita). */
+export const avisoDeAsistenciasSinPagoSchema = z.strictObject({ avisadas: contadorSchema });
+export type AvisoDeAsistenciasSinPago = z.infer<typeof avisoDeAsistenciasSinPagoSchema>;

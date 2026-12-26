@@ -56,7 +56,11 @@ export async function cuposDelHorario(
   if (entrada.horario.length === 0) return { libres, titulares: meses.map(() => new Set<string>()) };
   const titularidad = await leerTitularidadDelAlumno(tx, entrada.alumnoId, meses, ahora);
   const horas = [...new Set(entrada.horario.map((fila) => fila.horaInicio))];
-  const ocupaciones = await leerOcupacionDeMeses(tx, horas, meses, ahora, { conCierresDelMes: !entrada.renovacion });
+  // Las asistencias sin pago del propio alumno no le quitan el lugar (043b, criterio 27): contará como su matrícula, una sola vez.
+  const ocupaciones = await leerOcupacionDeMeses(tx, horas, meses, ahora, {
+    conCierresDelMes: !entrada.renovacion,
+    sinPagoDeAlumno: entrada.alumnoId,
+  });
   const titulares: Set<string>[] = [];
   for (const mes of meses) {
     const indice = indiceDeMes(mes);

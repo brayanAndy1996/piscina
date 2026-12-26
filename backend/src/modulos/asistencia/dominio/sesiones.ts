@@ -23,7 +23,7 @@ export interface SesionParaElegir {
 
 /** Lo que estas funciones saben de una asistencia del día (ya sin las `PARTICULAR`). */
 export interface AsistenciaParaComparar {
-  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR' | 'SIN_PAGO';
   readonly clase_id: string | null;
 }
 
@@ -84,7 +84,7 @@ export function asistenciaDeLaSesionElegida<A extends AsistenciaParaComparar>(
 
 /** Lo que hace falta saber de una asistencia para mirar su hora. */
 export interface AsistenciaConHora {
-  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+  readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR' | 'SIN_PAGO';
   /** `HH:MM`, o nulo en una particular. */
   readonly hora_inicio: string | null;
   readonly hora_fin: string | null;

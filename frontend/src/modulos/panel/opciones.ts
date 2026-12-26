@@ -1,6 +1,7 @@
 import { type Alcance, type Permiso, puede, type RolUsuario } from '@aquagestion/contratos';
 import {
   BadgeCheck,
+  BellRing,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
@@ -112,6 +113,14 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Asistencia',
     icono: ScanLine,
     ruta: () => '/panel/asistencia',
+  },
+  {
+    // A quién falta avisar que asistió sin pagar (043b, criterio 38).
+    permiso: 'REGISTRAR_INSCRIPCION_Y_COBRO',
+    texto: 'Asistencias sin pago',
+    etiquetaCorta: 'Sin pago',
+    icono: BellRing,
+    ruta: () => '/panel/asistencias-sin-pago',
   },
   {
     permiso: 'VER_CARNET',

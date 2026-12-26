@@ -189,6 +189,7 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/cierres',
       '/panel/aprobaciones',
       '/panel/asistencia',
+      '/panel/asistencias-sin-pago',
       '/a/delfines/inscripcion',
       '/panel/caja',
       '/panel/pagos-entrenadores',

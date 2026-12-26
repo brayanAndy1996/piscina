@@ -20,7 +20,14 @@ import { detalleDeRechazo, ETIQUETA_ESTADO_LLEGADA, MOTIVO_DE_RECHAZO } from './
  * horario o ya marcó hoy. El color nunca va solo: cada uno lleva su título y su motivo escritos. La foto, el nombre y las clases salen de la
  * respuesta; aquí no se calcula nada del negocio.
  */
-export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarcado }) {
+export function ResultadoAsistencia({
+  respuesta,
+  acciones,
+}: {
+  respuesta: RespuestaDeMarcado;
+  /** Lo que se ofrece debajo del motivo de un rechazo, como «Ver alumno» (043b). Lo pone la pantalla: esta tarjeta no depende del enrutador. */
+  acciones?: ReactNode;
+}) {
   const claveDelIcono = numeroDeRespuesta(respuesta);
   if (respuesta.tipo === 'REGISTRADA') {
     const { resultado } = respuesta;
@@ -64,6 +71,11 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
           </Insignia>
           <span>Llegó a las {asistencia.horaLlegada}</span>
         </p>
+        {resultado.sinPago ? (
+          <p className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-lg font-semibold text-atencion">
+            Sin pago: {resultado.sinPago.usadas} de {resultado.sinPago.tope}. Avisa a los padres.
+          </p>
+        ) : null}
         {resultado.recuperacionAgendada ? (
           <p className="text-lg font-semibold">
             Le quedan {clases.restantes} de {clases.totales} recuperables
@@ -93,6 +105,7 @@ export function ResultadoAsistencia({ respuesta }: { respuesta: RespuestaDeMarca
       {detalle ? <p className="text-base">{detalle}</p> : null}
       {rechazo.clases ? <LeQuedan clases={rechazo.clases} /> : null}
       {rechazo.recuperables ? <Recuperables recuperables={rechazo.recuperables} /> : null}
+      {acciones}
     </Tarjeta>
   );
 }

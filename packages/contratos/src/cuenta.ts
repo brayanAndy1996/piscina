@@ -41,6 +41,10 @@ export const cuentaDelAlumnoSchema = z.strictObject({
   bloqueadaDesde: fechaSchema.nullable(),
   /** `true` si está bloqueada y hay un pago confirmado después del bloqueo: se puede pulsar «Reactivar cuenta». */
   puedeReactivar: z.boolean(),
+  /** 043b (criterio 37): el permiso del mes en curso para asistir sin pagar, sin retirar y con el mes sin pagar. Sin él, la clave no aparece. */
+  permiso: z.strictObject({ tope: z.number().int().min(1), usadas: z.number().int().min(0) }).optional(),
+  /** 043b: cuántas asistencias sin pago del mes en curso todavía no se descontaron (las que descontará el pago). Sin ninguna, o con el mes pagado, la clave no aparece. */
+  asistenciasSinPago: z.number().int().min(1).optional(),
 });
 export type CuentaDelAlumno = z.infer<typeof cuentaDelAlumnoSchema>;
 

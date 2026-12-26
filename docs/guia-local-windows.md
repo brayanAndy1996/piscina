@@ -1256,6 +1256,27 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pagos-pendientes.spec.ts`) crea su propia academia por SQL; su caso a) depende del día en que corra.
 
+## Después de traer la historia 043b
+
+La 043b es la segunda y última entrega de la 043 (asistencia sin pago, D-43, punto 19). La secretaria puede dar a un alumno un permiso para asistir sin haber pagado el mes en curso, con un tope de clases. La asistencia se cuenta, queda pendiente de avisar a sus padres y se descuenta de la mensualidad si después paga ese mes. Tiene dos migraciones nuevas, `20261227120000_tipo_asistencia_sin_pago` y `20261227120100_permisos_sin_pago`. **No convierten datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 043a, sigue primero «Después de traer la historia 043a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica las dos migraciones a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. Las migraciones dan al rol `aquagestion_app` los permisos que necesita sobre las tablas nuevas; no hay que hacer nada más.
+- La semilla agrega a `delfines` un permiso de ejemplo para Camila Sofía Huamán Torres (DNI `20000004`): 4 clases en el mes en que la siembras. Si ella ya tiene un permiso o una mensualidad de ese mes, no lo agrega y lo dice en la consola. Si todavía no pasó ningún lunes, miércoles o viernes del mes, no hay asistencias de ejemplo y el permiso sale con 0 de 4 usadas.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la asistencia sin pago».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/asistencia-sin-pago.spec.ts`) siembra su propia academia por SQL.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2093,6 +2114,23 @@ Los días de Andrea se cuentan desde el día de la siembra, que es el día 1: de
 8. **Carla, fuera de la lista.** Vuelve a **Mensualidades**: Carla ya no sale en **Por reactivar**.
 9. **Joaquín, por empezar.** Joaquín Salazar Nieto (`20000007`) tiene pagado solo el mes que viene. Debajo de los totales, la lista **Por empezar (1)** lo muestra, con su plan y la fecha en que empieza (si no has creado otros casos). En su ficha, la mensualidad dice «Por empezar» en lugar de «Sin mensualidad pagada».
 10. **Lo que no cambia.** Bloquear la cuenta afecta solo a la cuenta: el QR, el carnet, el nivel y las fotos siguen igual, y el escáner responde como hoy. Sin una mensualidad pagada, responde «No tiene una mensualidad vigente.».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la asistencia sin pago
+
+Desde la 043b, la secretaria puede dejar que un alumno asista sin haber pagado el mes en curso, con un tope de clases. La asistencia se cuenta, queda pendiente de avisar a sus padres y se descuenta de su mensualidad si después paga ese mes. **El sistema no envía ningún mensaje**: la secretaria avisa a los padres por su cuenta y marca **Ya avisé**.
+
+Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Camila Sofía Huamán Torres** (DNI `20000004`). Pagó el mes anterior y no el mes en curso, y la semilla le da un permiso de 4 clases. Su horario es los **lunes, miércoles y viernes de 08:00 a 09:00** (hora de Lima), una hora sin clase con entrenador. Por eso, para marcarla hay que estar en esa franja: si hoy no es uno de esos días o es otra hora, el escáner responde «Está fuera del horario de su clase.».
+
+Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre tu caja en **Caja**. Sin caja abierta no se cobra.
+
+1. **Marcar con el permiso.** En **Asistencia**, pulsa **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre** y pulsa **Buscar**. En su tarjeta, pulsa **Registrar asistencia**. Aparece la tarjeta verde «Asistencia registrada» con «Sin pago: 1 de 4. Avisa a los padres.». Si la semilla ya le anotó asistencias de días pasados, el número las incluye.
+2. **Ver a quién avisar.** En el menú del panel, pulsa **Asistencias sin pago**. Camila aparece con la fecha y la hora de cada asistencia sin avisar, y «Permiso de este mes: usó 1 de 4.». Avisa a sus padres por tu cuenta y pulsa **Ya avisé**: la asistencia sale de la lista.
+3. **Ver la ficha.** Pulsa **Ver ficha** (o busca a Camila en **Alumnos y carnets**). En **Mensualidad**, la sección **Asistir sin pago** dice «Usó 1 de 4. Permiso vigente hasta el dd/mm/aaaa.», con los botones **Cambiar** y **Quitar**.
+4. **Permiso agotado o quitado (antes de cobrar).** En la ficha, **Cambiar** sube o baja el tope, pero no por debajo de lo ya usado. Si lo bajas a lo que ya usó, la ficha dice «Ya usó todas: súbelo con «Cambiar» si puede seguir viniendo.». En su siguiente día de clase, el escáner responde en rojo «No puede ingresar», con «No tiene una mensualidad vigente.» y debajo «Ya usó las N clases de su permiso.», donde N es el tope que tengas puesto (con 1, dice «Ya usó la clase de su permiso.»). **Quitar** pide confirmación y deja el permiso sin efecto al instante; lo ya asistido se conserva, y en su siguiente día de clase el rojo dice «Se le quitó el permiso para asistir sin pago (había usado 1 de 4).». Una alumna solo marca una vez por día, así que estas lecturas hay que hacerlas en otro día de su horario. Con el mes ya pagado, el permiso no tiene efecto.
+5. **Cobrar el mes.** Pulsa **Renovar** en la ficha y elige el plan de 3 veces por semana, con su mismo horario (lunes, miércoles y viernes a las 08:00). El cuadro dice «Ya asistió a 1 clase sin pagar: se descuenta de este mes.». Cobra en efectivo. Al terminar, la ficha dice «Le quedan 11 de 12»: con una sola asistencia sin pago, se descuenta 1 de las 12 clases del plan. Si la semilla dejó más asistencias, el aviso y el «Le quedan» cambian con ellas. El monto no cambia.
+6. **Clase que ya empezó.** Si cobras después de las 08:00 y la clase ya empezó, marca primero la asistencia y cobra después. La mensualidad solo incluye las clases que empiezan después de que se creó. Si cobras (o renuevas) antes de marcar, el QR responde en amarillo, «Atención», con «La clase de hoy no está incluida en su mensualidad.»: es la regla de siempre para quien paga a mitad de clase.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 

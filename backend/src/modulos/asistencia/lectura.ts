@@ -56,8 +56,8 @@ export interface FilaDeAsistencia {
   estado_llegada: 'PUNTUAL' | 'TARDE';
   metodo: 'QR' | 'MANUAL';
   registro_posterior: boolean;
-  /** `NORMAL`, `RECUPERACION` (017b) o `PARTICULAR`. */
-  tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR';
+  /** `NORMAL`, `RECUPERACION` (017b), `FUERA_HORARIO` (020), `PARTICULAR` o `SIN_PAGO` (043b, sin matrícula). */
+  tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR' | 'SIN_PAGO';
 }
 
 /**
@@ -74,6 +74,8 @@ export interface SesionDelDia extends FilaDeClase {
   incluida: boolean;
   /** Solo de una agendada (018b): su fila, su habilitación con lo que hace falta para decidir y responder. */
   agendada?: DatosDeLaAgendada;
+  /** Solo de la sesión de quien asiste sin pagar (043b): su horario de siempre, sin mensualidad. */
+  conPermiso?: true;
 }
 
 /** Lo que el marcado necesita de una recuperación agendada del día: la agendada, su habilitación (con sus contadores) y la matrícula de origen. */

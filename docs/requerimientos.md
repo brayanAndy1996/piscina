@@ -235,7 +235,7 @@ esperado. Se reportan por separado según el método de pago.
 1. Al acercarse el fin de mes, el sistema marca a los alumnos por vencer.  
 2. El alumno renueva: paga el siguiente mes y puede elegir de nuevo días y horario para el nuevo  
 periodo.  
-3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja.  
+3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja. El alumno ve el aviso en su panel y, si no paga, su cuenta se bloquea el día 16 (D-43, punto 20).  
 
 ### 4.6 Proceso de seguimiento del rendimiento
 
@@ -290,8 +290,8 @@ entrenador asignado.
 - RN-12 Los códigos de descuento solo los crea el administrador. Pueden ser porcentaje o monto fijo, con vigencia y  
 límite de usos.  
 - RN-13 Las clases particulares solo pueden cobrarse si el administrador las generó y autorizó antes.  
-- RN-14 Cada asistencia registrada descuenta una clase del plan del mes.  
-- RN-15 No se puede registrar asistencia si la mensualidad está vencida o no quedan clases.  
+- RN-14 Cada asistencia registrada descuenta una clase del plan del mes. Una asistencia sin pago se descuenta del plan del mes si el alumno paga ese mes (D-43, punto 19 y P9).  
+- RN-15 No se puede registrar asistencia si la mensualidad está vencida o no quedan clases. Excepción (D-43, punto 19): la secretaria puede dar a un alumno un permiso para asistir sin pagar el mes en curso, con un tope de clases. Para los demás sigue el rechazo.  
 - RN-16 Solo se permite una asistencia por alumno por día (salvo clases particulares).  
 - RN-17 La caja debe abrirse antes de registrar cobros y cerrarse al final del día. Una caja cerrada no admite  
 movimientos.  
@@ -488,6 +488,7 @@ mis clases. Prioridad: M Criterios de aceptación:
 La renovación sigue el mismo flujo de pago (efectivo o verificación).  
 El alumno tiene prioridad para conservar su mismo horario si renueva antes del fin de mes (por  
 confirmar).  
+Si ya asistió sin pagar en ese mes, la renovación avisa cuántas clases se descuentan, y el pago las descuenta (D-43, punto 19 y P9).  
 
 ### Épica 3: Carnet digital y asistencia
 
@@ -510,11 +511,12 @@ las clases restantes del mes (por ejemplo, «Le quedan 7 de 12»)
 Si hay problemas, se muestra una alerta roja (vencido o sin clases) o amarilla (fuera de su horario o  
 asistencia duplicada).  
 La asistencia queda registrada con fecha, hora, método (QR o manual) y usuario.  
+Con un permiso para asistir sin pagar, el check verde dice «Sin pago: 1 de 4. Avisa a los padres.» y la asistencia queda como sin pago (D-43, punto 19). Si la piscina ya está llena a esa hora, la alerta es roja (RN-11 y D-43, punto 9).  
 
 #### HU-15: Asistencia manual  
 Como secretaria, quiero registrar la asistencia manualmente buscando por DNI o nombre, para atender al  
 alumno que no trae carnet ni celular. Prioridad: M Criterios de aceptación:  
-Se aplican las mismas validaciones y la misma pantalla de resultado que con el QR.  
+Se aplican las mismas validaciones y la misma pantalla de resultado que con el QR, también con el permiso para asistir sin pagar (D-43, punto 19).  
 Queda marcada como «Manual» en los reportes.  
 
 #### HU-38: Autorizar asistencia en otro horario  

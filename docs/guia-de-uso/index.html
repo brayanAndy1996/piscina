@@ -596,6 +596,13 @@ docker compose ps</code></pre>
         <td><a href="#mensualidades">Mensualidades y renovación</a></td>
       </tr>
       <tr>
+        <td><strong>Permiso para asistir sin pago (043b)</strong></td>
+        <td>
+          <code>20000004</code> Camila Sofía Huamán Torres, con un permiso de 4 clases en el mes en que sembraste. Su horario es los lunes, miércoles y viernes de 08:00 a 09:00. Si ya pasó alguno de esos días en el mes, la semilla deja hasta dos asistencias sin pago, pendientes de avisar. Si ya tiene una mensualidad o un permiso de ese mes, la semilla no lo agrega y lo dice.
+        </td>
+        <td><a href="#asistencia-sin-pago">Asistencia sin pago</a></td>
+      </tr>
+      <tr>
         <td><strong>Pagos a entrenadores</strong></td>
         <td>
           A Mario Castro Vega: «Sueldo de octubre» y «Sueldo de noviembre» (S/ 1200.00 cada uno, ya pagados) y un
@@ -3375,6 +3382,16 @@ npm ci</code></pre>
   </ol>
   <div class="peligro"><p>Liberar meses <strong>no devuelve dinero ni cambia la caja</strong>. Si devuelves dinero a la persona, es un egreso aparte: regístralo en tu caja. Repetir la liberación no cambia nada.</p></div>
 
+  <h3 id="permiso-sin-pago">Permitir asistir sin pago</h3>
+  <p>Si el alumno todavía no pagó el mes en curso, puedes darle un permiso para que asista hasta un número de clases que tú eliges. Úsalo solo con los alumnos que tú decides: el sistema no lo da por su cuenta. Las asistencias se cuentan, quedan pendientes de avisar a sus padres y se descuentan de la mensualidad si después paga ese mes (ver <a href="#asistencia-sin-pago">Asistencia sin pago y «Ya avisé»</a>).</p>
+  <ol class="pasos">
+    <li>Abre la ficha del alumno (<span class="ruta">Menú → Alumnos y carnets</span>) y busca la sección <strong>Mensualidad</strong>. Si el mes en curso no está pagado, aparece <kbd>Permitir asistir sin pago</kbd>.</li>
+    <li>Pulsa <kbd>Permitir asistir sin pago</kbd>. En <strong>¿Cuántas clases?</strong> escribe un número de 1 a 31 y pulsa <kbd>Permitir</kbd>. La ventana dice hasta cuándo vale: solo hasta el último día de este mes.</li>
+    <li>La ficha dice <strong>«Usó 0 de 4»</strong> (las clases que ya usó de su permiso) y ofrece <kbd>Cambiar</kbd> y <kbd>Quitar</kbd>. <kbd>Cambiar</kbd> sube o baja el tope, pero no por debajo de lo ya usado.</li>
+  </ol>
+  <div class="regla"><p>Solo se puede dar a un alumno con un mes pagado con su horario, o con el mes en curso en verificación, y no si el mes en curso ya está pagado ni si el alumno está inactivo. Quien lo da queda en la auditoría, con el mes y el tope. Si la cuenta del alumno está bloqueada, el permiso la abre mientras dure.</p></div>
+  <div class="atencion"><p><kbd>Quitar</kbd> deja el permiso sin efecto al instante, y la cuenta puede volver a bloquearse. Lo asistido se conserva.</p></div>
+
   <h3>Reactivar la cuenta de un alumno bloqueado</h3>
   <p>Un alumno tiene la cuenta <strong>bloqueada</strong> cuando pasan 15 días desde el último día de su último mes pagado y no paga. Entonces no puede entrar a su panel y solo ve el mensaje para pagar. Pagar no la abre sola: después del pago, alguien de recepción tiene que reactivarla.</p>
   <ol class="pasos">
@@ -3414,6 +3431,8 @@ npm ci</code></pre>
     <tr><td>Cambiar el horario de una matrícula</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Ajustar los días «por vencer»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Reactivar la cuenta de un alumno bloqueado por falta de pago</td><td class="si">✔</td><td class="si">✔</td></tr>
+    <tr><td>Permitir asistir sin pago, con un tope (y cambiarlo o quitarlo)</td><td class="si">✔</td><td class="si">✔</td></tr>
+    <tr><td>Ver las asistencias sin pago y marcar «Ya avisé»</td><td class="si">✔</td><td class="si">✔</td></tr>
     <tr><td>Liberar meses (no devuelve dinero)</td><td class="si">✔</td><td class="no">—</td></tr>
   </table></div>
 
@@ -3435,6 +3454,8 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué no aparece el botón «Reactivar cuenta»?</summary><div><p>La cuenta no está bloqueada, o el alumno no tiene un pago confirmado después del bloqueo. Si ya pagó, revisa en <a href="#pagos">Verificación de pagos</a> que el pago esté aprobado.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Su pago todavía está en revisión. Apruébalo en «Pagos por verificar» y vuelve a intentarlo.»?</summary><div><p>El alumno tiene un Yape o una transferencia sin aprobar. Abre <a href="#pagos">Verificación de pagos</a>, aprueba o rechaza ese pago y vuelve a pulsar <kbd>Reactivar cuenta</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No hay un pago confirmado después del bloqueo. Registra el pago y vuelve a intentarlo.»?</summary><div><p>Desde que se bloqueó, la cuenta no tiene ningún pago confirmado. Registra el pago del mes (en efectivo, o un Yape o transferencia aprobado) y vuelve a intentarlo.</p></div></details>
+  <details class="faq"><summary>¿Por qué no aparece «Permitir asistir sin pago»?</summary><div><p>El mes en curso ya está pagado, o el alumno está inactivo. Con el mes pagado no hace falta permiso: sus clases ya cuentan en la mensualidad.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No tiene un horario anterior al que asistir. Inscríbelo o renueva su mensualidad.»?</summary><div><p>El alumno nunca tuvo una mensualidad con horario, así que no hay de dónde tomar su hora. Inscríbelo o renueva su mensualidad primero.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
@@ -3790,6 +3811,7 @@ npm ci</code></pre>
   <div class="regla"><p><strong>Puntual o tarde.</strong> Es «Puntual» si marca hasta 10 minutos después de la hora de inicio, y «Tarde» si marca después. Los 10 minutos los puede cambiar el administrador en <a href="#configuracion">Configuración</a>. Se cuenta por minuto: con una clase de 18:00 y 10 minutos de tolerancia, quien marca a las 18:10 es puntual y quien marca a las 18:11 es tarde.</p></div>
   <div class="regla"><p><strong>Cada asistencia descuenta una clase</strong> de su mensualidad, y solo se puede marcar una asistencia por día.</p></div>
   <div class="regla"><p><strong>No ingresa si la mensualidad no sirve.</strong> Con la mensualidad vencida, sin clases restantes o con el pago aún en verificación, el sistema no deja marcar. Es para que nadie entre sin haber pagado.</p></div>
+  <div class="regla"><p><strong>Con permiso, puede asistir sin haber pagado.</strong> Si recepción le dio un permiso para asistir sin pagar el mes en curso, la clase se marca igual y queda pendiente de avisar a sus padres. Ver <a href="#asistencia-sin-pago">Asistencia sin pago y «Ya avisé»</a>.</p></div>
 
   <h3>Marcar la asistencia con el QR</h3>
   <ol class="pasos">
@@ -3831,6 +3853,8 @@ npm ci</code></pre>
       <tr><td>La clase de hoy no está incluida en su mensualidad.</td><td>Amarillo</td><td>Hoy es un día que no está en su plan. Se muestra su clase de hoy.</td></tr>
       <tr><td>La piscina está cerrada a esta hora.</td><td>Amarillo</td><td>Hay un día de cierre. Ver <a href="#dias-cierre">Días de cierre</a>.</td></tr>
       <tr><td>Ya registró su asistencia de hoy.</td><td>Amarillo</td><td>Ya marcó hoy. Se muestra a qué hora y cómo («Marcó a las 18:04 (Puntual, con el QR).»).</td></tr>
+      <tr><td>La piscina ya está llena a esta hora.</td><td>Rojo</td><td>Solo con permiso para asistir sin pagar. Quien no renovó no tiene su lugar apartado, y esa hora ya no tiene lugar ese día.</td></tr>
+      <tr><td>Debajo de «No tiene una mensualidad vigente.»: «Ya usó las N clases de su permiso.» o «Se le quitó el permiso para asistir sin pago».</td><td>Rojo</td><td>El permiso para asistir sin pagar ya se usó entero, o se quitó. Para que siga viniendo, sube el tope con <kbd>Cambiar</kbd> en la ficha, o vuelve a darle el permiso con <kbd>Permitir asistir sin pago</kbd>.</td></tr>
     </table>
   </div>
   <div class="consejo"><p>Si el alumno llega a una clase de recuperación, la tarjeta verde muestra la etiqueta «Recuperación» y de qué clase se recupera. Si tiene clases recuperables disponibles, también verás «Recuperables: 2, vencen el 15/11». Ver <a href="#recuperables">Clases recuperables</a>.</p></div>
@@ -3887,6 +3911,17 @@ npm ci</code></pre>
   </figure>
   <div class="regla"><p>Este registro existe porque, pasada la clase, el alumno ya no puede marcar por sí mismo. Es la única vía para corregirlo y exige un motivo para que quede la constancia: la lista de asistencia lo muestra con la etiqueta «Posterior».</p></div>
   <div class="atencion"><p>Solo vale para días del mes en curso, hasta hoy, de una clase que ya terminó. La hora de llegada debe caer dentro de esa clase. El registro descuenta una clase de la mensualidad y no se puede deshacer desde esta pantalla.</p></div>
+
+  <h3 id="asistencia-sin-pago">Asistencia sin pago y «Ya avisé»</h3>
+  <p>Con un permiso para asistir sin pagar, el alumno puede marcar su clase aunque el mes en curso no esté pagado, hasta el número de clases que tú pusiste. El sistema <strong>no envía ningún mensaje</strong>: la asistencia queda pendiente y tú avisas a sus padres por tu cuenta. El permiso se da desde la ficha del alumno (ver <a href="#mensualidades">Mensualidades y renovación</a>).</p>
+  <ol class="pasos">
+    <li>Marca la asistencia como siempre, con el QR o con <kbd>Buscar alumno</kbd>. Si el permiso está vigente y la clase es la de su horario, el resultado verde dice <strong>«Sin pago: 1 de 4. Avisa a los padres.»</strong>, con las clases que lleva usadas.</li>
+    <li>En <span class="ruta">Menú → Asistencias sin pago</span> ves a los alumnos con asistencias pendientes de avisar, de la más antigua a la más nueva, con la fecha y la hora de cada una y cuánto usó de su permiso.</li>
+    <li>Avisa a sus padres por tu cuenta y pulsa <kbd>Ya avisé</kbd>. La asistencia sale de la lista. Pulsarlo otra vez no cambia nada.</li>
+    <li>Cuando el alumno paga ese mes, las asistencias sin pago se descuentan de su plan en el mismo cobro. Antes de cobrar, el aviso de <kbd>Renovar</kbd> dice cuántas se descontarán.</li>
+  </ol>
+  <div class="regla"><p>El permiso solo vale en el mes en curso, hasta su último día. Si el alumno ya tiene pagado ese mes, el permiso no tiene efecto. Y <kbd>Quitar</kbd> deja de valer al instante, pero lo ya asistido se conserva.</p></div>
+  <div class="atencion"><p>El sistema no cobra las clases asistidas sin pagar. Si el alumno no paga ese mes, quedan pendientes de avisar, y lo que la academia haga con ellas lo decide fuera del sistema.</p></div>
 
   <h3>Consultar la asistencia y las faltas del mes</h3>
   <ol class="pasos">
@@ -5086,6 +5121,10 @@ npm ci</code></pre>
           <dd>En el listado de Mensualidades, los alumnos que solo tienen pagados meses que todavía no empiezan.</dd>
           <dt>Por reactivar</dt>
           <dd>En el listado de Mensualidades, los alumnos con la cuenta bloqueada que ya pagaron. Falta que alguien pulse «Reactivar cuenta».</dd>
+          <dt>Permiso para asistir sin pago</dt>
+          <dd>El número de clases (de 1 a 31) que recepción permite a un alumno que todavía no pagó el mes en curso. Vale solo ese mes.</dd>
+          <dt>Asistencia sin pago</dt>
+          <dd>La clase que el alumno asiste con su permiso. Queda pendiente de avisar a sus padres hasta que pulses «Ya avisé», y se descuenta de su mensualidad si después paga ese mes.</dd>
           <dt>QR</dt>
           <dd>El código cuadrado del carnet que se escanea para marcar asistencia. Es un código al azar, no el DNI.</dd>
         </dl>

@@ -6,6 +6,7 @@ import { ErrorNegocio } from '../../comun/errores';
 import { periodoDelCobro } from '../../comun/periodo';
 import type { Decimal, TransaccionAcademia } from '../../infraestructura/prisma';
 import { nuevoTokenQr } from '../alumnos/dominio/token-qr';
+import { descontarAsistenciasSinPago } from '../asistencia/sin-pago';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { registrarIngresoEnCaja } from '../caja/movimientos';
 import { guardarBloqueoSiCorresponde } from '../cuentas/bloqueo';
@@ -33,7 +34,7 @@ import { dniDelPersonal } from './errores';
  *    obligatorio) y pasa a `ALUMNO_ACTIVO` con su `usuario_id`, su token del QR y la fecha de su generación (008a, criterio 2; solo al
  *    pasar de `CLIENTE` a alumno: una renovación no lo toca);
  * 6. TODAS las matrículas del cobro pasan a `VIGENTE` sin vencimiento en una sola sentencia y la solicitud, si tiene, a `CONFIRMADA`; si el alumno
- *    estaba `ALUMNO_VENCIDO` y alguna es del mes en curso de Lima, pasa a `ALUMNO_ACTIVO` (010a; 039b, criterio 19);
+ *    estaba `ALUMNO_VENCIDO` y alguna es del mes en curso de Lima, pasa a `ALUMNO_ACTIVO` (010a; 039b, criterio 19). Las asistencias sin pago de esos meses se descuentan de su matrícula (043b, criterio 33);
  * 7. la auditoría del pago (`PAGO_REGISTRADO` o `PAGO_APROBADO`), con el cobro y su periodo.
  *
  * Con `claseParticularId` (spec 016, DT-5; el pago de una clase particular, sin cobro) la confirmación salta los pasos 1, 5 y 6 —no hay cuenta que crear, ni matrícula ni
@@ -191,6 +192,7 @@ export async function confirmarPagoEnTransaccion(
   }
   // 6. Las matrículas del cobro (todas, en una sola sentencia) y la solicitud.
   let periodo: Periodo | null = null;
+  let clasesDescontadas = 0;
   if (cobroId !== null) {
     await tx.cliente.$executeRaw`
       UPDATE matriculas SET estado = 'VIGENTE'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
@@ -201,6 +203,8 @@ export async function confirmarPagoEnTransaccion(
     const cobro = cobros[0];
     if (!cobro) throw new Error('El cobro del pago no existe.');
     periodo = periodoDelCobro(cobro);
+    // Lo asistido sin pagar en los meses que se pagan se descuenta ahora, en efectivo o al aprobar, y una sola vez (043b, criterios 33 y 34). El monto no cambia.
+    clasesDescontadas = await descontarAsistenciasSinPago(tx, { alumnoId: entrada.alumnoId, cobroId }, ahora);
     // 6 b. Un alumno vencido que paga el mes en curso (uno de los meses del cobro) vuelve a estar activo, en la misma transacción (8.8, 4.5; spec 010a, criterios 6
     //      y 15; 039b, criterio 19). Los de otros meses no lo cambian: lo decide el cierre de mes (010b). La fila del alumno ya está bloqueada.
     const enCurso = anioYMesEnLima(ahora);
@@ -220,6 +224,7 @@ export async function confirmarPagoEnTransaccion(
 
   // 7. La auditoría del pago, sin el DNI. Un pago de un cobro lleva `cobroId` y su periodo (039b, criterio 19); el de una clase particular, `claseParticularId` (016).
   const delCobro = periodo === null ? { claseParticularId } : { cobroId, periodo };
+  const descontadas = clasesDescontadas > 0 ? { clasesDescontadas } : {};
   await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
     actorTipo: 'USUARIO',
     actorId: entrada.actor.id,
@@ -230,6 +235,7 @@ export async function confirmarPagoEnTransaccion(
       ? {
           datosDespues: {
             ...delCobro,
+            ...descontadas,
             metodo: entrada.metodo,
             monto,
             concepto: entrada.concepto,
@@ -238,7 +244,12 @@ export async function confirmarPagoEnTransaccion(
         }
       : {
           datosAntes: { estado: 'PENDIENTE_VERIFICACION' },
-          datosDespues: { estado: 'CONFIRMADO', numeroTicket, ...(periodo === null ? {} : { cobroId, periodo }) },
+          datosDespues: {
+            estado: 'CONFIRMADO',
+            numeroTicket,
+            ...(periodo === null ? {} : { cobroId, periodo }),
+            ...descontadas,
+          },
         }),
     ip: entrada.ip,
   });

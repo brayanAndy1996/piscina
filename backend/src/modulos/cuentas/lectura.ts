@@ -1,6 +1,6 @@
-import { hoyEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { type Fragmento, sql, type TransaccionAcademia } from '../../infraestructura/prisma';
-import { mesDeIndice } from '../mensualidades/dominio/meses';
+import { indiceDeMes, mesDeIndice } from '../mensualidades/dominio/meses';
 import { ultimoDiaDelMes } from '../mensualidades/dominio/ventana';
 import { type CuentaEvaluada, estadoDeLaCuenta, puedeReactivarse } from './dominio/cuenta';
 
@@ -22,6 +22,8 @@ export interface FilaDeHechos {
   cuenta_en_revision: boolean | null;
   cuenta_bloqueada_desde: string | null;
   cuenta_pagado_hasta: string | null;
+  /** Los índices de los meses con un permiso para asistir sin pagar, sin retirar y con clases por usar (043b). */
+  cuenta_meses_con_permiso: number[] | null;
 }
 
 /**
@@ -40,7 +42,9 @@ export function hechosDeCuentaSql(condicion: Fragmento): Fragmento {
                     WHERE p.academia_id = al.academia_id AND p.estado = 'PENDIENTE_VERIFICACION'::estado_pago
                       AND p.alumno_id = al.id AND p.cobro_id IS NOT NULL) AS cuenta_en_revision,
            to_char(b.bloqueada_desde, 'YYYY-MM-DD') AS cuenta_bloqueada_desde,
-           to_char(b.pagado_hasta, 'YYYY-MM-DD') AS cuenta_pagado_hasta
+           to_char(b.pagado_hasta, 'YYYY-MM-DD') AS cuenta_pagado_hasta,
+           (SELECT array_agg(pe.anio::int * 12 + pe.mes::int - 1) FROM permisos_sin_pago pe
+             WHERE pe.academia_id = al.academia_id AND pe.alumno_id = al.id AND pe.retirado_en IS NULL AND pe.usadas < pe.tope) AS cuenta_meses_con_permiso
       FROM alumnos al
       LEFT JOIN bloqueos_cuenta b ON b.academia_id = al.academia_id AND b.alumno_id = al.id AND b.reactivada_en IS NULL
      WHERE ${condicion}`;
@@ -54,6 +58,8 @@ export interface HechosDeCuenta {
   readonly ultimaLiberacion: Date | null;
   readonly pagoEnRevision: boolean;
   readonly bloqueo: { readonly bloqueadaDesde: string; readonly pagadoHasta: string | null } | null;
+  /** Meses (índices) con un permiso sin retirar y con clases por usar: vale el del mes de «ahora» (043b, criterio 30). */
+  readonly mesesConPermiso: readonly number[];
 }
 
 /** Los hechos de una fila de `hechosDeCuentaSql`, o `null` si no hubo alumno (un `LEFT JOIN` sin fila). */
@@ -69,6 +75,7 @@ export function hechosDeLaFila(fila: FilaDeHechos | undefined): HechosDeCuenta |
       fila.cuenta_bloqueada_desde === null
         ? null
         : { bloqueadaDesde: fila.cuenta_bloqueada_desde, pagadoHasta: fila.cuenta_pagado_hasta },
+    mesesConPermiso: fila.cuenta_meses_con_permiso ?? [],
   };
 }
 
@@ -92,7 +99,8 @@ export function evaluarCuenta(hechos: HechosDeCuenta, ahora: Date): CuentaLeida 
     hoy: hoyEnLima(ahora),
     ultimoDiaCubierto,
     pagoEnRevision: hechos.pagoEnRevision,
-    permisoVigente: false,
+    // El mes pagado no necesita mirarse: entonces no debe y el aviso es `SIN_AVISO` antes que cualquier permiso.
+    permisoVigente: hechos.mesesConPermiso.includes(indiceDeMes(anioYMesEnLima(ahora))),
     bloqueoGuardado: hechos.bloqueo,
     inactivo: hechos.inactivo,
   };
