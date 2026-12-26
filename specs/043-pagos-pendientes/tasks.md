@@ -22,8 +22,8 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 039 completa 
   - pagar, rechazar, liberar y reactivar en cualquier orden, y a la vez;
   - reactivar sin pago, con el pago en revisión o con uno de clase particular;
   - la misma persona en dos academias; ids de B; el alumno que intenta reactivarse
-- [ ] T13 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T14 · documentador · Criterio 21 y cierre
+- [x] T13 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T14 · documentador · Criterio 21 y cierre
 
 ## 043b · Asistencia sin pago
 
