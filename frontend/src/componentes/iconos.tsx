@@ -27,6 +27,7 @@ export {
   KeyRound,
   Layers,
   ListChecks,
+  Lock,
   LogOut,
   Medal,
   Menu,

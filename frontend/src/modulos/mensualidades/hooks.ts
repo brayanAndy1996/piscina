@@ -96,6 +96,22 @@ export function useListadoMensualidades(filtro: ConsultaListadoMensualidades) {
 }
 
 /**
+ * «Por empezar» y «Por reactivar» (043a, criterio 19). La clave cuelga de los listados: renovar, liberar meses o reactivar la vuelven a pedir. Solo se
+ * pide cuando `activa` (el mes en curso).
+ */
+export function useMensualidadesAparte(activa: boolean) {
+  const claves = useClavesMensualidades();
+  return useQuery({
+    queryKey: [...claves.listados, 'aparte'],
+    queryFn: api.obtenerMensualidadesAparte,
+    enabled: activa,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
  * El estado de la mensualidad de un alumno para su ficha (criterio 31): `GET /api/mensualidades?alumnoId=…` del mes en curso. La respuesta trae
  * como mucho su fila; una lista vacía significa que no tiene mensualidad pagada ni por verificar en el mes ni en el anterior. `activo` es `false`
  * para un alumno inactivo, que el listado nunca trae.

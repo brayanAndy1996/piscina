@@ -1,7 +1,7 @@
 import type { RespuestaSesionAcademia, UsuarioSesion } from '@aquagestion/contratos';
 import { matchQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
-import { esErrorDeApi } from '../../api/cliente';
+import { CODIGO_CUENTA_BLOQUEADA, esErrorDeApi } from '../../api/cliente';
 import { cancelarDescargasEnCurso } from '../../lib/descargas-en-curso';
 import { useIdDeVisita } from '../../lib/visita';
 import * as api from './api';
@@ -87,12 +87,13 @@ export function esErrorDeCambioDeSesion(error: unknown): boolean {
   return error instanceof SesionCambiadaError || error instanceof CambioDeClavePendienteError;
 }
 
-/** Una respuesta que significa "la sesión ya no vale": 401, academia suspendida o cambio de contraseña pendiente. */
+/** Una respuesta que significa "la sesión ya no vale": 401, academia suspendida, cambio de contraseña pendiente o cuenta bloqueada por falta de pago. */
 function esErrorDeSesion(error: unknown): boolean {
   return (
     esErrorDeApi(error, 401) ||
     esErrorDeApi(error, 403, 'ACADEMIA_SUSPENDIDA') ||
-    esErrorDeApi(error, 403, 'CAMBIO_DE_CLAVE_OBLIGATORIO')
+    esErrorDeApi(error, 403, 'CAMBIO_DE_CLAVE_OBLIGATORIO') ||
+    esErrorDeApi(error, 403, CODIGO_CUENTA_BLOQUEADA)
   );
 }
 
@@ -114,7 +115,8 @@ export function useVigilanteDeLaSesion(): () => {
       const estado = cliente.getQueryState<RespuestaSesionAcademia>(CLAVE_SESION);
       if (esErrorDeSesion(estado?.error)) return false;
       const usuario = estado?.data?.usuario;
-      return usuario !== undefined && claveDeIdentidad(usuario) === identidadDeLaPagina;
+      // Una cuenta que se bloqueó mientras tanto tampoco recibe nada (043a).
+      return usuario !== undefined && !usuario.cuentaBloqueada && claveDeIdentidad(usuario) === identidadDeLaPagina;
     };
     const vigilar = (alPerder: () => void) =>
       cliente.getQueryCache().subscribe((evento) => {

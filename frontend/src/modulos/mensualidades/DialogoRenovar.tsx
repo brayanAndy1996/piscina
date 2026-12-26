@@ -52,6 +52,7 @@ import {
 } from '../horario/horario';
 import { horasSinCupo } from '../horario/mensajes';
 import { SelectorDeHorario } from '../horario/SelectorDeHorario';
+import { CuentaTrasElPago } from '../cuenta/CuentaTrasElPago';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
 import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
 import { useQrDeRecepcion } from '../qr-yape/hooks';
@@ -133,7 +134,9 @@ export function DialogoRenovar({ alumnoId, ofertaInicial, alCerrar, alRenovar }:
     if (!enCurso) alCerrar();
   };
 
-  if (hecho) return <ResultadoDeRenovacion nombre={nombre} respuesta={hecho} alCerrar={alCerrar} />;
+  if (hecho) {
+    return <ResultadoDeRenovacion alumnoId={alumnoId} nombre={nombre} respuesta={hecho} alCerrar={alCerrar} />;
+  }
 
   return (
     <Modal titulo="Renovar la mensualidad" alCerrar={cerrar} ancho="amplio">
@@ -736,10 +739,12 @@ function FormularioDeRenovacion({
 }
 
 function ResultadoDeRenovacion({
+  alumnoId,
   nombre,
   respuesta,
   alCerrar,
 }: {
+  alumnoId: string;
   nombre: string;
   respuesta: RespuestaRenovacion;
   alCerrar: () => void;
@@ -778,6 +783,8 @@ function ResultadoDeRenovacion({
             {renovacion.clases.map((clase) => textoDeClase(clase)).join(' · ')}
           </dd>
         </dl>
+        {/* Pagar no reactiva una cuenta bloqueada (043a, criterio 20 b). */}
+        <CuentaTrasElPago alumnoId={alumnoId} enRevision={enVerificacion} />
         <p className="text-sm text-pizarra">
           {enVerificacion
             ? `El lugar queda reservado. ${variosMeses ? 'Las mensualidades empiezan' : 'La mensualidad empieza'} a valer cuando se apruebe el comprobante en «Pagos por verificar».`

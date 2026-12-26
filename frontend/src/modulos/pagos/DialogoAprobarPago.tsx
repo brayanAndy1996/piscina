@@ -7,6 +7,7 @@ import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearPeriodo } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
+import { CuentaTrasAprobar } from '../cuenta/CuentaTrasElPago';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useAprobarPago, useCajaDeHoyAbierta } from './hooks';
 import {
@@ -82,6 +83,8 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
                   : `La mensualidad de ${formatearPeriodo(pago.periodo)} ya está vigente y el ingreso quedó en tu caja de hoy.`
                 : 'Ya es alumno de la academia y el ingreso quedó en tu caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
           </p>
+          {/* Pagar no reactiva una cuenta bloqueada (043a, criterio 20 b). Solo una renovación tiene cuenta desde antes. */}
+          {renovacion && !clase ? <CuentaTrasAprobar pagoId={pago.id} dni={pago.cliente.dni} /> : null}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
               Cerrar
