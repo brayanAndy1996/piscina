@@ -63,13 +63,17 @@ const actualizar = (rol: RolPruebas, p: Padres, id: string, asignaciones: string
 const cerrar = (rol: RolPruebas, p: Padres, id: string) =>
   actualizar(rol, p, id, 'reactivada_en = $3, reactivada_por = $4::uuid', [CUANDO, p.usuarioId]);
 
+/**
+ * Las filas que ve ese rol. El propietario de la base puede ser superusuario (en la integración continua lo es) y saltarse la RLS, así que su lectura filtra
+ * por academia; la de la app no filtra, para que solo la RLS la limite.
+ */
 const filas = async (academiaId: string, rol: RolPruebas = 'propietario', contexto?: Contexto) =>
   (
     await ejecutarComo(
       rol,
       `SELECT id::text AS id, reactivada_por::text AS reactivada_por, (reactivada_en IS NOT NULL) AS cerrada, (pagado_hasta IS NULL) AS sin_pago
-         FROM bloqueos_cuenta ORDER BY creado_en, id`,
-      [],
+         FROM bloqueos_cuenta ${rol === 'propietario' ? 'WHERE academia_id = $1::uuid' : ''} ORDER BY creado_en, id`,
+      rol === 'propietario' ? [academiaId] : [],
       contexto ?? { academiaId },
     )
   ).rows as { id: string; reactivada_por: string | null; cerrada: boolean; sin_pago: boolean }[];
