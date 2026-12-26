@@ -62,6 +62,7 @@ const bandeja = (pendientes: { tipo: string }[]) => ({
     NIVEL: pendientes.filter((p) => p.tipo === 'NIVEL').length,
     EVALUACION: pendientes.filter((p) => p.tipo === 'EVALUACION').length,
     COMENTARIO: pendientes.filter((p) => p.tipo === 'COMENTARIO').length,
+    FOTO: pendientes.filter((p) => p.tipo === 'FOTO').length,
   },
 });
 
@@ -119,7 +120,7 @@ describe('«Aprobaciones» (041a, criterio 33)', () => {
       within(filtros)
         .getAllByRole('button')
         .map((b) => b.textContent),
-    ).toEqual(['Todas (3)', 'Niveles (1)', 'Evaluaciones (1)', 'Comentarios (1)']);
+    ).toEqual(['Todas (3)', 'Niveles (1)', 'Evaluaciones (1)', 'Comentarios (1)', 'Fotos (0)']);
     await usuario().click(within(filtros).getByRole('button', { name: 'Comentarios (1)' }));
     expect(rutaActual()).toBe('/panel/aprobaciones?tipo=COMENTARIO');
     await waitFor(() => expect(screen.getAllByRole('article')).toHaveLength(1));

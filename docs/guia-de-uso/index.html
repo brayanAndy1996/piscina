@@ -1162,7 +1162,7 @@ npm ci</code></pre>
     <tr><th>Perfil</th><th>Quién es</th><th>Cómo entra</th></tr>
     <tr><td><span class="rol admin">Administrador</span></td><td>El responsable de la academia. Configura todo y puede hacer todo lo de la secretaria.</td><td>DNI y contraseña, en <code>/a/delfines/ingresar</code></td></tr>
     <tr><td><span class="rol secretaria">Secretaria</span></td><td>Recepción: cobra, verifica pagos, maneja su caja y registra asistencia.</td><td>DNI y contraseña</td></tr>
-    <tr><td><span class="rol entrenador">Entrenador</span></td><td>Da las clases. Ve a sus alumnos, los evalúa y sube fotos y videos.</td><td>DNI y contraseña</td></tr>
+    <tr><td><span class="rol entrenador">Entrenador</span></td><td>Da las clases. Ve a cualquier alumno de la academia, con datos limitados. Evalúa, recomienda y comenta, y sube fotos: lo que envía queda pendiente hasta que recepción lo aprueba.</td><td>DNI y contraseña</td></tr>
     <tr><td><span class="rol alumno">Alumno / apoderado</span></td><td>El alumno y su apoderado usan <strong>la misma cuenta</strong>. Es solo de consulta.</td><td>DNI del alumno y contraseña</td></tr>
     <tr><td><span class="rol cliente">Cliente</span></td><td>Quien todavía se está inscribiendo. No tiene cuenta.</td><td>No ingresa: usa el enlace público de inscripción (<code>/a/delfines/inscripcion</code>) y el de seguimiento de su solicitud. Ver <a href="#inscripcion">Inscripción en línea</a> y <a href="#seguimiento">Seguimiento de la solicitud</a></td></tr>
     <tr><td><span class="rol superadmin">Superadmin</span></td><td>El dueño de la plataforma. Crea y suspende academias y crea o restablece a sus administradores.</td><td>Correo y contraseña, en <code>/plataforma/ingresar</code>. Ver <a href="#plataforma">Plataforma</a></td></tr>
@@ -1200,8 +1200,8 @@ npm ci</code></pre>
     <tr><td>Escribir comentarios sobre un alumno (<a href="#entrenador">Panel del entrenador</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (cualquier alumno; queda pendiente)</td><td class="no">—</td></tr>
     <tr><td>Aprobar o rechazar evaluaciones, comentarios y cambios de nivel (<a href="#aprobaciones">Aprobaciones</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Anular un comentario confirmado (<a href="#anular-comentario">Aprobaciones</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Subir fotos y videos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (solo sus alumnos)</td><td class="no">—</td></tr>
-    <tr><td>Ver fotos y videos</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo los que subió)</td><td class="si">✔ (solo los propios)</td></tr>
+    <tr><td>Subir fotos (<a href="#multimedia">Multimedia</a>)</td><td class="si">✔</td><td class="no">—</td><td class="si">✔ (cualquier alumno; quedan pendientes hasta que recepción las apruebe)</td><td class="no">—</td></tr>
+    <tr><td>Ver fotos</td><td class="si">✔ (todas, también las pendientes)</td><td class="si">✔ (todas, también las pendientes; solo mira)</td><td class="si">✔ (las aprobadas de cualquiera y las suyas pendientes)</td><td class="si">✔ (solo las aprobadas suyas)</td></tr>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
     <tr><td>Ver clases particulares, ocupación por hora, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar pagos a entrenadores (<a href="#pagos-entrenadores">Pagos a entrenadores</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1209,7 +1209,7 @@ npm ci</code></pre>
     <tr><td>Emitir certificados</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
   </table></div>
   <div class="atencion"><p>El alumno y el apoderado solo <strong>consultan</strong>. No pueden cambiar nada ni ver a otro alumno, aunque conozcan sus datos.</p></div>
-  <div class="regla"><p>Cada academia es un mundo aparte: ningún usuario ve ni modifica datos de otra academia. Los datos médicos y los de menores de edad son sensibles, por eso el entrenador solo ve a sus alumnos y las fotos y videos solo las ven el alumno, el administrador y el entrenador que las subió.</p></div>
+  <div class="regla"><p>Cada academia es un mundo aparte: ningún usuario ve ni modifica datos de otra academia. Los datos médicos y los de menores de edad son sensibles, por eso el entrenador ve de cualquier alumno solo lo que necesita para cuidarlo, y las fotos solo las ven el alumno (o su apoderado), la secretaria, el administrador y el entrenador, que ve las aprobadas y las suyas pendientes.</p></div>
 
   <h3>Qué ve el Superadmin y qué no</h3>
   <p>El Superadmin <strong>no</strong> es parte de ninguna academia. Solo administra las academias como organizaciones: crear, suspender, reactivar y manejar a sus administradores. No ve alumnos, pagos, caja ni nada interno. Detalle en <a href="#plataforma">Plataforma</a>.</p>
@@ -1274,7 +1274,7 @@ npm ci</code></pre>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
-    <tr><td>Aprobaciones</td><td>Revisar lo que envían los entrenadores para aprobarlo o rechazarlo con un motivo: cambios de nivel, evaluaciones del mes y comentarios. Lo que apruebas es lo que ve la familia.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#aprobaciones">Aprobaciones</a></td></tr>
+    <tr><td>Aprobaciones</td><td>Revisar lo que envían los entrenadores para aprobarlo o rechazarlo con un motivo: cambios de nivel, evaluaciones del mes, comentarios y fotos. Lo que apruebas es lo que ve la familia.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#aprobaciones">Aprobaciones</a></td></tr>
     <tr><td>Asistencia</td><td>Registrar la asistencia escaneando el QR del carnet con la lectora o la cámara, o buscando al alumno.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#asistencia">Asistencia</a></td></tr>
     <tr><td>Mi carnet</td><td>Mostrar tu carnet con el QR para entrar a la piscina y descargarlo en PDF.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mi asistencia</td><td>Ver tu asistencia del mes en el calendario.</td><td><span class="rol alumno">Alumno / apoderado</span></td><td><a href="#mi-panel">Mi panel</a></td></tr>
@@ -3411,7 +3411,7 @@ npm ci</code></pre>
 <section class="modulo" id="alumnos">
   <h2><span class="icono">🧑‍🎓</span> Alumnos y ficha</h2>
   <p class="resumen">Aquí ves la lista de todos los alumnos de la academia, por apellidos, y también quiénes están en cada clase. Buscas por DNI o por nombre, filtras, actúas sobre cada alumno con su menú <kbd>Acciones</kbd> y abres su página: su carnet, su ficha con los datos personales y médicos, su mensualidad y su asistencia del mes. Desde la ficha, el administrador y la secretaria corrigen esos datos. Es el lugar al que vas cuando un alumno o un apoderado te pregunta algo en recepción.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo la ficha de sus alumnos, desde <a href="#entrenador">su propio panel</a></span></div>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: la ficha de cualquier alumno de la academia, con datos limitados, desde <a href="#entrenador">su propio panel</a></span></div>
 
   <h3>Ver la lista y buscar a un alumno</h3>
   <ol class="pasos">
@@ -3503,7 +3503,7 @@ npm ci</code></pre>
       <tr><td>Cambiar nivel</td><td>Cambia el nivel general del alumno, con un motivo y, si quieres, sus clases de este mes. Ver <a href="#evaluaciones">Cambiar nivel (recepción)</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Regenerar QR</td><td>Da un QR nuevo; el anterior deja de valer. Ver <a href="#carnet">Carnet digital</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Ficha, Progreso, Mensualidad, Uso de imagen, Clases recuperables y Asistencia</td><td>Enlaces a esa sección de la página del alumno.</td><td class="si">✔</td><td class="si">✔</td></tr>
-      <tr><td>Fotos</td><td>Enlace a la galería de fotos del alumno.</td><td class="si">✔</td><td class="no">—</td></tr>
+      <tr><td>Fotos</td><td>Enlace a la galería de fotos del alumno.</td><td class="si">✔</td><td class="si">✔ (solo mira)</td></tr>
     </table>
   </div>
   <p>Al guardar una foto, una renovación, un cambio de horario, un cambio de nivel o un QR, la lista se vuelve a cargar y arriba aparece un aviso de éxito. Si el alumno ya no está disponible, la pantalla dice «Este alumno ya no está disponible.».</p>
@@ -3518,7 +3518,7 @@ npm ci</code></pre>
       <tr><td>Progreso</td><td>Nivel y evaluaciones. Ver <a href="#evaluaciones">Evaluaciones</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Comentarios</td><td>Los comentarios de los entrenadores que ya confirmó recepción. El administrador y la secretaria pueden anular uno con un motivo (ver <a href="#anular-comentario">Anular un comentario</a>).</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Uso de imagen</td><td>Autorización para usar fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
-      <tr><td>Fotos</td><td>Galería de fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="no">—</td></tr>
+      <tr><td>Fotos</td><td>Galería de fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔ (solo mira)</td></tr>
       <tr><td>Mensualidad</td><td>Su mensualidad y el botón para renovar. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Clases recuperables</td><td>Ver <a href="#recuperables">Clases recuperables</a>. Solo el administrador puede habilitar y anular.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Asistencia</td><td>Asistencia y faltas del mes. Ver <a href="#asistencia">Asistencia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
@@ -3624,7 +3624,7 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «No hay alumnos que coincidan con la búsqueda y los filtros.»?</summary><div><p>Ningún alumno cumple todo lo que pediste. Quita un filtro con <kbd>Quitar filtros</kbd> o la búsqueda con <kbd>Quitar búsqueda</kbd>. Si buscas a alguien que acaba de inscribirse y no aparece, todavía es cliente: sale en la lista cuando su primer pago está confirmado (ver <a href="#pagos">Verificación de pagos</a>).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Escribe al menos 2 letras o los 8 dígitos del DNI.»?</summary><div><p>El buscador pide al menos 2 letras, o los 8 dígitos del DNI. Un DNI a medias no busca por DNI: escribe los 8 dígitos completos, o parte del nombre. Escribe más y vuelve a pulsar <kbd>Buscar</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «No tienes permiso para ver la lista de alumnos.»?</summary><div><p>Solo el administrador y la secretaria ven la lista de alumnos. Si tu rol es otro, esta pantalla no es para ti. El entrenador ve a sus alumnos desde <a href="#entrenador">su panel</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «No tienes permiso para ver la lista de alumnos.»?</summary><div><p>Solo el administrador y la secretaria ven la lista de alumnos. Si tu rol es otro, esta pantalla no es para ti. El entrenador busca a cualquier alumno de la academia desde <a href="#entrenador">su panel</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos actualizar la lista. Lo que ves puede estar desactualizado.»?</summary><div><p>Se perdió la conexión al pedir otra página o al cambiar un filtro. Lo que ves es lo último que se pudo cargar: pulsa <kbd>Volver a intentar</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»?</summary><div><p>El alumno que intentas abrir no existe o no es de tu academia. Vuelve con <kbd>← Volver a la lista de alumnos</kbd> y elige otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No encontramos la ficha de este alumno.»?</summary><div><p>La ficha no se encontró. Vuelve a la lista y abre al alumno de nuevo. Si sigue igual, avisa al administrador.</p></div></details>
@@ -4110,9 +4110,9 @@ npm ci</code></pre>
   </table></div>
 
   <h3 id="aprobaciones">Aprobaciones: lo que envían los entrenadores (recepción)</h3>
-  <p>Todo lo que envía un entrenador queda pendiente hasta que lo apruebe la secretaria o el administrador, en <span class="ruta">Menú → Aprobaciones</span>. Son tres tipos: cambios de nivel, evaluaciones del mes y comentarios. Lo que apruebas es lo que ve la familia. Lo que rechazas no se publica, y el entrenador lee el motivo.</p>
+  <p>Todo lo que envía un entrenador queda pendiente hasta que lo apruebe la secretaria o el administrador, en <span class="ruta">Menú → Aprobaciones</span>. Son cuatro tipos: cambios de nivel, evaluaciones del mes, comentarios y fotos. Lo que apruebas es lo que ve la familia. Lo que rechazas no se publica, y el entrenador lee el motivo. Las fotos se aprueban o rechazan en la misma página (ver <a href="#aprobar-fotos">Aprobar o rechazar fotos</a>).</p>
   <ol class="pasos">
-    <li>Entra a <span class="ruta">Menú → Aprobaciones</span>. Arriba están los filtros <kbd>Todas</kbd>, <kbd>Niveles</kbd>, <kbd>Evaluaciones</kbd> y <kbd>Comentarios</kbd>, con la cantidad de cada uno entre paréntesis. Aparecen las propuestas pendientes, de la más antigua a la más nueva (hasta 200). Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
+    <li>Entra a <span class="ruta">Menú → Aprobaciones</span>. Arriba están los filtros <kbd>Todas</kbd>, <kbd>Niveles</kbd>, <kbd>Evaluaciones</kbd>, <kbd>Comentarios</kbd> y <kbd>Fotos</kbd>, con la cantidad de cada uno entre paréntesis. Aparecen las propuestas pendientes, de la más antigua a la más nueva (hasta 200). Usa <kbd>Actualizar</kbd> para volver a cargar la lista.</li>
     <li>Cada tarjeta muestra todo lo que se va a confirmar, quién lo envió, cuándo, y la insignia <em>Pendiente</em>. Un cambio de nivel muestra «Básico → Intermedio», el motivo y <em>Recomendado por</em>. Una evaluación muestra sus datos: si el mes ya tiene una evaluación confirmada, al lado aparece lo que hoy ve la familia, y cada dato que cambia dice «cambia». Un comentario muestra su texto completo. <kbd>Ver la ficha</kbd> abre la ficha del alumno por si quieres ver más antes de decidir.</li>
     <li>Para aprobar, haz clic en <kbd>Aprobar</kbd>. Un cambio de nivel lleva al alumno al nivel propuesto, y verás «El nivel de … ahora es …». Sus clases de este mes no cambian. Una evaluación o un comentario se aprueban igual, y la familia lo ve desde ese momento: verás «Aprobaste la evaluación de … La familia ya la ve.» o «Aprobaste el comentario sobre … La familia ya lo ve.».</li>
     <li>Para rechazar, haz clic en <kbd>Rechazar</kbd>, escribe el <em>Motivo del rechazo</em> (de 3 a 200 caracteres) y confirma con <kbd>Rechazar la recomendación</kbd>, <kbd>Rechazar la evaluación</kbd> o <kbd>Rechazar el comentario</kbd>, según lo que sea. El nivel del alumno sigue igual, y el entrenador lee el motivo.</li>
@@ -4282,7 +4282,7 @@ npm ci</code></pre>
   <p>Los clientes que todavía no pagaron no aparecen: salen cuando recepción confirma su pago.</p>
 
   <h3 id="mis-propuestas">Mis propuestas</h3>
-  <p>Debajo del buscador, en <span class="ruta">Menú → Alumnos</span>, está <kbd>Mis propuestas</kbd>: lo que enviaste y sigue pendiente, y lo que recepción rechazó en los últimos 30 días, de cualquier alumno. Cada uno dice «Pendiente» o «Rechazada: …», con el motivo. Si no tienes nada, dice «No tienes propuestas pendientes ni rechazadas en los últimos 30 días.». Lo que recepción ya confirmó no aparece aquí: lo ves en la ficha del alumno.</p>
+  <p>Debajo del buscador, en <span class="ruta">Menú → Alumnos</span>, está <kbd>Mis propuestas</kbd>: lo que enviaste y sigue pendiente, y lo que recepción rechazó en los últimos 30 días, de cualquier alumno y de cualquier tipo: evaluaciones, comentarios, cambios de nivel y fotos. Cada uno dice «Pendiente» o «Rechazada: …», con el motivo. Si no tienes nada, dice «No tienes propuestas pendientes ni rechazadas en los últimos 30 días.». Lo que recepción ya confirmó no aparece aquí: lo ves en la ficha del alumno.</p>
 
   <h3 id="comentarios-del-entrenador">Escribir un comentario</h3>
   <ol class="pasos">
@@ -4299,15 +4299,15 @@ npm ci</code></pre>
     <tr><td>Ver la ficha de cualquier alumno de la academia, con datos limitados</td><td class="si">✔</td></tr>
     <tr><td>Evaluar a cualquier alumno y recomendar cambio de nivel (queda pendiente hasta que recepción lo apruebe)</td><td class="si">✔</td></tr>
     <tr><td>Escribir comentarios sobre cualquier alumno (quedan pendientes)</td><td class="si">✔</td></tr>
-    <tr><td>Subir y ver las fotos que él subió</td><td class="si">✔</td></tr>
+    <tr><td>Subir fotos de cualquier alumno (quedan pendientes) y ver las aprobadas de cualquiera y las suyas</td><td class="si">✔</td></tr>
     <tr><td>Ver sus propios pagos recibidos (<a href="#pagos-entrenadores">Mis pagos</a>)</td><td class="si">✔</td></tr>
     <tr><td>Ver los datos de un alumno de otra academia, de un cliente que todavía no pagó o de un alumno inactivo</td><td class="no">—</td></tr>
     <tr><td>Ver el DNI, la fecha de nacimiento, los teléfonos, el tipo de sangre, el seguro o el contacto de emergencia de un alumno</td><td class="no">—</td></tr>
     <tr><td>Corregir datos del alumno (personales, médicos o de horario)</td><td class="no">—</td></tr>
-    <tr><td>Ver fotos que subió otra persona</td><td class="no">—</td></tr>
+    <tr><td>Ver las fotos pendientes que subió otra persona</td><td class="no">—</td></tr>
     <tr><td>Cobrar, abrir la caja o verificar pagos</td><td class="no">—</td></tr>
     <tr><td>Marcar o cambiar la asistencia de un alumno, también la de hoy</td><td class="no">—</td></tr>
-    <tr><td>Aprobar, rechazar o anular lo que envían los entrenadores (cambios de nivel, evaluaciones y comentarios)</td><td class="no">—</td></tr>
+    <tr><td>Aprobar, rechazar o anular lo que envían los entrenadores (cambios de nivel, evaluaciones, comentarios y fotos)</td><td class="no">—</td></tr>
   </table></div>
   <div class="regla"><p>Cada persona ve solo lo que necesita para su trabajo. El entrenador ve de cualquier alumno de la academia lo que necesita para cuidarlo en la piscina, y nada del dinero. Los datos de los menores y los médicos están protegidos por la Ley 29733.</p></div>
   <p class="consejo">Al pie de la ficha y del horario aparece: «Para corregir un dato del alumno, avisa a recepción.».</p>
@@ -4325,25 +4325,25 @@ npm ci</code></pre>
 
 <section class="modulo" id="multimedia">
   <h2><span class="icono">📷</span> Multimedia (fotos por alumno y mes)</h2>
-  <p class="resumen">El entrenador o el administrador suben fotos de un alumno, organizadas por mes, y el alumno las ve en su panel. Solo se pueden subir si el alumno (o su apoderado) autorizó el uso de su imagen.</p>
+  <p class="resumen">El entrenador sube fotos de los alumnos de la academia, y quedan pendientes hasta que recepción las apruebe. El administrador las sube y quedan aprobadas al instante. Solo se pueden subir si el alumno (o su apoderado) autorizó el uso de su imagen.</p>
   <div class="para-quien"><span>Quién lo usa:</span>
-    <span class="rol admin">Administrador (sube, ve y borra las de todos)</span>
-    <span class="rol entrenador">Entrenador (sube, ve y borra las suyas, solo de sus alumnos)</span>
-    <span class="rol alumno">Alumno o apoderado (mira y descarga sus fotos)</span>
-    <span class="rol secretaria">Secretaria (registra la autorización de uso de imagen)</span>
+    <span class="rol admin">Administrador (sube, ve y borra las de todos; lo que sube queda aprobado)</span>
+    <span class="rol entrenador">Entrenador (sube de cualquier alumno, que queda pendiente; ve las aprobadas y las suyas; borra las suyas)</span>
+    <span class="rol alumno">Alumno o apoderado (mira sus fotos aprobadas)</span>
+    <span class="rol secretaria">Secretaria (registra la autorización de uso de imagen, ve todas las fotos y aprueba o rechaza las pendientes; no sube ni borra)</span>
   </div>
 
   <div class="peligro"><p>Los <strong>videos todavía no están disponibles</strong>. Por ahora el sistema solo guarda fotos.</p></div>
 
   <h3>Quién ve qué</h3>
   <div class="tabla-envoltura"><table class="tabla">
-    <tr><th>Rol</th><th>Ver fotos</th><th>Subir fotos</th><th>Borrar fotos</th></tr>
-    <tr><td>Administrador</td><td class="si">✔ de todos los alumnos</td><td class="si">✔</td><td class="si">✔</td></tr>
-    <tr><td>Entrenador</td><td class="si">✔ solo las que él subió</td><td class="si">✔ a sus alumnos</td><td class="si">✔</td></tr>
-    <tr><td>Alumno o apoderado</td><td class="si">✔ solo las del alumno</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Secretaria</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><th>Rol</th><th>Ver fotos</th><th>Subir fotos</th><th>Borrar fotos</th><th>Aprobar o rechazar</th></tr>
+    <tr><td>Administrador</td><td class="si">✔ todas, también las pendientes</td><td class="si">✔ (quedan aprobadas al instante)</td><td class="si">✔ las de todos</td><td class="no">—</td></tr>
+    <tr><td>Entrenador</td><td class="si">✔ las aprobadas de cualquiera, y sus pendientes y rechazadas del mes</td><td class="si">✔ de cualquier alumno (quedan pendientes)</td><td class="si">✔ solo las que subió él</td><td class="no">—</td></tr>
+    <tr><td>Alumno o apoderado</td><td class="si">✔ solo sus fotos aprobadas</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Secretaria</td><td class="si">✔ todas, también las pendientes (solo mira)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ en Aprobaciones</td></tr>
   </table></div>
-  <div class="regla"><p>Las fotos de un menor son un dato sensible. Por eso solo las ven el alumno (o su apoderado), el administrador y el entrenador que las subió. Otro entrenador, aunque tenga al mismo alumno, no las ve.</p></div>
+  <div class="regla"><p>Las fotos de un menor son un dato sensible. Por eso solo las ven el alumno (o su apoderado), la secretaria, el administrador y el entrenador. Lo que está pendiente lo ven quien lo subió y el personal: la familia no lo ve hasta que se apruebe.</p></div>
 
   <h3>Autorizar el uso de imagen (recepción)</h3>
   <p>Sin autorización, nadie puede subir fotos del alumno. La autorización puede venir marcada desde la inscripción o registrarse después en recepción.</p>
@@ -4368,21 +4368,21 @@ npm ci</code></pre>
   <h3>Retirar la autorización</h3>
   <ol class="pasos">
     <li>En la sección <strong>Uso de imagen</strong>, con el alumno autorizado, haz clic en <kbd>Registrar revocación</kbd>.</li>
-    <li>Lee el aviso en la ventana. Por ejemplo: «Se borrarán las 3 fotos de Lucía. No se puede deshacer.».</li>
-    <li>Haz clic en <kbd>Registrar revocación</kbd> para confirmar. Verás «Se registró la revocación del uso de imagen de …».</li>
+    <li>Lee el aviso en la ventana. Cuenta todas las fotos del alumno, las aprobadas y las pendientes. Por ejemplo: «Se borrarán las 3 fotos de Lucía. No se puede deshacer.». Si no tiene ninguna, dice «… todavía no tiene fotos. Se retirará la autorización.».</li>
+    <li>Haz clic en <kbd>Registrar revocación</kbd> para confirmar. Verás «Se registró la revocación del uso de imagen de …». Si había fotos, añade «Sus fotos se borraron.».</li>
   </ol>
-  <div class="peligro"><p>Al retirar la autorización, <strong>se borran todas las fotos del alumno</strong> y no se pueden recuperar. Hazlo solo si el alumno o su apoderado lo pidió.</p></div>
+  <div class="peligro"><p>Al retirar la autorización, <strong>se borran todas las fotos del alumno, también las que esperaban aprobación</strong>, y no se pueden recuperar. Hazlo solo si el alumno o su apoderado lo pidió.</p></div>
 
   <h3>Subir fotos (entrenador o administrador)</h3>
   <ol class="pasos">
-    <li>El entrenador entra a la ficha de su alumno (<a href="#entrenador">Panel del entrenador</a>); el administrador, a la ficha del alumno en <span class="ruta">Menú → Alumnos y carnets</span>. Busca la sección <strong>Fotos</strong>.</li>
-    <li>Revisa el contador «<em>N</em> de 20 este mes»: es el máximo de fotos por alumno y por mes.</li>
+    <li>El entrenador busca a cualquier alumno de la academia en <span class="ruta">Menú → Alumnos</span> (ver <a href="#entrenador">Panel del entrenador</a>) y abre su ficha; el administrador, la ficha del alumno en <span class="ruta">Menú → Alumnos y carnets</span>. Busca la sección <strong>Fotos</strong>.</li>
+    <li>Revisa el contador «<em>N</em> de 20 este mes»: es el máximo de fotos por alumno y por mes. Cuentan las pendientes; las rechazadas, no.</li>
     <li>En <em>Subir fotos</em> pulsa <kbd>Elegir fotos</kbd> y elige una o varias fotos de la galería. En el celular también aparece <em>Tomar una foto</em>, con el botón <kbd>Abrir la cámara</kbd>.</li>
     <li>Las fotos van en JPG o PNG, de hasta 5 MB. Si una es muy grande, el sistema la achica antes de subirla (verás «Preparando la foto…» y «Subiendo…»).</li>
-    <li>Al terminar verás «Se subió 1 foto.» o «Se subieron N fotos.».</li>
+    <li>Al terminar verás «Se subió 1 foto.» o «Se subieron N fotos.». Si las sube un entrenador, se añade que quedan pendientes hasta que recepción las apruebe.</li>
   </ol>
   <figure class="maqueta">
-    <div class="maqueta-barra">Menú → Mi horario → Mateo Rojas</div>
+    <div class="maqueta-barra">Menú → Alumnos y carnets → Mateo Rojas</div>
     <div class="maqueta-cuerpo">
       <h5>Fotos</h5>
       <p><strong>3 de 20 este mes</strong></p>
@@ -4392,33 +4392,54 @@ npm ci</code></pre>
       <h5>Diciembre de 2026</h5>
       <table class="m-tabla">
         <tr><td>[foto] 05/12/2026</td><td>Subida por Carlos Vega</td><td><span class="m-boton peligro">Borrar</span></td></tr>
+        <tr><td>[foto] 06/12/2026 <span class="m-estado pend">Pendiente</span></td><td>Subida por Mario Castro Vega</td><td><span class="m-boton peligro">Borrar</span></td></tr>
       </table>
     </div>
-    <figcaption>La sección «Fotos» de un alumno: contador, selector de archivos y la galería agrupada por mes.</figcaption>
+    <figcaption>La sección «Fotos» de un alumno: contador, selector de archivos y la galería agrupada por mes. La foto pendiente la subió un entrenador y espera a recepción.</figcaption>
   </figure>
   <div class="regla"><p>Máximo 20 fotos por alumno y por mes. Si se llega al tope, la pantalla dice que ya tiene las 20 fotos de este mes y pide borrar alguna. Si eliges más fotos de las que caben, se suben solo las primeras que entran.</p></div>
   <div class="atencion"><p>Un alumno <strong>inactivo</strong> no admite fotos nuevas.</p></div>
 
+  <h3 id="aprobar-fotos">Aprobar o rechazar fotos (recepción)</h3>
+  <p>Las fotos que sube un entrenador llegan a <span class="ruta">Menú → Aprobaciones</span>, con el filtro <kbd>Fotos</kbd> (ver <a href="#aprobaciones">Aprobaciones</a>). Las fotos seguidas del mismo alumno y del mismo entrenador salen juntas, en una tarjeta.</p>
+  <ol class="pasos">
+    <li>Toca la miniatura para verla grande.</li>
+    <li>Para aprobar una, toca <kbd>Aprobar</kbd>: aparece «Aprobaste la foto de … La familia ya la ve.». Desde ese momento la ve el alumno en <em>Mis fotos</em>.</li>
+    <li>Para aprobar varias de una tarjeta, toca <kbd>Aprobar las N</kbd>. Las aprueba una por una; si alguna no se pudo, dice cuántas sí se aprobaron y cuáles no, con su motivo.</li>
+    <li>Para rechazar, toca <kbd>Rechazar</kbd>, escribe el <em>Motivo del rechazo</em> (de 3 a 200 caracteres) y confirma con <kbd>Rechazar la foto</kbd>. Aparece «Rechazaste la foto de … El entrenador verá el motivo.». La foto se borra del almacén y no se puede recuperar.</li>
+  </ol>
+  <div class="consejo"><p>Si la foto ya no está, o el alumno ya no tiene autorización de uso de imagen, la pantalla lo dice y no la aprueba. Si el alumno está inactivo, puedes rechazar sus fotos, pero no aprobarlas.</p></div>
+
   <h3>Ver, ampliar y borrar fotos</h3>
   <ol class="pasos">
-    <li>Las fotos se muestran en miniatura, agrupadas por mes («Diciembre de 2026»), con su fecha. El administrador y el alumno ven además «Subida por …».</li>
+    <li>Las fotos se muestran en miniatura, agrupadas por mes («Diciembre de 2026»), con su fecha y «Subida por …», que es el nombre de quien la subió. Las pendientes llevan la insignia <em>Pendiente</em>.</li>
     <li>Haz clic en una miniatura para verla grande. Abajo dice quién la subió y cuándo. Cierra con <kbd>Cerrar</kbd>.</li>
-    <li>Para borrar, haz clic en <kbd>Borrar</kbd> bajo la foto y confirma con <kbd>Borrar la foto</kbd>. Verás «Se borró la foto.».</li>
+    <li>Para borrar, haz clic en <kbd>Borrar</kbd> bajo la foto y confirma con <kbd>Borrar la foto</kbd>. Verás «Se borró la foto.». Si la foto ya no estaba, el administrador verá «Esa foto ya no estaba. Actualizamos la lista.», y el entrenador, «No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.».</li>
   </ol>
   <div class="peligro"><p>Una foto borrada no se puede deshacer.</p></div>
 
+  <h3>Las fotos del entrenador: pendientes y rechazadas</h3>
+  <p>En la sección <strong>Fotos</strong> de un alumno, el entrenador ve las aprobadas de cualquiera y sus propias fotos en estos estados:</p>
+  <ul>
+    <li><span class="m-estado pend">Pendiente</span>: espera a recepción. La ve él y el personal; la familia, no.</li>
+    <li><strong>Rechazada: …</strong>, con el motivo. La foto ya no tiene imagen («La foto se borró.») y no tiene botón <kbd>Borrar</kbd>. La ve solo durante el mes en que la subió.</li>
+  </ul>
+  <p>Una foto rechazada no cuenta entre las 20 del mes: puedes subir otra. En <span class="ruta">Menú → Alumnos → Mis propuestas</span> aparece como «Foto», con su motivo, durante 30 días.</p>
+
   <h3>Cómo ve las fotos el alumno</h3>
-  <p>En su panel (ver <a href="#mi-panel">Panel del alumno y del apoderado</a>) aparece la sección <strong>Mis fotos</strong>, solo para mirar. Si todavía no hay, dice «Todavía no hay fotos.». Si el uso de imagen no está autorizado, aparece el aviso «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».</p>
+  <p>En su panel (ver <a href="#mi-panel">Panel del alumno y del apoderado</a>) aparece la sección <strong>Mis fotos</strong>, solo para mirar. Ve solo las fotos aprobadas: las pendientes y las rechazadas no aparecen. Si todavía no hay, dice «Todavía no hay fotos.». Si el uso de imagen no está autorizado, aparece el aviso «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».</p>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «… no tiene autorización de uso de imagen. Pide a recepción que la registre.»?</summary><div><p>Falta la autorización. Recepción debe registrarla en la sección «Uso de imagen» de la ficha del alumno. Si eres de recepción, te dirá «Regístrala en la sección «Uso de imagen» de esta página.».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La foto debe ser un archivo JPG o PNG.»?</summary><div><p>Elegiste otro tipo de archivo. Usa una foto en JPG o PNG (las fotos del celular suelen serlo).</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La foto pesa más de 5 MB. Elige una más liviana.» o «No pudimos achicar la foto…»?</summary><div><p>La foto es demasiado pesada y el sistema no pudo reducirla. Elige otra, o tómala de nuevo con menos calidad.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La imagen no es válida. Elige otra foto JPG o PNG.»?</summary><div><p>El archivo está dañado o no es una foto de verdad. Prueba con otra.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «… ya tiene las 20 fotos de este mes. Borra alguna para subir otra.»?</summary><div><p>Se llegó al máximo mensual. Borra una foto que ya no necesites o espera al mes siguiente.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «… ya tiene las 20 fotos de este mes. Borra alguna para subir otra.»?</summary><div><p>Se llegó al máximo mensual. Las pendientes cuentan. Borra una foto que ya no necesites o espera al mes siguiente.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta foto todavía se está guardando. Vuelve a intentar en un momento.»?</summary><div><p>La foto se está procesando. Espera unos segundos y usa <kbd>Volver a intentar</kbd>. Si una foto falla, puedes <kbd>Volver a intentar</kbd> o <kbd>Quitar</kbd> de la lista.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se pudo cargar la foto.»?</summary><div><p>La miniatura o la foto no descargó. Revisa tu conexión y recarga la página.</p></div></details>
-  <details class="faq"><summary>¿Por qué no veo la sección «Fotos» en una ficha?</summary><div><p>La secretaria no ve fotos. Y el entrenador solo ve las fotos de sus propios alumnos que él mismo subió.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo la sección «Fotos» en una ficha?</summary><div><p>Depende de tu rol: el administrador y la secretaria la ven en la ficha de cualquier alumno (la secretaria, solo para mirar). El entrenador la ve en la ficha de cualquier alumno de la academia que no sea cliente ni esté inactivo; si el alumno es cliente o está inactivo, no hay ficha que abrir. El alumno no tiene la sección: ve sus fotos en <strong>Mis fotos</strong>.</p></div></details>
+  <details class="faq"><summary>¿Por qué mi foto dice «Pendiente» y la familia no la ve?</summary><div><p>Las fotos que sube un entrenador quedan pendientes hasta que recepción las aprueba. Cuando las aprueben, la familia las ve en <strong>Mis fotos</strong>. Si recepción la rechaza, verás «Rechazada: …» con el motivo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya la habían borrado.» al aprobar?</summary><div><p>Mientras tenías la foto abierta, el entrenador la borró o la revocación de la autorización la eliminó. Vuelve a la bandeja: ya no hace falta hacer nada.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 

@@ -1,5 +1,5 @@
 // Pruebas de qué filas de multimedia lee `medir-tareas.ts` para crear sus archivos (spec 026, criterio 37 y DT-41, DT-47): las mismas que procesa una vuelta de
-// `LimpiezaMultimediaService.limpiar`, que descarta las `SUBIENDO` vencidas y lee las `ELIMINADA` y `DESCARTADA` con archivos por borrar. Antes se leían las `SUBIENDO` y
+// `LimpiezaMultimediaService.limpiar`, que descarta las `SUBIENDO` vencidas y lee las `ELIMINADA`, `RECHAZADA` (041b) y `DESCARTADA` con archivos por borrar. Antes se leían las `SUBIENDO` y
 // las `ELIMINADA` y el límite de 200 no cubría lo que la limpieza procesa.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,9 +31,9 @@ async function consultaDe(limite?: number): Promise<{ sql: string; valores: unkn
 }
 
 describe('leerLasFotosQueLaLimpiezaProcesa: lo mismo que procesa una vuelta de la limpieza', () => {
-  it('lee ELIMINADA y DESCARTADA (pasado el margen), también las SUBIENDO que la vuelta descarta, y no todas las SUBIENDO', async () => {
+  it('lee ELIMINADA, RECHAZADA y DESCARTADA (pasado el margen), también las SUBIENDO que la vuelta descarta, y no todas las SUBIENDO', async () => {
     const plano = sinEspacios((await consultaDe()).sql);
-    expect(plano).toContain("archivos_borrados_en IS NULL AND (estado = 'ELIMINADA'");
+    expect(plano).toContain("archivos_borrados_en IS NULL AND (estado IN ('ELIMINADA', 'RECHAZADA')");
     expect(plano).toMatch(/OR \(estado = 'DESCARTADA' AND creado_en < \$\d+::timestamptz\)/);
     // Las SUBIENDO solo si la vuelta las descarta (las más antiguas, hasta el límite) y además pasan el margen.
     expect(plano).toMatch(
@@ -70,7 +70,7 @@ describe('leerLasFotosQueLaLimpiezaProcesa: lo mismo que procesa una vuelta de l
     );
     // Paso 3: las filas con archivos por borrar, con el mismo límite.
     expect(servicio).toContain(
-      "AND archivos_borrados_en IS NULL AND (estado = 'ELIMINADA' OR (estado = 'DESCARTADA' AND creado_en < ${margen}::timestamptz))",
+      "AND archivos_borrados_en IS NULL AND (estado IN ('ELIMINADA', 'RECHAZADA') OR (estado = 'DESCARTADA' AND creado_en < ${margen}::timestamptz))",
     );
     expect(servicio).toContain('LIMIT ${LIMITE_DE_LA_VUELTA}::int`;');
     // Los instantes: `limiteParaDescartar` para el paso 2 y `limiteParaAnotarElBorrado` para el 3.

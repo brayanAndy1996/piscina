@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la lista exacta de `PRIVILEGIOS_APP` suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
@@ -331,6 +332,10 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'multimedia|eliminada_por|UPDATE',
       'multimedia|archivos_borrados_en|UPDATE',
       'multimedia|actualizado_en|UPDATE',
+      // Historia 041b, criterio 36: quién aprobó o rechazó una foto, cuándo y por qué.
+      'multimedia|resuelta_por|UPDATE',
+      'multimedia|resuelta_en|UPDATE',
+      'multimedia|motivo_rechazo|UPDATE',
       // Historia 016, criterio 1: `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni su clave; sin DELETE).
       'clases_particulares|*|SELECT',
       'clases_particulares|*|INSERT',

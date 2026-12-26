@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 37 a 39; D-43 y P-4): la secretaria entra a las lecturas (404 con los ids de la otra academia), se suman fotos `PENDIENTE` de las dos y la subida del entrenador queda `PENDIENTE`.)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -10,6 +11,7 @@ import {
   crearAlumnoDe014,
   cuerpoConsentimiento,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   galeriaDe,
   leerConsentimientosDeImagen,
@@ -59,6 +61,8 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
   let sinImagenEnA: AlumnoDeAsistencia;
   let fotoQA: FotoSembrada;
   let fotoQB: FotoSembrada;
+  let pendienteQA: FotoSembrada;
+  let pendienteQB: FotoSembrada;
 
   beforeAll(async () => {
     ctx = await crearAppCarnet();
@@ -117,6 +121,11 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
     await exigirFuncionalidadDe014(ctx);
     fotoQA = await sembrarFoto(ctx, { academiaId: esc.e.A.id, alumnoId: qEnA.alumnoId, subidoPor: enA.id });
     fotoQB = await sembrarFoto(ctx, { academiaId: esc.e.B.id, alumnoId: qEnB.alumnoId, subidoPor: enB.id });
+    await exigirModeloDe041b();
+    const pendiente = (academiaId: string, alumnoId: string, subidoPor: string) =>
+      sembrarFoto(ctx, { academiaId, alumnoId, subidoPor, estado: 'PENDIENTE' });
+    pendienteQA = await pendiente(esc.e.A.id, qEnA.alumnoId, enA.id);
+    pendienteQB = await pendiente(esc.e.B.id, qEnB.alumnoId, enB.id);
   }, 60_000);
   afterAll(async () => {
     await ctx?.cerrarTodo();
@@ -141,6 +150,8 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
     fotoQB.id,
     fotoQB.archivoClave,
     fotoQB.miniaturaClave,
+    pendienteQB.id,
+    pendienteQB.archivoClave,
     claseDeB.id,
     enB.id,
     esc.e.B.id,
@@ -152,6 +163,8 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
     fotoQA.id,
     fotoQA.archivoClave,
     fotoQA.miniaturaClave,
+    pendienteQA.id,
+    pendienteQA.archivoClave,
     claseDeA.id,
     enA.id,
     esc.e.A.id,
@@ -171,9 +184,17 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
     const archivoA = await ctx.http.get(rutaArchivo(fotoQA.id), { cookie: cookieDeP('A') });
     const archivoB = await ctx.http.get(rutaArchivo(fotoQB.id), { cookie: cookieDeP('B') });
 
-    expect(listaDe(deA).multimedia.map((f) => f.id)).toEqual([fotoQA.id]);
+    expect(
+      listaDe(deA)
+        .multimedia.map((f) => f.id)
+        .sort(),
+    ).toEqual([fotoQA.id, pendienteQA.id].sort());
     sinNinguno(deA.texto, DE_B(), 'lista de A');
-    expect(listaDe(deB).multimedia.map((f) => f.id)).toEqual([fotoQB.id]);
+    expect(
+      listaDe(deB)
+        .multimedia.map((f) => f.id)
+        .sort(),
+    ).toEqual([fotoQB.id, pendienteQB.id].sort());
     sinNinguno(deB.texto, DE_A(), 'lista de B');
     expect(archivoA.cuerpo.equals(fotoQA.bytes)).toBe(true);
     expect(archivoB.cuerpo.equals(fotoQB.bytes)).toBe(true);
@@ -182,10 +203,30 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
   it('los ids de alumnos y de archivos de la otra academia responden 404 NO_ENCONTRADO en todas las rutas, y la subida, el borrado y el consentimiento no escriben en ninguna academia ni tocan sus archivos', async () => {
     const antes = await instantanea();
 
-    for (const [cookie, ajeno, foto, ajenos, personal] of [
-      [cookieDeP('A'), qEnB, fotoQB, DE_B(), sesiones.admin],
-      [cookieDeP('B'), qEnA, fotoQA, DE_A(), sesiones.adminB],
+    for (const [cookie, ajeno, foto, ajenos, personal, secretaria, pendiente] of [
+      [cookieDeP('A'), qEnB, fotoQB, DE_B(), sesiones.admin, sesiones.secretaria, pendienteQB],
+      [cookieDeP('B'), qEnA, fotoQA, DE_A(), sesiones.adminB, sesiones.secretariaB, pendienteQA],
     ] as const) {
+      for (const ruta of [
+        rutaLista(ajeno.alumnoId),
+        rutaArchivo(foto.id),
+        rutaMiniatura(foto.id),
+        rutaArchivo(pendiente.id),
+        rutaMiniatura(pendiente.id),
+      ]) {
+        const respuesta = await pedir('GET', ruta, secretaria);
+        expect([respuesta.status, codigoDe(respuesta)], `secretaria ${ruta}`).toEqual([404, 'NO_ENCONTRADO']);
+        sinNinguno(respuesta.texto, ajenos, `secretaria ${ruta}`);
+      }
+      for (const [metodo, ruta] of [
+        ['GET', rutaArchivo(pendiente.id)],
+        ['DELETE', rutaBorrar(pendiente.id)],
+      ] as const) {
+        for (const quien of [cookie, personal]) {
+          const respuesta = await pedir(metodo, ruta, quien);
+          expect([respuesta.status, codigoDe(respuesta)], `${metodo} ${ruta}`).toEqual([404, 'NO_ENCONTRADO']);
+        }
+      }
       for (const [metodo, ruta, cuerpo] of [
         ['GET', rutaLista(ajeno.alumnoId), undefined],
         ['GET', rutaArchivo(foto.id), undefined],
@@ -232,6 +273,8 @@ describe('la misma persona entrenadora y la misma persona alumna en dos academia
     expect(await multimediaDe(esc.e.A.id, sinImagenEnA.alumnoId)).toEqual([]);
     const enLaB = await subirMultimedia(ctx, qEnB.alumnoId, { cookie: cookieDeP('B') });
     expect(enLaB.status, enLaB.texto.slice(0, 200)).toBe(201);
+    const nueva = (enLaB.body as unknown as { multimedia: { id: string } }).multimedia.id;
+    expect((await multimediaDe(esc.e.B.id, qEnB.alumnoId)).find((fila) => fila.id === nueva)?.estado).toBe('PENDIENTE');
   });
 
   it('la galería de Q en A trae solo las fotos de A y la de Q en B solo las de B, aunque comparten DNI; los archivos del otro lado son 404', async () => {

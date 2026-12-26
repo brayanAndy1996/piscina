@@ -476,7 +476,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     );
   });
 
-  it('la secretaria no ve «Fotos» (solo el administrador); «Agregar foto» o «Cambiar foto» según la foto; un inactivo no ve «Renovar»', async () => {
+  it('la secretaria ve «Fotos» (041b); «Agregar foto» o «Cambiar foto» según la foto; un inactivo no ve «Renovar»', async () => {
     servidor('SECRETARIA');
     mostrar('/panel/alumnos');
     await screen.findByRole('list', { name: 'Alumnos encontrados' });
@@ -484,7 +484,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     let textos = within(fila)
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
-    expect(textos).toEqual(TODAS.filter((texto) => texto !== 'Fotos'));
+    expect(textos).toEqual(TODAS);
     await usuario.keyboard('{Escape}');
 
     ({ usuario, fila } = await abrirMenu('Rojas Díaz'));
@@ -518,6 +518,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
       'Cambiar nivel',
       'Ficha',
       'Progreso',
+      'Fotos',
       'Clases recuperables',
       'Asistencia',
     ]);

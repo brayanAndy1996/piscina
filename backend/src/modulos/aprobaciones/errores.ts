@@ -1,8 +1,9 @@
 import { ErrorNegocio } from '../../comun/errores';
 import { alumnoNoEncontrado } from '../alumnos/errores';
 import { alumnoInactivo } from '../evaluaciones/errores';
+import { sinConsentimientoDeImagen } from '../multimedia';
 
-export { alumnoInactivo };
+export { alumnoInactivo, sinConsentimientoDeImagen };
 
 /**
  * Los errores de las resoluciones de la bandeja (spec 041a, criterios 14, 20, 21 y 23). Sin textos, motivos, nombres ni datos de nadie.

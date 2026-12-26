@@ -10,13 +10,13 @@ interface Propiedades {
   foto: Multimedia;
   nombre: string;
   alCerrar: () => void;
-  /** Se llama cuando la foto ya no está: se borró, o ya la había borrado otra persona (404). */
+  /** Se llama al cerrarse el borrado: se borró (`false`) o la API respondió 404 (`true`); quien llama dice qué pasó según el rol. */
   alBorrar: (yaNoEstaba: boolean) => void;
 }
 
 /**
- * Confirmar el borrado de una foto (spec 014a, criterio 21; DR-4). Borrar no se puede deshacer: el archivo se borra de verdad. Un 404 (otra persona
- * ya la había borrado, o el alumno dejó de ser suyo) se trata como hecho: la foto ya no está (DT-17).
+ * Confirmar el borrado de una foto (spec 014a, criterio 21; DR-4; 041b, criterio 44). Borrar no se puede deshacer: el archivo se borra de verdad. Un 404
+ * cierra el diálogo y vuelve a pedir la lista (DT-17): la foto ya no está, el alumno dejó de estar activo o, para un entrenador, la subió otra persona.
  */
 export function DialogoBorrarFoto({ foto, nombre, alCerrar, alBorrar }: Propiedades) {
   const borrar = useBorrarFoto();

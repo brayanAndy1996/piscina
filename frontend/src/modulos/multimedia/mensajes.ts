@@ -8,7 +8,14 @@ import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 
 export const TEXTO_SIN_FOTOS = 'Todavía no hay fotos.';
 export const TEXTO_SIN_FOTOS_DEL_ALUMNO = 'Todavía no hay fotos de este alumno.';
-export const TEXTO_SIN_FOTOS_PROPIAS = 'Todavía no subiste fotos de este alumno.';
+export const TEXTO_FOTOS_PENDIENTES =
+  'Las fotos que subas quedan pendientes: la familia las verá cuando recepción las apruebe.';
+export const TEXTO_FOTO_RECHAZADA = 'La foto se borró.';
+export const TEXTO_FOTO_BORRADA = 'Se borró la foto.';
+export const TEXTO_FOTO_YA_NO_ESTABA = 'Esa foto ya no estaba. Actualizamos la lista.';
+/** El 404 al borrar de un entrenador: la API no distingue una foto que ya no está de una que subió otra persona (041b, criterio 44). */
+export const TEXTO_NO_SE_PUDO_BORRAR_AJENA =
+  'No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.';
 export const TEXTO_AUTORIZAR_EN_RECEPCION =
   'Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.';
 export const TEXTO_FOTO_NO_CARGA = 'No se pudo cargar la foto.';
@@ -57,7 +64,7 @@ export function mensajeDeSubida(error: unknown, nombre: string, puedeRegistrar: 
   if (esErrorDeApi(error, 409, 'CLAVE_YA_USADA')) return 'Esta foto ya se había subido antes. Actualizamos la lista.';
   if (esErrorDeApi(error, 400, 'IMAGEN_NO_VALIDA')) return 'La imagen no es válida. Elige otra foto JPG o PNG.';
   if (esErrorDeApi(error, 413)) return `La foto pesa más de ${FOTO_MEGABYTES_MAXIMOS} MB. Elige una más liviana.`;
-  if (esErrorDeApi(error, 404)) return `No encontramos a ${nombre} entre tus alumnos. Actualizamos la lista.`;
+  if (esErrorDeApi(error, 404)) return `No encontramos a ${nombre}. Actualizamos la lista.`;
   if (esErrorDeApi(error, 403)) return 'Tu rol no puede subir fotos.';
   return mensajeGeneral(error);
 }

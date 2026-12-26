@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 38 y 45; D-43): la galería sigue trayendo solo las `VISIBLE`; se suman fotos `PENDIENTE` y `RECHAZADA` del alumno, que no salen, no se sirven y no cambian la respuesta ni en un byte. No se quitó ni se cambió nada más.)
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -17,6 +18,8 @@ import {
   CLAVES_DEL_AUTOR,
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirFuncionalidadDe041b,
+  exigirModeloDe041b,
   type FotoSembrada,
   galeriaDe,
   idsDe,
@@ -24,8 +27,10 @@ import {
   RUTA_MI_GALERIA,
   rutaMiArchivo,
   rutaMiMiniatura,
+  rutaRechazarFoto,
   sembrarConsentimientoImagen,
   sembrarFoto,
+  subirMultimedia,
 } from '../../utilidades/escenario-multimedia';
 import { codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilidades/escenario-panel';
 import { archivosBajo } from '../../utilidades/inscripciones-005b';
@@ -155,6 +160,46 @@ describe('la galería del alumno (criterio 18)', () => {
         expect([respuesta.status, codigoDe(respuesta)], ruta).toEqual([404, 'NO_ENCONTRADO']);
       }
     }
+  });
+
+  describe('041b, criterio 45: las pendientes y las rechazadas no existen para la familia', () => {
+    beforeEach(exigirModeloDe041b);
+
+    const propia = (estado: 'PENDIENTE' | 'RECHAZADA') =>
+      sembrarFoto(ctx, { academiaId: A(), alumnoId: x1.alumnoId, subidoPor: esc.E1.id, estado });
+
+    it('no salen en la galería y su archivo y su miniatura responden 404 aunque tenga el id', async () => {
+      const ocultas = [await propia('PENDIENTE'), await propia('RECHAZADA')];
+
+      const galeria = galeriaDe(await pedir(RUTA_MI_GALERIA));
+
+      expect(idsDe(galeria).sort()).toEqual(fotosDeX1.map((foto) => foto.id).sort());
+      for (const foto of ocultas) {
+        for (const ruta of [rutaMiArchivo(foto.id), rutaMiMiniatura(foto.id)]) {
+          const respuesta = await pedir(ruta);
+          expect([respuesta.status, codigoDe(respuesta)], `${foto.estado} ${ruta}`).toEqual([404, 'NO_ENCONTRADO']);
+        }
+      }
+    });
+
+    it('la respuesta es idéntica byte a byte antes y después de que E1 suba una y de que recepción la rechace', async () => {
+      await exigirFuncionalidadDe041b(ctx);
+      const antes = await pedir(RUTA_MI_GALERIA);
+      expect(antes.status, antes.texto.slice(0, 200)).toBe(200);
+
+      const subida = await subirMultimedia(ctx, x1.alumnoId, { cookie: sesiones.e1 });
+      expect(subida.status, subida.texto.slice(0, 200)).toBe(201);
+      const conPendiente = await pedir(RUTA_MI_GALERIA);
+      const id = (subida.body as unknown as { multimedia: { id: string } }).multimedia.id;
+      const rechazo = await pedir(rutaRechazarFoto(id), sesiones.secretaria, 'POST', {
+        motivo: 'La foto no se ve bien',
+      });
+      expect(rechazo.status, rechazo.texto.slice(0, 200)).toBe(200);
+      const conRechazada = await pedir(RUTA_MI_GALERIA);
+
+      expect(conPendiente.texto, 'con la pendiente').toBe(antes.texto);
+      expect(conRechazada.texto, 'con la rechazada').toBe(antes.texto);
+    });
   });
 
   describe('el consentimientoImagen de la respuesta', () => {

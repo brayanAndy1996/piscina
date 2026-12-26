@@ -102,7 +102,7 @@ describe('cambios de nivel (criterio 185)', () => {
         estado: 200,
         cuerpo: {
           hayMas: false,
-          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0 },
+          totales: { NIVEL: 1, EVALUACION: 0, COMENTARIO: 0, FOTO: 0 },
           pendientes: [
             {
               id: ID_SOLICITUD,
