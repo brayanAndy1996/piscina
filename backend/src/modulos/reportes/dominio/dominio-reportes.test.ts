@@ -174,6 +174,7 @@ describe('R2: los cobros y sus totales por día (criterio 23)', () => {
       alumno_apellidos: null,
       plan: null,
       mes: null,
+      meses: null,
       numero_operacion: null,
       detalle: null,
     }) as FilaDeCobro;

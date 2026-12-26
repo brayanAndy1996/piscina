@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 22, 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): las reservas de prioridad son por día y hora: el formulario trae `horas` (con 0 si no queda lugar) y `SIN_CUPO` informa `detalles.horas`.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): con enero cerrado `?mes=2027-01` sigue sin horas, pero trae los planes; ninguno ofrece enero en sus `meses`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -30,6 +31,7 @@ import {
 } from '../../utilidades/escenario-renovacion';
 import { codigoDe, detallesDe, leerSolicitudes, ocupacionDeClase } from '../../utilidades/inscripciones';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 18 (crítico, D-06, RN-11, P4): mientras M+1 está abierto, desde el inicio de la inscripción y no solo en la ventana, una inscripción nueva para M+1 solo usa los cupos libres: `aforo − ocupación(c, M+1) − reservas(c)`. El día 1 las reservas dejan de existir solas, como hoy. Con `RELOJ` fijo el 05/12/2026 a las 10:00 (N = 5, la ventana empieza el 27/12), la apertura de enero desde el 01/12 y c (aforo 20) con 18 titulares de diciembre:
 // K1 y K2 se inscriben a c para enero (201 y 201); K3 recibe 409 `SIN_CUPO`; `?mes=2027-01` deja de traer c y `?mes=2026-12` la trae con 2 cupos; un titular renueva enero en c ese mismo día (criterio 20): 201; el 01/01/2027 a las 00:00:00.000, con 10 titulares sin renovar, c tiene 10 lugares libres en enero para cualquiera.
@@ -129,7 +131,7 @@ describe('D-06 desde la apertura (criterio 18)', () => {
 
       expect([k1.status, k2.status]).toEqual([201, 201]);
       respuestas.forEach((respuesta, indice) => {
-        expect(renovacionDe(respuesta, 201).renovacion.mes, `titular ${indice + 1}`).toBe(MES_ENERO);
+        expect(renovacionDe(respuesta, 201).renovacion.periodo, `titular ${indice + 1}`).toEqual(periodoDe(MES_ENERO));
       });
       expect(await ocupacion(ENERO)).toBe(20);
       const otro = await inscribirAC();

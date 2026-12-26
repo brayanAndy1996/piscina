@@ -1,4 +1,6 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 16): cambiar el plan de una matrícula sembrada cambia también el de su cobro, en la misma sentencia; y las matrículas de una solicitud se eligen por `cobro_id`.
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento). `montoEsperado` y `cotizacionEsperada` son de precio fijo y sin `esProporcional`.
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
@@ -34,6 +36,8 @@ import { AHORA_PRUEBAS, crearAppConReloj, crearEscenario, dniInventado, type Esc
 import type { RelojFijo } from '../../src/infraestructura/reloj';
 import { insertarHorariosDeClases } from './horarios';
 import { horarioDeClases } from './cupos-por-hora';
+import { esColumnaDelCobro, sqlInsertarMatriculaConCobro, sqlMatriculasConCobro } from './cobros-sql';
+import { periodoDe, type Periodo } from './periodo';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 005a (spec.md, "Contrato" y "Cambios al modelo de datos"): un escenario con
@@ -143,7 +147,7 @@ export function preciosDeSiembra(precioPlan: string | undefined, monto: string |
 }
 
 export interface CotizacionEsperada {
-  mes: string;
+  periodo: Periodo;
   fechaInicio: string;
   fechaFin: string;
   clasesRestantes: number;
@@ -162,7 +166,7 @@ export function cotizacionEsperada(
   const hoy = fechaEnLima(ahora);
   const restantes = clasesRestantesEsperadas(clases, ahora);
   return {
-    mes: hoy.mesTexto,
+    periodo: periodoDe(hoy.mesTexto),
     fechaInicio: hoy.texto,
     fechaFin: `${hoy.mesTexto}-${String(hoy.ultimoDia).padStart(2, '0')}`,
     clasesRestantes: restantes,
@@ -448,7 +452,7 @@ export async function cuerpoInscripcion(e: EscenarioInscripcion, opciones: Opcio
     inscripcion: {
       planId: plan.id,
       horario: clases.map((clase) => ({ diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio })),
-      mes: cotizacion.mes,
+      mes: cotizacion.periodo.desde,
       montoMostrado: cotizacion.monto,
     },
     consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
@@ -790,6 +794,7 @@ export interface FilaMatricula {
   motivo_ajuste: string | null;
   ajustado_por: string | null;
   ajustado_en: Date | null;
+  cobro_id: string;
   estado: string;
   reserva_vence_en: Date | null;
   creado_en: Date;
@@ -828,12 +833,13 @@ const PROYECCION: Record<Tabla005, { columnas: string; orden: string }> = {
     orden: 'creado_en, id',
   },
   matriculas: {
-    columnas: `id, academia_id, alumno_id, plan_id, solicitud_id, anio::int AS anio, mes::int AS mes,
-      to_char(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
-      clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas, precio_plan::text AS precio_plan,
-      monto_calculado::text AS monto_calculado, monto_ajustado::text AS monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en,
-      estado::text AS estado, reserva_vence_en, creado_en, actualizado_en`,
-    orden: 'creado_en, id',
+    // 039b: el dinero y la solicitud son del cobro; aquí se unen para que las pruebas los sigan leyendo con la matrícula.
+    columnas: `m.id, m.academia_id, m.alumno_id, m.plan_id, c.solicitud_id, m.cobro_id, m.anio::int AS anio, m.mes::int AS mes,
+      to_char(m.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(m.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
+      m.clases_totales::int AS clases_totales, m.clases_usadas::int AS clases_usadas, c.precio_plan::text AS precio_plan,
+      c.monto_calculado::text AS monto_calculado, c.monto_ajustado::text AS monto_ajustado, c.motivo_ajuste, c.ajustado_por,
+      c.ajustado_en, m.estado::text AS estado, m.reserva_vence_en, m.creado_en, m.actualizado_en`,
+    orden: 'm.creado_en, m.id',
   },
   matricula_horarios: {
     columnas: `academia_id, matricula_id, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
@@ -844,9 +850,13 @@ const PROYECCION: Record<Tabla005, { columnas: string; orden: string }> = {
 
 async function leerTabla<T>(tabla: Tabla005, academiaId: string): Promise<T[]> {
   const { columnas, orden } = PROYECCION[tabla];
+  const desde =
+    tabla === 'matriculas'
+      ? 'matriculas m JOIN cobros c ON c.academia_id = m.academia_id AND c.id = m.cobro_id WHERE m.academia_id'
+      : `${tabla} WHERE academia_id`;
   const { rows } = await ejecutarComo(
     'propietario',
-    `SELECT ${columnas} FROM ${tabla} WHERE academia_id = $1::uuid ORDER BY ${orden}`,
+    `SELECT ${columnas} FROM ${desde} = $1::uuid ORDER BY ${orden}`,
     [academiaId],
     { academiaId },
   );
@@ -936,6 +946,7 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   solicitud_id: 'uuid',
   plan_id: 'uuid',
   matricula_id: 'uuid',
+  cobro_id: 'uuid',
   clase_id: 'uuid',
   dia_semana: 'smallint',
   hora_inicio: 'time',
@@ -1024,6 +1035,12 @@ export async function insertarFila(
   opciones: OpcionesDeEscritura = {},
 ): Promise<void> {
   const todas: Libre = { academia_id: academiaId, ...columnas };
+  // 039b: una matrícula nace con su cobro de un mes, en la misma sentencia.
+  if (tabla === 'matriculas') {
+    const { sql, valores } = sqlInsertarMatriculaConCobro(todas, (columna) => tipoDe(tabla, columna));
+    await ejecutarComo(rol, sql, valores, contextoDe(academiaId, opciones));
+    return;
+  }
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(tabla, nombre)}`);
   await ejecutarComo(
@@ -1046,12 +1063,33 @@ export async function actualizarFilas(
   const columnas = Object.keys(cambios);
   const condiciones = Object.keys(donde);
   const asignaciones = columnas.map((columna, i) => `${columna} = $${i + 1}::${tipoDe(tabla, columna)}`);
-  const filtros = condiciones.map(
-    (columna, i) => `${columna} = $${columnas.length + i + 1}::${tipoDe(tabla, columna)}`,
+  const filtros = condiciones.map((columna, i) => {
+    const marca = `$${columnas.length + i + 1}::${tipoDe(tabla, columna)}`;
+    // 039b: la solicitud es del cobro: sus matrículas se eligen por `cobro_id`.
+    return tabla === 'matriculas' && columna === 'solicitud_id'
+      ? `cobro_id IN (SELECT id FROM cobros WHERE solicitud_id = ${marca})`
+      : `${columna} = ${marca}`;
+  });
+  let sql = `UPDATE ${tabla} SET ${asignaciones.join(', ')} WHERE ${filtros.join(' AND ')}`;
+  // 039b: el dinero se cambia en el cobro; el plan y el mes de una matrícula de un cobro de un mes, en los dos (la llave compuesta los ata).
+  const esDelMes = (columna: string) => columna === 'anio' || columna === 'mes';
+  const delCobro = asignaciones.filter(
+    (_, i) => esColumnaDelCobro(columnas[i] as string) || esDelMes(columnas[i] as string) || columnas[i] === 'plan_id',
   );
+  if (tabla === 'matriculas' && delCobro.length > 0) {
+    const deLaMatricula = asignaciones.filter((_, i) => !esColumnaDelCobro(columnas[i] as string));
+    const actualizaCobro = `UPDATE cobros SET ${delCobro.join(', ')} WHERE id IN`;
+    const unMes = columnas.some(esDelMes) ? ' AND meses = 1' : '';
+    sql =
+      deLaMatricula.length === 0
+        ? `${actualizaCobro} (SELECT cobro_id FROM matriculas WHERE ${filtros.join(' AND ')})${unMes}`
+        : `WITH m AS (UPDATE matriculas SET ${deLaMatricula.join(', ')} WHERE ${filtros.join(' AND ')} RETURNING cobro_id),
+                c AS (${actualizaCobro} (SELECT cobro_id FROM m)${unMes} RETURNING id)
+           SELECT 1 FROM m`;
+  }
   const resultado = await ejecutarComo(
     rol,
-    `UPDATE ${tabla} SET ${asignaciones.join(', ')} WHERE ${filtros.join(' AND ')}`,
+    sql,
     [...Object.values(cambios), ...Object.values(donde)],
     contextoDe(academiaId, opciones),
   );
@@ -1340,6 +1378,13 @@ export function sqlLlenarClase(
     estado,
   ];
   if (!conReserva) {
+    const sinReserva = sqlMatriculasConCobro(
+      `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, a.id AS alumno_id, $3::uuid AS plan_id, NULL::uuid AS solicitud_id,
+              $4::smallint AS anio, $5::smallint AS mes, $6::date AS fecha_inicio, $7::date AS fecha_fin, 12 AS clases_totales,
+              0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $8::estado_matricula AS estado,
+              NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+         FROM a`,
+    );
     return {
       sql: `WITH a AS (
             INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
@@ -1347,13 +1392,8 @@ export function sqlLlenarClase(
                    'CLIENTE'::estado_alumno, now(), now()
               FROM unnest($2::text[]) AS d
             RETURNING id),
-          m AS (
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-            SELECT gen_random_uuid(), $1::uuid, a.id, $3::uuid, $4::smallint, $5::smallint, $6::date, $7::date, 12, 0,
-                   120.00, 120.00, $8::estado_matricula, NULL, now(), now()
-              FROM a
-            RETURNING id)
+          ${sinReserva.ctes},
+          m AS (${sinReserva.insertar})
           INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
           SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
       parametros: [...comunes, claseId],
@@ -1362,6 +1402,13 @@ export function sqlLlenarClase(
   // 010a: una matrícula `RESERVADA` con vencimiento solo existe con su solicitud (`matriculas_renovacion_sin_vencimiento`): se siembra una por cada una.
   const codigos = dnis.map(() => codigoAleatorio());
   const hashes = dnis.map(() => sha256(tokenAleatorio()).toString('hex'));
+  const conSolicitud = sqlMatriculasConCobro(
+    `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, f.alumno_id, $3::uuid AS plan_id, f.solicitud_id, $4::smallint AS anio,
+            $5::smallint AS mes, $6::date AS fecha_inicio, $7::date AS fecha_fin, 12 AS clases_totales, 0 AS clases_usadas,
+            120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $8::estado_matricula AS estado,
+            $12::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM f`,
+  );
   return {
     sql: `WITH f AS (
             SELECT gen_random_uuid() AS alumno_id, gen_random_uuid() AS solicitud_id, d.dni, d.codigo, d.hash
@@ -1379,13 +1426,8 @@ export function sqlLlenarClase(
                    'PENDIENTE_PAGO'::estado_solicitud, '198.51.100.9'::inet, now(), now()
               FROM f
             RETURNING id),
-          m AS (
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                                    clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-            SELECT gen_random_uuid(), $1::uuid, f.alumno_id, $3::uuid, f.solicitud_id, $4::smallint, $5::smallint, $6::date, $7::date,
-                   12, 0, 120.00, 120.00, $8::estado_matricula, $12::timestamptz, now(), now()
-              FROM f
-            RETURNING id)
+          ${conSolicitud.ctes},
+          m AS (${conSolicitud.insertar})
           INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
           SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
     parametros: [...comunes, claseId, codigos, hashes, opciones.reservaVenceEn],

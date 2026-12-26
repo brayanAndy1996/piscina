@@ -473,19 +473,30 @@ async function sembrarAcademia(
       for (const lote of porLotes(filas, 1000)) {
         await escribir(async (tx) => {
           // La matrícula nace el primer día de su mes (00:05 de Lima): las clases de hoy empiezan después de crearla y cuentan como incluidas (DT-14 de 009).
+          // 039b: cada matrícula lleva su cobro de un mes, en la misma sentencia (un cobro sin sus matrículas no se puede confirmar).
           const n = await tx.$executeRaw`
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    precio_plan, monto_calculado, estado, creado_en, actualizado_en)
-            SELECT m.id, ${academiaId}::uuid, m.alumno, m.plan, m.anio::smallint, m.mes::smallint, m.inicio::date, m.fin::date, m.clases::smallint,
-                   m.usadas::smallint, m.precio::numeric(10,2), m.precio::numeric(10,2),
-                   CASE m.estado WHEN 'RESERVADA' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
-                   LEAST(${ahoraIso}::timestamptz, (m.inicio || ' 05:05:00+00')::timestamptz), ${ahoraIso}::timestamptz
-              FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => idsAlumnos[f.alumno.indice] as string)}::uuid[],
-                          ${lote.map((f) => idsPlanes[f.alumno.plan] as string)}::uuid[], ${lote.map((f) => f.mes.anio)}::int[],
-                          ${lote.map((f) => f.mes.mes)}::int[], ${lote.map((f) => primerDia(f.mes))}::text[], ${lote.map((f) => ultimoDia(f.mes))}::text[],
-                          ${lote.map((f) => f.plan.clasesPorMes)}::int[], ${lote.map((f) => f.usadas)}::int[], ${lote.map((f) => f.plan.precio)}::text[],
-                          ${lote.map((f) => f.estado)}::text[])
-                   AS m(id, alumno, plan, anio, mes, inicio, fin, clases, usadas, precio, estado)`;
+            WITH f AS MATERIALIZED (
+              SELECT m.*, gen_random_uuid() AS cobro_id,
+                     LEAST(${ahoraIso}::timestamptz, (m.inicio || ' 05:05:00+00')::timestamptz) AS creado
+                FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => idsAlumnos[f.alumno.indice] as string)}::uuid[],
+                            ${lote.map((f) => idsPlanes[f.alumno.plan] as string)}::uuid[], ${lote.map((f) => f.mes.anio)}::int[],
+                            ${lote.map((f) => f.mes.mes)}::int[], ${lote.map((f) => primerDia(f.mes))}::text[], ${lote.map((f) => ultimoDia(f.mes))}::text[],
+                            ${lote.map((f) => f.plan.clasesPorMes)}::int[], ${lote.map((f) => f.usadas)}::int[], ${lote.map((f) => f.plan.precio)}::text[],
+                            ${lote.map((f) => f.estado)}::text[])
+                     AS m(id, alumno, plan, anio, mes, inicio, fin, clases, usadas, precio, estado)),
+            c AS (
+              INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+              SELECT f.cobro_id, ${academiaId}::uuid, f.alumno, f.plan, f.anio::smallint, f.mes::smallint, 1, f.precio::numeric(10,2),
+                     ceil(f.precio::numeric(10,2)), f.creado, ${ahoraIso}::timestamptz
+                FROM f
+              RETURNING id)
+            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
+                                    clases_usadas, estado, creado_en, actualizado_en)
+            SELECT f.id, ${academiaId}::uuid, f.alumno, f.plan, f.cobro_id, f.anio::smallint, f.mes::smallint, f.inicio::date, f.fin::date,
+                   f.clases::smallint, f.usadas::smallint, CASE f.estado WHEN 'RESERVADA' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
+                   f.creado, ${ahoraIso}::timestamptz
+              FROM f`;
+          cuenta.sumar(nombre, 'cobros', n);
           cuenta.sumar(nombre, 'matriculas', n);
           const delasClases = lote.flatMap((f) =>
             f.alumno.dias.map((dia) => ({
@@ -764,10 +775,12 @@ async function sembrarAcademia(
       await escribir(async (tx) => {
         for (const lote of porLotes(pagosDelMes, 1200)) {
           const n2 = await tx.$executeRaw`
-            INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+            INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                                numero_operacion_normalizado, fecha_operacion, comprobante_clave, registrado_por, verificado_por, registrado_en,
                                verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-            SELECT p.id, ${academiaId}::uuid, p.alumno, p.matricula, 'MENSUALIDAD'::concepto_movimiento_caja, p.metodo::metodo_pago,
+            SELECT p.id, ${academiaId}::uuid, p.alumno,
+                   (SELECT mt.cobro_id FROM matriculas mt WHERE mt.academia_id = ${academiaId}::uuid AND mt.id = p.matricula),
+                   'MENSUALIDAD'::concepto_movimiento_caja, p.metodo::metodo_pago,
                    'CONFIRMADO'::estado_pago, p.monto::numeric(10,2), NULLIF(p.operacion, ''), NULLIF(p.operacion, ''),
                    CASE WHEN p.operacion = '' THEN NULL ELSE p.fecha::date END,
                    CASE WHEN p.operacion = '' THEN NULL ELSE 'academias/' || ${academiaId}::text || '/pagos/' || p.id::text || '/comprobante-carga.jpg' END,
@@ -933,9 +946,11 @@ async function sembrarAcademia(
           registradoPor: idsSecretarias[i % idsSecretarias.length] as string,
         }));
         const n = await tx.$executeRaw`
-          INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
+          INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
                              fecha_operacion, comprobante_clave, registrado_por, registrado_en, clave_idempotencia, creado_en, actualizado_en)
-          SELECT p.id, ${academiaId}::uuid, p.alumno, p.matricula, 'MENSUALIDAD'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
+          SELECT p.id, ${academiaId}::uuid, p.alumno,
+                 (SELECT mt.cobro_id FROM matriculas mt WHERE mt.academia_id = ${academiaId}::uuid AND mt.id = p.matricula),
+                 'MENSUALIDAD'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
                  'PENDIENTE_VERIFICACION'::estado_pago, p.precio::numeric(10,2), p.operacion, p.operacion, ${ayer}::date,
                  'academias/' || ${academiaId}::text || '/pagos/' || p.id::text || '/comprobante-carga.jpg', p.registrado_por,
                  ((${ayer}::date + make_interval(mins => p.minuto))::timestamp AT TIME ZONE 'America/Lima'), gen_random_uuid(),

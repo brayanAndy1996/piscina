@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { cotizacionSchema, cotizarInscripcionSchema, enviarInscripcionSchema, TIPOS_SANGRE } from './inscripcion';
@@ -42,7 +43,7 @@ const AJUSTE = { montoAjustado: '180', motivo: 'Rebaja por hermanos' };
 
 describe('039: contratos sin códigos ni cobro proporcional', () => {
   const COTIZACION = {
-    mes: '2026-12',
+    periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
     fechaInicio: '2026-12-29',
     fechaFin: '2026-12-31',
     clasesRestantes: 1,

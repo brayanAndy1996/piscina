@@ -6,6 +6,7 @@ import {
   type RespuestaRenovacion,
 } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
+import { periodoDelCobro } from '../../comun/periodo';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import {
@@ -145,20 +146,21 @@ export async function horarioDeLaTitularidad(
 export interface PagoDeLaClave {
   readonly id: string;
   readonly alumnoId: string;
-  readonly matriculaId: string;
   readonly metodo: 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA';
   readonly concepto: string;
   readonly estado: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO';
   readonly monto: string;
   readonly numeroOperacionNormalizado: string | null;
   readonly fechaOperacion: string | null;
-  /** La matrícula del pago no tiene solicitud: es una renovación. */
+  /** El cobro del pago no tiene solicitud: es una renovación. */
   readonly esDeRenovacion: boolean;
+  /** El primer mes del cobro y cuántos meses cubre (039b). */
   readonly mes: string;
+  readonly meses: number;
   readonly planId: string;
-  /** Los días y horas de la matrícula (`leerDiasYHorasDeMatriculas`), por día y hora. */
+  /** Los días y horas de la matrícula del primer mes (`leerDiasYHorasDeMatriculas`), por día y hora: los que se eligieron al registrar. */
   readonly horario: readonly DiaYHoraDelHorario[];
-  /** El ajuste guardado en la matrícula del pago (039, criterio 11), o `null` si no tiene. */
+  /** El ajuste guardado en el cobro del pago (039, criterio 11), o `null` si no tiene. */
   readonly montoAjustado: string | null;
   readonly motivoAjuste: string | null;
 }
@@ -176,6 +178,7 @@ interface FilaDelPagoDeLaClave {
   solicitud_id: string | null;
   anio: number;
   mes: number;
+  meses: number;
   plan_id: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
@@ -187,19 +190,19 @@ export async function leerPagoDeLaClave(
   claveIdempotencia: string,
 ): Promise<PagoDeLaClave | null> {
   const filas = await tx.cliente.$queryRaw<FilaDelPagoDeLaClave[]>`
-    SELECT p.id::text AS id, p.alumno_id::text AS alumno_id, p.matricula_id::text AS matricula_id, p.metodo::text AS metodo,
+    SELECT p.id::text AS id, p.alumno_id::text AS alumno_id, m.id::text AS matricula_id, p.metodo::text AS metodo,
            p.concepto::text AS concepto, p.estado::text AS estado, p.monto::text AS monto, p.numero_operacion_normalizado,
-           p.fecha_operacion::text AS fecha_operacion, m.solicitud_id::text AS solicitud_id, m.anio::int AS anio, m.mes::int AS mes,
-           m.plan_id::text AS plan_id, m.monto_ajustado::text AS monto_ajustado, m.motivo_ajuste
+           p.fecha_operacion::text AS fecha_operacion, c.solicitud_id::text AS solicitud_id, c.anio::int AS anio, c.mes::int AS mes,
+           c.meses::int AS meses, c.plan_id::text AS plan_id, c.monto_ajustado::text AS monto_ajustado, c.motivo_ajuste
       FROM pagos p
-      JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+      JOIN cobros c ON c.academia_id = p.academia_id AND c.id = p.cobro_id
+      JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id AND m.anio = c.anio AND m.mes = c.mes
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.clave_idempotencia = ${claveIdempotencia.toLowerCase()}::uuid`;
   const fila = filas[0];
   if (!fila) return null;
   return {
     id: fila.id,
     alumnoId: fila.alumno_id,
-    matriculaId: fila.matricula_id,
     metodo: fila.metodo,
     concepto: fila.concepto,
     estado: fila.estado,
@@ -208,6 +211,7 @@ export async function leerPagoDeLaClave(
     fechaOperacion: fila.fecha_operacion,
     esDeRenovacion: fila.solicitud_id === null,
     mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
+    meses: fila.meses,
     planId: fila.plan_id,
     horario: await leerDiasYHorasDeMatriculas(tx, [fila.matricula_id]),
     montoAjustado: fila.monto_ajustado,
@@ -232,6 +236,7 @@ interface FilaDeLaRenovacion {
   matricula_id: string;
   anio: number;
   mes: number;
+  meses: number;
   plan_id: string;
   plan_nombre: string;
   fecha_inicio: string;
@@ -242,7 +247,7 @@ interface FilaDeLaRenovacion {
 }
 
 /**
- * La respuesta del registro (criterio 11), armada solo con lo guardado: la matrícula, sus clases, el pago y la auditoría `RENOVACION_REGISTRADA`
+ * La respuesta del registro (criterio 11), armada solo con lo guardado: el cobro, la matrícula de su primer mes (con sus clases; el fin es el del último mes), el pago y la auditoría `RENOVACION_REGISTRADA`
  * (de ahí salen los días y horas con prioridad, que ya no se pueden recalcular una vez que el alumno tiene la matrícula del mes siguiente). Sirve para el 201
  * y para el 200 repetido: los dos cuerpos son iguales salvo `repetida`.
  */
@@ -252,12 +257,14 @@ export async function leerRespuestaDelPago(
   repetida: boolean,
 ): Promise<RespuestaRenovacion> {
   const filas = await tx.cliente.$queryRaw<FilaDeLaRenovacion[]>`
-    SELECT m.id::text AS matricula_id, m.anio::int AS anio, m.mes::int AS mes, m.plan_id::text AS plan_id, pl.nombre AS plan_nombre,
-           m.fecha_inicio::text AS fecha_inicio, m.fecha_fin::text AS fecha_fin, m.clases_totales::int AS clases_totales,
-           p.estado::text AS estado_pago, p.monto::text AS monto
+    SELECT m.id::text AS matricula_id, c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses, c.plan_id::text AS plan_id,
+           pl.nombre AS plan_nombre, m.fecha_inicio::text AS fecha_inicio,
+           (SELECT max(u.fecha_fin) FROM matriculas u WHERE u.academia_id = c.academia_id AND u.cobro_id = c.id)::text AS fecha_fin,
+           m.clases_totales::int AS clases_totales, p.estado::text AS estado_pago, p.monto::text AS monto
       FROM pagos p
-      JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
-      JOIN planes pl ON pl.academia_id = m.academia_id AND pl.id = m.plan_id
+      JOIN cobros c ON c.academia_id = p.academia_id AND c.id = p.cobro_id
+      JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id AND m.anio = c.anio AND m.mes = c.mes
+      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = c.plan_id
      WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = ${pagoId}::uuid`;
   const fila = filas[0];
   const pago = await leerPago(tx, pagoId);
@@ -280,7 +287,7 @@ export async function leerRespuestaDelPago(
   );
   const renovacion: RenovacionRegistrada = {
     matriculaId: fila.matricula_id,
-    mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
+    periodo: periodoDelCobro(fila),
     estado: fila.estado_pago === 'CONFIRMADO' ? 'VIGENTE' : 'EN_VERIFICACION',
     plan: { id: fila.plan_id, nombre: fila.plan_nombre },
     clases,

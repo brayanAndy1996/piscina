@@ -1,5 +1,6 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la lista exacta de `PRIVILEGIOS_APP` suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
@@ -251,17 +252,19 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'solicitudes_inscripcion|*|INSERT',
       'solicitudes_inscripcion|estado|UPDATE',
       'solicitudes_inscripcion|actualizado_en|UPDATE',
+      // Historia 039b, criterio 15: el cobro (sin DELETE; solo cambian el ajuste, quién, cuándo y `actualizado_en`).
+      'cobros|*|SELECT',
+      'cobros|*|INSERT',
+      'cobros|monto_ajustado|UPDATE',
+      'cobros|motivo_ajuste|UPDATE',
+      'cobros|ajustado_por|UPDATE',
+      'cobros|ajustado_en|UPDATE',
+      'cobros|actualizado_en|UPDATE',
       'matriculas|*|SELECT',
       'matriculas|*|INSERT',
       'matriculas|estado|UPDATE',
       'matriculas|reserva_vence_en|UPDATE',
       'matriculas|actualizado_en|UPDATE',
-      // Historia 007, criterio 2: el ajuste del monto por el administrador.
-      'matriculas|monto_ajustado|UPDATE',
-      'matriculas|motivo_ajuste|UPDATE',
-      // Historia 039a, criterio 6: quién hizo el ajuste y cuándo.
-      'matriculas|ajustado_por|UPDATE',
-      'matriculas|ajustado_en|UPDATE',
       // Historia 009, criterio 1: cada asistencia descuenta una clase de la matrícula.
       'matriculas|clases_usadas|UPDATE',
       'matricula_horarios|*|SELECT',

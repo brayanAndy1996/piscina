@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+// Actualizada por la 039b (spec 039-cobro, plan, sección 2 y DT-4): la auditoría `MATRICULA_MONTO_AJUSTADO` es de la entidad `cobro` (el ajuste es del cobro entero).
 import { enLima, type Objeto } from '../../utilidades/caja';
 import { NOVIEMBRE, sembrarAlumno } from '../../utilidades/escenario-cierre';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -13,6 +14,7 @@ import {
   type Sembrado034b,
   totalesDeR13,
 } from '../../utilidades/reportes-034b';
+import { cobroDeMatricula } from '../../utilidades/cobros';
 
 // Spec 034b, criterios 12 c, 27 y 28 (pruebas obligatorias no protegidas, contra PostgreSQL real): R13 con cada tipo de excepción (el filtro `tipo` y el detalle de cada una), el ajuste de monto repetido (una fila por
 // cada vez que se hizo) y los bordes de la fecha de Lima del acto (`autorizado_en` a las 23:30 de Lima es del día de Lima y no del siguiente en UTC), también con el proceso en TZ=Asia/Tokyo y en TZ=UTC. Los criterios críticos
@@ -212,8 +214,8 @@ describe.each(['UTC', 'Asia/Tokyo'] as const)(
       await insertarAuditoria034({
         academiaId: e.A.id,
         accion: 'MATRICULA_MONTO_AJUSTADO',
-        entidad: 'matricula',
-        entidadId: alumno.matriculaIds[0] as string,
+        entidad: 'cobro',
+        entidadId: await cobroDeMatricula(e.A.id, alumno.matriculaIds[0] as string),
         actorId: e.adminA.id,
         fechaHora: enLima('2026-11-10', '23:59'),
         motivo: 'Ajuste de borde',

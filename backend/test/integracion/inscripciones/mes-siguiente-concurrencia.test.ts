@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 25 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío con horas distintas lo hace recepción (criterio 25).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
@@ -40,6 +41,7 @@ import {
   retenerClases,
   solicitudDe,
 } from '../../utilidades/inscripciones';
+import { type Periodo, periodoDe } from '../../utilidades/periodo';
 
 // Criterio 7 (crítico, RN-11, D-06): pruebas deterministas (espera comprobada en `pg_locks` con `pg_blocking_pids`), con `RELOJ` fijo en la ventana: dos envíos públicos para M+1 por el último lugar libre de c, uno 201 y el otro `SIN_CUPO`; un envío público para M+1 y la renovación de M+1 de un alumno
 // sin prioridad (010a) por el último lugar libre, uno solo ocupa; un envío público para M+1 y la renovación de un titular de c, con un solo lugar libre más la reserva del titular, los dos 201; un envío público para M+1 y un cambio de horario (010c) que lleva una matrícula de M+1 a c por el último lugar libre,
@@ -292,8 +294,10 @@ describe('el último cupo simultáneo y el orden de bloqueos del envío para el 
 
         expect(todasEsperaron).toBe(true);
         for (const respuesta of resultados) expect(respuesta.status, respuesta.texto).toBe(201);
-        const meses = resultados.map((respuesta) => solicitudDe(respuesta).cotizacion['mes']).sort();
-        expect(meses).toEqual(['2026-11', '2026-12']);
+        const periodos = resultados
+          .map((respuesta) => solicitudDe(respuesta).cotizacion['periodo'] as Periodo)
+          .sort((a, b) => a.desde.localeCompare(b.desde));
+        expect(periodos).toEqual([periodoDe('2026-11'), periodoDe('2026-12')]);
         expect(await ocupacion(esc.c.id, NOVIEMBRE)).toBe(20);
         expect(await ocupacion(esc.c.id, DICIEMBRE)).toBe(20);
       },

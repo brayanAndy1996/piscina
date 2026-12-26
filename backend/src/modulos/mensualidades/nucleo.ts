@@ -64,7 +64,7 @@ import {
 /**
  * El registro de una renovación, el mismo para el efectivo y para el comprobante (spec 010a, criterios 6 a 8, 12, 13 y 19; D-03, D-04, D-06, RN-11,
  * RN-28). Sin Nest, dentro de la transacción de quien llama (`conAcademia`). Orden de bloqueos (criterio 13): `bloquearActorVigente` (primera
- * sentencia) → el bloqueo consultivo del DNI → el alumno con `FOR UPDATE` → sus matrículas con `FOR UPDATE`, por id → `bloquearHorasParaCupo` con las
+ * sentencia) → el bloqueo consultivo del DNI → el alumno con `FOR UPDATE` → sus matrículas con `FOR UPDATE`, por id (no hay cobro que bloquear: se crea aquí) → `bloquearHorasParaCupo` con las
  * horas elegidas, en una sola llamada → «ahora», la configuración, la ocupación y las reservas → las escrituras → la caja, al final (solo el efectivo,
  * dentro de `confirmarPagoEnTransaccion`).
  *
@@ -122,7 +122,7 @@ export function exigirPermisoDeAjuste(rol: string, ajuste: AjustarMonto | undefi
   if (ajuste !== undefined && !puede(rol, 'AJUSTAR_MONTO_COBRO')) throw sinPermiso();
 }
 
-/** ¿El ajuste guardado en la matrícula del pago es el de este pedido? Los dos sin ajuste, o el mismo monto y el mismo motivo (039, criterio 11). */
+/** ¿El ajuste guardado en el cobro del pago es el de este pedido? Los dos sin ajuste, o el mismo monto y el mismo motivo (039, criterio 11). */
 function esElMismoAjuste(pago: PagoDeLaClave, ajuste: AjustarMonto | undefined): boolean {
   if (ajuste === undefined) return pago.montoAjustado === null;
   return (
@@ -143,6 +143,8 @@ function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDe
     pago.alumnoId === alumnoId &&
     pago.esDeRenovacion &&
     pago.concepto === 'MENSUALIDAD' &&
+    // El pedido de hoy es de un mes: un cobro de varios no es el mismo pedido.
+    pago.meses === 1 &&
     pago.mes === pedido.mes &&
     pago.planId === pedido.planId.toLowerCase() &&
     mismoHorario(pago.horario, pedido.horario) &&
@@ -294,18 +296,23 @@ export async function registrarRenovacion(
     if (usados.length > 0) throw numeroOperacionYaUsado();
   }
 
-  // Escrituras: la matrícula `RESERVADA` sin solicitud ni vencimiento (DT-2, RN-28) y su horario.
+  // Escrituras: el cobro (de un mes, sin solicitud), su matrícula `RESERVADA` sin vencimiento (DT-2, RN-28) y su horario. El dinero y el ajuste son del cobro (039b).
+  const cobroId = randomUUID();
+  await tx.cliente.$executeRaw`
+    INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, monto_ajustado, motivo_ajuste,
+                        ajustado_por, ajustado_en, creado_en, actualizado_en)
+    VALUES (${cobroId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, ${mes.anio}::smallint, ${mes.mes}::smallint,
+            1::smallint, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
+            ${montoAjustado === null ? null : aTextoMonto(montoAjustado)}::numeric(10,2), ${ajuste?.motivo ?? null},
+            ${ajuste === undefined ? null : pedido.actor.id}::uuid, ${ajuste === undefined ? null : ahora}::timestamptz,
+            ${ahora}::timestamptz, ${ahora}::timestamptz)`;
   const matriculaId = randomUUID();
   await tx.cliente.$executeRaw`
-    INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                            clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en,
-                            monto_ajustado, motivo_ajuste, ajustado_por, ajustado_en)
-    VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, NULL,
+    INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
+                            clases_usadas, estado, reserva_vence_en, creado_en, actualizado_en)
+    VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, ${cobroId}::uuid,
             ${mes.anio}::smallint, ${mes.mes}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
-            ${cotizacion.clasesTotales}::smallint, 0, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
-            'RESERVADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz,
-            ${montoAjustado === null ? null : aTextoMonto(montoAjustado)}::numeric(10,2), ${ajuste?.motivo ?? null},
-            ${ajuste === undefined ? null : pedido.actor.id}::uuid, ${ajuste === undefined ? null : ahora}::timestamptz)`;
+            ${cotizacion.clasesTotales}::smallint, 0, 'RESERVADA'::estado_matricula, NULL, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
   await insertarHorario(tx, matriculaId, horario, alumno.nivel);
 
   let pagoId: string;
@@ -318,7 +325,7 @@ export async function registrarRenovacion(
       {
         pagoId,
         alumnoId: alumno.id,
-        matriculaId,
+        cobroId,
         solicitudId: null,
         concepto: 'MENSUALIDAD',
         metodo: 'EFECTIVO',
@@ -334,10 +341,10 @@ export async function registrarRenovacion(
     // El pago pendiente: sin caja (el Yape entra al verificarlo, D-04) y sin cambiar el estado del alumno.
     pagoId = via.pagoId;
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+      INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                          numero_operacion_normalizado, fecha_operacion, comprobante_clave, ip_origen, registrado_por,
                          registrado_en, clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${pagoId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matriculaId}::uuid,
+      VALUES (${pagoId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${cobroId}::uuid,
               'MENSUALIDAD'::concepto_movimiento_caja, ${via.datos.metodo}::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago,
               ${aTextoMonto(total)}::numeric, ${via.datos.numeroOperacion}, ${via.numeroNormalizado}, ${via.datos.fechaOperacion}::date,
               ${via.comprobanteClave}, ${ipParaAuditoria(pedido.ip)}::inet, ${pedido.actor.id}::uuid,
@@ -362,14 +369,14 @@ export async function registrarRenovacion(
     },
     ip: pedido.ip,
   });
-  // El ajuste hecho al renovar queda como el de una solicitud (007; 039, criterios 10 y 13): lo lee R13. Antes no había ajuste y el total era el calculado.
+  // El ajuste hecho al renovar queda como el de una solicitud, sobre el cobro (007; 039, criterios 10 y 13; 039b): lo lee R13. Antes no había ajuste y el total era el calculado.
   if (ajuste !== undefined) {
     await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
       actorTipo: 'USUARIO',
       actorId: pedido.actor.id,
       accion: 'MATRICULA_MONTO_AJUSTADO',
-      entidad: 'matricula',
-      entidadId: matriculaId,
+      entidad: 'cobro',
+      entidadId: cobroId,
       motivo: ajuste.motivo,
       datosAntes: { montoAjustado: null, total: cotizacion.monto },
       datosDespues: { montoAjustado: aTextoMonto(total), total: aTextoMonto(total) },

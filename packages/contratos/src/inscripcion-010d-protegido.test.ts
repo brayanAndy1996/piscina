@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización ya no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cuerpos llevan `horario` en vez de `claseIds` y el formulario, `horas` en vez de `clases`.
 import { describe, expect, it } from 'vitest';
@@ -231,7 +232,7 @@ describe('los demás esquemas de la inscripción no cambian (criterio 16)', () =
       estado: 'PENDIENTE_PAGO',
       reservaVenceEn: '2026-12-02T03:00:00.000Z',
       cotizacion: {
-        mes: '2026-12',
+        periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
         fechaInicio: '2026-12-01',
         fechaFin: '2026-12-31',
         clasesRestantes: 13,

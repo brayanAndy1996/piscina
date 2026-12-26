@@ -11,7 +11,7 @@ const PLAN = { precio: '120.00', clasesPorMes: 12 };
 describe('cotizarInscripcion (005, criterios 9 y 11; 039, criterios 2 y 4)', () => {
   it('a mitad de mes cobra el precio entero y trae todas las clases del plan (11 de noviembre de 2026, 10:00 en Lima: quedan 9 fechas)', () => {
     expect(cotizarInscripcion(PLAN, LMV18, new Date('2026-11-11T15:00:00.000Z'))).toEqual({
-      mes: '2026-11',
+      periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
       fechaInicio: '2026-11-11',
       fechaFin: '2026-11-30',
       clasesRestantes: 9,
@@ -41,12 +41,20 @@ describe('cotizarInscripcion (005, criterios 9 y 11; 039, criterios 2 y 4)', () 
   it('el último día del mes después de la última clase no queda ninguna fecha (0): quien cotiza responde SIN_CLASES_EN_EL_MES', () => {
     const cotizacion = cotizarInscripcion(PLAN, LMV18, new Date('2026-12-01T04:59:59.000Z'));
 
-    expect(cotizacion).toMatchObject({ mes: '2026-11', clasesRestantes: 0, clasesTotales: 12 });
+    expect(cotizacion).toMatchObject({
+      periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
+      clasesRestantes: 0,
+      clasesTotales: 12,
+    });
   });
 
   it('el mes y la fecha son los de Lima aunque en UTC ya sea otro día', () => {
     const cotizacion = cotizarInscripcion(PLAN, LMV18, new Date('2026-12-01T05:00:00.000Z'));
 
-    expect(cotizacion).toMatchObject({ mes: '2026-12', fechaInicio: '2026-12-01', fechaFin: '2026-12-31' });
+    expect(cotizacion).toMatchObject({
+      periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
+      fechaInicio: '2026-12-01',
+      fechaFin: '2026-12-31',
+    });
   });
 });

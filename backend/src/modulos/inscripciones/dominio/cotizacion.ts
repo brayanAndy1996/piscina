@@ -1,4 +1,4 @@
-import type { Cotizacion } from '@aquagestion/contratos';
+import { type Cotizacion, periodoDeMeses } from '@aquagestion/contratos';
 import { Decimal } from '../../../infraestructura/prisma';
 import { hoyEnLima } from '../../../comun/fechas';
 import { aTextoMonto } from '../../../comun/dinero';
@@ -6,7 +6,7 @@ import { type ClaseElegida, clasesRestantes, diasDelMes, totalDelCobro } from '.
 
 /**
  * La cotización de una inscripción (spec 005, criterios 9 y 11, y spec 039, criterios 2 y 4; HU-34, RN-25, D-03, D-43 punto 10): pura y calculada con "ahora" en America/Lima.
- * Es lo que ve el cliente y lo que se guarda en la matrícula: el envío la vuelve a calcular y compara (criterio 19). El precio del plan es el total de un mes, cualquier día, y la
+ * Es lo que ve el cliente y lo que se guarda en el cobro: el envío la vuelve a calcular y compara (criterio 19). El precio del plan es el total de un mes, cualquier día, y la
  * matrícula nace con todas las clases del plan; `clasesRestantes` es informativo, salvo que no quede ninguna (`SIN_CLASES_EN_EL_MES`, lo decide quien cotiza).
  */
 
@@ -22,7 +22,7 @@ export function cotizarInscripcion(plan: PlanParaCotizar, clases: readonly Clase
   const [anio = '0', mes = '0'] = hoy.split('-');
   const monto = totalDelCobro({ precioPlan: new Decimal(plan.precio), meses: 1 });
   return {
-    mes: `${anio}-${mes}`,
+    periodo: periodoDeMeses(`${anio}-${mes}`),
     fechaInicio: hoy,
     fechaFin: `${anio}-${mes}-${String(diasDelMes(Number(anio), Number(mes))).padStart(2, '0')}`,
     clasesRestantes: clasesRestantes(clases, ahora),

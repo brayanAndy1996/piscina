@@ -258,7 +258,7 @@ export async function hayPagoEnVerificacion(tx: TransaccionAcademia, alumnoId: s
   const filas = await tx.cliente.$queryRaw<{ existe: number }[]>`
     SELECT 1 AS existe
       FROM matriculas m
-      JOIN pagos p ON p.academia_id = m.academia_id AND p.matricula_id = m.id
+      JOIN pagos p ON p.academia_id = m.academia_id AND p.cobro_id = m.cobro_id
      WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumnoId}::uuid AND m.estado = 'RESERVADA'
        AND m.anio = ${anio}::int AND m.mes = ${mes}::int AND p.estado = 'PENDIENTE_VERIFICACION'
      LIMIT 1`;

@@ -45,16 +45,16 @@ const alcanceYPersona = (f: AlcanceDeLectura): Fragmento =>
       : sql`AND c.abierta_por = ${f.personaId}::uuid`
   }`;
 
-/** Las uniones de un ingreso con su pago y su matrícula; cada tabla con la academia de la transacción. */
+/** Las uniones de un ingreso con su pago y su cobro (un ingreso, una fila, sean cuantos sean sus meses); cada tabla con la academia de la transacción. */
 const unionesDelIngreso = (tx: TransaccionAcademia): Fragmento => sql`
       LEFT JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid`;
+      LEFT JOIN cobros co ON co.academia_id = c.academia_id AND co.id = p.cobro_id AND co.academia_id = ${tx.academiaId}::uuid`;
 
 /** Los filtros de un ingreso: método, concepto y plan. */
 function filtrosDelIngreso(f: FiltrosDeIngresosPorRango): Fragmento {
   return sql`${f.metodo === undefined ? vacio : sql`AND m.metodo = ${f.metodo}::metodo_pago`}
        ${f.concepto === undefined ? vacio : sql`AND m.concepto = ${f.concepto}::concepto_movimiento_caja`}
-       ${f.planId === undefined ? vacio : sql`AND mt.plan_id = ${f.planId}::uuid`}`;
+       ${f.planId === undefined ? vacio : sql`AND co.plan_id = ${f.planId}::uuid`}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -140,7 +140,9 @@ export interface FilaDeCobroAjustado extends FilaDeMontosAjustados {
   readonly alumno_nombres: string;
   readonly alumno_apellidos: string;
   readonly plan: string;
+  /** El primer mes del cobro (`AAAA-MM`) y cuántos meses cubre. */
   readonly mes: string;
+  readonly meses: number;
   readonly motivo: string;
   readonly ajustado_por_id: string;
   readonly ajustado_por_nombres: string;
@@ -148,8 +150,8 @@ export interface FilaDeCobroAjustado extends FilaDeMontosAjustados {
 }
 
 /**
- * Los cobros ajustados: ingresos cuyo pago está confirmado y cuya matrícula tiene un monto ajustado, del rango, del alcance y con los filtros. Es el único fragmento que decide qué
- * es un cobro ajustado: lo usan R1 (`ajustes`) y R9, así que no pueden divergir. El pago y la matrícula de cada ingreso se buscan por su llave, uno por uno (`LATERAL … OFFSET 0`):
+ * Los cobros ajustados: ingresos cuyo pago está confirmado y cuyo cobro tiene un monto ajustado, del rango, del alcance y con los filtros. Es el único fragmento que decide qué
+ * es un cobro ajustado: lo usan R1 (`ajustes`) y R9, así que no pueden divergir. El pago y el cobro de cada ingreso se buscan por su llave, uno por uno (`LATERAL … OFFSET 0`):
  * sin estadísticas, el planificador cruzaba todos los pagos con todos los movimientos (21 s con 5 000 cobros).
  */
 function cobrosAjustadosDesde(
@@ -161,22 +163,22 @@ function cobrosAjustadosDesde(
       FROM cajas c
       JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
       CROSS JOIN LATERAL (
-        SELECT p.alumno_id, p.matricula_id FROM pagos p
+        SELECT p.alumno_id, p.cobro_id FROM pagos p
          WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = m.pago_id AND p.estado = 'CONFIRMADO'::estado_pago
         OFFSET 0
       ) p
       CROSS JOIN LATERAL (
-        SELECT mt.plan_id, mt.anio, mt.mes, mt.monto_calculado, mt.motivo_ajuste, mt.ajustado_por FROM matriculas mt
-         WHERE mt.academia_id = ${tx.academiaId}::uuid AND mt.id = p.matricula_id AND mt.monto_ajustado IS NOT NULL
+        SELECT co.plan_id, co.anio, co.mes, co.meses, co.monto_calculado, co.motivo_ajuste, co.ajustado_por FROM cobros co
+         WHERE co.academia_id = ${tx.academiaId}::uuid AND co.id = p.cobro_id AND co.monto_ajustado IS NOT NULL
         OFFSET 0
-      ) mt
+      ) co
       ${uniones}
      WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
        AND m.tipo = 'INGRESO'::tipo_movimiento_caja
        ${alcanceYPersona(filtros)}
        ${filtrosDelIngreso(filtros)}
-       ${filtros.ajustadoPorId === undefined ? vacio : sql`AND mt.ajustado_por = ${filtros.ajustadoPorId}::uuid`}`;
+       ${filtros.ajustadoPorId === undefined ? vacio : sql`AND co.ajustado_por = ${filtros.ajustadoPorId}::uuid`}`;
 }
 
 /** Lo cobrado y lo calculado de cada cobro ajustado del rango, para los totales de R1. */
@@ -185,7 +187,7 @@ export async function leerMontosAjustadosPorRango(
   filtros: FiltrosDeCobrosAjustados,
 ): Promise<FilaDeMontosAjustados[]> {
   return tx.cliente.$queryRaw<FilaDeMontosAjustados[]>`
-    SELECT m.monto::text AS monto, mt.monto_calculado::text AS monto_calculado ${cobrosAjustadosDesde(tx, filtros)}`;
+    SELECT m.monto::text AS monto, co.monto_calculado::text AS monto_calculado ${cobrosAjustadosDesde(tx, filtros)}`;
 }
 
 /** Cuántos cobros ajustados hay en el rango (para el tope de filas, antes de traer el detalle). */
@@ -205,12 +207,12 @@ export async function leerCobrosAjustadosPorRango(
 ): Promise<FilaDeCobroAjustado[]> {
   const uniones = sql`
       JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
-      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = mt.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
-      JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = mt.ajustado_por AND u.academia_id = ${tx.academiaId}::uuid`;
+      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = co.ajustado_por AND u.academia_id = ${tx.academiaId}::uuid`;
   return tx.cliente.$queryRaw<FilaDeCobroAjustado[]>`
     SELECT c.fecha::text AS fecha, m.concepto::text AS concepto, m.metodo::text AS metodo, m.monto::text AS monto,
-           mt.monto_calculado::text AS monto_calculado, mt.motivo_ajuste AS motivo,
-           lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0') AS mes,
+           co.monto_calculado::text AS monto_calculado, co.motivo_ajuste AS motivo,
+           lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0') AS mes, co.meses::int AS meses,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
            u.id::text AS ajustado_por_id, u.nombres AS ajustado_por_nombres, u.apellidos AS ajustado_por_apellidos
       ${cobrosAjustadosDesde(tx, filtros, uniones)}
@@ -250,13 +252,15 @@ export interface FilaDeCobro {
   readonly alumno_nombres: string | null;
   readonly alumno_apellidos: string | null;
   readonly plan: string | null;
+  /** El primer mes `AAAA-MM` y cuántos: los del cobro, o el mes de la fecha de la clase particular (uno). */
   readonly mes: string | null;
+  readonly meses: number | null;
   readonly numero_operacion: string | null;
   readonly detalle: string | null;
 }
 
 /**
- * Los ingresos del rango uno por uno, por fecha de la caja, hora y número de movimiento, con la persona de la caja, el alumno, el plan, el mes de la matrícula (o de la fecha
+ * Los ingresos del rango uno por uno, por fecha de la caja, hora y número de movimiento, con la persona de la caja, el alumno, el plan, los meses del cobro (o el de la fecha
  * de la clase particular), el número de operación que escribió la persona y, en un ajuste, su motivo. Nunca el DNI, el comprobante ni la forma normalizada del número.
  */
 export async function leerIngresosConDetallePorRango(
@@ -268,8 +272,9 @@ export async function leerIngresosConDetallePorRango(
            u.nombres AS persona_nombres, u.apellidos AS persona_apellidos,
            m.concepto::text AS concepto, m.metodo::text AS metodo, m.monto::text AS monto,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
-           CASE WHEN mt.id IS NOT NULL THEN lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0')
+           CASE WHEN co.id IS NOT NULL THEN lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0')
                 WHEN cp.id IS NOT NULL THEN to_char(cp.fecha, 'YYYY-MM') END AS mes,
+           CASE WHEN co.id IS NOT NULL THEN co.meses::int WHEN cp.id IS NOT NULL THEN 1 END AS meses,
            p.numero_operacion AS numero_operacion,
            CASE WHEN m.concepto = 'AJUSTE'::concepto_movimiento_caja THEN m.descripcion END AS detalle
       FROM cajas c
@@ -277,8 +282,8 @@ export async function leerIngresosConDetallePorRango(
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.abierta_por AND u.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = m.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = mt.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN cobros co ON co.academia_id = c.academia_id AND co.id = p.cobro_id AND co.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN clases_particulares cp ON cp.academia_id = c.academia_id AND cp.id = p.clase_particular_id AND cp.academia_id = ${tx.academiaId}::uuid
      WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date

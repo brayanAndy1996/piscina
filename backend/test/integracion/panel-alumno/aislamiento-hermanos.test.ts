@@ -1,6 +1,6 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 16, aprobada por Bryan): la matrícula comparte el plan con su cobro, así que la hermana se inscribe con su plan en lugar de cambiárselo después. No cambia lo que se comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ejecutarComo } from '../../utilidades/base-datos';
 import {
   type AlumnoDeAsistencia,
   crearAlumnoDeAsistencia,
@@ -76,7 +76,10 @@ describe('un hermano no ve al otro (criterio 4)', () => {
       claseIds: [esc.e.lunes.id],
       clasesUsadas: 3,
     });
+    // 039b: el plan es del cobro y la matrícula no lo puede cambiar sola: la hermana paga desde el principio su propio plan.
+    const planDeH2 = await crearPlanDePrueba(A, { nombre: PLAN_DE_H2 });
     h2 = await crearAlumnoDeAsistencia(ctx, esc, {
+      planId: planDeH2.id,
       dni: '31000002',
       nombres: 'Irene',
       apellidos: 'Hermana Dos Quispe',
@@ -88,13 +91,6 @@ describe('un hermano no ve al otro (criterio 4)', () => {
       clasesUsadas: 9,
     });
     await unirApoderado(A, [h1.alumnoId, h2.alumnoId], APODERADO);
-    const planDeH2 = await crearPlanDePrueba(A, { nombre: PLAN_DE_H2 });
-    await ejecutarComo(
-      'propietario',
-      'UPDATE matriculas SET plan_id = $3::uuid WHERE academia_id = $1::uuid AND id = $2::uuid',
-      [A, h2.matriculaId, planDeH2.id],
-      { academiaId: A },
-    );
 
     const asistencia = async (a: AlumnoDeAsistencia, claseId: string, fecha: string, hora: string) => {
       const llegada = enLima(fecha, hora);

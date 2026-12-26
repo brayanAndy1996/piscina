@@ -1185,6 +1185,27 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
+## Después de traer la historia 039b
+
+La 039b es la segunda entrega de la 039 (un pago para varios meses, modelo). Cambia dónde se guarda el dinero: el precio, el monto y el ajuste pasan a un **cobro**, y cada mes sigue en su matrícula. **Con la API de hoy, todo sigue vendiendo un solo mes.** Vender varios meses llega con la 039c. Tiene una migración nueva, `20261224120000_cobros`, que crea la tabla de cobros y cambia las matrículas y los pagos.
+
+Esa migración **se detiene si la base de desarrollo o la de pruebas tiene matrículas**, porque no convierte ningún dato. El mensaje dice «Recrea la base de desarrollo: hay matrículas en…» (o lo mismo con la base de pruebas) y cita esta sección. Para arreglarlo, haz los mismos pasos que en «Después de traer la historia 039a» para recrear las bases: `git pull`, `npm ci`, `docker compose down -v`, `docker compose up -d`, `docker compose ps` y `npm run db:preparar`. **Se pierden los datos de desarrollo y de pruebas**: las academias, los usuarios, las inscripciones y los cobros que hayas creado.
+
+Si traes la 039a y la 039b juntas, por ejemplo porque no tenías la 039a, recrea las dos bases **una sola vez**: el mismo paso sirve para las dos migraciones.
+
+**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta: Prisma ya anotó la migración `20261224120000_cobros` como fallida. Recrea las dos bases con los tres comandos de `docker compose` y después `npm run db:preparar`, como en la sección de la 039a.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`. Con un mes, todo se ve igual que antes:
+
+1. **Inscribirse.** Abre **http://localhost:5173/a/delfines/inscripcion**, llena los datos y elige un plan y su horario. El monto, el horario y el resumen son los de siempre.
+2. **La solicitud.** Entra como la secretaria (`10000002`) y abre **Solicitudes** en el panel: la solicitud aparece con su mes, su monto y su estado de siempre.
+3. **Cobrar o aprobar.** Cobra en efectivo o aprueba un Yape (ver «Probar el cobro en efectivo, el ajuste y el ticket» y «Probar el pago con Yape o transferencia»). El ticket, la caja y el estado del alumno se ven igual que antes.
+4. **Renovar.** Renueva un mes (ver «Probar la renovación de la mensualidad»). La pantalla dice lo mismo que antes, con el monto del plan o el ajustado.
+5. **Asistencia.** Marca la asistencia de un alumno con su pago confirmado (ver «Probar la asistencia»). Descuenta de su mes, como antes.
+6. **Reportes.** Como administrador, abre **Reportes** (R1, R2 y R9) con un rango que incluya hoy. Los totales son los de antes, y el ingreso de cada cobro aparece una sola vez.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el

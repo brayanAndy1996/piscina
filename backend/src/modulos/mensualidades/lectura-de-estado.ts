@@ -66,7 +66,7 @@ export async function leerMensualidadesParaEstado(
          AND (m.estado IN ('VIGENTE', 'FINALIZADA')
               OR (m.estado = 'RESERVADA' AND m.reserva_vence_en IS NULL
                   AND EXISTS (SELECT 1 FROM pagos pg
-                               WHERE pg.academia_id = m.academia_id AND pg.matricula_id = m.id AND pg.estado = 'PENDIENTE_VERIFICACION')))
+                               WHERE pg.academia_id = m.academia_id AND pg.cobro_id = m.cobro_id AND pg.estado = 'PENDIENTE_VERIFICACION')))
        ORDER BY m.id`;
 }
 

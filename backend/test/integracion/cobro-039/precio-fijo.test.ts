@@ -1,4 +1,5 @@
 // spec: 039-cobro (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima, leerMovimientos } from '../../utilidades/caja';
 import { abrirCajaDelDia, en, type EscenarioDeAsistencia, marcarManual } from '../../utilidades/escenario-asistencia';
@@ -32,6 +33,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 import { crearClaseDePrueba, crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterios 2, 4 y 5 (críticos; P11, P-6, HU-34, RN-14, RN-27, D-43 punto 10). El precio del plan es el total de un mes, se empiece el día que se empiece, y quien se inscribe o renueva recibe todas las clases del plan. `clasesRestantes`
 // (las fechas de su horario que quedan) es solo informativo, salvo que no quede ninguna: entonces 409 `SIN_CLASES_EN_EL_MES`. Cotizar, enviar, renovar en efectivo y renovar con comprobante usan el mismo total.
@@ -85,7 +87,7 @@ describe('039: precio fijo y todas las clases del plan', () => {
 
         expect(cotizacion.status, cotizacion.texto).toBe(200);
         expect(cotizacion.body?.['cotizacion']).toEqual({
-          mes: '2026-12',
+          periodo: periodoDe('2026-12'),
           fechaInicio: dia,
           fechaFin: '2026-12-31',
           clasesRestantes: restantes,

@@ -5,6 +5,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { dniInventado } from '../ayudas-caja';
 import type { Recepcion } from './sembrar-recepcion';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sqlMatriculaConCobro } from './cobros';
 import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Siembra de la E2E de la 021c (`pruebas/diseno.spec.ts`, criterios 108 y 112 a 115 y 120). Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las
@@ -104,9 +105,19 @@ export async function sembrarAlumnosDeLaAsistencia(recepcion: Recepcion): Promis
       [academiaId, (diaIso % 6) + 1, entrenadorId],
     );
     const matricula = await cliente.query<{ id: string }>(
-      `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, 80.00, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+      `${sqlMatriculaConCobro({
+        academia: '$1',
+        alumno: '$2',
+        plan: '$3',
+        anio: '$4',
+        mes: '$5',
+        inicio: '$6',
+        fin: '$7',
+        clasesTotales: '8',
+        clasesUsadas: '0',
+        monto: '80.00',
+        estado: "'VIGENTE'",
+      })}`,
       [
         academiaId,
         alumno.rows[0]?.id,

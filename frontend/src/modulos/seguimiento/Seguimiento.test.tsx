@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -27,7 +28,7 @@ function vista(extra: Record<string, unknown> = {}): Record<string, unknown> {
       { nivel: 'BASICO', diaSemana: 3, horaInicio: '18:00', horaFin: '19:00' },
       { nivel: 'BASICO', diaSemana: 5, horaInicio: '19:00', horaFin: '20:00' },
     ],
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     clasesTotales: 5,
     monto: '88.00',
     fotoCargada: false,
@@ -499,7 +500,7 @@ describe('El mes de la inscripción en el seguimiento (010d, criterio 18)', () =
   });
 
   it('una inscripción al mes siguiente dice el mes y desde qué día empieza', async () => {
-    servidor(() => ({ estado: 200, cuerpo: respuesta({ mes: '2026-12' }) }));
+    servidor(() => ({ estado: 200, cuerpo: respuesta({ periodo: periodoDeMeses('2026-12') }) }));
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
     const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
     expect(within(solicitud).getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
@@ -518,7 +519,7 @@ describe('El mes de la inscripción en el seguimiento (010d, criterio 18)', () =
       estado: 200,
       cuerpo: respuesta({
         estado: 'VENCIDA',
-        mes: '2026-12',
+        periodo: periodoDeMeses('2026-12'),
         nombres: undefined,
         reservaVenceEn: undefined,
         fotoCargada: undefined,
@@ -527,5 +528,20 @@ describe('El mes de la inscripción en el seguimiento (010d, criterio 18)', () =
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
     const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
     expect(within(solicitud).getByText('Diciembre de 2026, desde el 1/12')).toBeInTheDocument();
+  });
+});
+
+describe('el seguimiento de un cobro de tres meses (039b, criterio 18)', () => {
+  it('dice «Meses», el periodo completo y que las clases son por mes', async () => {
+    servidor(() => ({
+      estado: 200,
+      cuerpo: respuesta({ periodo: periodoDeMeses('2027-01', 3), monto: '264.00' }),
+    }));
+    mostrar(`/a/delfines/solicitud/${TOKEN}`);
+    const solicitud = await screen.findByRole('article', { name: 'Tu solicitud' });
+    expect(within(solicitud).getByText('Meses')).toBeInTheDocument();
+    expect(within(solicitud).getByText('Enero a marzo de 2027, desde el 1/01')).toBeInTheDocument();
+    expect(within(solicitud).getByText('5 por mes')).toBeInTheDocument();
+    expect(within(solicitud).getByText(/S\/ 264\.00 \(el precio ya incluye IGV\)/)).toBeInTheDocument();
   });
 });

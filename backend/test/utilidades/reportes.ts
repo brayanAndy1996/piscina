@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterios 7, 12 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): los cobros con código pasan a ser cobros con el monto ajustado; R1 trae `ajustes` y las opciones, `ajustadores`.
 // Actualizada por la 040 (spec 040-cierre-caja, criterio 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió, y en los totales las cajas que no cuadran;
 // el sembrado declara el esperado de cada método (el efectivo bajado al 0.10) y el modelo guarda lo que de verdad se declaró.
@@ -17,6 +18,7 @@ import { ENTORNO } from '../../src/infraestructura/entorno';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
 import * as indiceDeCaja from '../../src/modulos/caja/index';
 import { ejecutarComo } from './base-datos';
+import { sqlCobroDeMatricula, sqlMatriculasConCobro, sqlPrimeraMatriculaDelPago } from './cobros-sql';
 import {
   centimos,
   cerrarCajaDePrueba,
@@ -406,10 +408,10 @@ export const CLAVES_DE_COBRO = [
   'detalle',
   'fecha',
   'hora',
-  'mes',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'persona',
   'plan',
 ].sort();
@@ -615,7 +617,7 @@ export const ingreso = (
 async function matriculaDelPago(academiaId: string, pagoId: string): Promise<string> {
   const { rows } = await ejecutarComo(
     'propietario',
-    'SELECT matricula_id FROM pagos WHERE academia_id = $1::uuid AND id = $2::uuid',
+    `SELECT ${sqlPrimeraMatriculaDelPago('pagos')} AS matricula_id FROM pagos WHERE academia_id = $1::uuid AND id = $2::uuid`,
     [academiaId, pagoId],
     { academiaId },
   );
@@ -686,8 +688,8 @@ export async function sembrarCajasDe(
         const matricula = await matriculaDelPago(academiaId, creado.pagoId as string);
         await ejecutarComo(
           'propietario',
-          `UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = $6::timestamptz
-            WHERE academia_id = $1::uuid AND id = $2::uuid`,
+          `UPDATE cobros SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = $6::timestamptz
+            WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
           [academiaId, matricula, dato.monto, dato.ajuste.motivo, dato.ajuste.por.id, instante()],
           { academiaId },
         );
@@ -961,6 +963,13 @@ export async function sembrarIngresosMasivos(
     abierta_en: apertura,
     monto_inicial: '100.00',
   });
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT g.matricula_id AS id, $2::uuid AS academia_id, $4::uuid AS alumno_id, $1::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            2026 AS anio, 11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+            'CANCELADA'::estado_matricula AS estado, NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM g`,
+  );
   await ejecutarComo(
     'propietario',
     `WITH plan AS (
@@ -970,20 +979,15 @@ export async function sembrarIngresosMasivos(
      ), g AS MATERIALIZED (
        SELECT n, gen_random_uuid() AS matricula_id, gen_random_uuid() AS pago_id, gen_random_uuid() AS clave
          FROM generate_series(1, $5::int) AS n
-     ), matriculas_nuevas AS (
-       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, precio_plan,
-                               monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       SELECT g.matricula_id, $2::uuid, $4::uuid, $1::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0, 120.00, 120.00,
-              'CANCELADA'::estado_matricula, NULL, now(), now()
-         FROM g
-       RETURNING id
+     ), ${conCobro.ctes},
+     matriculas_nuevas AS (${conCobro.insertar}
      ), pagos_nuevos AS (
-       INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado, fecha_operacion,
+       INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado, fecha_operacion,
                           comprobante_clave, registrado_por, verificado_por, registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-       SELECT g.pago_id, $2::uuid, $4::uuid, g.matricula_id, 'MENSUALIDAD'::concepto_movimiento_caja, 'EFECTIVO'::metodo_pago, 'CONFIRMADO'::estado_pago, $7::numeric,
+       SELECT g.pago_id, $2::uuid, $4::uuid, f.cobro_id, 'MENSUALIDAD'::concepto_movimiento_caja, 'EFECTIVO'::metodo_pago, 'CONFIRMADO'::estado_pago, $7::numeric,
               NULL, NULL, NULL, NULL, $6::uuid, $6::uuid, $8::timestamptz + g.n * interval '1 second', $8::timestamptz + g.n * interval '1 second',
               g.n, g.clave, $8::timestamptz + g.n * interval '1 second', $8::timestamptz + g.n * interval '1 second'
-         FROM g
+         FROM g JOIN filas_con_cobro f ON f.id = g.matricula_id
        RETURNING id
      )
      INSERT INTO movimientos_caja (id, academia_id, caja_id, numero, tipo, concepto, metodo, monto, descripcion, comprobante, alumno_id, pago_id, registrado_por,

@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { conClienteComo, type Contexto, ejecutarComo, type RolPruebas } from './base-datos';
 import { ejecutar, type TransaccionAcademiaPrueba } from './modulos';
+import { sqlInsertarPagoConCobro, sqlMatriculasConCobro, sqlPrimeraMatriculaDelPago } from './cobros-sql';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 007a, Pagos (spec.md, «Cambios al modelo de datos» y criterios 1 a 7): crear pagos
@@ -68,6 +69,7 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   academia_id: 'uuid',
   alumno_id: 'uuid',
   matricula_id: 'uuid',
+  cobro_id: 'uuid',
   concepto: 'concepto_movimiento_caja',
   metodo: 'metodo_pago',
   estado: 'estado_pago',
@@ -105,13 +107,7 @@ function contextoDe(academiaId: string, opciones: OpcionesDeEscritura): Contexto
 
 /** El `INSERT` de una fila de `pagos` (con cualquier valor, también inválido) y sus parámetros. */
 export function sqlInsertarPago(academiaId: string, columnas: Columnas): { sql: string; valores: unknown[] } {
-  const todas: Columnas = { academia_id: academiaId, ...columnas };
-  const nombres = Object.keys(todas);
-  const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(nombre)}`);
-  return {
-    sql: `INSERT INTO pagos (${nombres.join(', ')}) VALUES (${marcas.join(', ')})`,
-    valores: Object.values(todas),
-  };
+  return sqlInsertarPagoConCobro({ academia_id: academiaId, ...columnas }, tipoDe);
 }
 
 /** `INSERT` directo en `pagos` con el rol indicado; el error de PostgreSQL (con su `code` y su `constraint`) se propaga tal cual. */
@@ -193,6 +189,8 @@ export interface FilaPago {
   id: string;
   academia_id: string;
   alumno_id: string;
+  /** 039b: el pago es de un cobro; `matricula_id` es la matrícula del primer mes de ese cobro. */
+  cobro_id: string;
   matricula_id: string;
   concepto: string;
   metodo: MetodoDePago;
@@ -218,8 +216,8 @@ export async function leerPagos(academiaId: string): Promise<FilaPago[]> {
   const { rows } = await conMensajeDePagos(() =>
     ejecutarComo(
       'propietario',
-      `SELECT id, academia_id, alumno_id, matricula_id, concepto::text AS concepto, metodo::text AS metodo, estado::text AS estado,
-              monto::text AS monto, numero_operacion, numero_operacion_normalizado, fecha_operacion::text AS fecha_operacion,
+      `SELECT id, academia_id, alumno_id, cobro_id, ${sqlPrimeraMatriculaDelPago('pagos')} AS matricula_id, concepto::text AS concepto,
+              metodo::text AS metodo, estado::text AS estado, monto::text AS monto, numero_operacion, numero_operacion_normalizado, fecha_operacion::text AS fecha_operacion,
               comprobante_clave, host(ip_origen) AS ip_origen, registrado_por, verificado_por, registrado_en, verificado_en,
               motivo_rechazo, numero_ticket, clave_idempotencia, creado_en, actualizado_en
          FROM pagos WHERE academia_id = $1::uuid ORDER BY registrado_en, id`,
@@ -254,6 +252,12 @@ function sentenciasDeMatriculaDeApoyo(
   alumnoId: string,
   ids: MatriculaDeApoyo,
 ): { sql: string; valores: unknown[] }[] {
+  const { ctes, insertar } = sqlMatriculasConCobro(
+    `SELECT $1::uuid AS id, $2::uuid AS academia_id, $3::uuid AS alumno_id, $4::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            2026 AS anio, 11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+            'CANCELADA'::estado_matricula AS estado, NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en`,
+  );
   return [
     {
       sql: `INSERT INTO planes (id, academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas,
@@ -262,14 +266,7 @@ function sentenciasDeMatriculaDeApoyo(
                     ARRAY['BASICO']::nivel_natacion[], now(), now())`,
       valores: [ids.planId, academiaId, `plan_de_apoyo_${randomUUID().replaceAll('-', '')}`],
     },
-    {
-      sql: `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                  precio_plan, monto_calculado, estado, reserva_vence_en,
-                                  creado_en, actualizado_en)
-            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0, 120.00,
-                    120.00, 'CANCELADA'::estado_matricula, NULL, now(), now())`,
-      valores: [ids.matriculaId, academiaId, alumnoId, ids.planId],
-    },
+    { sql: `WITH ${ctes} ${insertar}`, valores: [ids.matriculaId, academiaId, alumnoId, ids.planId] },
   ];
 }
 
@@ -389,10 +386,11 @@ export function sentenciasDelPagoDeSoporte(datos: DatosDelIngreso): { sql: strin
   return [
     ...sentenciasDeMatriculaDeApoyo(datos.academiaId, datos.alumnoId, apoyo),
     {
-      sql: `INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+      sql: `INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                                numero_operacion_normalizado, fecha_operacion, comprobante_clave, registrado_por, verificado_por,
                                registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-            SELECT $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::concepto_movimiento_caja, $6::metodo_pago, 'CONFIRMADO'::estado_pago,
+            SELECT $1::uuid, $2::uuid, $3::uuid, (SELECT cobro_id FROM matriculas WHERE id = $4::uuid),
+                   $5::concepto_movimiento_caja, $6::metodo_pago, 'CONFIRMADO'::estado_pago,
                    $7::numeric, $8::text, $8::text, $9::date, $10::text, $11::uuid, $11::uuid, $12::timestamptz, $12::timestamptz,
                    coalesce(max(numero_ticket), 0) + 1, $13::uuid, $12::timestamptz, $12::timestamptz
               FROM pagos WHERE academia_id = $2::uuid`,

@@ -9,6 +9,7 @@ import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
 import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE_AGREGADA } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones (historia 017b, criterio 39). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y
@@ -228,10 +229,20 @@ export async function sembrarRecuperaciones(hoy: string = hoyEnLima()): Promise<
       const creadoEn = new Date(Date.UTC(anio, numeroDeMes - 1, 1, 5)).toISOString();
       const matriculaId = (
         await tx.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   precio_plan, monto_calculado, estado, creado_en, actualizado_en)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, 0, 40.00, 40.00, 'VIGENTE', $8::timestamptz, $8::timestamptz)
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '4',
+            clasesUsadas: '0',
+            monto: '40.00',
+            estado: "'VIGENTE'",
+            creadaEn: '$8',
+          })}`,
           [
             academiaId,
             id,

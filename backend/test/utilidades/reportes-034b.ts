@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, plan, sección 2 y DT-4): la auditoría `MATRICULA_MONTO_AJUSTADO` es de la entidad `cobro` (el ajuste es del cobro entero).
 // Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): R13 pide su propio permiso, `EXCEPCIONES_ADMINISTRADOR`.
 // Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 30 y 37; D-43 punto 9 y P-1, aprobada por Bryan el 22/12/2026): R11 es «Ocupación por hora» (filas por día y hora, sin clases ni entrenadores) y cuenta también como extras a los afectados de una recuperación de cierre.
@@ -7,6 +8,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
+import { sqlCobroDeMatricula } from './cobros-sql';
+import { cobroDeMatricula } from './cobros';
 import { crearCajaDePrueba, enLima, type Objeto } from './caja';
 import { leerAsistencias } from './escenario-asistencia';
 import { sembrarAgendada } from './escenario-agenda';
@@ -830,8 +833,8 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
     await insertarAuditoria034({
       academiaId: a.academiaId,
       accion: 'MATRICULA_MONTO_AJUSTADO',
-      entidad: 'matricula',
-      entidadId: a.matriculaId,
+      entidad: 'cobro',
+      entidadId: await cobroDeMatricula(a.academiaId, a.matriculaId),
       actorId: a.actor.id,
       fechaHora: enLima(a.cuando[0], a.cuando[1]),
       motivo: a.motivo,
@@ -840,8 +843,8 @@ export async function sembrar034b(e: EscenarioPagos): Promise<Sembrado034b> {
     });
     await ejecutarComo(
       'propietario',
-      `UPDATE matriculas SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = now()
-        WHERE academia_id = $1::uuid AND id = $2::uuid`,
+      `UPDATE cobros SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = now()
+        WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
       [a.academiaId, a.matriculaId, a.despues, a.motivo, a.actor.id],
       { academiaId: a.academiaId },
     );

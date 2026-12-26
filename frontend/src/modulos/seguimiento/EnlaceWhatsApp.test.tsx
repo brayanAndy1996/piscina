@@ -1,5 +1,6 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43 punto 10): el seguimiento ya no trae `esProporcional`. Solo cambian los datos simulados.
+// Actualizada por la 039b (spec 039-cobro, criterio 18): el seguimiento y la cotización traen `periodo` en lugar de `mes`. Solo cambian los datos simulados.
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -33,7 +34,7 @@ const BASE = {
   nombres: 'Lucía',
   plan: { nombre: 'Plan 3 veces' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
   clasesTotales: 5,
   monto: '88.00',
 };
@@ -230,7 +231,7 @@ describe('enlace a WhatsApp en la confirmación de la inscripción (criterios 27
     estado: 'PENDIENTE_PAGO' as const,
     reservaVenceEn: '2026-11-21T20:30:00.000Z',
     cotizacion: {
-      mes: '2026-11',
+      periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
       fechaInicio: '2026-11-18',
       fechaFin: '2026-11-30',
       clasesRestantes: 5,

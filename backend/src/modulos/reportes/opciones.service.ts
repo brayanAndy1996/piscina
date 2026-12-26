@@ -69,7 +69,7 @@ export class OpcionesDeReportesService {
             ? await tx.cliente.$queryRaw<FilaDePersona[]>`
                 SELECT u.id::text AS id, u.nombres, u.apellidos FROM usuarios u
                  WHERE u.academia_id = ${tx.academiaId}::uuid
-                   AND EXISTS (SELECT 1 FROM matriculas m WHERE m.academia_id = u.academia_id AND m.ajustado_por = u.id)`
+                   AND EXISTS (SELECT 1 FROM cobros c WHERE c.academia_id = u.academia_id AND c.ajustado_por = u.id)`
             : [];
         return { personas, planes, entrenadores, ajustadores };
       },

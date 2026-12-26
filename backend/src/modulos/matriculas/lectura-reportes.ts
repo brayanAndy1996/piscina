@@ -2,21 +2,22 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 
 /**
- * La lectura de matrículas que usa el reporte R13 «Excepciones del administrador» (spec 034b, criterio 27): de cada matrícula cuyo monto se ajustó, la persona, el plan, el mes y el
- * monto calculado. Sin bloquear, sin DNI, ficha médica ni apoderado; cada tabla lleva `academia_id = tx.academiaId` (y la RLS lo repite).
+ * La lectura de cobros que usa el reporte R13 «Excepciones del administrador» (spec 034b, criterio 27; 039b, DT-4): de cada cobro cuyo monto se ajustó, la persona, el plan, el primer mes y el
+ * monto calculado. El ajuste es del cobro entero: sale una fila por cada vez que se hizo, no una por mes. Sin bloquear, sin DNI, ficha médica ni apoderado; cada tabla lleva
+ * `academia_id = tx.academiaId` (y la RLS lo repite).
  */
 
-export interface MatriculaAjustada {
+export interface CobroAjustado {
   readonly id: string;
-  /** `AAAA-MM`. */
+  /** El primer mes del cobro, `AAAA-MM`. */
   readonly mes: string;
-  /** El monto calculado de la matrícula (antes de cualquier ajuste), como texto con dos decimales. */
+  /** El monto calculado del cobro (antes de cualquier ajuste), como texto con dos decimales. */
   readonly montoCalculado: string;
   readonly plan: { readonly nombre: string };
   readonly alumno: { readonly nombres: string; readonly apellidos: string };
 }
 
-interface FilaDeMatriculaAjustada {
+interface FilaDeCobroAjustado {
   id: string;
   anio: number;
   mes: number;
@@ -26,21 +27,21 @@ interface FilaDeMatriculaAjustada {
   alumno_apellidos: string;
 }
 
-/** Las matrículas de `ids` de la academia de `tx`, por id; los ids que no son UUID, no existen o son de otra academia no están en el mapa. */
-export async function leerMatriculasAjustadas(
+/** Los cobros de `ids` de la academia de `tx`, por id; los ids que no son UUID, no existen o son de otra academia no están en el mapa. */
+export async function leerCobrosAjustados(
   tx: TransaccionAcademia,
   ids: readonly string[],
-): Promise<Map<string, MatriculaAjustada>> {
+): Promise<Map<string, CobroAjustado>> {
   const validos = [...new Set(ids.filter((id) => PATRON_UUID.test(id)).map((id) => id.toLowerCase()))];
-  const mapa = new Map<string, MatriculaAjustada>();
+  const mapa = new Map<string, CobroAjustado>();
   if (validos.length === 0) return mapa;
-  const filas = await tx.cliente.$queryRaw<FilaDeMatriculaAjustada[]>`
-    SELECT m.id::text AS id, m.anio::int AS anio, m.mes::int AS mes, m.monto_calculado::text AS monto_calculado, p.nombre AS plan_nombre,
+  const filas = await tx.cliente.$queryRaw<FilaDeCobroAjustado[]>`
+    SELECT c.id::text AS id, c.anio::int AS anio, c.mes::int AS mes, c.monto_calculado::text AS monto_calculado, p.nombre AS plan_nombre,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos
-      FROM matriculas m
-      JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
-      JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.id = ANY(${validos}::uuid[])`;
+      FROM cobros c
+      JOIN planes p ON p.academia_id = c.academia_id AND p.id = c.plan_id
+      JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = c.alumno_id
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.id = ANY(${validos}::uuid[])`;
   for (const fila of filas) {
     mapa.set(fila.id, {
       id: fila.id,

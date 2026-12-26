@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type Bloque,
@@ -109,7 +110,6 @@ interface FilaSolicitudDelCliente {
 }
 
 interface FilaMatriculaDelCliente {
-  id: string;
   solicitud_id: string | null;
   reserva_vence_en: Date | null;
 }
@@ -127,7 +127,7 @@ interface ClienteExistente {
  *
  * - Formulario y cotización: lecturas informativas, sin bloquear ni escribir; el cupo se decide al enviar (D3).
  * - Envío: una sola transacción con este orden de bloqueos (arquitectura, "Orden de bloqueos con alumnos y solicitudes"): bloqueos
- *   consultivos de la IP y del DNI, filas del cliente (`alumnos`, `solicitudes_inscripcion`, `matriculas`), horas
+ *   consultivos de la IP y del DNI, filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`), horas
  *   (`bloquearHorasParaCupo`, una sola llamada) y las escrituras. Los 409 se deciden en el orden del contrato. El correo se envía
  *   después de confirmar y nunca hace fallar la respuesta.
  */
@@ -407,7 +407,7 @@ export class InscripcionesService {
     const plan = await leerPlan(tx, planId);
     if (!plan || !planDisponible(plan, datos.alumno.nivel, mesElegido, ahora)) throw planNoDisponible();
 
-    // 5. La persona: filas del cliente (`alumnos`, `solicitudes_inscripcion`, `matriculas`) con `FOR UPDATE`.
+    // 5. La persona: filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`) con `FOR UPDATE`.
     const cliente = await this.comprobarPersona(tx, dni, ahora);
 
     // 6. Límite de reservas sin pagar por conexión (criterio 25). Una IP desconocida es una conexión más (clave ''), igual que en el
@@ -454,7 +454,7 @@ export class InscripcionesService {
       registradaPor: actor?.id ?? null,
       ahora,
     });
-    await this.crearMatricula(tx, {
+    await this.crearCobro(tx, {
       alumnoId,
       solicitudId,
       planId,
@@ -477,7 +477,7 @@ export class InscripcionesService {
         codigo,
         planId,
         horario: horarioOrdenado(horario),
-        mes: cotizacion.mes,
+        mes: cotizacion.periodo.desde,
         clasesTotales: cotizacion.clasesTotales,
         montoCalculado: cotizacion.monto,
         menorDeEdad: menor,
@@ -513,7 +513,7 @@ export class InscripcionesService {
 
   /**
    * ¿Se puede inscribir esta persona? (criterio 21). Bloquea (`FOR UPDATE`) su fila de `alumnos` y, si es un cliente, sus solicitudes en
-   * espera de pago y sus reservas. Devuelve el cliente que se reutiliza (el que no tiene una solicitud activa), o `null` si el DNI es
+   * espera de pago, sus cobros y sus reservas. Devuelve el cliente que se reutiliza (el que no tiene una solicitud activa), o `null` si el DNI es
    * nuevo. Un alumno que no es cliente, una solicitud activa o un usuario del personal con ese DNI dan el mismo `DNI_YA_REGISTRADO`.
    */
   private async comprobarPersona(tx: TransaccionAcademia, dni: string, ahora: Date): Promise<ClienteExistente | null> {
@@ -533,12 +533,16 @@ export class InscripcionesService {
       SELECT id::text AS id FROM solicitudes_inscripcion
        WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado = 'PENDIENTE_PAGO'::estado_solicitud
          FOR UPDATE`;
+    // Los cobros antes que sus matrículas (orden de bloqueos de la 039b).
+    await tx.cliente.$queryRaw`
+      SELECT id FROM cobros WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid FOR UPDATE`;
     const matriculas = await tx.cliente.$queryRaw<FilaMatriculaDelCliente[]>`
-      SELECT id::text AS id, solicitud_id::text AS solicitud_id, reserva_vence_en
-        FROM matriculas
-       WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumno.id}::uuid AND estado = 'RESERVADA'::estado_matricula
-         FOR UPDATE`;
-    // Una solicitud activa es una `PENDIENTE_PAGO` cuya matrícula todavía ocupa cupo (la misma definición que el conteo de reservas de la
+      SELECT c.solicitud_id::text AS solicitud_id, m.reserva_vence_en
+        FROM matriculas m
+        JOIN cobros c ON c.academia_id = m.academia_id AND c.id = m.cobro_id
+       WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumno.id}::uuid AND m.estado = 'RESERVADA'::estado_matricula
+         FOR UPDATE OF m`;
+    // Una solicitud activa es una `PENDIENTE_PAGO` cuyo cobro todavía ocupa cupo (la misma definición que el conteo de reservas de la
     // conexión): una matrícula `RESERVADA` sin vencimiento (pago en verificación) o con un vencimiento posterior a "ahora". Una solicitud
     // en espera de pago sin esa matrícula (cancelada, vencida o inexistente) ya no ocupa nada y no impide volver a inscribirse; el envío
     // la pasa a `VENCIDA` y cancela las reservas vencidas.
@@ -576,10 +580,12 @@ export class InscripcionesService {
           : conexion.endsWith('/64')
             ? sql`(s.ip_origen <<= ${conexion}::cidr AND NOT s.ip_origen <<= '::ffff:0:0/96'::cidr)`
             : sql`s.ip_origen = ${ip}::inet`;
+    // Solicitudes, no matrículas: un cobro de doce meses es una sola reserva (039b, criterio 25).
     const filas = await tx.cliente.$queryRaw<{ n: number }[]>`
-      SELECT count(*)::int AS n
+      SELECT count(DISTINCT s.id)::int AS n
         FROM solicitudes_inscripcion s
-        JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
+        JOIN cobros c ON c.academia_id = s.academia_id AND c.solicitud_id = s.id
+        JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id
        WHERE s.academia_id = ${tx.academiaId}::uuid AND ${mismaConexion} AND s.estado = 'PENDIENTE_PAGO'::estado_solicitud
          AND s.registrada_por IS NULL AND m.estado = 'RESERVADA'::estado_matricula AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)`;
     return filas[0]?.n ?? 0;
@@ -691,7 +697,8 @@ export class InscripcionesService {
     throw new Error('No se pudo elegir un código de solicitud libre.');
   }
 
-  private async crearMatricula(
+  /** El cobro de la solicitud y su matrícula (039b): con la API de hoy, siempre de un mes. El dinero queda en el cobro; el mes, en la matrícula. */
+  private async crearCobro(
     tx: TransaccionAcademia,
     datos: {
       alumnoId: string;
@@ -706,14 +713,21 @@ export class InscripcionesService {
     },
   ): Promise<void> {
     const { cotizacion, plan, ahora } = datos;
-    const [anio = '0', mes = '0'] = cotizacion.mes.split('-');
+    const [anio = '0', mes = '0'] = cotizacion.periodo.desde.split('-');
+    const cobroId = randomUUID();
+    await tx.cliente.$executeRaw`
+      INSERT INTO cobros (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, meses, precio_plan, monto_calculado, creado_en,
+                          actualizado_en)
+      VALUES (${cobroId}::uuid, ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${datos.solicitudId}::uuid,
+              ${Number(anio)}::smallint, ${Number(mes)}::smallint, ${cotizacion.periodo.cantidad}::smallint,
+              ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2), ${ahora}::timestamptz, ${ahora}::timestamptz)`;
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                              clases_usadas, precio_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-      VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${datos.solicitudId}::uuid,
+      INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
+                              clases_usadas, estado, reserva_vence_en, creado_en, actualizado_en)
+      VALUES (gen_random_uuid(), ${tx.academiaId}::uuid, ${datos.alumnoId}::uuid, ${datos.planId}::uuid, ${cobroId}::uuid,
               ${Number(anio)}::smallint, ${Number(mes)}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
-              ${cotizacion.clasesTotales}::smallint, 0, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
-              'RESERVADA'::estado_matricula, ${datos.reservaVenceEn}::timestamptz, ${ahora}::timestamptz, ${ahora}::timestamptz)
+              ${cotizacion.clasesTotales}::smallint, 0, 'RESERVADA'::estado_matricula, ${datos.reservaVenceEn}::timestamptz,
+              ${ahora}::timestamptz, ${ahora}::timestamptz)
       RETURNING id::text AS id`;
     const matricula = filas[0];
     if (!matricula) throw new Error('La inserción de la matrícula no devolvió ninguna fila.');

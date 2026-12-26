@@ -149,7 +149,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
     _(crítico)_ (D-23)
 16. **[b] Un cobro está completo o no existe.** Al confirmar la transacción, un cobro tiene exactamente `meses` matrículas, una por
     mes, seguidas desde su primer mes, del mismo alumno, plan y academia (llave compuesta y trigger diferido): con una de menos,
-    una repetida, un mes salteado, un mes de más, otro plan u otro alumno, 23514 o 23503. Un cobro de noviembre a febrero cruza el
+    una repetida, un mes salteado, un mes de más, otro plan u otro alumno, 23514 o 23503 (23505 si se repite el mes). También al
+    cambiar `cobro_id` o la reserva de una matrícula, o la solicitud de un cobro. Un cobro de noviembre a febrero cruza el
     año. Una matrícula no cambia de cobro. _(crítico)_
 17. **[b] Un pago es de un cobro.** `pagos.cobro_id` reemplaza a `matricula_id`: un pago es de un cobro o de una clase particular,
     nunca de los dos ni de ninguno (23514). Como mucho un pago abierto (pendiente o confirmado) por cobro (23505). El número de
@@ -158,7 +159,8 @@ ocupación de (d, h) y extras (005, 010, 038). Además:
     hacen lo mismo que después de la 039a. En las respuestas, `mes` pasa a `periodo: { desde, hasta, cantidad }` (`desde` y `hasta`
     son `AAAA-MM`; con un mes son iguales) en la cotización, la renovación registrada, el seguimiento, el panel de solicitudes, la
     bandeja, el ticket, R2, R8 y R9; donde la fila es de un mes concreto (listado de mensualidades, horario, R4, R5, R7) sigue
-    `mes`. El correo dice el periodo. _(crítico)_
+    `mes`. El correo dice el periodo. Las auditorías de solicitud
+    creada y de renovación, y el detalle de R13, siguen con `mes`; el ajuste se audita sobre el `cobro`. _(crítico)_
 
 #### Un pago de varios meses
 

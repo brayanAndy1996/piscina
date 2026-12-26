@@ -5,6 +5,7 @@ import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from './sembrar-multimedia';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
 import { diaDeClase, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de la vista por clase y la asistencia de hoy del entrenador (historia 025b, criterio 39). Parte del escenario de la multimedia
@@ -121,10 +122,20 @@ export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
       [datos.academiaId, alumnoId, solicitudId],
     );
     const matricula = await cliente.query<{ id: string }>(
-      `INSERT INTO matriculas (academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                               precio_plan, monto_calculado, estado, reserva_vence_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7::date, $8::date, 8, 0, 80.00, 80.00,
-               'RESERVADA'::estado_matricula, NULL) RETURNING id::text AS id`,
+      `${sqlMatriculaConCobro({
+        academia: '$1',
+        alumno: '$2',
+        plan: '$3',
+        anio: '$5',
+        mes: '$6',
+        inicio: '$7',
+        fin: '$8',
+        clasesTotales: '8',
+        clasesUsadas: '0',
+        monto: '80.00',
+        estado: "'RESERVADA'",
+        solicitud: '$4',
+      })}`,
       [
         datos.academiaId,
         alumnoId,
@@ -141,9 +152,9 @@ export async function sembrarListaPorClase(): Promise<DatosDeLaVistaPorClase> {
       await cliente.query(SQL_HORARIO_DE_LA_CLASE, [datos.academiaId, matriculaId, id]);
     }
     await cliente.query(
-      `INSERT INTO pagos (academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
+      `INSERT INTO pagos (academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
                           fecha_operacion, comprobante_clave, registrado_en, clave_idempotencia)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, 'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago, 80.00,
+       VALUES ($1::uuid, $2::uuid, (SELECT cobro_id FROM matriculas WHERE id = $3::uuid), 'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago, 80.00,
                $4, $4, $5::date, $6, now(), $7::uuid)`,
       [
         datos.academiaId,

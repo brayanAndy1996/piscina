@@ -7,7 +7,8 @@ import {
   formatearFecha,
   formatearFechaCalendario,
   formatearFechaHora,
-  formatearMesDeInscripcion,
+  formatearPeriodoDeInscripcion,
+  rotuloDeMeses,
 } from '../../lib/fechas';
 import { Icono } from '../../componentes/iconos';
 import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
@@ -149,10 +150,13 @@ export function VistaSeguimiento({
             ))}
           </ul>
         </dd>
-        <dt className="font-medium text-pizarra md:text-noche">Mes</dt>
-        <dd className="mb-2 text-noche md:mb-0">{formatearMesDeInscripcion(solicitud.mes)}</dd>
+        <dt className="font-medium text-pizarra md:text-noche">{rotuloDeMeses(solicitud.periodo)}</dt>
+        <dd className="mb-2 text-noche md:mb-0">{formatearPeriodoDeInscripcion(solicitud.periodo)}</dd>
         <dt className="font-medium text-pizarra md:text-noche">Clases</dt>
-        <dd className="mb-2 text-noche md:mb-0">{solicitud.clasesTotales}</dd>
+        <dd className="mb-2 text-noche md:mb-0">
+          {solicitud.clasesTotales}
+          {solicitud.periodo.cantidad > 1 ? ' por mes' : ''}
+        </dd>
       </dl>
     </article>
   );

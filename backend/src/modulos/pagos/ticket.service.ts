@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { horaFinDeClaseParticular, LEYENDA_TICKET, type RespuestaTicket } from '@aquagestion/contratos';
 import { aTextoMonto } from '../../comun/dinero';
+import { periodoDelCobro } from '../../comun/periodo';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { leerConfiguracion } from '../configuracion/lectura';
@@ -16,10 +17,11 @@ interface FilaDelTicket {
   monto: string;
   nombres: string;
   apellidos: string;
-  /** Nulos en el ticket de una clase particular (016, DT-9): no tiene matrícula ni plan. */
+  /** Nulos en el ticket de una clase particular (016, DT-9): no tiene cobro ni plan. */
   plan: string | null;
   anio: number | null;
   mes: number | null;
+  meses: number | null;
   academia_nombre: string;
   cobrador_nombres: string;
   cobrador_apellidos: string;
@@ -51,16 +53,16 @@ export class TicketService {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       const filas = await tx.cliente.$queryRaw<FilaDelTicket[]>`
         SELECT p.numero_ticket, p.verificado_en, p.concepto::text AS concepto, p.metodo::text AS metodo, p.numero_operacion,
-               p.monto::text AS monto, a.nombres, a.apellidos, pl.nombre AS plan, m.anio::int AS anio, m.mes::int AS mes,
+               p.monto::text AS monto, a.nombres, a.apellidos, pl.nombre AS plan, c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses,
                ac.nombre AS academia_nombre, u.nombres AS cobrador_nombres, u.apellidos AS cobrador_apellidos,
                to_char(cp.fecha, 'YYYY-MM-DD') AS clase_fecha, to_char(cp.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
                cp.duracion_minutos::int AS clase_duracion, ue.nombres AS entrenador_nombres, ue.apellidos AS entrenador_apellidos
           FROM pagos p
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
-          LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN cobros c ON c.academia_id = p.academia_id AND c.id = p.cobro_id
           LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
           LEFT JOIN usuarios ue ON ue.academia_id = cp.academia_id AND ue.id = cp.entrenador_id
-          LEFT JOIN planes pl ON pl.academia_id = m.academia_id AND pl.id = m.plan_id
+          LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = c.plan_id
           JOIN usuarios u ON u.academia_id = p.academia_id AND u.id = p.verificado_por
           JOIN academias ac ON ac.id = p.academia_id
          WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = ${id}::uuid AND p.estado = 'CONFIRMADO'::estado_pago`;
@@ -83,7 +85,7 @@ export class TicketService {
         cobradoPor: { nombres: fila.cobrador_nombres, apellidos: fila.cobrador_apellidos },
         leyenda: LEYENDA_TICKET,
       } as const;
-      // El ticket de una clase particular (016, criterio 27, DT-9): la clase en lugar del plan y el mes.
+      // El ticket de una clase particular (016, criterio 27, DT-9): la clase en lugar del plan y el periodo.
       if (fila.clase_fecha !== null && fila.clase_hora_inicio !== null && fila.clase_duracion !== null) {
         return {
           ticket: {
@@ -99,13 +101,15 @@ export class TicketService {
           },
         };
       }
-      // Es la única comprobación de que un pago confirmado tiene matrícula o clase particular.
-      if (fila.anio === null || fila.mes === null) throw new Error('Un pago no tiene matrícula ni clase particular.');
+      // Es la única comprobación de que un pago confirmado tiene cobro o clase particular.
+      if (fila.anio === null || fila.mes === null || fila.meses === null) {
+        throw new Error('Un pago no tiene cobro ni clase particular.');
+      }
       return {
         ticket: {
           ...comun,
           plan: { nombre: fila.plan ?? '' },
-          mes: `${fila.anio}-${String(fila.mes).padStart(2, '0')}`,
+          periodo: periodoDelCobro({ anio: fila.anio, mes: fila.mes, meses: fila.meses }),
           ...final,
           ...cobrador,
         },

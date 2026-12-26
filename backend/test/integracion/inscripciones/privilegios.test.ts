@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17): `matriculas` pierde el `UPDATE` del ajuste (es del cobro) y los intentos sobre el dinero son sobre `cobros`, más no mover la matrícula de cobro ni borrar un cobro.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): la app pierde el `UPDATE` de las columnas del descuento y gana el de `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases`, con `DELETE` y `UPDATE` solo de `nivel` (antes ningún UPDATE); siguen prohibidos el día y la hora de una fila. No se quitó ni se cambió nada más.
@@ -65,16 +66,7 @@ const UPDATE_EXACTO: Record<Tabla005, string[]> = {
     'usuario_id',
   ],
   solicitudes_inscripcion: ['actualizado_en', 'estado'],
-  matriculas: [
-    'actualizado_en',
-    'ajustado_en',
-    'ajustado_por',
-    'clases_usadas',
-    'estado',
-    'monto_ajustado',
-    'motivo_ajuste',
-    'reserva_vence_en',
-  ],
+  matriculas: ['actualizado_en', 'clases_usadas', 'estado', 'reserva_vence_en'],
   consentimientos: [],
   matricula_horarios: ['nivel', 'nivel_desde'],
   apoderados: ['actualizado_en', 'apellidos', 'correo', 'dni', 'nombres', 'parentesco', 'telefono'],
@@ -217,8 +209,18 @@ describe('criterio 2: lo que el rol de la app puede y no puede escribir', () => 
 
   it('criterio 2: no puede cambiar el precio, los montos, las clases ni la academia_id de una matrícula, ni borrarla; no puede tocar ni borrar consentimientos ni cambiar el día o la hora de matricula_horarios (42501)', async () => {
     const intentos: [string, string, unknown[]][] = [
-      ['precio_plan', 'UPDATE matriculas SET precio_plan = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
-      ['monto_calculado', 'UPDATE matriculas SET monto_calculado = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
+      [
+        'precio_plan del cobro',
+        'UPDATE cobros SET precio_plan = 1 WHERE id = (SELECT cobro_id FROM matriculas WHERE id = $1::uuid)',
+        [cliente.matriculaId],
+      ],
+      [
+        'monto_calculado del cobro',
+        'UPDATE cobros SET monto_calculado = 1 WHERE id = (SELECT cobro_id FROM matriculas WHERE id = $1::uuid)',
+        [cliente.matriculaId],
+      ],
+      ['cobro_id', 'UPDATE matriculas SET cobro_id = gen_random_uuid() WHERE id = $1::uuid', [cliente.matriculaId]],
+      ['DELETE cobros', 'DELETE FROM cobros WHERE solicitud_id = $1::uuid', [cliente.solicitudId]],
       ['clases_totales', 'UPDATE matriculas SET clases_totales = 1 WHERE id = $1::uuid', [cliente.matriculaId]],
       ['anio', 'UPDATE matriculas SET anio = 2027 WHERE id = $1::uuid', [cliente.matriculaId]],
       ['mes', 'UPDATE matriculas SET mes = 12 WHERE id = $1::uuid', [cliente.matriculaId]],

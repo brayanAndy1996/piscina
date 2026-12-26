@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
@@ -40,7 +41,7 @@ function solicitud(extra: Record<string, unknown> = {}) {
         horaFin: '19:00',
       },
     ],
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     clasesTotales: 5,
     monto: '88.00',
     ajuste: null,
@@ -434,7 +435,7 @@ describe('/panel/solicitudes: el mes de la inscripción (010d, criterio 18)', ()
   });
 
   it('una solicitud para el mes siguiente dice el mes y desde qué día empieza; la del mes en curso, como siempre', async () => {
-    servidor([solicitud({ mes: '2026-12', clasesTotales: 8 }), MENOR]);
+    servidor([solicitud({ periodo: periodoDeMeses('2026-12'), clasesTotales: 8 }), MENOR]);
     mostrar('/panel/solicitudes');
     const siguiente = await tarjeta('AQ-7F3K9X');
     expect(within(siguiente).getByText('Diciembre de 2026, desde el 1/12 (8 clases)')).toBeInTheDocument();
@@ -455,5 +456,17 @@ describe('un día y hora sin entrenador en la bandeja (038a, criterio 12)', () =
     const sinClase = await screen.findByText(/Martes de 07:00 a 08:00/);
     expect(sinClase).toHaveTextContent('Sin entrenador asignado');
     expect(screen.getByText(/Lunes de 18:00 a 19:00/)).not.toHaveTextContent('Sin entrenador asignado');
+  });
+});
+
+describe('/panel/solicitudes: una solicitud de tres meses (039b, criterio 18)', () => {
+  it('sale una vez, con el periodo completo, las clases por mes y el total', async () => {
+    servidor([solicitud({ periodo: periodoDeMeses('2027-01', 3), clasesTotales: 12, monto: '300.00' })]);
+    mostrar('/panel/solicitudes');
+    const tres = await tarjeta('AQ-7F3K9X');
+    expect(within(tres).getByText('Meses')).toBeInTheDocument();
+    expect(within(tres).getByText(/enero a marzo de 2027.*\(12 clases por mes\)/i)).toBeInTheDocument();
+    expect(tres).toHaveTextContent('S/ 300.00');
+    expect(screen.getAllByRole('article', { name: 'Solicitud AQ-7F3K9X' })).toHaveLength(1);
   });
 });

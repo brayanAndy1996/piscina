@@ -10,6 +10,7 @@ import {
 } from './horario';
 import { dniSchema } from './sesion';
 import { sinControles, textoVisibleSchema } from './texto';
+import { mesSchema, periodoSchema } from './periodo';
 
 /**
  * Inscripción pública (spec 005, criterios 6, 11 a 14 y 16): el formulario, la cotización, los datos de la oferta y la respuesta del envío.
@@ -182,10 +183,7 @@ export const correoSchema = z
   .max(254, 'El correo debe tener como máximo 254 caracteres.')
   .pipe(z.email('El correo no tiene un formato válido.'));
 
-/** El mes de la cotización, `AAAA-MM`. */
-export const mesSchema = z
-  .string('El mes debe ser un texto AAAA-MM.')
-  .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.');
+export { mesSchema };
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Envío del formulario (criterios 12 a 14)
@@ -277,9 +275,13 @@ export type CotizarInscripcion = z.infer<typeof cotizarInscripcionSchema>;
 const PATRON_MONTO_TEXTO = /^[0-9]+\.[0-9]{2}$/;
 const montoTextoSchema = z.string().regex(PATRON_MONTO_TEXTO);
 
-/** Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. */
+/**
+ * Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. Con un cobro de varios meses (039b): `fechaInicio` y `fechaFin` cubren
+ * todo el periodo (del primer mes al último); `clasesTotales` y `clasesPorMes` son las de UN mes, no la suma; y `clasesRestantes` son las del primer mes.
+ */
 export const cotizacionSchema = z.strictObject({
-  mes: mesSchema,
+  /** Los meses que cubre lo cotizado (039b, criterio 18): hoy, siempre uno. */
+  periodo: periodoSchema,
   fechaInicio: fechaSchema,
   fechaFin: fechaSchema,
   clasesRestantes: z.number().int(),

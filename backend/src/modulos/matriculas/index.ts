@@ -55,11 +55,12 @@ export {
 export {
   insertarHorario,
   leerDiasYHorasDeMatriculas,
+  leerHorariosPorMatricula,
   leerHorarioDeLaMatricula,
   reemplazarHorario,
   type DiaYHoraDelHorario,
   type FilaDelHorario,
 } from './horario';
-// Desde la 034b: `leerMatriculasAjustadas(tx, ids)` la matrícula (mes, plan, persona y monto calculado) de cada ajuste de monto del reporte R13; sin bloquear.
-export { leerMatriculasAjustadas, type MatriculaAjustada } from './lectura-reportes';
+// Desde la 034b (039b): `leerCobrosAjustados(tx, ids)` el cobro (primer mes, plan, persona y monto calculado) de cada ajuste de monto del reporte R13; sin bloquear.
+export { leerCobrosAjustados, type CobroAjustado } from './lectura-reportes';
 export { LLAVE_DEL_PLAN } from './restricciones';

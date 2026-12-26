@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { describe, expect, it } from 'vitest';
 import {
   consultaCierresCajaSchema,
@@ -249,7 +250,7 @@ describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', 
       monto: '42.00',
       persona: { nombres: 'Alicia', apellidos: 'Pendiente Uno' },
       concepto: 'INSCRIPCION',
-      mes: '2026-11',
+      periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
       numeroOperacion: 'ya-00-7101',
       fechaOperacion: '2026-11-05',
       verificadoPor: null,
@@ -298,7 +299,7 @@ describe('las consultas de R8, R9 y R14 (033b: criterios 4, 10, 22 y 27 a 31)', 
           fecha: '2026-11-03',
           alumno: { nombres: 'Cajera', apellidos: 'Del cobro' },
           plan: 'Intermedio',
-          mes: '2026-11',
+          periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
           concepto: 'MENSUALIDAD',
           metodo: 'EFECTIVO',
           montoCalculado: '210.00',

@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -73,7 +74,7 @@ describe('las respuestas (spec 010a)', () => {
   };
   const renovacion = {
     matriculaId: randomUUID(),
-    mes: '2026-12',
+    periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
     estado: 'VIGENTE',
     plan: { id: randomUUID(), nombre: 'Plan' },
     clases: [{ id: clase, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
@@ -106,7 +107,7 @@ describe('las respuestas (spec 010a)', () => {
       enviadoEn: '2026-11-27T15:00:00.000Z',
       solicitud: null,
       cliente: { nombres: 'Ana', apellidos: 'Pérez', dni: '12345678' },
-      mes: '2026-12',
+      periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
       mesTerminado: false,
     };
     expect(pagoPendienteSchema.safeParse(elemento).success).toBe(true);

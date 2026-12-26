@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { llamadas, type Manejador, mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -24,7 +25,7 @@ const RENOVACION = {
   enviadoEn: '2026-11-26T14:30:00.000Z',
   solicitud: null,
   cliente: { nombres: 'Sofía', apellidos: 'León Barrios', dni: '30000003' },
-  mes: '2026-12',
+  periodo: periodoDeMeses('2026-12'),
   mesTerminado: false,
 };
 
@@ -37,7 +38,7 @@ const DE_SOLICITUD = {
   enviadoEn: '2026-11-25T14:30:00.000Z',
   solicitud: { id: S1, codigo: 'AQ-7F3K9X' },
   cliente: { nombres: 'Mario', apellidos: 'Rojas Díaz', dni: '71234567' },
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   mesTerminado: false,
 };
 

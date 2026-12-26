@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 007 (spec 007-pagos, criterio 29 y «Pruebas protegidas anteriores que amplía la 007a»): `CLAVES_DEL_ELEMENTO` suma `ajuste` y `pago`.
 // No se quitó ni se cambió nada más.
@@ -38,6 +39,7 @@ import {
   fijarEstadoDeAcademia,
   type RolUsuario,
 } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 39 (crítico, RN-22, RN-28, DT-5 de 002; PB2 y PB12), cancelar una solicitud: `POST /api/solicitudes/{id}/cancelar` con `{ motivo }` (3 a 200
 // caracteres visibles) y el permiso REGISTRAR_INSCRIPCION_Y_COBRO (ADMIN y SECRETARIA). Orden de comprobaciones: sesión → academia activa → cambio
@@ -63,10 +65,10 @@ const CLAVES_DEL_ELEMENTO = [
   'estado',
   'id',
   'menorDeEdad',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
   'reservaVenceEn',
   'telefono',
@@ -343,7 +345,7 @@ describe('cancelar una solicitud (criterio 39)', () => {
         nombres: 'Valeria',
         apellidos: 'Mendoza Salas',
         dni: activa.dni,
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         plan: { id: e.plan.id, nombre: e.plan.nombre },
       });
       const enLaLista = ((await lista()).body?.['solicitudes'] as Objeto[]).find((s) => s['id'] === activa.solicitudId);
@@ -536,8 +538,8 @@ describe('cancelar una solicitud (criterio 39)', () => {
         'codigo',
         'creadaEn',
         'estado',
-        'mes',
         'monto',
+        'periodo',
         'plan',
       ]);
       expect(JSON.stringify(seguimiento.body)).not.toContain('Camila');

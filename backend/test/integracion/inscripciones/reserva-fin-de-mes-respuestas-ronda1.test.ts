@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cupos del formulario se leen en `horas`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -176,8 +177,8 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           'codigo',
           'creadaEn',
           'estado',
-          'mes',
           'monto',
+          'periodo',
           'plan',
         ]);
         expect(despuesPorCodigo.body).toEqual(despuesPorToken.body);

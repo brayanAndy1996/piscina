@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import { sembrarClase, sembrarPagoDeClase } from '../../utilidades/escenario-clases-particulares';
@@ -5,6 +6,7 @@ import { sembrarEnVerificacion, sembrarRechazada } from '../../utilidades/escena
 import { type AppReportes, crearAppReportes, cuerpoJson, rutaDe } from '../../utilidades/reportes';
 import { exigirRutasDe033b } from '../../utilidades/reportes-033b';
 import type { Objeto } from '../../utilidades/caja';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Spec 033b, criterio 27 (prueba obligatoria no protegida, contra PostgreSQL real): R8 ubica cada pago por la fecha de su envío (`registrado_en`) en hora de Lima, en los bordes del día
 // y del año. Un envío del 31/12 a las 23:59:59.999 de Lima es del 31 (04:59:59.999 UTC del 01/01) y uno del 01/01 a las 00:00 de Lima es del 1 (05:00 UTC); un envío del 31/12 a las
@@ -126,7 +128,7 @@ describe('R8 ubica cada pago por la fecha de su envío en Lima (criterio 27)', (
     expect(pagos).toHaveLength(1);
     expect(pagos[0]).toMatchObject({
       concepto: 'CLASE_PARTICULAR',
-      mes: '2027-02',
+      periodo: periodoDe('2027-02'),
       estado: 'RECHAZADO',
       numeroOperacion: 'cl-20-0001',
       motivoRechazo: 'Monto de la clase no coincide',

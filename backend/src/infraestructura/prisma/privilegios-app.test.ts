@@ -1,5 +1,6 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la app suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
 // Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
@@ -161,16 +162,13 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'actualizado_en'].map((c) => efectivo('solicitudes_inscripcion', c, 'UPDATE')),
   efectivo('matriculas', null, 'SELECT'),
   efectivo('matriculas', null, 'INSERT'),
-  ...[
-    'estado',
-    'reserva_vence_en',
-    'actualizado_en',
-    'monto_ajustado',
-    'motivo_ajuste',
-    'ajustado_por',
-    'ajustado_en',
-    'clases_usadas',
-  ].map((c) => efectivo('matriculas', c, 'UPDATE')),
+  ...['estado', 'reserva_vence_en', 'actualizado_en', 'clases_usadas'].map((c) => efectivo('matriculas', c, 'UPDATE')),
+  // Historia 039b, criterio 15: el cobro (sin DELETE; solo cambian el ajuste, quién, cuándo y `actualizado_en`).
+  efectivo('cobros', null, 'SELECT'),
+  efectivo('cobros', null, 'INSERT'),
+  ...['monto_ajustado', 'motivo_ajuste', 'ajustado_por', 'ajustado_en', 'actualizado_en'].map((c) =>
+    efectivo('cobros', c, 'UPDATE'),
+  ),
   efectivo('matricula_horarios', null, 'SELECT'),
   efectivo('matricula_horarios', null, 'DELETE'),
   efectivo('matricula_horarios', null, 'INSERT'),
@@ -189,7 +187,7 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('cierres_caja', null, 'INSERT'),
   // Historia 030 (criterio 1; D-39): la reapertura se elimina y la app pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura` (las columnas se quedan con su historia).
   // Historia 007, criterio 2: la lista exacta suma `pagos` (sin DELETE; el monto, el método, el número de operación, el comprobante, la fecha de
-  // operación, la matrícula y el alumno de un pago no cambian).
+  // operación, el cobro y el alumno de un pago no cambian).
   efectivo('pagos', null, 'SELECT'),
   efectivo('pagos', null, 'INSERT'),
   ...['estado', 'verificado_por', 'verificado_en', 'motivo_rechazo', 'numero_ticket', 'actualizado_en'].map((c) =>
