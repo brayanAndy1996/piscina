@@ -85,7 +85,8 @@ export function ResultadoAsistencia({
         ) : null}
         {resultado.recuperacionAgendada ? (
           <p className="text-lg font-semibold">
-            Le quedan {clases.restantes} de {clases.totales} recuperables
+            {clases.restantes === 1 ? 'Le queda' : 'Le quedan'} {clases.restantes} de {clases.totales}{' '}
+            {clases.totales === 1 ? 'recuperable' : 'recuperables'}
           </p>
         ) : (
           <LeQuedan clases={clases} />

@@ -9,7 +9,7 @@ import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, CampoTexto, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes, mesSiguiente, ultimoDiaDelMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearMes, nombreDelMes, ultimoDiaDelMes } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useHabilitarRecuperables } from './hooks';
@@ -40,16 +40,19 @@ interface Propiedades {
 }
 
 /**
- * «Habilitar clases recuperables» (HU-35, criterio 15 de 018a): cuántas (hasta las no usadas del mes anterior), la fecha límite y el motivo, que el
- * alumno y su apoderado verán. Valida con el esquema compartido; que la cantidad no pase de las no usadas, que la fecha esté dentro de lo permitido
- * y el resto lo decide la API, y aquí se muestra junto al campo. La `claveIdempotencia` se genera al abrir y se conserva mientras el pedido sea el
- * mismo: un doble clic o un reintento tras un corte no habilita dos veces; si se cambia algo, el pedido es otro y lleva otra clave.
+ * «Pasar clases de marzo» (HU-35; criterio 15 de 018a y criterio 33 de 045b): las clases no usadas del mes anterior quedan para usarse hasta el último día
+ * del mes en curso. Ya vienen puestas todas las no usadas y ese último día; el motivo lo verá la familia. Valida con el esquema compartido; que la cantidad
+ * no pase de las no usadas, que la fecha esté dentro de lo permitido y el resto lo decide la API, y aquí se muestra junto al campo. La `claveIdempotencia`
+ * se genera al enviar y se conserva mientras el pedido sea el mismo: un doble clic o un reintento tras un corte no pasa las clases dos veces; si se cambia
+ * algo, el pedido es otro y lleva otra clave.
  */
 export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar, alTerminar }: Propiedades) {
   const maximo = Math.min(mesAnterior.noUsadas, CANTIDAD_MAXIMA_DE_RECUPERABLES);
-  const hasta = ultimoDiaDelMes(mesSiguiente(mesSiguiente(mesAnterior.mes)));
+  // El último día del mes en curso de Lima (045b, criterio 27): `hoy` lo da la API.
+  const hasta = ultimoDiaDelMes(hoy.slice(0, 7));
+  const mesDeOrigen = nombreDelMes(mesAnterior.mes);
   const { register, handleSubmit, setError, clearErrors, formState } = useForm<Campos>({
-    defaultValues: { cantidad: String(maximo), fechaLimite: '', motivo: '' },
+    defaultValues: { cantidad: String(maximo), fechaLimite: hasta, motivo: '' },
   });
   const habilitar = useHabilitarRecuperables(alumnoId);
   const enCurso = useRef(false);
@@ -83,9 +86,9 @@ export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar,
         if (esCampo(campo) && problemas[campo] === undefined) problemas[campo] = problema.message;
       }
     }
-    if (Number.isNaN(cantidad)) problemas.cantidad = 'Escribe cuántas clases habilitas.';
+    if (Number.isNaN(cantidad)) problemas.cantidad = 'Escribe cuántas clases pasas.';
     else if (cantidad > mesAnterior.noUsadas) {
-      problemas.cantidad = `Solo puedes habilitar hasta ${mesAnterior.noUsadas} ${mesAnterior.noUsadas === 1 ? 'clase' : 'clases'}: son las que el alumno no usó el mes anterior.`;
+      problemas.cantidad = `Solo puedes pasar hasta ${mesAnterior.noUsadas} ${mesAnterior.noUsadas === 1 ? 'clase' : 'clases'}: son las que el alumno no usó el mes anterior.`;
     }
     if (campos.fechaLimite === '') problemas.fechaLimite = 'Elige la fecha límite.';
     if (campos.motivo.trim() === '') problemas.motivo = 'Escribe el motivo (de 3 a 200 caracteres).';
@@ -126,14 +129,15 @@ export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar,
     erroresPorCampo(habilitar.error).length === 0;
 
   return (
-    <Modal titulo="Habilitar clases recuperables" alCerrar={() => !pendiente && alCerrar()}>
+    <Modal titulo={`Pasar clases de ${mesDeOrigen}`} alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
         <p className="text-pizarra">
           Alumno: <strong className="break-words text-noche">{nombre}</strong>. De {formatearMes(mesAnterior.mes)} no
           usó {mesAnterior.noUsadas} {mesAnterior.noUsadas === 1 ? 'clase' : 'clases'} de {mesAnterior.clasesTotales}.
+          Las que pases quedan aparte y no descuentan de su plan de este mes.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
-          <legend className="sr-only">Datos de la habilitación</legend>
+          <legend className="sr-only">Datos de las clases que se pasan</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <CampoTexto
               etiqueta="Cantidad de clases"
@@ -150,14 +154,14 @@ export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar,
               type="date"
               min={hoy}
               max={hasta}
-              ayuda={`Desde hoy hasta el ${formatearFechaCalendario(hasta)}. Después de esa fecha, las clases que sobren se pierden.`}
+              ayuda={`Como mucho el ${formatearFechaCalendario(hasta)}, el último día de este mes. Las que no use antes se pierden.`}
               error={formState.errors.fechaLimite?.message}
               {...register('fechaLimite', { onChange: alEditar })}
             />
           </div>
           <CampoAreaTexto
             etiqueta="Motivo"
-            ayuda="De 3 a 200 caracteres. Por ejemplo: «Estuvo enfermo todo el mes». El alumno y su apoderado verán este motivo. Queda en la auditoría."
+            ayuda="La familia verá este motivo (el alumno y su apoderado). De 3 a 200 caracteres. Por ejemplo: «Estuvo enfermo todo el mes». Queda en la auditoría."
             error={formState.errors.motivo?.message}
             {...register('motivo', { onChange: alEditar })}
           />
@@ -168,7 +172,7 @@ export function DialogoHabilitar({ alumnoId, nombre, hoy, mesAnterior, alCerrar,
             {sinSalida ? 'Cerrar' : 'Volver'}
           </button>
           <button type="submit" disabled={pendiente || sinSalida} className={ESTILO_BOTON.primario}>
-            {pendiente ? 'Habilitando…' : 'Habilitar clases'}
+            {pendiente ? 'Pasando…' : 'Pasar clases'}
           </button>
         </div>
       </form>

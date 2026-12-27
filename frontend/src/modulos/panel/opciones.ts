@@ -5,6 +5,7 @@ import {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   CalendarX,
   ChartColumn,
@@ -121,6 +122,14 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Sin pago',
     icono: BellRing,
     ruta: () => '/panel/asistencias-sin-pago',
+  },
+  {
+    // A quién le faltan clases por programar o por pasar al mes (045b, criterio 33). Administración y secretaria.
+    permiso: 'AGENDAR_RECUPERACION',
+    texto: 'Clases por completar',
+    etiquetaCorta: 'Por completar',
+    icono: CalendarPlus,
+    ruta: () => '/panel/clases-por-completar',
   },
   {
     permiso: 'VER_CARNET',

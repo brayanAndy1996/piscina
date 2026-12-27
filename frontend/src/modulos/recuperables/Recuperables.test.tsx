@@ -7,7 +7,7 @@ import { ResultadoAsistencia } from '../asistencia/ResultadoAsistencia';
 import { carnetDePrueba, ID_ALUMNO } from '../carnet/pruebas-carnet';
 import { errorDeCampoDeHabilitar, mensajeDeAnular, mensajeDeHabilitar } from './mensajes';
 
-// Spec 018a, criterio 15: la sección «Clases recuperables» de la ficha (con «Habilitar» y «Anular» solo para el administrador), «Recuperables: 2, vencen
+// Spec 018a, criterio 15, con lo que cambia la 045b (criterios 25, 27 y 33): la sección «Clases recuperables» de la ficha (con «Pasar clases de <mes>» y «Anular» para el administrador y la secretaria), «Recuperables: 2, vencen
 // el 15/11» en el escaneo y la sección del panel del alumno. La API se simula; qué se puede habilitar, el estado y los disponibles los decide ella.
 
 const ID_HABILITACION = 'f1111111-1111-4111-8111-111111111111';
@@ -156,19 +156,19 @@ describe('la sección «Clases recuperables» de la ficha (criterio 15)', () => 
     const { seccion } = await abrirFicha('ADMIN', {}, lista([], null));
     expect(seccion.getByText('No tuvo una mensualidad el mes anterior.')).toBeInTheDocument();
     expect(seccion.getByText('Todavía no hay clases recuperables habilitadas.')).toBeInTheDocument();
-    expect(seccion.queryByRole('button', { name: 'Habilitar' })).not.toBeInTheDocument();
+    expect(seccion.queryByRole('button', { name: /^Pasar clases/ })).not.toBeInTheDocument();
   });
 
-  it('la secretaria ve la lista pero ni «Habilitar» ni «Anular»', async () => {
+  it('la secretaria también ve «Pasar clases de <mes>» y «Anular» (045b, criterio 25)', async () => {
     const { seccion } = await abrirFicha('SECRETARIA');
     expect(seccion.getAllByTestId('clase-recuperable')).toHaveLength(1);
-    expect(seccion.queryByRole('button', { name: 'Habilitar' })).not.toBeInTheDocument();
-    expect(seccion.queryByRole('button', { name: /^Anular/ })).not.toBeInTheDocument();
+    expect(seccion.getByRole('button', { name: 'Pasar clases de octubre' })).toBeInTheDocument();
+    expect(seccion.getByRole('button', { name: /^Anular/ })).toBeInTheDocument();
   });
 
-  it('el administrador ve «Habilitar» solo si la API dice que se puede', async () => {
+  it('«Pasar clases» solo sale si la API dice que se puede', async () => {
     const { seccion } = await abrirFicha('ADMIN', {}, lista([], { ...MES_ANTERIOR, habilitable: false }));
-    expect(seccion.queryByRole('button', { name: 'Habilitar' })).not.toBeInTheDocument();
+    expect(seccion.queryByRole('button', { name: /^Pasar clases/ })).not.toBeInTheDocument();
   });
 
   it('el entrenador y el alumno no tienen la sección (ni piden los datos)', async () => {
@@ -188,30 +188,32 @@ describe('la sección «Clases recuperables» de la ficha (criterio 15)', () => 
   });
 });
 
-describe('«Habilitar» (criterio 15)', () => {
+describe('«Pasar clases de <mes>» (criterio 15 de 018a y 33 de 045b)', () => {
   async function abrirDialogo(rutas: Record<string, Manejador> = {}) {
     const abierta = await abrirFicha('ADMIN', rutas, lista([]));
-    await abierta.usuario.click(abierta.seccion.getByRole('button', { name: 'Habilitar' }));
-    const dialogo = within(await screen.findByRole('dialog', { name: 'Habilitar clases recuperables' }));
+    await abierta.usuario.click(abierta.seccion.getByRole('button', { name: 'Pasar clases de octubre' }));
+    const dialogo = within(await screen.findByRole('dialog', { name: 'Pasar clases de octubre' }));
     return { ...abierta, dialogo };
   }
 
-  it('abre el diálogo con las no usadas como máximo, el aviso del motivo y la fecha de hoy como mínimo', async () => {
+  it('abre con todas las no usadas y el último día del mes ya puestos, y avisa que la familia verá el motivo', async () => {
     const { dialogo } = await abrirDialogo();
     const cantidad = dialogo.getByLabelText('Cantidad de clases');
     expect(cantidad).toHaveValue(4);
     expect(cantidad).toHaveAttribute('max', '4');
     const fecha = dialogo.getByLabelText('Fecha límite');
     expect(fecha).toHaveAttribute('min', '2026-11-24');
-    expect(fecha).toHaveAttribute('max', '2026-12-31');
-    expect(dialogo.getByText(/El alumno y su apoderado verán este motivo/)).toBeInTheDocument();
+    expect(fecha).toHaveAttribute('max', '2026-11-30');
+    expect(fecha).toHaveValue('2026-11-30');
+    expect(dialogo.getByText(/La familia verá este motivo/)).toBeInTheDocument();
   });
 
   it('con todo vacío avisa en cada campo y no envía nada', async () => {
     const { api, usuario, dialogo } = await abrirDialogo();
     await usuario.clear(dialogo.getByLabelText('Cantidad de clases'));
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
-    expect(await dialogo.findByText('Escribe cuántas clases habilitas.')).toBeInTheDocument();
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '' } });
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
+    expect(await dialogo.findByText('Escribe cuántas clases pasas.')).toBeInTheDocument();
     expect(dialogo.getByText('Elige la fecha límite.')).toBeInTheDocument();
     expect(dialogo.getByText('Escribe el motivo (de 3 a 200 caracteres).')).toBeInTheDocument();
     expect(llamadas(api, RUTA_HABILITAR)).toHaveLength(0);
@@ -221,10 +223,10 @@ describe('«Habilitar» (criterio 15)', () => {
     const { api, usuario, dialogo } = await abrirDialogo();
     await usuario.clear(dialogo.getByLabelText('Cantidad de clases'));
     await usuario.type(dialogo.getByLabelText('Cantidad de clases'), '5');
-    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-12-15' } });
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-11-30' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
-    expect(await dialogo.findByText(/Solo puedes habilitar hasta 4 clases/)).toBeInTheDocument();
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
+    expect(await dialogo.findByText(/Solo puedes pasar hasta 4 clases/)).toBeInTheDocument();
     expect(llamadas(api, RUTA_HABILITAR)).toHaveLength(0);
   });
 
@@ -244,9 +246,9 @@ describe('«Habilitar» (criterio 15)', () => {
     });
     await usuario.clear(dialogo.getByLabelText('Cantidad de clases'));
     await usuario.type(dialogo.getByLabelText('Cantidad de clases'), '3');
-    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-12-15' } });
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-11-30' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), '  Estuvo enfermo todo el mes ');
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
 
     expect(await seccion.findByRole('status')).toHaveTextContent(
       'Se habilitaron 3 clases recuperables, hasta el 15/12/2026.',
@@ -256,22 +258,33 @@ describe('«Habilitar» (criterio 15)', () => {
     expect(enviados[0]).toEqual({
       claveIdempotencia: expect.stringMatching(UUID) as unknown,
       cantidad: 3,
-      fechaLimite: '2026-12-15',
+      fechaLimite: '2026-11-30',
       motivo: 'Estuvo enfermo todo el mes',
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await seccion.findByTestId('clase-recuperable')).toHaveTextContent('3 clases de octubre de 2026');
     // Ya está habilitado: la API dice que no se puede otra vez y el botón desaparece.
-    await waitFor(() => expect(seccion.queryByRole('button', { name: 'Habilitar' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(seccion.queryByRole('button', { name: 'Pasar clases de octubre' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('con una sola clase lo dice en singular', async () => {
+    const { usuario, seccion, dialogo } = await abrirDialogo({
+      [RUTA_HABILITAR]: () => ({ estado: 201, cuerpo: { claseRecuperable: habilitacion({ cantidad: 1 }) } }),
+    });
+    await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
+    expect(await seccion.findByRole('status')).toHaveTextContent('Se habilitó 1 clase recuperable, hasta el');
   });
 
   it('un doble clic envía una sola petición', async () => {
     const { api, usuario, dialogo } = await abrirDialogo({
       [RUTA_HABILITAR]: () => ({ estado: 201, cuerpo: { claseRecuperable: habilitacion() } }),
     });
-    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-12-15' } });
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-11-30' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
-    await usuario.dblClick(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.dblClick(dialogo.getByRole('button', { name: 'Pasar clases' }));
     await screen.findByText(/Se habilitaron/);
     expect(llamadas(api, RUTA_HABILITAR)).toHaveLength(1);
   });
@@ -286,11 +299,11 @@ describe('«Habilitar» (criterio 15)', () => {
           : { estado: 200, cuerpo: { claseRecuperable: habilitacion() } };
       },
     });
-    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-12-15' } });
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-11-30' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
     expect(await dialogo.findByRole('alert')).toBeInTheDocument();
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
     await screen.findByText(/Se habilitaron/);
     const enviados = llamadas(api, RUTA_HABILITAR) as { claveIdempotencia: string }[];
     expect(enviados).toHaveLength(2);
@@ -303,24 +316,24 @@ describe('«Habilitar» (criterio 15)', () => {
     });
     fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2027-01-01' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
     expect(
       await dialogo.findByText('La fecha límite debe estar entre el 24/11/2026 y el 31/12/2026.'),
     ).toBeInTheDocument();
     // Es del campo: no hay otro aviso general y el diálogo sigue abierto para corregir.
     expect(dialogo.getAllByRole('alert')).toHaveLength(1);
-    expect(dialogo.getByRole('button', { name: 'Habilitar clases' })).toBeEnabled();
+    expect(dialogo.getByRole('button', { name: 'Pasar clases' })).toBeEnabled();
   });
 
   it('un 409 que cambia lo que se veía lo dice y deja solo cerrar', async () => {
     const { usuario, dialogo } = await abrirDialogo({
       [RUTA_HABILITAR]: () => error('YA_HABILITADAS', 409, { claseRecuperable: habilitacion() }),
     });
-    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-12-15' } });
+    fireEvent.change(dialogo.getByLabelText('Fecha límite'), { target: { value: '2026-11-30' } });
     await usuario.type(dialogo.getByLabelText('Motivo'), 'Estuvo enfermo');
-    await usuario.click(dialogo.getByRole('button', { name: 'Habilitar clases' }));
+    await usuario.click(dialogo.getByRole('button', { name: 'Pasar clases' }));
     expect(await dialogo.findByRole('alert')).toHaveTextContent('ya están habilitadas');
-    expect(dialogo.getByRole('button', { name: 'Habilitar clases' })).toBeDisabled();
+    expect(dialogo.getByRole('button', { name: 'Pasar clases' })).toBeDisabled();
     expect(dialogo.getByRole('button', { name: 'Cerrar' })).toBeEnabled();
   });
 });
@@ -405,7 +418,7 @@ describe('los mensajes de error (criterios 5 a 8)', () => {
   it('la cantidad y la fecha se dicen con los números de la API', () => {
     expect(errorDeCampoDeHabilitar(conCodigo(409, 'CANTIDAD_MAYOR_QUE_NO_USADAS', { noUsadas: 1 }))).toEqual({
       campo: 'cantidad',
-      mensaje: 'Solo puedes habilitar hasta 1 clase: son las que el alumno no usó el mes anterior.',
+      mensaje: 'Solo puedes pasar hasta 1 clase: son las que el alumno no usó el mes anterior.',
     });
     expect(errorDeCampoDeHabilitar(conCodigo(409, 'OTRO'))).toBeNull();
   });

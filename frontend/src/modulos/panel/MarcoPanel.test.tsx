@@ -24,6 +24,8 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Asistencia', '/panel/asistencia'],
     // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago».
     ['Asistencias sin pago', '/panel/asistencias-sin-pago'],
+    // spec 045b, criterio 33: el menú de recepción suma «Clases por completar».
+    ['Clases por completar', '/panel/clases-por-completar'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
     ['Pagos a entrenadores', '/panel/pagos-entrenadores'],
@@ -46,6 +48,8 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Asistencia', '/panel/asistencia'],
     // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago».
     ['Asistencias sin pago', '/panel/asistencias-sin-pago'],
+    // spec 045b, criterio 33: el menú de recepción suma «Clases por completar».
+    ['Clases por completar', '/panel/clases-por-completar'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
     ['Historial de caja', '/panel/cajas'],

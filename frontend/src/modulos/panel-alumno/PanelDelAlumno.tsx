@@ -24,6 +24,7 @@ import { MisCierres } from './MisCierres';
 import { MisRecuperables } from './MisRecuperables';
 import { MisRecuperaciones } from './MisRecuperaciones';
 import { useFocoEnLaSeccion } from './foco';
+import { AvisoDeClasesPorProgramar } from './AvisoDeClasesPorProgramar';
 import { TarjetaDelCarnet } from './TarjetaDelCarnet';
 
 /** Las secciones del inicio entran escalonadas (criterio 87): el `indice` es su posición, de la que sale el retraso (hasta 6). */
@@ -127,7 +128,7 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
 }
 
 /**
- * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): sus datos, su mensualidad, sus clases recuperables (018a), su progreso (013), sus fotos (014a) y su asistencia. Solo lectura: no
+ * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): el aviso de las clases que faltan programar (045b), sus datos, su mensualidad, sus clases recuperables (018a), su progreso (013), sus fotos (014a) y su asistencia. Solo lectura: no
  * tiene campos ni acciones de edición; la contraseña y «Mi carnet» están en el inicio. No pide ningún id (la API usa la sesión) y no usa el
  * reloj del navegador: el mes en curso y los meses salen de la API (DT-7).
  */
@@ -160,6 +161,8 @@ export function PanelDelAlumno() {
       {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
         <Alerta>No pudimos actualizar tu panel. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
+
+      <AvisoDeClasesPorProgramar />
 
       <TarjetaDelCarnet />
 
