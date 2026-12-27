@@ -220,4 +220,27 @@ describe('044: la cola del archivo con imágenes (criterio 13)', () => {
     expect([await auditorias(e.A.id), await auditorias(e.B.id)]).toEqual([antes[0], antes[1]! + 1]);
     expect((await ctx.http.get(rutaXlsx(), cookies.admin)).status, 'su lugar quedó libre').toBe(200);
   });
+
+  it('criterio 13 (ronda 1): si el cliente corta con una lectura del almacén que no termina, su lugar se libera igual', async () => {
+    const antes = await auditorias(e.A.id);
+    ctx.almacen.retener();
+    const cortable = ctx.descargaCortable(rutaXlsx(), cookies.admin);
+    cortable.resultado.catch(() => undefined);
+    lanzadas.push(cortable.resultado);
+    expect(await esperarCondicion(() => lecturasDe(e.A.id) > 0, 10_000)).toBe(true);
+    const deB = lanzar(cookies.adminB);
+    await pausa(ASENTAR_MS);
+    ctx.almacen.dejarColgadas();
+    expect(deB.terminada()).toBe(false);
+
+    cortable.cortar();
+
+    const respuesta = await esperarHasta(deB.resultado, RESPUESTA_ENSEGUIDA_MS);
+    expect(respuesta, 'la de B sigue esperando el lugar de una descarga cortada').toBeDefined();
+    expect((respuesta as RespuestaReporte).status).toBe(200);
+    expect((await ctx.http.get(rutaXlsx(), cookies.admin)).status, 'la misma persona puede volver a descargar').toBe(
+      200,
+    );
+    expect(await auditorias(e.A.id), 'solo la segunda queda registrada').toBe(antes + 1);
+  });
 });
