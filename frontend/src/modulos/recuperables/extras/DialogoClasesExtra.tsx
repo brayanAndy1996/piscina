@@ -72,6 +72,8 @@ export function DialogoClasesExtra({ alumnoId, nombre, porAsignar, cambiando, al
   const errorALaVista = cambiar.isError && !esErrorDeApi(cambiar.error, 401) && !esErrorDeCambioDeSesion(cambiar.error);
 
   const alternar = (clave: string) => {
+    // Con otra elección ya no es un reintento: se quita el aviso del corte. Si vuelve a elegir lo mismo, el envío conserva sus claves (`ultimo`).
+    if (reintentable) cambiar.reset();
     if (unaSola) setSeleccion([clave]);
     else setSeleccion(elegidas.includes(clave) ? elegidas.filter((otra) => otra !== clave) : [...elegidas, clave]);
   };

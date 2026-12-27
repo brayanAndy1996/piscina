@@ -262,6 +262,25 @@ describe('«Asignar clases extra»', () => {
     expect(llamadas(api, RUTA_OFERTA)).toHaveLength(1);
   });
 
+  it('tras un corte, con otra elección deja de ser un reintento; con la misma de antes, conserva sus claves', async () => {
+    let intento = 0;
+    const api = servidor({
+      [RUTA_CAMBIAR]: () => (intento++ === 0 ? error('ERROR_INTERNO', 500) : { estado: 201, cuerpo: mes() }),
+    });
+    const { usuario, dialogo } = await abrirAsignar();
+    const primera = casillas(dialogo, 'Martes 23/3')[0] as HTMLElement;
+    await usuario.click(primera);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Asignar 1 clase' }));
+    await within(dialogo).findByRole('button', { name: 'Reintentar' });
+    await usuario.click(primera);
+    expect(within(dialogo).queryByRole('alert')).not.toBeInTheDocument();
+    await usuario.click(primera);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Asignar 1 clase' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const enviados = llamadas(api, RUTA_CAMBIAR);
+    expect(enviados[1]).toEqual(enviados[0]);
+  });
+
   it('sin clases que ofrecer lo dice', async () => {
     servidor({ [RUTA_OFERTA]: () => ({ estado: 200, cuerpo: { hoy: '2027-03-31', hasta: '2027-03-31', dias: [] } }) });
     const region = await seccion();
