@@ -1,4 +1,5 @@
 // spec: 041-entrenador-aprobaciones (pruebas protegidas)
+// Actualizada por la 035b (spec 035-asistencia-entrenadores, criterio 28, P-7, aprobada por Bryan el 27/12/2026): el inventario de rutas del entrenador suma «Mi asistencia» (`GET /api/mi-horario/mi-asistencia`), que tampoco puede traer datos de alumnos.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -150,6 +151,7 @@ describe('lo que ninguna respuesta del entrenador lleva (041a, criterio 4)', () 
       { nombre: 'buscar Segunda', esperado: 200, enviar: post(RUTA_BUSCAR, { texto: 'Segunda' }) },
       { nombre: 'mi horario', esperado: 200, enviar: get('/api/mi-horario') },
       { nombre: 'mi QR', esperado: 200, enviar: get('/api/mi-horario/qr') },
+      { nombre: 'mi asistencia', esperado: 200, enviar: get('/api/mi-horario/mi-asistencia?mes=2026-11') },
       { nombre: 'mis clases particulares', esperado: 200, enviar: get('/api/mi-horario/clases-particulares') },
       { nombre: 'cierres de mis clases', esperado: 200, enviar: get('/api/mi-horario/cierres') },
       { nombre: 'mis recuperaciones', esperado: 200, enviar: get('/api/mi-horario/recuperaciones') },
@@ -221,6 +223,7 @@ describe('lo que ninguna respuesta del entrenador lleva (041a, criterio 4)', () 
       'POST /api/mis-alumnos/buscar',
       'GET /api/mi-horario',
       'GET /api/mi-horario/qr',
+      'GET /api/mi-horario/mi-asistencia',
       'GET /api/mi-horario/clases-particulares',
       'GET /api/mi-horario/cierres',
       'GET /api/mi-horario/recuperaciones',
