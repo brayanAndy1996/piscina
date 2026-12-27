@@ -268,6 +268,7 @@ export class AutorizacionService {
         matriculaId: matricula?.id ?? null,
         dia: hoy,
         diaIso,
+        instante: ahora,
       })
     ).filter(
       (sesion) => sesion.extra === undefined || matricula === null || sesion.extra.matricula_id === matricula.id,

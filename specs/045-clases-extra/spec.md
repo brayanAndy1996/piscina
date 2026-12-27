@@ -122,7 +122,10 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
     `ASISTENCIA_YA_REGISTRADA`, un descuento. Marcar la de las 18:00 después (criterio 17) y la extra de las 19:00 a la vez, con una clase por usar: una entra y la otra, `SIN_CLASES_RESTANTES`. Quitar
     una extra y marcarla en el borde de su inicio: gana una. Sin 500 ni `40P01`. _(crítico)_
 16. **[a] Al completar el plan.** Cuando una asistencia usa la última clase, las extras que aún no terminan se quitan en la misma transacción («Completó las clases del plan»), liberan su
-    lugar y quedan auditadas. Las que ya faltó no cambian. Pasa igual al marcar, al registrar después y al autorizar otro horario. _(crítico)_ (RN-11, RN-14)
+    lugar y quedan auditadas. Las que ya faltó no cambian. Pasa igual al marcar, al registrar después y al autorizar otro horario.
+    Una extra ya quitada **nunca tapa otra sesión** (F1, ronda 1): si después se agenda una clase recuperable en esa misma clase y fecha, la lectura, el registro posterior y la falta son los de la
+    recuperable, y descuentan de su habilitación. Tampoco es la «próxima clase de hoy» ni la última (F2): solo dentro de su propia hora y sin otra sesión a esa hora responde `SIN_CLASES_RESTANTES`
+    (criterio 15); fuera de ella, todo responde como si la extra no hubiera existido. _(crítico)_ (RN-11, RN-14)
 17. **[a] Falta y registro posterior.** La tarea registra la falta de una extra terminada sin asistencia, con su clase, su hora y la matrícula de M, si le quedan clases, no está cerrada y no fue a otra
     sesión a esa misma hora. No descuenta: F vuelve a subir y S puede asignarle otra mientras dure el mes. Quien no va ni a su clase ni a la extra tiene dos faltas; ir a la extra no quita la falta de
     su clase. El registro posterior marca la extra con las reglas de hoy, descuenta y cubre solo esa falta. _(crítico)_ (D-08, D-16)

@@ -333,11 +333,13 @@ export class MarcadoService {
     // El permiso vale si es del mes de «ahora» (043b): si el mes cambió mientras esperaba, no hay permiso tomado de ese mes.
     const delMes = tomado !== null && esDelMes(tomado.mes, ahora) && matricula === null ? tomado : null;
     const conPermisoVigente = delMes !== null && permisoVigente(delMes.permiso);
+    const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const sesionesDeLaMensualidad = await leerSesionesDelDia(tx, {
       alumnoId: alumno.id,
       matriculaId: matricula?.id ?? null,
       dia,
       diaIso: diaIsoEnLima(dia),
+      instante: instanteDeLaSesion,
     });
     // 045a: una extra es de la mensualidad de su matrícula: con otra matrícula del día no cuenta, y quien asiste con permiso sin pagar no tiene extras.
     const conSusExtras = sesionesDeLaMensualidad.filter(
@@ -349,7 +351,6 @@ export class MarcadoService {
       ? await conSesionesDelPermiso(tx, conSusExtras, alumno, delMes.mes, diaIsoEnLima(dia))
       : conSusExtras;
     // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera. Con dos a la misma hora, la clase normal (P-1).
-    const instanteDeLaSesion = entrada.tipo === 'POSTERIOR' ? instanteEnLima(dia, entrada.horaLlegada) : ahora;
     const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
     // Criterio 41 (D-33; 045a, criterios 11 y 12): la validación `e` mira la asistencia de la hora de **esa** sesión, no cualquiera del día.
     // 038a (criterio 13 b): con una asistencia de grupo a esa hora, otra marca no descuenta, aunque sea de otra clase o de una sesión que ya no está en su horario.
