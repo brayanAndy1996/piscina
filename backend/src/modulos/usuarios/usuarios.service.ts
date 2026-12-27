@@ -7,6 +7,7 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { hashearClave } from '../../infraestructura/seguridad';
+import { crearQrDeEntrenador } from '../asistencia-entrenadores';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
@@ -125,6 +126,8 @@ export class UsuariosService {
                 intentos_fallidos, bloqueado_hasta, ultimo_acceso`;
     const fila = filas[0];
     if (!fila) throw dniEnUso();
+    // Cada entrenador recibe su QR en la misma transacción que su cuenta (035a, criterio 3).
+    if (datos.rol === 'ENTRENADOR') await crearQrDeEntrenador(tx, fila.id, ahora);
     const resumen = this.aResumen(fila, ahora);
     await this.auditoria.registrarEnAcademia(tx, {
       actorTipo: actor.tipo,
