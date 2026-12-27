@@ -6,6 +6,7 @@ import { formatearHora, formatearMes } from '../../lib/fechas';
 import { type PedidoDeReporte, type RespuestaDeReporte } from './api';
 import { CATALOGO, type ReporteDeLaPantalla } from './catalogo';
 import { CAMPOS_POR_REPORTE, type CamposDeFiltros, textoDeLaConsulta } from './consulta';
+import { DescargasPorPartes } from './DescargasPorPartes';
 import { mesesEnPalabras, rangoEnPalabras } from './formato';
 import { useDescargarReporte, useReporte } from './hooks';
 import { mensajeDeDescarga, mensajeDelReporte } from './mensajes';
@@ -18,6 +19,7 @@ import { ResultadoClasesParticulares } from './ResultadoClasesParticulares';
 import { ResultadoExcepciones } from './ResultadoExcepciones';
 import { ResultadoIngresos } from './ResultadoIngresos';
 import { ResultadoIngresosDiarios } from './ResultadoIngresosDiarios';
+import { ResultadoInscripcionesEnLinea } from './ResultadoInscripcionesEnLinea';
 import { ResultadoMensualidades } from './ResultadoMensualidades';
 import { ResultadoOcupacionDeAforo } from './ResultadoOcupacionDeAforo';
 import { ResultadoPagosAEntrenadores } from './ResultadoPagosAEntrenadores';
@@ -25,7 +27,8 @@ import { ResultadoPagosYapeTransferencia } from './ResultadoPagosYapeTransferenc
 
 /**
  * Lo que comparten la pantalla «Reportes» (033 y 034) y «Asistencia de mis clases» del entrenador (034, criterio 38): el reporte que se está viendo, su
- * lectura y su descarga, y el resultado con sus descargas a Excel y PDF. Todas las cifras las calcula la API; aquí solo se muestran.
+ * lectura y su descarga, y el resultado con sus descargas a Excel y PDF («Inscripciones en línea», solo Excel y por partes). Todas las cifras las calcula la API;
+ * aquí solo se muestran.
  */
 
 export type ErroresDeCampos = Partial<Record<keyof CamposDeFiltros, string>>;
@@ -100,9 +103,13 @@ export function ResultadoDelReporte({
   if (pedido === null) return null;
   const datos = lectura.data;
   if (datos !== undefined) {
-    const mensajeDeLaDescarga = mensajeDeDescarga(descarga.error);
+    // Una descarga que se pidió desde otro reporte y termina tarde no deja su mensaje aquí.
+    const descargaDeEsteReporte = descarga.pedido?.reporte === pedido.reporte;
+    const errorDeLaDescarga = descargaDeEsteReporte ? descarga.error : null;
+    const mensajeDeLaDescarga = mensajeDeDescarga(errorDeLaDescarga, pedido.reporte);
     const errorSinCampo =
-      esErrorDeApi(descarga.error, 400) && Object.keys(erroresDeLosCampos(pedido.reporte, descarga.error)).length === 0;
+      esErrorDeApi(errorDeLaDescarga, 400) &&
+      Object.keys(erroresDeLosCampos(pedido.reporte, errorDeLaDescarga)).length === 0;
     return (
       <section aria-label="Resultado" className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
@@ -113,28 +120,33 @@ export function ResultadoDelReporte({
               <span className="text-sm tabular-nums text-pizarra">Datos de las {formatearHora(datos.generadoEn)}</span>
             </p>
           </div>
-          <div className="flex flex-col gap-2 max-sm:w-full sm:flex-row">
-            {(['xlsx', 'pdf'] as const).map((formato) => (
-              <button
-                key={formato}
-                type="button"
-                disabled={descarga.isPending || descarga.cerrandoLaSesion}
-                onClick={() => descarga.descargar(pedido, formato)}
-                className={ESTILO_BOTON.secundario}
-              >
-                {descarga.isPending && descarga.formato === formato
-                  ? 'Preparando el archivo…'
-                  : formato === 'xlsx'
-                    ? 'Descargar Excel'
-                    : 'Descargar PDF'}
-              </button>
-            ))}
-          </div>
+          {CATALOGO[pedido.reporte].soloExcel === true ? null : (
+            <div className="flex flex-col gap-2 max-sm:w-full sm:flex-row">
+              {(['xlsx', 'pdf'] as const).map((formato) => (
+                <button
+                  key={formato}
+                  type="button"
+                  disabled={descarga.isPending || descarga.cerrandoLaSesion}
+                  onClick={() => descarga.descargar(pedido, formato)}
+                  className={ESTILO_BOTON.secundario}
+                >
+                  {descarga.isPending && descargaDeEsteReporte && descarga.formato === formato
+                    ? 'Preparando el archivo…'
+                    : formato === 'xlsx'
+                      ? 'Descargar Excel'
+                      : 'Descargar PDF'}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {mensajeDeLaDescarga ? <Alerta>{mensajeDeLaDescarga}</Alerta> : null}
         {errorSinCampo ? <Alerta>{mensajeGeneral(descarga.error)}</Alerta> : null}
         {lectura.isError && mensajeDelReporte(lectura.error) !== null && !esErrorDeApi(lectura.error, 422) ? (
           <Alerta>No pudimos actualizar el reporte. Lo que ves puede estar desactualizado.</Alerta>
+        ) : null}
+        {datos.reporte === 'INSCRIPCIONES_EN_LINEA' ? (
+          <DescargasPorPartes archivos={datos.archivos} descarga={descarga} />
         ) : null}
         <CuerpoDelReporte datos={datos} pedido={pedido} alCambiarFiltro={alCambiarFiltro} />
       </section>
@@ -186,6 +198,8 @@ function CuerpoDelReporte({
       return <ResultadoAjustesDeMonto key={datos.generadoEn} datos={datos} />;
     case 'PAGOS_ENTRENADORES':
       return <ResultadoPagosAEntrenadores key={datos.generadoEn} datos={datos} />;
+    case 'INSCRIPCIONES_EN_LINEA':
+      return <ResultadoInscripcionesEnLinea key={datos.generadoEn} datos={datos} />;
     case 'ASISTENCIA_GENERAL':
       return <ResultadoAsistenciaGeneral key={datos.generadoEn} datos={datos} />;
     case 'ASISTENCIA_ALUMNO':

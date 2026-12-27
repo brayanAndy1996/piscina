@@ -140,13 +140,20 @@ export function useDescargarReporte() {
     [mutate, vigilarLaSesion, seEstaCerrandoLaSesion],
   );
   const cerrandoLaSesion = useIsMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0;
+  // Volver a ver un reporte limpia el resultado de la última descarga, pero no el de una que sigue en camino (puede tardar, 044): si se soltara, los
+  // botones parecerían libres sin estarlo y un 401 o un 403 de esa descarga ya no vaciaría la pantalla.
+  const reiniciar = useCallback(() => {
+    if (!enCurso.current) reset();
+  }, [reset]);
   return {
     descargar,
-    reiniciar: reset,
+    reiniciar,
     cerrandoLaSesion,
     isPending: mutacion.isPending,
     isError: mutacion.isError,
     error: mutacion.error,
+    /** El reporte y los filtros de lo que se está descargando (o se descargó por última vez). */
+    pedido: mutacion.variables?.pedido,
     /** Lo que se está descargando (o se descargó por última vez): el botón que se pulsó dice «Preparando el archivo…». */
     formato: mutacion.variables?.formato,
   };
