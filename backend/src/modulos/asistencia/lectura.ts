@@ -326,16 +326,20 @@ export async function leerSesionesDelDia(
            ra.id::text AS agendada_id, ra.asistencia_id::text AS asistencia_id, ra.matricula_id::text AS matricula_id, h.id::text AS habilitacion_id,
            h.matricula_origen_id::text AS matricula_origen_id, h.cantidad::int AS cantidad, h.usadas::int AS usadas, to_char(h.fecha_limite, 'YYYY-MM-DD') AS fecha_limite,
            mo.anio::int AS anio_origen, mo.mes::int AS mes_origen
-      FROM recuperaciones_agendadas ra
+      FROM (SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, 0 AS quitada
+              FROM recuperaciones_agendadas a
+             WHERE a.academia_id = ${tx.academiaId}::uuid AND a.alumno_id = ${alumnoId}::uuid AND a.fecha = ${dia}::date AND a.estado = 'AGENDADA'::estado_recuperacion_agendada
+            UNION ALL
+            -- 045a: la extra que se quitó al completar el plan sigue siendo la sesión de esa hora, para que la lectura responda que no le quedan clases (criterios 15 y 16); no se puede marcar.
+            SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, 1
+              FROM recuperaciones_agendadas a
+             WHERE a.academia_id = ${tx.academiaId}::uuid AND a.matricula_id = ${matriculaId}::uuid AND a.fecha = ${dia}::date AND a.estado = 'CANCELADA'::estado_recuperacion_agendada
+               AND a.motivo_cancelacion = ${CAUSA_PLAN_COMPLETO}::text) AS ra
       LEFT JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
       LEFT JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
       JOIN clases c ON c.academia_id = ra.academia_id AND c.id = ra.clase_id
-     WHERE ra.academia_id = ${tx.academiaId}::uuid AND ra.alumno_id = ${alumnoId}::uuid AND ra.fecha = ${dia}::date
-       AND (h.id IS NULL OR h.estado = 'VIGENTE'::estado_clase_recuperable)
-       -- 045a: la extra que se quitó al completar el plan sigue siendo la sesión de esa hora, para que la lectura responda que no le quedan clases (criterios 15 y 16); no se puede marcar.
-       AND (ra.estado = 'AGENDADA'::estado_recuperacion_agendada
-            OR (ra.matricula_id IS NOT NULL AND ra.motivo_cancelacion = ${CAUSA_PLAN_COMPLETO}::text))
-     ORDER BY (ra.matricula_id IS NULL), (ra.estado <> 'AGENDADA'), ra.agendada_en, ra.id`;
+     WHERE h.id IS NULL OR h.estado = 'VIGENTE'::estado_clase_recuperable
+     ORDER BY (ra.matricula_id IS NULL), ra.quitada, ra.agendada_en, ra.id`;
   return [
     ...delPlan,
     ...agendadas.map((fila) => ({

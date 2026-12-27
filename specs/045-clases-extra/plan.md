@@ -77,6 +77,24 @@ El de la 038 (criterio 33) y la 043b, sin cambios de lugar: `usuarios` → consu
 
 La API decide todo: la web no calcula F, y el contador del diálogo parte de `porAsignar`. Si cambia mientras se elige, el 409 trae el número nuevo y la oferta se vuelve a pedir, sin perder lo elegido que siga libre.
 
+### 7. Medición de la 045a (T13, 26/12/2026, en la nube)
+
+Base de carga de la 026 (`carga:preparar`: 5 academias, 2 000 alumnos, 12 meses, 450 427 filas; `--ahora` lunes 28/12/2026 09:05 de Lima) más 661 clases extra sembradas. Los escenarios de QR de `carga:correr` comparan con la
+hora real y no corren fuera de clase (era sábado por la noche), así que no se usó k6: la API completa en un proceso, con el rol sin privilegios, 10 conexiones y el reloj fijo en las 09:05, en una máquina de 4 núcleos
+con PostgreSQL 16 local. Los tiempos incluyen API y base, sin red. «Sin estadísticas» es una copia restaurada con el autoanálisis apagado (`pg_stats` vacío).
+
+| Petición (p95 en ms; c = peticiones a la vez) | n | Sin estadísticas | Con `ANALYZE` |
+| --- | --- | --- | --- |
+| `POST /api/asistencias/qr`, sin extras, c=1 / c=5 | 63 / 63 | 21 / 45 | 25 / 49 |
+| `POST …/qr`, con extra a la hora siguiente, c=1 / c=5 | 90 / 90 | 23 / 43 | 24 / 49 |
+| `POST …/qr`, la extra es la clase que se marca, c=1 / c=5 | 241 / 240 | 23 / 43 | 26 / 56 |
+| `GET …/clases-extra`, c=1 | 180 | 14 | 15 |
+| `GET …/clases-extra/oferta`, c=1 / c=5 | 180 / 180 | 30 / 64 | 37 / 77 |
+| `POST …/clases-extra` (una clase, todas a la misma hora), c=5 | 80 | 161 | 204 |
+
+El máximo de todas las peticiones fue 213 ms (la primera lectura de la ficha, 174 ms). El marcado queda muy por debajo de la meta del QR de la 026 (p95 de 300 ms). En el `POST`, 59 respondieron 201 y 21 `SIN_CUPO`:
+se pidió a propósito la misma primera hora libre, y por eso se ordenan en la fila de su cupo. No se midió con k6 ni a la vez que el resto de la hora pico; `leerClasesDelMes` de toda la academia es de la 045b.
+
 ## 045b
 
 - `permisos.ts`: `HABILITAR_CLASES_RECUPERABLES` suma `SECRETARIA: 'TODO'`. `SeccionRecuperables` ya mira el permiso: solo cambian los textos y los valores iniciales.
