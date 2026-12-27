@@ -46,7 +46,7 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (045a: hecho)
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas (045a: hecho)
-- [ ] Pruebas en verde tras la implementación (045a: hecho)
-- [ ] Ataque adversarial sin fallas abiertas (045a: hecho)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas
