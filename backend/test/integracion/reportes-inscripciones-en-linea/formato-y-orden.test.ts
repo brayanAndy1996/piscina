@@ -26,7 +26,7 @@ import {
 // 044, criterios 9 (orden, tope de la pantalla y sin bloqueos) y 15 (formato del archivo). Pruebas obligatorias, no protegidas: salieron de la revisión.
 vi.mock('../../../src/modulos/reportes/exportacion/plazos', async (original) => {
   const reales = await original<typeof plazos>();
-  return { ...reales, cortarSiNoAvanza: vi.fn(reales.cortarSiNoAvanza) };
+  return { ...reales, enviarConPlazo: vi.fn(reales.enviarConPlazo) };
 });
 
 const NOVIEMBRE = 'desde=2026-11-01&hasta=2026-11-10';
@@ -125,9 +125,9 @@ describe('044: orden, tope de la pantalla y formato del archivo (criterios 9 y 1
   });
 
   it('criterio 13: cada archivo se envía con el plazo que corta a quien no recibe', async () => {
-    vi.mocked(plazos.cortarSiNoAvanza).mockClear();
+    vi.mocked(plazos.enviarConPlazo).mockClear();
     expect((await ctx.http.get(rutaXlsx(NOVIEMBRE), cookie)).status).toBe(200);
-    expect(plazos.cortarSiNoAvanza).toHaveBeenCalledWith(expect.anything(), plazos.PLAZO_DE_ENVIO_MS);
+    expect(plazos.enviarConPlazo).toHaveBeenCalledWith(expect.anything(), expect.any(Buffer), plazos.PLAZO_DE_ENVIO_MS);
   });
 
   it('criterio 9: con más de 5 000 en pantalla, 422 con ese tope', async () => {

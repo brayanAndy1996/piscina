@@ -1,4 +1,5 @@
 import type { ServerResponse } from 'node:http';
+import { pipeline, Readable } from 'node:stream';
 import { errorDeAborto } from '../../caja';
 
 /** Cuánto puede tardar el almacén en dar una imagen (044, criterio 13). */
@@ -39,12 +40,24 @@ export function conPlazo<T>(trabajo: Promise<T>, senal: AbortSignal, plazoMs: nu
   });
 }
 
+/** El tamaño de cada trozo del envío. */
+const TROZO_DE_ENVIO = 256 * 1024;
+
+function* enTrozos(contenido: Buffer): Generator<Buffer> {
+  for (let inicio = 0; inicio < contenido.length; inicio += TROZO_DE_ENVIO) {
+    yield contenido.subarray(inicio, inicio + TROZO_DE_ENVIO);
+  }
+}
+
 /**
- * Corta la conexión si, durante el envío, pasa el plazo sin que el cliente reciba nada: el archivo vive en memoria y sin esto quedaría retenido mientras la conexión siga
- * abierta. Un cliente lento que avanza no se corta. Se llama antes de `end`; al terminar, Node vuelve a poner su propio plazo de la conexión.
+ * Envía el archivo y corta la conexión si, durante el envío, pasa el plazo sin que el cliente reciba nada: el archivo vive en memoria y sin esto quedaría retenido mientras la
+ * conexión siga abierta. Un cliente lento que avanza no se corta. Va en trozos, cada uno cuando el anterior salió: Windows acepta de una vez un envío de cualquier tamaño y,
+ * con el archivo entero, no se vería si el cliente recibe. No espera a que termine; al terminar, Node vuelve a poner su propio plazo de la conexión.
  */
-export function cortarSiNoAvanza(respuesta: ServerResponse, plazoMs: number): void {
+export function enviarConPlazo(respuesta: ServerResponse, contenido: Buffer, plazoMs: number): void {
   respuesta.setTimeout(plazoMs, () => {
     if (!respuesta.writableFinished) respuesta.destroy();
   });
+  // Un corte del cliente o del plazo solo termina el envío: las cabeceras ya salieron y no hay a quién responder.
+  pipeline(Readable.from(enTrozos(contenido)), respuesta, () => undefined);
 }

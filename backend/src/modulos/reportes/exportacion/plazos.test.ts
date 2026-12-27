@@ -1,7 +1,7 @@
 import { createServer, get, type Server } from 'node:http';
 import { connect, type AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
-import { conPlazo, cortarSiNoAvanza, LecturaSinRespuesta } from './plazos';
+import { conPlazo, enviarConPlazo, LecturaSinRespuesta } from './plazos';
 
 // 044, criterio 13 (ronda 1): una lectura colgada se abandona con el corte o con el plazo, y un cliente que no recibe pierde la conexión.
 
@@ -27,7 +27,7 @@ describe('conPlazo', () => {
   });
 });
 
-describe('cortarSiNoAvanza', () => {
+describe('enviarConPlazo', () => {
   const CONTENIDO = Buffer.alloc(30 * 1024 * 1024, 1);
   let servidor: Server;
   let cierre: Promise<void>;
@@ -36,9 +36,8 @@ describe('cortarSiNoAvanza', () => {
     cierre = new Promise((resolver) => {
       servidor = createServer((_solicitud, respuesta) => {
         respuesta.once('close', resolver);
-        cortarSiNoAvanza(respuesta, 300);
         respuesta.setHeader('Content-Length', String(CONTENIDO.length));
-        respuesta.end(CONTENIDO);
+        enviarConPlazo(respuesta, CONTENIDO, 300);
       });
     });
     await new Promise<void>((resolver) => servidor.listen(0, '127.0.0.1', resolver));

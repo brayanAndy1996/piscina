@@ -5,7 +5,7 @@ import type { PinoLogger } from 'nestjs-pino';
 import { errorParaRegistro } from '../../../infraestructura/prisma';
 import { conexionCerrada, esErrorDeAborto } from '../../caja';
 import type { ArchivoExportado } from './exportacion.service';
-import { cortarSiNoAvanza, PLAZO_DE_ENVIO_MS } from './plazos';
+import { enviarConPlazo, PLAZO_DE_ENVIO_MS } from './plazos';
 
 /**
  * Atiende la descarga de un archivo armado en memoria y abandonable (spec 033, criterio 37; calcado del PDF del cierre, 006b criterios 51 y 55). Lo reutilizan la 034 y la 036.
@@ -48,8 +48,7 @@ export async function atenderDescarga(opciones: {
     respuesta.setHeader('Content-Disposition', `attachment; filename="${archivo.nombreArchivo}"`);
     respuesta.setHeader('Content-Length', String(archivo.contenido.length));
     respuesta.setHeader('Cache-Control', 'no-store');
-    cortarSiNoAvanza(respuesta, PLAZO_DE_ENVIO_MS);
-    respuesta.end(archivo.contenido);
+    enviarConPlazo(respuesta, archivo.contenido, PLAZO_DE_ENVIO_MS);
   } catch (error) {
     // Con la conexión cerrada nunca se escribe en la respuesta, tampoco un JSON de error: el error no llega al filtro global.
     if (!abandonada()) throw error;
