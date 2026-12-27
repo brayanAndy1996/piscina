@@ -105,6 +105,10 @@ model Academia {
   permisosSinPago         PermisoSinPago[]
   asistenciasSinPago      AsistenciaSinPago[]
 
+  qrEntrenadores          QrEntrenador[]
+  asistenciasEntrenador   AsistenciaEntrenador[]
+  faltasEntrenador        FaltaEntrenador[]
+
   @@map("academias")
 }
 
@@ -247,6 +251,12 @@ model Usuario {
 
   cuposPorHora CupoPorHora[]
 
+  qrDeEntrenador                 QrEntrenador?
+  asistenciasDeEntrenador        AsistenciaEntrenador[] @relation("AsistenciaDelEntrenador")
+  asistenciasDeEntrenadorHechas  AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorRegistradaPor")
+  asistenciasDeEntrenadorAnuladas AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorAnuladaPor")
+  faltasDeEntrenador             FaltaEntrenador[]
+
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
   @@index([academiaId, rol, apellidos, nombres])
@@ -308,6 +318,9 @@ model Clase {
   inasistencias  Inasistencia[]
   recuperaciones RecuperacionCierre[]
   agendadas      RecuperacionAgendada[]
+
+  asistenciasDeEntrenador AsistenciaEntrenador[]
+  faltasDeEntrenador      FaltaEntrenador[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -1635,4 +1648,93 @@ model AsistenciaSinPago {
 
   @@id([academiaId, asistenciaId])
   @@map("asistencias_sin_pago")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 035a · Asistencia de los entrenadores (HU-16, HU-17, RN-22, D-23, D-42). Los CHECK, los únicos parciales (una asistencia válida
+// por clase y fecha y por entrenador, fecha y hora), el trigger de la anulación, las políticas de RLS y los privilegios van a mano en la
+// migración `asistencia_entrenadores`; Prisma no los conoce.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+enum TipoAsistenciaEntrenador {
+  TITULAR
+  REEMPLAZO
+
+  @@map("tipo_asistencia_entrenador")
+}
+
+/// El QR de un entrenador (criterio 3): 32 bytes al azar, sin ningún dato de la persona. Uno por entrenador y único en la academia.
+model QrEntrenador {
+  academiaId        String   @map("academia_id") @db.Uuid
+  entrenadorId      String   @map("entrenador_id") @db.Uuid
+  token             String
+  generadoEn        DateTime @map("generado_en") @db.Timestamptz(3)
+  claveIdempotencia String?  @map("clave_idempotencia") @db.Uuid
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, entrenadorId])
+  @@unique([academiaId, token])
+  @@map("qr_entrenadores")
+}
+
+/// La llegada registrada de una sesión: la de su titular o la de quien lo reemplazó. Se anula una sola vez y no cambia nada más.
+model AsistenciaEntrenador {
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String                   @map("academia_id") @db.Uuid
+  entrenadorId      String                   @map("entrenador_id") @db.Uuid
+  claseId           String                   @map("clase_id") @db.Uuid
+  fecha             DateTime                 @db.Date
+  horaInicio        DateTime                 @map("hora_inicio") @db.Time(0)
+  horaFin           DateTime                 @map("hora_fin") @db.Time(0)
+  tipo              TipoAsistenciaEntrenador
+  llegadaEn         DateTime                 @map("llegada_en") @db.Timestamptz(3)
+  estadoLlegada     EstadoLlegada?           @map("estado_llegada")
+  metodo            MetodoAsistencia
+  motivo            String?
+  registradoPorId   String                   @map("registrado_por") @db.Uuid
+  registradoEn      DateTime                 @map("registrado_en") @db.Timestamptz(3)
+  /// Nula solo en una seguida, que lleva `continuaDe`.
+  claveIdempotencia String?                  @map("clave_idempotencia") @db.Uuid
+  continuaDe        String?                  @map("continua_de") @db.Uuid
+  anuladaEn         DateTime?                @map("anulada_en") @db.Timestamptz(3)
+  anuladaPorId      String?                  @map("anulada_por") @db.Uuid
+  motivoAnulacion   String?                  @map("motivo_anulacion")
+
+  academia      Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador    Usuario                @relation("AsistenciaDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase         Clase                  @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor Usuario                @relation("AsistenciaDeEntrenadorRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anuladaPor    Usuario?               @relation("AsistenciaDeEntrenadorAnuladaPor", fields: [academiaId, anuladaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  origen        AsistenciaEntrenador?  @relation("SeguidaDe", fields: [academiaId, continuaDe], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  seguidas      AsistenciaEntrenador[] @relation("SeguidaDe")
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claveIdempotencia], map: "asistencias_entrenador_clave_key")
+  @@index([academiaId, fecha])
+  @@index([academiaId, entrenadorId, fecha])
+  @@map("asistencias_entrenador")
+}
+
+/// La falta de una sesión (clase y fecha) de su titular. Solo se inserta.
+model FaltaEntrenador {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId   String   @map("academia_id") @db.Uuid
+  entrenadorId String   @map("entrenador_id") @db.Uuid
+  claseId      String   @map("clase_id") @db.Uuid
+  fecha        DateTime @db.Date
+  horaInicio   DateTime @map("hora_inicio") @db.Time(0)
+  horaFin      DateTime @map("hora_fin") @db.Time(0)
+  registradaEn DateTime @map("registrada_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase      Clase    @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claseId, fecha], map: "faltas_entrenador_una_por_sesion_key")
+  @@index([academiaId, fecha])
+  @@index([academiaId, entrenadorId, fecha])
+  @@map("faltas_entrenador")
 }

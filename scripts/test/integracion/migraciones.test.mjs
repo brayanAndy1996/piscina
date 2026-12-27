@@ -86,6 +86,10 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   // Historia 043b, criterio 22.
   'permisos_sin_pago',
   'asistencias_sin_pago',
+  // Historia 035a, criterio 1.
+  'qr_entrenadores',
+  'asistencias_entrenador',
+  'faltas_entrenador',
 ].sort();
 const creadas = [];
 

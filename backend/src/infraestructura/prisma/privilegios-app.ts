@@ -336,6 +336,19 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'UPDATE' as const,
     })),
+    // Historia 035a (criterio 1): `qr_entrenadores` (solo se regenera el token), `asistencias_entrenador` (solo se anula) y `faltas_entrenador` (solo se inserta). Sin `DELETE`.
+    { tabla: 'qr_entrenadores', columna: null, privilegio: 'SELECT' },
+    { tabla: 'qr_entrenadores', columna: null, privilegio: 'INSERT' },
+    { tabla: 'qr_entrenadores', columna: 'token', privilegio: 'UPDATE' },
+    { tabla: 'qr_entrenadores', columna: 'generado_en', privilegio: 'UPDATE' },
+    { tabla: 'qr_entrenadores', columna: 'clave_idempotencia', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: null, privilegio: 'SELECT' },
+    { tabla: 'asistencias_entrenador', columna: null, privilegio: 'INSERT' },
+    { tabla: 'asistencias_entrenador', columna: 'anulada_en', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: 'anulada_por', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: 'motivo_anulacion', privilegio: 'UPDATE' },
+    { tabla: 'faltas_entrenador', columna: null, privilegio: 'SELECT' },
+    { tabla: 'faltas_entrenador', columna: null, privilegio: 'INSERT' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
