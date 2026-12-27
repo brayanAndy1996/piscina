@@ -35,7 +35,7 @@ import {
   type RechazoDeAgendar,
 } from './dominio/agenda';
 import {
-  alumnoConSesionEseDia,
+  alumnoConSesionAEsaHora,
   alumnoInactivo,
   claveYaUsada,
   horarioCerrado,
@@ -67,11 +67,11 @@ import {
   leerAlumnoParaAgendar,
   leerClasesCandidatasDeLaOferta,
   leerMatriculasDelMes,
-  leerPrimeraSesionDelDia,
+  leerSesionALaHora,
 } from './lectura-agenda';
 
-/** Los únicos 23505 que se resuelven volviendo a decidir con lo confirmado: el único parcial «una por día» y la clave de idempotencia (criterio 25). */
-const RESTRICCION_UNA_POR_DIA = 'recuperaciones_agendadas_una_por_dia_key';
+/** Los únicos 23505 que se resuelven volviendo a decidir con lo confirmado: el único parcial por alumno, clase y fecha (045a) y la clave de idempotencia (criterio 25). */
+const RESTRICCION_POR_CLASE_Y_FECHA = 'recuperaciones_agendadas_una_por_clase_y_fecha_key';
 const RESTRICCION_DE_LA_CLAVE = 'recuperaciones_agendadas_academia_id_clave_idempotencia_key';
 const INTENTOS_ANTE_UNA_CARRERA = 2;
 
@@ -222,7 +222,7 @@ export class AgendaService {
       } catch (error) {
         // Con el alumno bloqueado no hay dos agendas del mismo alumno a la vez; esto cubre una escritura hecha fuera de la API. La segunda vuelta decide con lo que se confirmó.
         const restriccion = restriccionDeUnicidadViolada(error);
-        const reintentable = restriccion === RESTRICCION_UNA_POR_DIA || restriccion === RESTRICCION_DE_LA_CLAVE;
+        const reintentable = restriccion === RESTRICCION_POR_CLASE_Y_FECHA || restriccion === RESTRICCION_DE_LA_CLAVE;
         if (reintentable && intento < INTENTOS_ANTE_UNA_CARRERA) continue;
         if (restriccion === RESTRICCION_DE_LA_CLAVE) throw claveYaUsada();
         throw error;
@@ -271,10 +271,11 @@ export class AgendaService {
     const apartadas = await contarApartadas(tx, habilitacion.id, ahora);
     const cierres = await leerCierresVigentesDelDia(tx, datos.fecha);
     const matriculas = await leerMatriculasDelMes(tx, alumno.id, mesDeLaFecha(datos.fecha), ahora);
-    const sesionDelDia = await leerPrimeraSesionDelDia(tx, {
+    const sesionAEsaHora = await leerSesionALaHora(tx, {
       alumnoId: alumno.id,
       dia: datos.fecha,
       diaIso: diaIsoEnLima(datos.fecha),
+      horaInicio: clase.horaInicio,
       matriculas,
     });
     const ocupacion = (await this.ocupacionesDelDia(tx, [clase.horaInicio], datos.fecha, ahora)).get(clase.horaInicio);
@@ -301,7 +302,7 @@ export class AgendaService {
       cupo: cupos.get(clase.horaInicio) ?? 0,
       nivelDelAlumno: alumno.nivel,
       cierres,
-      sesionDelDia,
+      sesionAEsaHora,
       ocupacion,
     });
     if (decision.tipo === 'RECHAZO') throw errorDelRechazo(decision.rechazo, clase);
@@ -350,7 +351,8 @@ export class AgendaService {
       );
       // 2. La agendada leída sin bloquear para saber su alumno y su habilitación (404); el alumno con `FOR UPDATE`, la habilitación y después la agendada: `alumnos` → `clases_recuperables` → `recuperaciones_agendadas`.
       const leida = await leerAgendada(tx, id);
-      if (leida === null) throw noEncontrado();
+      // Una clase extra (045a) se quita con su propia ruta: aquí es el mismo 404.
+      if (leida === null || leida.clase_recuperable_id === null) throw noEncontrado();
       const alumno = await bloquearAlumno(tx, leida.alumno_id);
       if (alumno === null) throw noEncontrado();
       const habilitacion = await bloquearHabilitacion(tx, leida.clase_recuperable_id);
@@ -434,8 +436,8 @@ function errorDelRechazo(
       return nivelDistinto();
     case 'HORARIO_CERRADO':
       return horarioCerrado(rechazo.cierre);
-    case 'ALUMNO_CON_SESION_ESE_DIA':
-      return alumnoConSesionEseDia(rechazo.sesion);
+    case 'ALUMNO_CON_SESION_A_ESA_HORA':
+      return alumnoConSesionAEsaHora(rechazo.sesion);
     case 'SIN_CUPO':
       return sinCupoEnHoras([clase]);
   }

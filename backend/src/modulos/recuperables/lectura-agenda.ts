@@ -18,7 +18,8 @@ import { estadoVisibleDeLaAgendada } from './dominio/agenda';
 
 export interface FilaDeAgendada {
   id: string;
-  clase_recuperable_id: string;
+  /** Nulo en una clase extra (045a). */
+  clase_recuperable_id: string | null;
   alumno_id: string;
   clase_id: string;
   fecha: string;
@@ -37,7 +38,10 @@ const COLUMNAS_DE_LA_AGENDADA = sql`a.id::text AS id, a.clase_recuperable_id::te
 const DESDE_LA_AGENDADA = sql`FROM recuperaciones_agendadas a JOIN clases c ON c.academia_id = a.academia_id AND c.id = a.clase_id`;
 
 /** La agendada como la API la muestra (`recuperacionAgendadaSchema`), con su estado visible a «ahora». */
-export function aRecuperacionAgendada(fila: FilaDeAgendada, ahora: Date): RecuperacionAgendada {
+export function aRecuperacionAgendada(
+  fila: Pick<FilaDeAgendada, 'id' | 'fecha' | 'estado' | 'asistencia_id' | 'hora_inicio' | 'hora_fin' | 'nivel'>,
+  ahora: Date,
+): RecuperacionAgendada {
   return {
     id: fila.id,
     fecha: fila.fecha,
@@ -73,7 +77,8 @@ interface FilaDeAgendadaDelRango extends FilaDeAgendada {
 
 /**
  * Las agendadas con `agendada_en` en el rango `[desde, hasta]` de fechas de Lima (incluidas), también las canceladas, por instante de agenda e id: como mucho `limite` (quien llama pide una más que su
- * tope). Es la lectura del reporte R13 de la 034b (criterios 27 y 28), con el estado visible calculado con `ahora` como en la 018b. Sin bloquear, sin DNI, ficha médica ni apoderado.
+ * tope). Es la lectura del reporte R13 de la 034b (criterios 27 y 28), con el estado visible calculado con `ahora` como en la 018b. Sin bloquear, sin DNI, ficha médica ni apoderado. Las clases extra (045a) están
+ * dentro del plan y no se listan.
  */
 export async function leerAgendadasDelRango(
   tx: TransaccionAcademia,
@@ -87,7 +92,7 @@ export async function leerAgendadasDelRango(
           ${DESDE_LA_AGENDADA}
           JOIN alumnos al ON al.academia_id = a.academia_id AND al.id = a.alumno_id
           JOIN usuarios u ON u.academia_id = a.academia_id AND u.id = a.agendada_por
-         WHERE a.academia_id = ${tx.academiaId}::uuid
+         WHERE a.academia_id = ${tx.academiaId}::uuid AND a.clase_recuperable_id IS NOT NULL
            AND (a.agendada_en AT TIME ZONE 'America/Lima')::date BETWEEN ${rango.desde}::date AND ${rango.hasta}::date
          ORDER BY a.agendada_en, a.id
          LIMIT ${limite}::int`,
@@ -238,15 +243,17 @@ export async function leerMatriculasDelMes(
 const ORDEN_DEL_TIPO: Record<SesionDelAlumno['tipo'], number> = { NORMAL: 0, RECUPERACION: 1, AGENDADA: 2 };
 
 /**
- * La primera sesión (por hora de inicio y, a igual hora, `NORMAL` → `RECUPERACION` → `AGENDADA`) que el alumno ya tiene el día `dia`: un día y una hora del horario de sus matrículas del mes que cubren el día (`diaIso` de la
- * semana), con clase o sin ella (038a), la recuperación de un cierre vigente de ese día de una de esas clases, o otra agendada `AGENDADA`. `null` si no tiene ninguna.
+ * La sesión (a igual hora, `NORMAL` → `RECUPERACION` → `AGENDADA`) que el alumno ya tiene el día `dia` a la hora `horaInicio` (045a: a otra hora del día no cuenta): un día y una hora del horario de sus
+ * matrículas del mes que cubren el día (`diaIso` de la semana), con clase o sin ella (038a), la recuperación de un cierre vigente de ese día de una de esas clases, u otra agendada `AGENDADA` (de la 018 o una
+ * clase extra). `null` si no tiene ninguna.
  */
-export async function leerPrimeraSesionDelDia(
+export async function leerSesionALaHora(
   tx: TransaccionAcademia,
   datos: {
     alumnoId: string;
     dia: string;
     diaIso: number;
+    horaInicio: string;
     matriculas: readonly { id: string; desde: string; hasta: string }[];
   },
 ): Promise<SesionDelAlumno | null> {
@@ -278,8 +285,9 @@ export async function leerPrimeraSesionDelDia(
        AND a.estado = 'AGENDADA'::estado_recuperacion_agendada`;
   for (const fila of agendadas)
     sesiones.push({ tipo: 'AGENDADA', horaInicio: fila.hora_inicio, horaFin: fila.hora_fin });
-  sesiones.sort((a, b) => a.horaInicio.localeCompare(b.horaInicio) || ORDEN_DEL_TIPO[a.tipo] - ORDEN_DEL_TIPO[b.tipo]);
-  return sesiones[0] ?? null;
+  const aLaHora = sesiones.filter((sesion) => sesion.horaInicio === datos.horaInicio);
+  aLaHora.sort((a, b) => ORDEN_DEL_TIPO[a.tipo] - ORDEN_DEL_TIPO[b.tipo]);
+  return aLaHora[0] ?? null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
@@ -304,19 +312,19 @@ interface FilaDeClaseDeLaOferta {
 }
 
 /**
- * Las clases de la academia de un nivel y un día de la semana que están activas y vigentes en el mes de la fecha pedida (031a, criterio 9: una clase que no se dicta ese mes se trata
+ * Las clases de la academia de un nivel y un día de la semana (`diaIso` nulo: todos los días, 045a) que están activas y vigentes en el mes de la fecha pedida (031a, criterio 9: una clase que no se dicta ese mes se trata
  * como inactiva), por hora de inicio e id, con el nombre de su entrenador. Sin bloquear.
  */
 export async function leerClasesCandidatasDeLaOferta(
   tx: TransaccionAcademia,
-  filtro: { nivel: NivelNatacion; diaIso: number; mes: { anio: number; mes: number } },
+  filtro: { nivel: NivelNatacion; diaIso: number | null; mes: { anio: number; mes: number } },
 ): Promise<ClaseDeLaOferta[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeClaseDeLaOferta[]>`
     SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana, to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio,
            to_char(c.hora_fin, 'HH24:MI') AS hora_fin, c.activo, u.nombres, u.apellidos
       FROM clases c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', filtro.mes)} AND c.nivel = ${filtro.nivel}::nivel_natacion AND c.dia_semana = ${filtro.diaIso}::int
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', filtro.mes)} AND c.nivel = ${filtro.nivel}::nivel_natacion AND (${filtro.diaIso}::int IS NULL OR c.dia_semana = ${filtro.diaIso}::int)
      ORDER BY c.hora_inicio, c.id`;
   return filas.map((fila) => ({
     id: fila.id,
@@ -338,6 +346,7 @@ interface FilaDeRecuperacionDelPanel {
   fecha: string;
   estado: 'AGENDADA' | 'CANCELADA';
   asistida: boolean;
+  clase_extra: boolean;
   hora_inicio: string;
   hora_fin: string;
   nivel: NivelNatacion;
@@ -356,7 +365,7 @@ export async function leerRecuperacionesDelPanel(
   ahora: Date,
 ): Promise<MiRecuperacion[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeRecuperacionDelPanel[]>`
-    SELECT to_char(a.fecha, 'YYYY-MM-DD') AS fecha, a.estado::text AS estado, (a.asistencia_id IS NOT NULL) AS asistida,
+    SELECT to_char(a.fecha, 'YYYY-MM-DD') AS fecha, a.estado::text AS estado, (a.asistencia_id IS NOT NULL) AS asistida, (a.matricula_id IS NOT NULL) AS clase_extra,
            to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin, c.nivel::text AS nivel,
            u.nombres AS entrenador_nombres, u.apellidos AS entrenador_apellidos
       FROM recuperaciones_agendadas a
@@ -374,6 +383,7 @@ export async function leerRecuperacionesDelPanel(
       { estado: fila.estado, asistida: fila.asistida, fecha: fila.fecha, horaFin: fila.hora_fin },
       ahora,
     ),
+    ...(fila.clase_extra ? { claseExtra: true as const } : {}),
   }));
 }
 

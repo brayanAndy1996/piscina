@@ -2,7 +2,7 @@
 //   bloquearCierresCompartido(tx)    el consultivo compartido que toma, justo después de `bloquearActorVigente` y antes de cualquier otra fila, toda escritura que marca asistencia,
 //                                    registra faltas o programa una sesión con hora (marcado, registro posterior, tarea de faltas y escrituras de clases particulares).
 //   bloquearCierresExclusivo(tx)     el exclusivo de registrar y anular cierres (y, en la 017b, asignar recuperaciones).
-//   leerCierresVigentesDelDia(tx, fecha), buscarCierreQueSeCruza(tx, franja)   los cierres vigentes de la academia de `tx`; sin bloquear.
+//   leerCierresVigentesDelDia(tx, fecha), leerCierresVigentesDelRango(tx, desde, hasta), buscarCierreQueSeCruza(tx, franja)   los cierres vigentes de la academia de `tx`; sin bloquear.
 //   recuperacionEsDelAlumnoSql(alias)    la única condición SQL de «esta recuperación de un cierre es del alumno» (038a, criterio 13 b); la usan todas las lecturas que la miran.
 //   leerCierresDelAlumno(tx, alumnoId, rango), leerCierresDelEntrenador(tx, entrenadorId, rango)   las lecturas de los paneles del alumno y del entrenador (017b, criterios 36 y 37).
 //   ocurrenciaCerrada(fecha, horaInicio, horaFin, cierres)   dominio puro: ¿la ocurrencia de una clase cae en un cierre?
@@ -19,6 +19,7 @@ export {
   leerCierresDelEntrenador,
   leerCierresDelRango,
   leerCierresVigentesDelDia,
+  leerCierresVigentesDelRango,
   leerClasesAfectadasParaReporte,
   type CierreVigente,
 } from './lectura';

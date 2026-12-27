@@ -46,7 +46,7 @@ const entrada = (sobre: Partial<EntradaDeAgendar<ReturnType<typeof cierreDe>>> =
     clase: clase(),
     nivelDelAlumno: 'BASICO',
     cierres: [],
-    sesionDelDia: null,
+    sesionAEsaHora: null,
     cupo: 20,
     ocupacion: { matriculas: 0, extras: 0, reservas: 0, esMesFuturo: false },
     ...sobre,
@@ -147,7 +147,7 @@ describe('la decisión de agendar (criterio 25)', () => {
       habilitacion: { estado: 'VIGENTE', cantidad: 1, usadas: 1, fechaLimite: '2026-12-31' },
       clase: clase({ activo: false, nivel: 'INTERMEDIO' }),
       cierres: [cierre],
-      sesionDelDia: sesion,
+      sesionAEsaHora: sesion,
       ocupacion: llena,
     });
     const codigos: string[] = [];
@@ -160,13 +160,13 @@ describe('la decisión de agendar (criterio 25)', () => {
     paso({ ...todo, habilitacion: entrada().habilitacion, clase: clase({ nivel: 'INTERMEDIO' }) });
     paso({ ...todo, habilitacion: entrada().habilitacion, clase: clase() });
     paso({ ...todo, habilitacion: entrada().habilitacion, clase: clase(), cierres: [] });
-    paso({ ...todo, habilitacion: entrada().habilitacion, clase: clase(), cierres: [], sesionDelDia: null });
+    paso({ ...todo, habilitacion: entrada().habilitacion, clase: clase(), cierres: [], sesionAEsaHora: null });
     expect(codigos).toEqual([
       'RECUPERABLE_NO_DISPONIBLE',
       'HORARIO_NO_PERMITIDO',
       'NIVEL_DISTINTO',
       'HORARIO_CERRADO',
-      'ALUMNO_CON_SESION_ESE_DIA',
+      'ALUMNO_CON_SESION_A_ESA_HORA',
       'SIN_CUPO',
     ]);
   });
@@ -178,9 +178,9 @@ describe('la decisión de agendar (criterio 25)', () => {
       rechazo: { codigo: 'HORARIO_CERRADO', cierre },
     });
     const sesion = { tipo: 'AGENDADA', horaInicio: '19:00', horaFin: '20:00' } as const;
-    expect(decidirAgenda(entrada({ sesionDelDia: sesion }))).toEqual({
+    expect(decidirAgenda(entrada({ sesionAEsaHora: sesion }))).toEqual({
       tipo: 'RECHAZO',
-      rechazo: { codigo: 'ALUMNO_CON_SESION_ESE_DIA', sesion },
+      rechazo: { codigo: 'ALUMNO_CON_SESION_A_ESA_HORA', sesion },
     });
   });
 

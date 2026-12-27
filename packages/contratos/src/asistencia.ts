@@ -134,6 +134,10 @@ export const resultadoAsistenciaSchema = z.strictObject({
   }),
   clases: clasesDeAsistenciaSchema,
   repetida: z.boolean(),
+  /** Solo en la asistencia de una clase extra (045a, criterio 11). Sin ella, la clave no aparece. */
+  claseExtra: z.literal(true).optional(),
+  /** Solo en el 201 del marcado (045a, criterio 13): otra sesión suya empieza justo al terminar esta y le quedan clases; se marca aparte. Sin ella, la clave no aparece. */
+  siguienteClase: z.strictObject({ horaInicio: horaSchema, horaFin: horaSchema }).optional(),
   /** Solo en una asistencia sin pago (043b, criterio 25): cuántas clases del permiso lleva. Con ella, `clases` son las del permiso. Sin ella, la clave no aparece. */
   sinPago: usoDelPermisoSchema.optional(),
   /** Solo si la asistencia es de una recuperación (017b, criterio 29): la sesión de reemplazo y la fecha de la clase cerrada. Sin ella, la clave no aparece. */
@@ -198,6 +202,8 @@ export const registroDeAsistenciaSchema = z.strictObject({
   fueraDeHorario: z.literal(true).optional(),
   /** Solo en una asistencia sin pago (043b, criterio 37), también después de pagar el mes. */
   sinPago: z.literal(true).optional(),
+  /** Solo en la asistencia de una clase extra (045a, criterio 23). */
+  claseExtra: z.literal(true).optional(),
 });
 export type RegistroDeAsistencia = z.infer<typeof registroDeAsistenciaSchema>;
 
@@ -210,6 +216,8 @@ export const registroDeFaltaSchema = z.strictObject({
   recuperacion: recuperacionDelRegistroSchema.optional(),
   /** Solo en la falta de una recuperación agendada (018b, criterio 33). */
   recuperacionAgendada: agendadaDelRegistroSchema.optional(),
+  /** Solo en la falta de una clase extra (045a, criterio 23). */
+  claseExtra: z.literal(true).optional(),
 });
 export type RegistroDeFalta = z.infer<typeof registroDeFaltaSchema>;
 

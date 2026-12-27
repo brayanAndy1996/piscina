@@ -16,3 +16,10 @@ export function sinCupoEnHoras(
     })),
   });
 }
+
+/** 409 `SIN_CUPO` de las clases extra (045a, criterio 6): `detalles.horas` con cada fecha y hora sin lugar. */
+export function sinCupoEnFechas(horas: readonly { fecha: string; horaInicio: string }[]): ErrorNegocio {
+  return new ErrorNegocio(409, 'SIN_CUPO', 'Alguna de las clases elegidas ya no tiene lugar. Elige otra.', {
+    horas: horas.map(({ fecha, horaInicio }) => ({ fecha, horaInicio })),
+  });
+}

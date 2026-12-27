@@ -112,3 +112,51 @@ export async function bloquearClase(tx: TransaccionAcademia, claseId: string): P
     entrenadorId: fila.entrenador_id,
   };
 }
+
+/**
+ * Las clases de la academia de `claseIds` que existen, con `FOR UPDATE` en **una** sola sentencia ordenada por `id` (045a: varias clases extra a la vez), después de `bloquearHorasParaCupo` con sus horas. Las que no
+ * existen, son de otra academia o no son un UUID no aparecen.
+ */
+export async function bloquearClases(tx: TransaccionAcademia, claseIds: readonly string[]): Promise<ClaseBloqueada[]> {
+  const ids = [...new Set(claseIds.filter((id) => PATRON_UUID.test(id)).map((id) => id.toLowerCase()))];
+  if (ids.length === 0) return [];
+  const filas = await tx.cliente.$queryRaw<
+    {
+      id: string;
+      nivel: NivelNatacion;
+      dia_semana: number;
+      hora_inicio: string;
+      hora_fin: string;
+      activo: boolean;
+      entrenador_id: string;
+    }[]
+  >`
+    SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+           to_char(hora_fin, 'HH24:MI') AS hora_fin, activo, entrenador_id::text AS entrenador_id
+      FROM clases
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${ids}::uuid[])
+     ORDER BY id
+       FOR UPDATE`;
+  return filas.map((fila) => ({
+    id: fila.id,
+    nivel: fila.nivel,
+    diaSemana: fila.dia_semana,
+    horaInicio: fila.hora_inicio,
+    horaFin: fila.hora_fin,
+    activo: fila.activo,
+    entrenadorId: fila.entrenador_id,
+  }));
+}
+
+/** La hora de inicio de cada una de esas clases de la academia, sin bloquear (la hora de una clase no cambia nunca). Las que no existen no aparecen. */
+export async function leerHorasDeClases(
+  tx: TransaccionAcademia,
+  claseIds: readonly string[],
+): Promise<Map<string, string>> {
+  const ids = [...new Set(claseIds.filter((id) => PATRON_UUID.test(id)).map((id) => id.toLowerCase()))];
+  if (ids.length === 0) return new Map();
+  const filas = await tx.cliente.$queryRaw<{ id: string; hora: string }[]>`
+    SELECT id::text AS id, to_char(hora_inicio, 'HH24:MI') AS hora FROM clases
+     WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
+  return new Map(filas.map((fila) => [fila.id, fila.hora]));
+}

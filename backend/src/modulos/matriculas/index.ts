@@ -28,6 +28,7 @@ export {
   type CuposPorMes,
   type DiaYHoraDeCupo,
   leerOcupacionDelDia,
+  leerOcupacionDeDias,
   leerOcupacionDeMeses,
   leerOcupacionDeUnMes,
   leerTitularidadDelAlumno,
