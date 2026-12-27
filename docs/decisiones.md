@@ -866,3 +866,4 @@ sus preguntas:
 - **045 P-4.** El aviso de clases por programar lo ven recepción y también la familia, en su panel.
 - **045 O1 (Bryan, 27/12/2026).** Con el plan completo, si a la misma hora hay una clase recuperable y la recuperación de un
   cierre, el escáner usa la recuperable y el alumno entra.
+- **045 O2 (Bryan, 27/12/2026).** Lo mismo si a esa hora cae la clase normal de su horario.
