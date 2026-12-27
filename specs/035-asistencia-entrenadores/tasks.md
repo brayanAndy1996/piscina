@@ -10,12 +10,12 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
 - [ ] T4 · test-writer · Nuevas en rojo: a mano, plazo, reemplazo, falta, cambios de clase y anulación (criterios 13 a 19)
 - [ ] T5 · test-writer · Nuevas en rojo: permisos y aislamiento (criterio 20)
 - [ ] T6 · tester · Confirma que fallan por la razón esperada
-- [ ] T7 · backend · Contratos, migración, `schema.prisma` y privilegios (criterios 1, 2)
-- [ ] T8 · backend · Dominio puro con unitarias: bloque, seguidas, decisión y estado (criterios 7 a 10, 21)
-- [ ] T9 · backend · QR al crear la cuenta, «Mi QR» y regenerar (criterios 3 a 5)
-- [ ] T10 · backend · Marcado por QR y a mano, reemplazo y anulación (criterios 6 a 16, 19, 20)
-- [ ] T11 · backend · Pendientes en la tarea `faltas` y antes de cambiar una clase o desactivar a un entrenador (criterios 8, 17, 18)
-- [ ] T12 · backend · El día, `HEAD`, semilla y medición con la carga de la 026 (criterios 20 a 22)
+- [x] T7 · backend · Contratos, migración, `schema.prisma` y privilegios (criterios 1, 2)
+- [x] T8 · backend · Dominio puro con unitarias: bloque, seguidas, decisión y estado (criterios 7 a 10, 21)
+- [x] T9 · backend · QR al crear la cuenta, «Mi QR» y regenerar (criterios 3 a 5)
+- [x] T10 · backend · Marcado por QR y a mano, reemplazo y anulación (criterios 6 a 16, 19, 20)
+- [x] T11 · backend · Pendientes en la tarea `faltas` y antes de cambiar una clase o desactivar a un entrenador (criterios 8, 17, 18)
+- [x] T12 · backend · El día, `HEAD`, semilla y medición con la carga de la 026 (criterios 20 a 22)
 - [ ] T13 · frontend · Escáner, pestaña «Entrenadores» con sus diálogos y tarjeta «Mi QR», con pruebas de componentes (criterio 22)
 - [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - QR de otra academia, regenerado, de un alumno, de un inactivo o leído mientras se regenera;

@@ -91,6 +91,46 @@ nadie más toma los dos.
 | DT-7 | Una columna «entrenador desde» en `clases` | No guarda quién era el anterior, que es de quien es la falta |
 | **DT-8.** R6 lee lo registrado | Recalcular las sesiones del periodo | No hay historial de entrenadores por clase (012, DR-4) |
 
+### Precisiones de la implementación (035a)
+
+Las seis primeras son ambigüedades de la especificación resueltas por el orquestador; las demás, decisiones técnicas menores de quien implementó.
+
+| Decisión | Alternativa descartada | Motivo |
+| --- | --- | --- |
+| **DT-9.** A mano se acepta con la clase en curso o desde 30 minutos antes del bloque del titular; antes, `CLASE_NO_INICIADA` | Exigir que la clase haya empezado | Es la misma ventana del QR |
+| **DT-10.** La hora de llegada igual al fin de la clase se rechaza (`HORA_FUERA_DE_LA_CLASE`) | Aceptarla | La lectura por QR tampoco la admite |
+| **DT-11.** Si se anula la primera del bloque y c2 ya está guardada, c3 sigue siendo seguida de c2 | Cortar la cadena | Vale la definición de «seguida»; recepción anula también c2 si hace falta |
+| **DT-12.** Una particular al principio no abre la ventana antes: se cuentan 30 minutos desde la primera clase | Contar desde la particular | P-3: la particular no se marca |
+| **DT-13.** Una lectura que choca con un reemplazo vuelve a decidir: marca otra clase de su ventana o responde 409 | Responder siempre 409 | Criterio 16 |
+| **DT-14.** Una lectura por QR con éxito no se audita aparte | Auditar cada lectura | La fila ya guarda quién y cuándo; a mano, reemplazo, anular y regenerar, sí |
+| **DT-15.** Una clase que cubre como reemplazo es un tramo de su bloque: si sigue con la suya sin hueco, es seguida | Pedirle otra lectura | P-2: ya está en el agua; sin esto tendría una falta quien sí vino. La cuenta no pasa al titular reemplazado |
+| **DT-16.** A mano, el titular de una seguida de hoy o de ayer recibe `CLASE_YA_REGISTRADA`. En una fecha anterior se puede registrar, y el registro guarda en el acto las seguidas ya terminadas | Dejarlas a la tarea | La tarea solo mira hoy y ayer |
+| **DT-17.** En el día, `FALTA` sale solo de la falta guardada (hasta 5 minutos después se ve `SIN_MARCAR`), y `SIN_ALUMNOS` también antes de que empiece | Calcularla al leer | Cuadra con lo que leerá R6 (criterio 26) |
+| **DT-18.** Anular un reemplazo de una fecha anterior a ayer no crea la falta del titular | Crearla a quien tenga hoy la clase | No se sabe de quién era; la tarea ya la habría registrado |
+| **DT-19.** Lo pendiente se mira primero sin bloquear; si hay algo, `FOR KEY SHARE` de los usuarios afectados antes del consultivo de cierres | Insertar sin más | Las llaves foráneas tomarían `usuarios` después: interbloqueo con una marca que los tiene `FOR UPDATE` |
+| **DT-20.** `CLASE_CERRADA` si la piscina está cerrada en ese instante o si una clase suya cerrada está en su ventana | Solo lo primero | Antes de la clase cerrada diría que no tiene clase |
+
+Otras diferencias con lo planeado: las lecturas son una consulta por tabla y el cruce se hace en memoria (`lectura.ts`), sin filtro por entrenador ni por clase; hay además `dominio/sesiones.ts` y `dominio/pendientes.ts`; y
+`backend/carga/verificar-aislamiento.ts` no cambia, porque ya recorre toda tabla con `academia_id`.
+
+### Medición del marcado, el día y la tarea (035a, T12, 27/12/2026, en la nube)
+
+Base de carga de la 026 (5 academias, 450 427 filas, `--ahora` lunes 28/12/2026) más un año de asistencia de entrenadores en cada una (10 063 asistencias en la medida, la de 700 alumnos y 216 clases; 90 % de titular y
+10 % de faltas) y su QR. La API compilada en un proceso, rol de la app, 10 conexiones y reloj fijo, sin HTTP ni red. «Una academia» es una copia sin las otras cuatro. «Academia desconocida»: las estadísticas se
+tomaron antes de cambiarle el id a la medida. La máquina (4 núcleos) se compartía con otra sesión.
+
+| p50 / p95 en ms | 5, con `ANALYZE` | 5, sin estadísticas | 5, desconocida | 1, con `ANALYZE` | 1, sin estadísticas | 1, desconocida |
+| --- | --- | --- | --- | --- | --- | --- |
+| Marcado por QR (201), c=1 (n = 30) | 13 / 25 | 14 / 22 | 18 / 27 | 12 / 21 | 12 / 21 | 16 / 28 |
+| Marcado por QR (201), c=3 (n = 30) | 22 / 38 | 24 / 38 | 32 / 63 | 19 / 33 | 20 / 34 | 28 / 58 |
+| Marcado por QR (409), c=1 (n = 30) | 9 / 12 | 9 / 12 | 13 / 17 | 7 / 10 | 8 / 11 | 10 / 15 |
+| El día de hoy, c=1 (n = 30) | 14 / 19 | 15 / 18 | 91 / 107 | 13 / 19 | 16 / 21 | 89 / 99 |
+| El día de hoy, c=5 (n = 30) | 33 / 45 | 35 / 46 | 134 / 160 | 34 / 51 | 35 / 49 | 154 / 226 |
+| Tarea con todo un lunes y un martes por registrar (todas las academias; 314 faltas, 70 con una) | 358 | 355 | 474 | 76 | 71 | 229 |
+| Tarea sin nada nuevo (p50, n = 5) | 94 | 89 | 160 | 20 | 20 | 94 |
+
+El máximo del marcado fue 194 ms (el primer pedido del proceso). Antes de cambiar una clase o desactivar a un entrenador corre lo de la tarea de una academia.
+
 ## Migraciones
 
 1. `<marca>_asistencia_entrenadores` (035a), con fecha posterior a la última de `main` (`20261228120100_clases_extra`):
