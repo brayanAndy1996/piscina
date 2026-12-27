@@ -67,7 +67,7 @@ export function CalendarioDelMes({ mes, registros }: Propiedades) {
             >
               {dia}
               {delDia.length > 0 ? (
-                <span className="flex items-center justify-center gap-0.5">
+                <span className="flex flex-wrap items-center justify-center gap-0.5">
                   {delDia.map((registro, indice) => (
                     <Icono key={indice} icono={ASPECTO[estadoDe(registro)].icono} strokeWidth={3} className="size-3" />
                   ))}

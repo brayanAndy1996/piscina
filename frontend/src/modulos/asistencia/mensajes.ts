@@ -106,7 +106,7 @@ export const ETIQUETA_REGISTRO = {
  * elegido; el resto son los de `MOTIVO_DE_RECHAZO`.
  */
 const MOTIVO_DE_RECHAZO_POSTERIOR: Readonly<Partial<Record<CodigoRechazoAsistencia, string>>> = {
-  ASISTENCIA_YA_REGISTRADA: 'El alumno ya tiene su asistencia registrada ese día.',
+  ASISTENCIA_YA_REGISTRADA: 'El alumno ya tiene registrada la asistencia de esa clase.',
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tenía una mensualidad vigente ese día.',
   FUERA_DE_HORARIO: 'El alumno no tiene clase ese día.',
   CLASE_NO_INCLUIDA: 'La clase de ese día no está incluida en su mensualidad.',

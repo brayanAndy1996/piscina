@@ -73,7 +73,7 @@ export function ListaDeAsistencia({
             const color = registro.tipo === 'FALTA' ? 'rojo' : registro.estadoLlegada === 'PUNTUAL' ? 'verde' : 'ambar';
             return (
               <li
-                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}-${registro.recuperacion ? 'R' : registro.recuperacionAgendada ? 'A' : 'N'}`}
+                key={`${registro.fecha}-${registro.clase.horaInicio}-${registro.tipo}-${registro.recuperacion ? 'R' : registro.recuperacionAgendada ? 'A' : registro.claseExtra ? 'E' : 'N'}`}
                 className="flex flex-col gap-1 py-3 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
@@ -94,6 +94,7 @@ export function ListaDeAsistencia({
                   {registro.recuperacion || registro.recuperacionAgendada ? (
                     <Insignia color="azul">Recuperación</Insignia>
                   ) : null}
+                  {registro.claseExtra ? <Insignia color="azul">Clase extra</Insignia> : null}
                   {registro.tipo === 'ASISTENCIA' && registro.fueraDeHorario ? (
                     <Insignia color="ambar">Autorizada fuera de horario</Insignia>
                   ) : null}

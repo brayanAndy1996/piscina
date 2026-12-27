@@ -58,6 +58,13 @@ export function ResultadoAsistencia({
               {diaYMesCorto(resultado.recuperacion.fechaCerrada)}.
             </p>
           </>
+        ) : resultado.claseExtra ? (
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-medium">
+            <Insignia color="azul">Clase extra</Insignia>
+            <span>
+              Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
+            </span>
+          </p>
         ) : (
           <p className="text-lg font-medium">
             Clase de {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
@@ -84,6 +91,12 @@ export function ResultadoAsistencia({
           <LeQuedan clases={clases} />
         )}
         {resultado.recuperables ? <Recuperables recuperables={resultado.recuperables} /> : null}
+        {resultado.siguienteClase ? (
+          <p className="rounded-control border border-informacion/30 bg-informacion-fondo px-3 py-2 text-lg font-semibold text-noche">
+            También tiene clase de {resultado.siguienteClase.horaInicio} a {resultado.siguienteClase.horaFin}: vuelve a
+            marcarla a esa hora.
+          </p>
+        ) : null}
         {resultado.repetida ? (
           <p className="text-sm">Esta asistencia ya estaba registrada con el mismo intento.</p>
         ) : null}

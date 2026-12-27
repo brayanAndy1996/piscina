@@ -12,6 +12,7 @@ import { useClavesCaja } from '../caja/hooks';
 import { useClavesCarnet } from '../carnet/hooks';
 import { useClavesClases } from '../clases/hooks';
 import { useClavesPagos } from '../pagos/hooks';
+import { useClavesClasesExtra } from '../recuperables/claves';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
@@ -144,6 +145,7 @@ function useRefrescarTrasRenovar(alumnoId: string) {
   const clavesClases = useClavesClases();
   const clavesCaja = useClavesCaja();
   const clavesPagos = useClavesPagos();
+  const clavesExtras = useClavesClasesExtra();
   return () =>
     Promise.all([
       cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
@@ -155,6 +157,7 @@ function useRefrescarTrasRenovar(alumnoId: string) {
       cliente.invalidateQueries({ queryKey: clavesCaja.historialTodos }),
       cliente.invalidateQueries({ queryKey: clavesCaja.detalleTodos }),
       cliente.invalidateQueries({ queryKey: clavesPagos.pendientes }),
+      cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
     ]);
 }
 
@@ -210,6 +213,7 @@ export function useCambiarHorario(alumnoId: string) {
   const clavesCarnet = useClavesCarnet();
   const clavesAsistencia = useClavesAsistenciaDelMes();
   const clavesClases = useClavesClases();
+  const clavesExtras = useClavesClasesExtra();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async ({ matriculaId, datos }: { matriculaId: string; datos: CambiarHorario }) => {
@@ -223,6 +227,7 @@ export function useCambiarHorario(alumnoId: string) {
         cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesAsistencia.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
       ]),
   });
 }
@@ -236,6 +241,7 @@ export function useLiberarMeses(alumnoId: string) {
   const claves = useClavesMensualidades();
   const clavesCarnet = useClavesCarnet();
   const clavesClases = useClavesClases();
+  const clavesExtras = useClavesClasesExtra();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async (datos: LiberarMeses) => {
@@ -248,6 +254,7 @@ export function useLiberarMeses(alumnoId: string) {
         cliente.invalidateQueries({ queryKey: claves.listados }),
         cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
       ]),
   });
 }

@@ -18,6 +18,7 @@ import { SeccionFotos } from '../multimedia/SeccionFotos';
 import { SeccionUsoDeImagen } from '../multimedia/SeccionUsoDeImagen';
 import { veFotosDelAlumno } from '../multimedia/permisos';
 import { SeccionMensualidad } from '../mensualidades/SeccionMensualidad';
+import { SeccionClasesDelMes } from '../recuperables/extras/SeccionClasesDelMes';
 import { SeccionRecuperables } from '../recuperables/SeccionRecuperables';
 import { AsistenciaDelMes } from './AsistenciaDelMes';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
@@ -25,7 +26,7 @@ import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Comentarios» con «Anular» (041a, criterio 33), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y «Fotos» (014a, criterios 28 y 30; 041b: la secretaria las ve sin subir ni borrar). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases del mes» con las clases extra (045a, criterio 24; `AGENDAR_RECUPERACION`), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Comentarios» con «Anular» (041a, criterio 33), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y «Fotos» (014a, criterios 28 y 30; 041b: la secretaria las ve sin subir ni borrar). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -41,6 +42,7 @@ export const ID_DE_SECCION = [
   'progreso',
   'comentarios',
   'mensualidad',
+  'clases-del-mes',
   'uso-de-imagen',
   'fotos',
   'clases-recuperables',
@@ -140,7 +142,7 @@ function ContenidoCarnetAlumno() {
   const veFicha = alcanceDe(usuario.rol, 'VER_FICHA_ALUMNO') === 'TODO';
   // «Fotos» es de `VER_MULTIMEDIA` (administrador y secretaria: todas; la secretaria sin subir ni borrar) y «Uso de imagen» de `REGISTRAR_INSCRIPCION_Y_COBRO` (014a, criterios 28 y 30).
   const veFotos = veFotosDelAlumno(usuario.rol);
-  // «Clases recuperables» es de `AGENDAR_RECUPERACION` (administrador y secretaria); «Habilitar» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15).
+  // «Clases del mes» (045a, criterio 24) y «Clases recuperables» son de `AGENDAR_RECUPERACION` (administrador y secretaria); «Habilitar» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15).
   const veRecuperables = puede(usuario.rol, 'AGENDAR_RECUPERACION');
 
   return (
@@ -224,6 +226,14 @@ function ContenidoCarnetAlumno() {
           {puedeRegenerar ? (
             <ConId id="mensualidad">
               <SeccionMensualidad alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
+          {veRecuperables ? (
+            <ConId id="clases-del-mes">
+              <SeccionClasesDelMes
+                alumnoId={carnet.alumno.id}
+                nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+              />
             </ConId>
           ) : null}
           {veRecuperables ? (

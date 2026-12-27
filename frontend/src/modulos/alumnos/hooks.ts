@@ -15,6 +15,7 @@ import { useClavesAsistenciaDelMes } from '../asistencia/hooks';
 import { useClavesClases } from '../clases/hooks';
 import { useClavesEvaluaciones } from '../evaluaciones/hooks';
 import { useClavesMensualidades } from '../mensualidades/hooks';
+import { useClavesClasesExtra } from '../recuperables/claves';
 
 /** La clave de la mutación de regenerar el QR: quien mira sus fallas (la lista de alumnos) las separa de las de otras mutaciones. */
 export const CLAVE_REGENERAR_QR = ['carnet', 'regenerar-qr'] as const;
@@ -141,6 +142,7 @@ export function useCambiarNivel(alumnoId: string, { refrescarLista = true }: { r
   const clavesAsistencia = useClavesAsistenciaDelMes();
   const clavesClases = useClavesClases();
   const clavesEvaluaciones = useClavesEvaluaciones();
+  const clavesExtras = useClavesClasesExtra();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async (datos: CambiarNivel) => {
@@ -159,6 +161,7 @@ export function useCambiarNivel(alumnoId: string, { refrescarLista = true }: { r
         cliente.invalidateQueries({ queryKey: clavesAsistencia.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
         cliente.invalidateQueries({ queryKey: clavesEvaluaciones.todas }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
       ]),
   });
 }

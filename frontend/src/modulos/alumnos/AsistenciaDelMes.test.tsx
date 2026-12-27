@@ -356,7 +356,7 @@ describe('«Registrar asistencia posterior» (criterio 32)', () => {
     await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Se olvidó de marcar');
     await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
     expect(await within(dialogo).findByRole('alert')).toHaveTextContent(
-      'El alumno ya tiene su asistencia registrada ese día.',
+      'El alumno ya tiene registrada la asistencia de esa clase.',
     );
     expect(within(dialogo).getByRole('button', { name: 'Registrar asistencia' })).toBeEnabled();
   });

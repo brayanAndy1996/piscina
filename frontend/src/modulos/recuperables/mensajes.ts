@@ -121,7 +121,7 @@ export type CampoDeAgendar = 'fecha' | 'claseId';
 const SESION_EN_FRASE: Readonly<Record<string, string>> = {
   NORMAL: 'una clase de su mensualidad',
   RECUPERACION: 'una recuperación por un cierre',
-  AGENDADA: 'otra recuperación agendada',
+  AGENDADA: 'otra clase agendada',
 };
 
 function motivoDelError(error: unknown): string | undefined {

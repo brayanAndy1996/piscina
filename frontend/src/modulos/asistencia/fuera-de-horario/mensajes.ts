@@ -19,8 +19,9 @@ export function avisoDeOtroNivel(nivelDeLaClase: string, nivelDelAlumno: string)
   return `Esta clase es de nivel ${nivelDeLaClase} y el alumno es de nivel ${nivelDelAlumno}. Se recomienda que asista a una clase de su mismo nivel.`;
 }
 
+/** Autorizar otra clase no quita la de su horario (045a, criterio 24): puede ir a las dos. */
 export function avisoDeClaseNormalPendiente(horaInicio: string, horaFin: string): string {
-  return `Hoy tiene su clase de ${horaInicio} a ${horaFin}. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.`;
+  return `Hoy también tiene su clase de ${horaInicio} a ${horaFin}: puede ir a las dos, y cada una descuenta una clase.`;
 }
 
 const MENSAJE_GENERAL = 'No se pudo autorizar. Inténtalo de nuevo.';
