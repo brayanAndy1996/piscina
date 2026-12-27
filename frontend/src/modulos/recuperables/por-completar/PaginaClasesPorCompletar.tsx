@@ -122,7 +122,7 @@ function EsteMes({ datos }: { datos: ClasesPorCompletar }) {
   return (
     <ListaDeAlumnos
       titulo="Alumnos con clases por programar"
-      explicacion={`Les faltan programar clases de ${mes}: si no las usan antes del ${ultimoDia} de ${mes}, se pierden.`}
+      explicacion={`Les faltan programar clases de ${mes}. Las pueden usar hasta el ${ultimoDia} de ${mes}.`}
       vacio="Nadie tiene clases por programar este mes."
       cantidad={alumnos.length}
       hayMas={hayMas}
