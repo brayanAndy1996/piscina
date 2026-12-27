@@ -28,3 +28,29 @@ Quedan como deuda:
 
 Resistió: 57 rondas mezcladas sin dos asistencias válidas por clase ni por hora; los bordes de hora, día y mes con el servidor en Tokio y Los Ángeles; unos 60 casos de permisos, academias y entradas raras; ninguna fuga del
 QR ni del motivo; el fallo de una academia no frena a otra. Sin atacar: dos procesos reales, la velocidad de los cambios de clase y la web.
+
+## 035a · Ronda 2 (27/12/2026, servidor y web, sobre 6de07402): una alta
+
+Las fallas de la ronda 1 están corregidas. Lo nuevo:
+
+- **R2-1 (alta):** reactivar a un entrenador le ponía la falta de las clases que terminaron mientras estaba inactivo. La ronda 1 ya la mostraba y se había aceptado como riesgo; se corrige (criterio 18, f).
+
+Se corrigen en la misma entrega, porque son el mismo código:
+
+- **R2-2 (media, también la encontró la revisión):** cambiar el nivel de un alumno traía una falta hacia atrás (18, e).
+- **R2-3 (media):** un entrenador desactivado seguía sumando clases seguidas (18, g).
+- **Revisión (menor):** con dos sesiones suyas a la misma hora, tenía falta en la que no marcó (18, h).
+- **R2-9 (baja):** la lectora podía escribir el QR dentro del motivo, y se guardaba. Un motivo con el prefijo `AQE1:` se rechaza (criterio 3).
+
+Quedan como deuda:
+
+- **R2-4 (media, muy poco probable):** si el paso previo a un cambio falla (otra operación retiene el bloqueo más de 15 s), el cambio se aplica y se pierden las faltas de los últimos 5 minutos.
+- **R2-5 (media):** al reactivar una academia suspendida, la tarea pone las faltas de ayer y de hoy, cuando nadie podía entrar a marcar.
+- **R2-6 (baja):** un cambio de clase rechazado o sin cambios igual guarda la seguida en curso; si el entrenador se va, hay que anularla para registrar el reemplazo.
+- **R2-7 (baja):** si el único alumno cambia de hora después de empezar la clase, quien no vino queda sin falta.
+- **R2-8 (baja):** anular con la clase en curso, después de cambiar su entrenador, deja sin falta al titular de antes.
+- **R2-10 (baja):** con dos QR a la vista de la cámara, el resultado parpadea entre los dos; no marca dos veces.
+
+Resistió: dos procesos reales de la API en zonas distintas (44 rondas) y 25 rondas mezcladas, sin 500, `40P01` ni asistencias dobles; cambios seguidos con la tarea atrasada; la baja de quien registra a mitad de la petición;
+los tiempos de un cambio de clase (p95 46 ms) y de una baja; en la web, doble envío, lecturas repetidas y respuestas en desorden. O2 de la 045 también resistió. Sin atacar: relojes distintos entre instancias, la cámara
+real y la impresión.
