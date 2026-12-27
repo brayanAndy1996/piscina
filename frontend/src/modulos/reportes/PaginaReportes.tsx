@@ -167,7 +167,7 @@ function ContenidoDeReportes() {
                     opciones={opcionesDeAsistencia.data}
                     alcance={alcanceDeAsistencia}
                     hoy={hoy}
-                    erroresDelServidor={erroresDeLosCampos(reporte, lectura.error, descarga.error)}
+                    erroresDelServidor={erroresDeLosCampos(reporte, lectura.error, visor.errorDeLaDescarga)}
                     estadoDelReporte={
                       pedido?.reporte === 'MENSUALIDADES' ? (pedido.consulta['estado'] ?? '') : undefined
                     }
@@ -181,7 +181,7 @@ function ContenidoDeReportes() {
                   opciones={opciones.data}
                   alcance={alcance}
                   hoy={hoy}
-                  erroresDelServidor={erroresDeLosCampos(reporte, lectura.error, descarga.error)}
+                  erroresDelServidor={erroresDeLosCampos(reporte, lectura.error, visor.errorDeLaDescarga)}
                   alVer={(consulta) => visor.verReporte({ reporte, consulta })}
                 />
               ) : null}

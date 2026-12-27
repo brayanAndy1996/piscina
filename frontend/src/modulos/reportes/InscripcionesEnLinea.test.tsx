@@ -1,5 +1,5 @@
 import { periodoDeMeses } from '@aquagestion/contratos';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mostrar, sesionDe, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -397,6 +397,33 @@ describe('las descargas (044, criterios 12 y 16)', () => {
     lento.soltar(fallo(422, 'REPORTE_DEMASIADO_GRANDE'));
     expect(screen.queryByRole('region', { name: 'Resultado' })).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('el fallo de una descarga que termina después de cambiar las fechas no se muestra con las nuevas', async () => {
+    const lento = archivoLento();
+    await ver({ archivo: lento.archivo });
+    await userEvent.click(screen.getByRole('button', { name: 'Descargar Excel' }));
+    await waitFor(() => expect(descargasPedidas()).toHaveLength(1));
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-12-02' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Ver reporte' }));
+    await waitFor(() => expect(pedidos()).toHaveLength(3));
+    lento.soltar(fallo(500, 'ERROR_INTERNO'));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Descargar Excel' })).toHaveAttribute('aria-disabled', 'false'),
+    );
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('con más de 5 000 en pantalla pide un periodo más corto, sin ofrecer partes que todavía no existen', async () => {
+    await abrir({
+      lectura: () => ({
+        estado: 422,
+        cuerpo: { codigo: 'REPORTE_DEMASIADO_GRANDE', mensaje: 'x', detalles: { tope: 5000 } },
+      }),
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Ver reporte' }));
+    expect(await screen.findByText(/Elige un periodo más corto\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/en partes/)).not.toBeInTheDocument();
   });
 
   const ERRORES: [number, string, string][] = [

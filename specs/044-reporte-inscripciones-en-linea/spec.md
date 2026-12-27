@@ -109,7 +109,7 @@ Se reutilizan de la 033: hoy, rango, fecha de una caja, alcance `TODO` y tope de
 13. **En memoria y con su propia fila.** El archivo se arma en memoria, sin tocar el disco ni guardarse, y las imágenes se leen después de cerrar la transacción. Tiene su propia
     cola: 1 a la vez, 4 en espera, 1 por persona y 2 por academia; pasado un límite, 429 sin leer nada. Mientras se arma uno de 200, los demás reportes de cualquier
     academia se descargan sin esperar. Si el cliente corta, deja de leer imágenes y libera su lugar, aunque una lectura del
-    almacén no termine. Una lectura de más de 15 s cuenta como «No disponible»; a la tercera, 500 y se libera el lugar. Un cliente que deja de recibir durante 30 s pierde
+    almacén no termine. Una lectura de más de 15 s cuenta como «No disponible»; a la tercera, 500 y se libera el lugar. Un cliente que deja de recibir pierde, como mucho a los 30 s,
     la conexión. _(crítico)_ (033 criterios 36 y 37)
 14. **Queda registrado (P-3).** Cada archivo entregado escribe **una** auditoría `REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO` con quién, cuándo, desde qué IP, `desde`, `hasta` y
     `cantidad`, sin nombres ni DNI. Se escribe con el archivo ya armado y antes de enviarlo: si no se puede escribir, 500 y no hay archivo. Un 4xx o una descarga

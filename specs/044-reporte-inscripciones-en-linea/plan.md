@@ -5,7 +5,7 @@
 - `packages/contratos/src/reportes.ts` e `index.ts`: consulta, respuesta, nombre `INSCRIPCIONES_EN_LINEA` y tope.
 - `backend/src/modulos/`:
   - `caja/lecturas-por-rango.ts` e `index.ts`: contar por día y leer las inscripciones en línea pagadas;
-  - `reportes/`: `inscripciones-en-linea.service.ts` (nuevo), `dominio/inscripciones-en-linea.ts` (nuevo, puro), dos rutas en `reportes.controller.ts`,
+  - `reportes/`: `inscripciones-en-linea.service.ts` (nuevo), `dominio/inscripciones-en-linea.ts` (nuevo, puro), dos rutas en `inscripciones-en-linea.controller.ts` (nuevo),
     `opciones.service.ts`, `errores.ts`, `reportes.module.ts`;
   - `reportes/exportacion/`: `documento.ts`, `excel.ts`, `pdf.ts` (solo el tipo de celda), `definicion.ts`, `exportacion.service.ts`, `cola.ts`,
     `documentos-inscripciones.ts` (nuevo).
@@ -53,7 +53,7 @@ de arranque con los demás reportes: `ultimoArranque` hace que cada descarga esp
 ### 5. Web
 
 `CATALOGO` suma la entrada con `soloExcel: true`. `visor.tsx` muestra el botón de PDF solo sin esa marca y, si la respuesta trae `archivos`, un botón por parte que descarga el mismo reporte con las
-fechas de la parte. `useDescargarReporte` no cambia: ya permite una descarga a la vez.
+fechas de la parte. `useDescargarReporte` ya permite una descarga a la vez; además dice qué se está descargando y no suelta la que sigue en camino al volver a ver un reporte.
 
 ## Decisiones
 

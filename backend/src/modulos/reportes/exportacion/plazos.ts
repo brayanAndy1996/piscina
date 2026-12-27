@@ -3,8 +3,11 @@ import { errorDeAborto } from '../../caja';
 
 /** Cuánto puede tardar el almacén en dar una imagen (044, criterio 13). */
 export const PLAZO_DE_LECTURA_MS = 15_000;
-/** Cuánto puede pasar sin que el cliente reciba nada mientras se le envía un archivo (044, criterio 13). */
-export const PLAZO_DE_ENVIO_MS = 30_000;
+/**
+ * Cada cuánto se mira si el cliente recibió algo mientras se le envía un archivo (044, criterio 13). Node renueva el plazo una vez si la cola bajó desde la mirada
+ * anterior: el corte llega entre 15 y 30 s después de dejar de recibir.
+ */
+export const PLAZO_DE_ENVIO_MS = 15_000;
 
 /** El almacén no respondió a tiempo. */
 export class LecturaSinRespuesta extends Error {

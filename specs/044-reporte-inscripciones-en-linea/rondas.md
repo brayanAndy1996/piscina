@@ -5,7 +5,7 @@ Registro según D-31. Como máximo 3 rondas.
 ## Ronda 1 (27/12/2026, servidor, sobre 809aea44): sin críticas ni altas
 
 - **F1 (media, se corrige en esta entrega):** un administrador que pide el archivo y no lo recibe lo dejaba en la memoria sin plazo: 7 respuestas colgadas
-  de 57 MB subieron el proceso a 979 MB. Ahora, tras 30 s sin avanzar, se corta la conexión. Vale para todos los reportes.
+  de 57 MB subieron el proceso a 979 MB. Ahora, como mucho a los 30 s de no avanzar, se corta la conexión. Vale para todos los reportes.
 - **F2 (media, se corrige en esta entrega):** una lectura del almacén que no termina dejaba sin este reporte a todas las academias, aunque el cliente cortara.
   Ahora la lectura se abandona con el corte o a los 15 s.
 - **F3 (baja, deuda):** si cambian la foto mientras se arma el archivo, sale «No disponible». Volver a descargar lo arregla.
