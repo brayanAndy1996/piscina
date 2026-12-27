@@ -19,7 +19,7 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido } from '../cierres/bloqueo';
 import { leerConfiguracion } from '../configuracion/lectura';
 import { analizarBloques, continuaHasta } from './dominio/bloque';
-import { decidirLectura, decidirRegistro, diaAnterior, fechaPermitida } from './dominio/decision';
+import { decidirLectura, decidirRegistro, fechaPermitida } from './dominio/decision';
 import { planificarPendientes } from './dominio/pendientes';
 import { claveDeSesion, type MarcaDeSesion, type SesionDeEntrenador } from './dominio/tipos';
 import { claveYaUsada, noEncontrado, qrDeEntrenadorNoReconocido, rechazoDeEntrenador } from './errores';
@@ -299,8 +299,8 @@ export class MarcadoEntrenadorService {
       ip,
     });
     const resultado = this.responder(entrenador, marca, decision.sesion, delDia, true);
-    // La tarea solo mira hoy y ayer: en una fecha anterior, las clases seguidas de esta marca se guardan ahora (criterio 13).
-    if (tipo === 'TITULAR' && datos.fecha < diaAnterior(hoy)) {
+    // En una fecha anterior a hoy, o en un reemplazo, las clases seguidas de esta marca que ya terminaron se guardan en el acto (criterio 13; DT-16): la tarea solo mira hoy y ayer, y la respuesta ya dice hasta cuándo vale.
+    if (datos.fecha < hoy || tipo === 'REEMPLAZO') {
       await this.guardarSeguidas(
         tx,
         ahora,
@@ -314,7 +314,7 @@ export class MarcadoEntrenadorService {
     return resultado;
   }
 
-  /** Las seguidas ya terminadas de la marca recién hecha, en una fecha que la tarea ya no mira. No registra faltas. */
+  /** Las seguidas ya terminadas de la marca recién hecha. No registra faltas. */
   private async guardarSeguidas(
     tx: TransaccionAcademia,
     ahora: Date,

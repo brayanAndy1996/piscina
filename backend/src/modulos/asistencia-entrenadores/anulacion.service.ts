@@ -6,7 +6,7 @@ import { hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { ventanaDeLaClase } from '../asistencia/dominio/ventana';
+import { instanteEnLima, ventanaDeLaClase } from '../asistencia/dominio/ventana';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -27,13 +27,14 @@ import {
   leerSesionesDeEntrenadores,
 } from './lectura';
 import { PendientesService } from './pendientes.service';
+import { bloquearPendientes, bloquearUsuariosEnOrden } from './bloqueos';
 import { aAsistenciaDeRespuesta } from './respuestas';
 
 /**
  * Anular una asistencia de entrenador con motivo (spec 035a, criterio 19; P-6, RN-22). No se borra: la fila queda con quién, cuándo y el motivo. Si la clase ya terminó, la falta queda en la misma transacción. Antes, en
  * una transacción aparte, se guardan las seguidas de las clases ya terminadas: anular no les quita la marca.
  *
- * Orden: `usuarios` (actor y entrenador) → consultivo de cierres → la asistencia `FOR UPDATE`.
+ * Orden (`bloqueos.ts`): consultivo de los pendientes → `usuarios`, por `id` (actor y entrenador, y los que nombrará lo que se inserte) → consultivo de cierres → la asistencia `FOR UPDATE`.
  */
 @Injectable()
 export class AnulacionService {
@@ -59,7 +60,14 @@ export class AnulacionService {
       await this.pendientes.registrarAntesDeUnCambio(actor.academiaId);
     }
     return this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
+      await bloquearPendientes(tx, true);
       const objetivo = await this.leerSinBloquear(tx, id);
+      if (objetivo) {
+        await bloquearUsuariosEnOrden(tx, {
+          paraActualizar: [actor.id, objetivo.entrenadorId],
+          soloLlaves: await this.usuariosQueSeNombraran(tx, objetivo),
+        });
+      }
       await bloquearActorVigente(
         tx,
         { id: actor.id, versionToken: actor.versionToken },
@@ -106,7 +114,11 @@ export class AnulacionService {
    * La falta (o, si la marca era de un reemplazo y el titular seguía en el agua, su seguida) de la sesión ya terminada, con las reglas de la tarea (criterio 17). La de una asistencia de titular es de quien la tenía,
    * aunque la clase sea ahora de otro.
    */
-  private async registrarLoQueFalta(tx: TransaccionAcademia, asistencia: AsistenciaLeida, ahora: Date): Promise<void> {
+  private async registrarLoQueFalta(
+    tx: TransaccionAcademia,
+    asistencia: AsistenciaLeida & { readonly registradoEn: Date },
+    ahora: Date,
+  ): Promise<void> {
     const { fecha, claseId } = asistencia;
     // La sesión de un reemplazo se resuelve como en la tarea, que solo mira hoy y ayer: antes, no se sabe de quién era.
     if (asistencia.tipo === 'REEMPLAZO' && fecha < diaAnterior(hoyEnLima(ahora))) return;
@@ -141,18 +153,33 @@ export class AnulacionService {
     }
   }
 
-  /** La sesión como queda después de anular: la que se arma o, si la clase ya no se dicta, la que dice la asistencia de titular. */
-  private sesionAnulada(datos: DatosDelRango, asistencia: AsistenciaLeida): SesionDeEntrenador | null {
+  /**
+   * La sesión como queda después de anular: la que se arma o, si la clase ya no se dicta, la que dice la asistencia de titular. `null` si no hay a quién resolverle nada.
+   */
+  private sesionAnulada(
+    datos: DatosDelRango,
+    asistencia: AsistenciaLeida & { readonly registradoEn: Date },
+  ): SesionDeEntrenador | null {
     const armada = datos.sesiones.find((sesion) => sesion.claseId === asistencia.claseId);
     if (asistencia.tipo !== 'TITULAR') return armada ?? null;
+    const clase = datos.clases.find((candidata) => candidata.id === asistencia.claseId);
+    // La marcó el entrenador que la recibió con la sesión ya empezada: anularla no le pone la falta que no tenía (criterio 18, a).
+    if (
+      clase &&
+      asistencia.entrenadorId === clase.entrenadorId &&
+      asistencia.registradoEn > clase.cambiadaEn &&
+      instanteEnLima(asistencia.fecha, asistencia.horaInicio) <= clase.cambiadaEn
+    ) {
+      return null;
+    }
     const horas = { horaInicio: asistencia.horaInicio, horaFin: asistencia.horaFin };
     const comun = {
       ...horas,
       titularId: asistencia.entrenadorId,
+      cambiadaYaEmpezada: false,
       cerrada: ocurrenciaCerrada(asistencia.fecha, horas.horaInicio, horas.horaFin, datos.cierres),
     };
     if (armada) return { ...armada, ...comun };
-    const clase = datos.clases.find((candidata) => candidata.id === asistencia.claseId);
     if (!clase) return null;
     return {
       ...comun,
@@ -172,16 +199,37 @@ export class AnulacionService {
     });
   }
 
+  /**
+   * A quién puede nombrar la falta o la seguida que deje esta anulación, además de su entrenador: el entrenador de la clase, quien ya tiene su falta y quienes registraron las marcas de ese día.
+   */
+  private async usuariosQueSeNombraran(
+    tx: TransaccionAcademia,
+    asistencia: { claseId: string; fecha: string },
+  ): Promise<string[]> {
+    const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
+      SELECT entrenador_id::text AS id FROM clases WHERE academia_id = ${tx.academiaId}::uuid AND id = ${asistencia.claseId}::uuid
+      UNION
+      SELECT entrenador_id::text AS id FROM faltas_entrenador
+       WHERE academia_id = ${tx.academiaId}::uuid AND fecha = ${asistencia.fecha}::date AND clase_id = ${asistencia.claseId}::uuid
+      UNION
+      SELECT registrado_por::text AS id FROM asistencias_entrenador WHERE academia_id = ${tx.academiaId}::uuid AND fecha = ${asistencia.fecha}::date`;
+    return filas.map((fila) => fila.id);
+  }
+
   private async leerSinBloquear(
     tx: TransaccionAcademia,
     id: string,
-  ): Promise<{ entrenadorId: string; fecha: string; anulada: boolean } | null> {
+  ): Promise<{ entrenadorId: string; claseId: string; fecha: string; anulada: boolean } | null> {
     if (!PATRON_UUID.test(id)) return null;
-    const filas = await tx.cliente.$queryRaw<{ entrenador_id: string; fecha: string; anulada: boolean }[]>`
-      SELECT entrenador_id::text AS entrenador_id, to_char(fecha, 'YYYY-MM-DD') AS fecha, (anulada_en IS NOT NULL) AS anulada
+    const filas = await tx.cliente.$queryRaw<
+      { entrenador_id: string; clase_id: string; fecha: string; anulada: boolean }[]
+    >`
+      SELECT entrenador_id::text AS entrenador_id, clase_id::text AS clase_id, to_char(fecha, 'YYYY-MM-DD') AS fecha, (anulada_en IS NOT NULL) AS anulada
         FROM asistencias_entrenador
        WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
     const fila = filas[0];
-    return fila ? { entrenadorId: fila.entrenador_id, fecha: fila.fecha, anulada: fila.anulada } : null;
+    return fila
+      ? { entrenadorId: fila.entrenador_id, claseId: fila.clase_id, fecha: fila.fecha, anulada: fila.anulada }
+      : null;
   }
 }

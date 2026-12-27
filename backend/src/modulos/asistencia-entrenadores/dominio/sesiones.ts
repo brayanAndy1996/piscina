@@ -17,6 +17,8 @@ export interface ClaseBase {
   readonly vigenciaInicio: string | null;
   readonly vigenciaFin: string | null;
   readonly creadoEn: Date;
+  /** El último cambio de entrenador, estado o vigencia (`clases.actualizado_en`, DT-21); sin cambios, cuando se creó. */
+  readonly cambiadaEn: Date;
 }
 
 export interface RecuperacionBase {
@@ -112,6 +114,8 @@ export function armarSesiones(datos: DatosDeSesiones): SesionDeEntrenador[] {
         cerrada: ocurrenciaCerrada(fecha, horas.horaInicio, horas.horaFin, datos.cierres),
         conFalta: falta !== null,
         marca,
+        // Con `<=`: un cambio hecho justo al empezar ya no vale para esa sesión.
+        cambiadaYaEmpezada: deTitular === null && instanteEnLima(fecha, horas.horaInicio) <= clase.cambiadaEn,
         anuladaPara: deLaClase.filter((asistencia) => asistencia.anulada).map((asistencia) => asistencia.entrenadorId),
       });
     }
