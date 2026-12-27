@@ -190,6 +190,8 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/aprobaciones',
       '/panel/asistencia',
       '/panel/asistencias-sin-pago',
+      // Spec 045b, criterio 33: «Clases por completar».
+      '/panel/clases-por-completar',
       '/a/delfines/inscripcion',
       '/panel/caja',
       '/panel/pagos-entrenadores',

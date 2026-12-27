@@ -29,24 +29,24 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
 
 ## 045b · Pase al mes siguiente y avisos
 
-- [ ] T17 · test-writer · Protegidas que cambian. Commit propio (criterios 25, 27)
-- [ ] T18 · test-writer · Nuevas en rojo: quién pasa, cuántas, una sola vez, hasta cuándo, sin mensualidad, dos bolsas y auditoría (criterios 25 a 30)
-- [ ] T19 · test-writer · Nuevas en rojo: acceso y aislamiento de las dos lecturas nuevas (criterios 31, 32)
-- [ ] T20 · tester · Confirma el rojo
-- [ ] T21 · backend · Permiso, fecha límite, «Clases por completar» y el aviso del alumno (criterios 25 a 32)
-- [ ] T22 · frontend · Menú y página, «Pasar clases de…» y aviso en el panel, con pruebas de componentes (criterio 33)
-- [ ] T23 · frontend y backend · E2E, semilla y medición de la lista con la carga de la 026 (criterios 31, 34)
-- [ ] T24 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T17 · test-writer · Protegidas que cambian. Commit propio (criterios 25, 27)
+- [x] T18 · test-writer · Nuevas en rojo: quién pasa, cuántas, una sola vez, hasta cuándo, sin mensualidad, dos bolsas y auditoría (criterios 25 a 30)
+- [x] T19 · test-writer · Nuevas en rojo: acceso y aislamiento de las dos lecturas nuevas (criterios 31, 32)
+- [x] T20 · tester · Confirma el rojo
+- [x] T21 · backend · Permiso, fecha límite, «Clases por completar» y el aviso del alumno (criterios 25 a 32)
+- [x] T22 · frontend · Menú y página, «Pasar clases de…» y aviso en el panel, con pruebas de componentes (criterio 33)
+- [x] T23 · frontend y backend · E2E, semilla y medición de la lista con la carga de la 026 (criterios 31, 34)
+- [x] T24 · adversarial · Máximo 3 rondas. Atacar:
   - pasar dos veces, más de las no usadas o lo que ya se había pasado;
   - bordes del día 1 y del último día del mes, antes y después del cierre de mes;
   - usar una clase pasada como del plan, o al revés; con la cuenta bloqueada o con permiso sin pago;
   - datos de otro alumno o de B en las listas y en el aviso
 - [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T26 · documentador · Criterio 34, requerimientos y cierre
+- [x] T26 · documentador · Criterio 34, requerimientos y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo (045a: hecho)
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas (045a: hecho)
-- [ ] Pruebas en verde tras la implementación (045a: hecho)
-- [ ] Ataque adversarial sin fallas abiertas (045a: hecho)
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas

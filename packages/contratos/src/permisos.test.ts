@@ -2,6 +2,7 @@
 // Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): sale `CREAR_CODIGOS_DESCUENTO`, entra `EXCEPCIONES_ADMINISTRADOR` (solo ADMIN) y la secretaria suma `AJUSTAR_MONTO_COBRO`; la matriz sigue con 29 filas.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): `REABRIR_CAJA` se reemplaza por `AJUSTAR_CAJA` con `ADMIN: 'TODO'` (la reapertura se eliminó); la matriz sigue con 28 filas. No se cambió nada más.
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 37; D-43 y P-4): `VER_MULTIMEDIA` suma `SECRETARIA: 'TODO'` y el entrenador pasa a `APROBADAS_Y_SUYAS`; `SUBIR_MULTIMEDIA` del entrenador pasa a `CON_APROBACION`; `SUS_ALUMNOS` y `LOS_QUE_SUBE` salen de `ALCANCES`. La matriz sigue con 29 filas.
+// Actualizada por la 045b (spec 045-clases-extra, criterio 25 y «Pruebas protegidas existentes que cambian»; D-43 punto 15, aprobada por Bryan el 26/12/2026): `HABILITAR_CLASES_RECUPERABLES` suma `SECRETARIA: 'TODO'` (pasar clases al mes siguiente); la matriz sigue con 29 filas.
 import { describe, expect, it } from 'vitest';
 
 // Criterio 26: `MATRIZ_PERMISOS` tiene exactamente las filas, roles y alcances de la tabla "Matriz de permisos" del contrato de la
@@ -87,7 +88,7 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   AJUSTAR_CAJA: { ADMIN: 'TODO' },
   AJUSTAR_MONTO_COBRO: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   EXCEPCIONES_ADMINISTRADOR: { ADMIN: 'TODO' },
-  HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO' },
+  HABILITAR_CLASES_RECUPERABLES: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
 };

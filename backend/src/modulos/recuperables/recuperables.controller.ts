@@ -25,7 +25,7 @@ import { AgendaService } from './agenda.service';
 import { RecuperablesService } from './recuperables.service';
 
 /**
- * Las clases recuperables de un alumno (spec 018a; HU-35, RN-23): la ficha de recepción (`AGENDAR_RECUPERACION`: `ADMIN` y `SECRETARIA`) y habilitar (`HABILITAR_CLASES_RECUPERABLES`: solo `ADMIN`).
+ * Las clases recuperables de un alumno (spec 018a; HU-35, RN-23): la ficha de recepción (`AGENDAR_RECUPERACION`: `ADMIN` y `SECRETARIA`) y habilitar (`HABILITAR_CLASES_RECUPERABLES`: `ADMIN` y, desde la 045b, `SECRETARIA`).
  * Cuelgan de `/alumnos`, así que `HEAD` responde 404 (`/alumnos` está en `PREFIJOS_SIN_HEAD`). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la consulta o el cuerpo, y
  * los esquemas son estrictos. Orden de las comprobaciones (el de 002): sesión → academia activa → cambio obligatorio → permiso → cuerpo y parámetros → recurso. El `{id}` no pasa por pipes: uno que no
  * es UUID responde el mismo 404 que uno que no existe, es de otra academia o es de un `CLIENTE`.
@@ -65,7 +65,7 @@ export class RecuperablesDelAlumnoController {
 const agendarEnLaDireccionSchema = agendarRecuperacionSchema.extend({ claseId: z.string('La clase no es válida.') });
 
 /**
- * `/api/clases-recuperables/{id}`: la anulación (criterio 8, solo el `ADMIN`: `HABILITAR_CLASES_RECUPERABLES`) y, desde la 018b, el detalle, la oferta y agendar (criterios 24 y 25, `AGENDAR_RECUPERACION`:
+ * `/api/clases-recuperables/{id}`: la anulación (criterio 8: `HABILITAR_CLASES_RECUPERABLES`, `ADMIN` y, desde la 045b, `SECRETARIA`) y, desde la 018b, el detalle, la oferta y agendar (criterios 24 y 25, `AGENDAR_RECUPERACION`:
  * `ADMIN` y `SECRETARIA`). `/clases-recuperables` está en `PREFIJOS_SIN_HEAD`.
  */
 @Controller('clases-recuperables')

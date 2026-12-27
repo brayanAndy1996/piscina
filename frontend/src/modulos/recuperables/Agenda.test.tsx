@@ -516,7 +516,7 @@ describe('«Recuperación» en el escaneo (criterio 39)', () => {
     repetida: false,
   };
 
-  it('la recuperación agendada lleva la etiqueta, su horario y «Le quedan X de Y recuperables»', () => {
+  it('la recuperación agendada lleva la etiqueta, su horario y «Le queda X de Y recuperables»', () => {
     render(
       <ResultadoAsistencia
         respuesta={
@@ -533,7 +533,7 @@ describe('«Recuperación» en el escaneo (criterio 39)', () => {
     expect(
       tarjeta.getByText('Recupera una clase no usada de octubre de 2026, que vence el 15/12.'),
     ).toBeInTheDocument();
-    expect(tarjeta.getByText('Le quedan 1 de 2 recuperables')).toBeInTheDocument();
+    expect(tarjeta.getByText('Le queda 1 de 2 recuperables')).toBeInTheDocument();
     expect(tarjeta.queryByText(/Clase de/)).not.toBeInTheDocument();
   });
 

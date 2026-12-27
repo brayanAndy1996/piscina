@@ -11,6 +11,7 @@ export {
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   CalendarX,
   Camera,

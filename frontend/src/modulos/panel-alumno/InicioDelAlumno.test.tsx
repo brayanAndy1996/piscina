@@ -502,6 +502,8 @@ describe('las peticiones del inicio del alumno (criterio 93)', () => {
         // Spec 043a, criterio 20: el aviso de la cuenta.
         RUTA_CUENTA,
         RUTA_CIERRES,
+        // Spec 045b, criterio 32: el aviso de las clases por programar.
+        'GET /api/mi-panel/clases-por-programar',
         // Spec 041a, criterio 34: los comentarios de «Mi progreso».
         'GET /api/mi-panel/comentarios',
         RUTA_MIS_FOTOS,

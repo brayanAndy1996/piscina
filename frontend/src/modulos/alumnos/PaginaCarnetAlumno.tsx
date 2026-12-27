@@ -142,7 +142,7 @@ function ContenidoCarnetAlumno() {
   const veFicha = alcanceDe(usuario.rol, 'VER_FICHA_ALUMNO') === 'TODO';
   // «Fotos» es de `VER_MULTIMEDIA` (administrador y secretaria: todas; la secretaria sin subir ni borrar) y «Uso de imagen» de `REGISTRAR_INSCRIPCION_Y_COBRO` (014a, criterios 28 y 30).
   const veFotos = veFotosDelAlumno(usuario.rol);
-  // «Clases del mes» (045a, criterio 24) y «Clases recuperables» son de `AGENDAR_RECUPERACION` (administrador y secretaria); «Habilitar» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15).
+  // «Clases del mes» (045a, criterio 24) y «Clases recuperables» son de `AGENDAR_RECUPERACION` (administrador y secretaria); «Pasar clases de <mes>» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15; 045b, criterio 33).
   const veRecuperables = puede(usuario.rol, 'AGENDAR_RECUPERACION');
 
   return (

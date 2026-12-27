@@ -40,7 +40,7 @@ export interface DatosDeCapturas {
   nombreAcademia: string;
   /** El alumno con ficha, evaluación y mensualidad (la alumna de las pruebas del panel del entrenador). */
   alumnoId: string;
-  /** Un segundo alumno (adulto, sin aviso médico) con el mes anterior habilitable y sin clases recuperables: su ficha muestra «Habilitar» (021b, criterio 85). */
+  /** Un segundo alumno (adulto, sin aviso médico) con el mes anterior habilitable y sin clases recuperables: su ficha muestra «Pasar clases de <mes>» (021b, criterio 85; 045b). */
   segundoAlumnoId: string;
   /** Un tercer alumno, activo y sin mensualidad de este mes: su ficha deja abrir «Renovar» (los otros no tienen mes que renovar todavía). `null` si no se pudo sembrar. */
   alumnoARenovarId: string | null;
@@ -757,14 +757,16 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId ?? d.alumnoId}`,
     preparar: abrirDialogoPorNombre(/^Renovar$/),
   },
-  // Un alumno sin recuperables, con el mes anterior habilitable: el diálogo «Habilitar».
+  // Un alumno sin recuperables, con el mes anterior habilitable: el diálogo «Pasar clases de <mes>».
   {
     nombre: 'alumno-ficha-habilitar-recuperables',
     rol: 'ADMIN',
     ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`,
-    preparar: abrirDialogoPorNombre(/^Habilitar$/),
+    preparar: abrirDialogoPorNombre(/^Pasar clases de /),
   },
   { nombre: 'mensualidades', rol: 'ADMIN', ruta: () => '/panel/mensualidades' },
+  // 045b: «Clases por completar».
+  { nombre: 'clases-por-completar', rol: 'ADMIN', ruta: () => '/panel/clases-por-completar' },
   // Clases particulares (021b-2, criterios 75 y 85): cada pestaña y sus diálogos, sin confirmar nada.
   { nombre: 'clases-particulares', rol: 'ADMIN', ruta: () => '/panel/clases-particulares' },
   {

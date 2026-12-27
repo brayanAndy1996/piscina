@@ -12,6 +12,7 @@ export function useClavesMiPanel() {
     cierres: [...base, 'cierres'] as const,
     recuperables: [...base, 'clases-recuperables'] as const,
     recuperaciones: [...base, 'recuperaciones-agendadas'] as const,
+    porProgramar: [...base, 'clases-por-programar'] as const,
   };
 }
 
@@ -48,7 +49,7 @@ export function useMisCierres() {
   });
 }
 
-/** Las clases recuperables del alumno (018a). Siempre se vuelve a pedir al entrar: el administrador las habilita en cualquier momento y vencen con el día. */
+/** Las clases recuperables del alumno (018a). Siempre se vuelve a pedir al entrar: el administrador o la secretaria las pasan en cualquier momento y vencen con el día. */
 export function useMisRecuperables() {
   const claves = useClavesMiPanel();
   return useQuery({
@@ -65,6 +66,17 @@ export function useMisRecuperaciones() {
   return useQuery({
     queryKey: claves.recuperaciones,
     queryFn: api.obtenerMisRecuperaciones,
+    retry: false,
+    refetchOnMount: 'always',
+  });
+}
+
+/** Las clases del mes que aún no programó (045b). Se vuelve a pedir al entrar: recepción las programa en otro lugar. */
+export function useMisClasesPorProgramar() {
+  const claves = useClavesMiPanel();
+  return useQuery({
+    queryKey: claves.porProgramar,
+    queryFn: api.obtenerMisClasesPorProgramar,
     retry: false,
     refetchOnMount: 'always',
   });

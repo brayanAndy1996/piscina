@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 045b (spec 045-clases-extra, criterio 25 y «Pruebas protegidas existentes que cambian»; D-43 punto 15, aprobada por Bryan el 26/12/2026): `HABILITAR_CLASES_RECUPERABLES` es de `ADMIN` y `SECRETARIA`, que también habilita y anula; los rechazos de «sin permiso» se prueban con el entrenador y el alumno. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -24,7 +25,7 @@ import type { Objeto, RespuestaApi } from '../../utilidades/inscripciones';
 import { cookieDeSesion } from '../../utilidades/superadmins';
 import { actualizarUsuario, cookieDeUsuario, fijarEstadoDeAcademia, type RolUsuario } from '../../utilidades/usuarios';
 
-// Criterio 2 (crítico, sección 2.1, D-29): `POST /api/alumnos/{id}/clases-recuperables` y `POST /api/clases-recuperables/{id}/anulacion` llevan `@Permiso('HABILITAR_CLASES_RECUPERABLES')`, solo `ADMIN`; `SECRETARIA`, `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`. `GET /api/alumnos/{id}/clases-recuperables` lleva `@Permiso('AGENDAR_RECUPERACION')`: `ADMIN` y `SECRETARIA`; `ENTRENADOR` y `ALUMNO`, 403. Orden de las respuestas: sesión → academia → cambio obligatorio → permiso → cuerpo y
+// Criterio 2 (crítico, sección 2.1, D-29): `POST /api/alumnos/{id}/clases-recuperables` y `POST /api/clases-recuperables/{id}/anulacion` llevan `@Permiso('HABILITAR_CLASES_RECUPERABLES')`: `ADMIN` y `SECRETARIA` (045b); `ENTRENADOR` y `ALUMNO`, 403 `SIN_PERMISO`. `GET /api/alumnos/{id}/clases-recuperables` lleva `@Permiso('AGENDAR_RECUPERACION')`: `ADMIN` y `SECRETARIA`; `ENTRENADOR` y `ALUMNO`, 403. Orden de las respuestas: sesión → academia → cambio obligatorio → permiso → cuerpo y
 // parámetros → recurso (el de la 002); sin sesión, o con la del Superadmin, 401 `NO_AUTENTICADO` (D-29). Un 401 o un 403 no escribe ni audita. `/clases-recuperables` va en `PREFIJOS_SIN_HEAD` (HEAD, 404). Criterio 4 (crítico, DT-5 de 002): un `{id}` que no es UUID, que no existe, de otra academia o de un `CLIENTE` responde el mismo 404 `NO_ENCONTRADO`, sin escribir; un actor desactivado o con la versión de token cambiada responde 401 antes que cualquier 404 o 409, sin escribir. El criterio 3 pide que un `academiaId` en el cuerpo
 // responda 400 (campo de más).
 // Lecturas estrictas elegidas: (1) el rol se lee de la base en cada petición; (2) el permiso va antes que el cuerpo y que el recurso (quien no tiene permiso, con un cuerpo inválido y un id que no existe, recibe 403, no 400 ni 404) y el cuerpo va antes que el recurso (quien sí tiene permiso, con un cuerpo inválido y un id que no existe, recibe 400, no 404); (3) todo corre con el reloj fijo en el miércoles 9/12/2026 a las 10:00 de Lima (M−1 es noviembre) y las sesiones firmadas para ese instante; (4) «la academia suspendida» se
@@ -72,7 +73,7 @@ const CASOS: readonly CasoDeRuta[] = [
   },
   {
     nombre: 'POST /api/alumnos/{id}/clases-recuperables',
-    permitidos: ['admin'],
+    permitidos: ['admin', 'secretaria'],
     ruta: rutaRecuperablesDe,
     idReal: (ids) => ids.alumnoId,
     enviar: (ctx, cookie, ruta, invalido) =>
@@ -84,7 +85,7 @@ const CASOS: readonly CasoDeRuta[] = [
   },
   {
     nombre: 'POST /api/clases-recuperables/{id}/anulacion',
-    permitidos: ['admin'],
+    permitidos: ['admin', 'secretaria'],
     ruta: rutaAnulacionDeRecuperables,
     idReal: (ids) => ids.habilitacionId,
     enviar: (ctx, cookie, ruta, invalido) =>
@@ -324,9 +325,9 @@ describe('permisos y orden de las respuestas de acceso de las rutas de clases re
       const antesAuditoria = await contarAuditoriaDeRecuperables(esc.e.A.id);
 
       await habilitarApi(ctx, undefined, ids.alumnoId);
-      await habilitarApi(ctx, cookies.secretaria, ids.alumnoId);
+      await habilitarApi(ctx, cookies.entrenador, ids.alumnoId);
       await habilitarApi(ctx, cookies.admin, ids.alumnoId, cuerpoHabilitacion({ cantidad: 0 }));
-      await anularHabilitacionApi(ctx, cookies.secretaria, ids.habilitacionId);
+      await anularHabilitacionApi(ctx, cookies.alumno, ids.habilitacionId);
       await fichaDeRecuperablesApi(ctx, cookies.entrenador, ids.alumnoConHabilitacionId);
 
       expect((await leerHabilitaciones(esc.e.A.id)).length).toBe(antesFilas);

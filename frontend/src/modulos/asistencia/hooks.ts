@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatearHora } from '../../lib/fechas';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
-import { useClavesClasesExtra } from '../recuperables/claves';
+import { useClavesClasesExtra, useClavesRecuperables } from '../recuperables/claves';
 import * as api from './api';
 import type { IntentoDeMarcado, SalidaDeMarcado } from './api';
 
@@ -59,17 +59,20 @@ export function useRegistrarAsistenciaPosterior() {
   const cliente = useQueryClient();
   const claves = useClavesAsistenciaDelMes();
   const clavesExtras = useClavesClasesExtra();
+  const clavesRecuperables = useClavesRecuperables();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async (datos: RegistrarAsistenciaPosterior) => {
       await confirmarSesion();
       return api.registrarAsistenciaPosterior(datos);
     },
-    // Una asistencia cambia cuántas faltan programar y, al completar el plan, quita las clases extra (045a, criterio 16).
+    // Una asistencia cambia cuántas faltan programar y, al completar el plan, quita las clases extra (045a, criterio 16). Si era de una recuperación agendada,
+    // usa una clase recuperable (045b): las dos secciones de la ficha se vuelven a pedir.
     onSettled: (_resultado, _error, { alumnoId }) =>
       Promise.all([
         cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: clavesRecuperables.de(alumnoId) }),
       ]),
   });
 }

@@ -3,6 +3,7 @@
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 // Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 // Actualizada por la 039c (spec 039-cobro, criterio 53, aprobada por Bryan el 23/12/2026): la semilla suma a `delfines` un alumno con tres meses pagados y otro con un mes futuro (7 alumnos y 9 matrículas; las solicitudes siguen en 3).
+// Actualizada por la 045b (spec 045-clases-extra, criterio 34): la semilla suma a `delfines` la alumna de «Clases por completar», con la matrícula del mes anterior y la del mes en curso (11 alumnos y 15 matrículas).
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dniInventado } from '../../utilidades/usuarios';
@@ -261,9 +262,10 @@ describe('semilla: repetirla y los tokens (criterio 47)', () => {
       const antes = await contarFilasDeInscripciones(delfinesId);
       // 3 clientes con solicitud; sin solicitud: la alumna de la clase recuperable (018a, criterio 16), la sin entrenador asignado y, desde la 039c (criterio 53), uno con tres meses pagados y otro con un mes futuro.
       // Desde la 043a (criterio 21), las tres cuentas de pagos pendientes: con aviso (1 matrícula liberada), bloqueada (1) y por reactivar (2).
-      expect(antes.alumnos).toBe(10);
+      // Desde la 045b (criterio 34), la alumna de «Clases por completar» (2 matrículas).
+      expect(antes.alumnos).toBe(11);
       expect(antes.solicitudes_inscripcion).toBe(3);
-      expect(antes.matriculas).toBe(13);
+      expect(antes.matriculas).toBe(15);
       await ejecutarComo(
         'propietario',
         `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1 AND hora_inicio = '18:00'`,

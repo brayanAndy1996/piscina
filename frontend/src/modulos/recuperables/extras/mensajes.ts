@@ -12,11 +12,16 @@ export function clasesExtraEnTexto(cantidad: number): string {
   return cantidad === 1 ? '1 clase extra' : `${cantidad} clases extra`;
 }
 
+/** «Le queda 1» o «Le quedan 12». */
+export function leQuedanEnTexto(restantes: number): string {
+  return restantes === 1 ? 'Le queda 1' : `Le quedan ${restantes}`;
+}
+
 /** «Le quedan 12 · 5 en su horario · faltan programar 7». Sin clases por usar no se habla de su horario: sería contradictorio. */
 export function resumenDelMes(mes: MesDeClasesExtra): string {
   if (mes.restantes === 0) return 'No le quedan clases en su plan de este mes.';
   return [
-    `Le quedan ${mes.restantes}`,
+    leQuedanEnTexto(mes.restantes),
     `${mes.enSuHorario} en su horario`,
     ...(mes.extras > 0 ? [clasesExtraEnTexto(mes.extras)] : []),
     mes.porAsignar > 0 ? `faltan programar ${mes.porAsignar}` : 'no falta programar ninguna',

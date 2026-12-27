@@ -73,6 +73,7 @@
         <li><a href="#dias-cierre">Días de cierre</a></li>
         <li><a href="#recuperables">Clases recuperables</a></li>
         <li><a href="#clases-extra">Clases extra del mes</a></li>
+        <li><a href="#clases-por-completar">Clases por completar</a></li>
         <li><a href="#pagos-entrenadores">Pagos a entrenadores</a></li>
       </ul>
 
@@ -583,7 +584,7 @@ docker compose ps</code></pre>
       <tr>
         <td><strong>Clases recuperables</strong></td>
         <td>
-          Camila Huamán Torres (<code>20000004</code>), con la mensualidad vencida, 2 clases habilitadas y una
+          Camila Huamán Torres (<code>20000004</code>), con la mensualidad vencida, 2 clases pasadas y una
           recuperación agendada
         </td>
         <td><a href="#recuperables">Clases recuperables</a></td>
@@ -1216,7 +1217,9 @@ npm ci</code></pre>
     <tr><td>Cambiar el horario de un alumno y los cambios de nivel</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Agendar una recuperación (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Asignar, cambiar o quitar clases extra (<a href="#clases-extra">Clases extra del mes</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Habilitar clases recuperables</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Pasar clases no usadas al mes siguiente (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver «Clases por completar» (<a href="#clases-por-completar">Clases por completar</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver cuántas clases le faltan programar en su panel (<a href="#mi-panel">Mi panel</a>)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo el propio)</td></tr>
     <tr><td>Días de cierre (<a href="#dias-cierre">Días de cierre</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (cualquier alumno; con datos limitados)</td><td class="no">—</td></tr>
     <tr><td>Corregir los datos de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1324,9 +1327,9 @@ npm ci</code></pre>
   <h3>Qué opciones ves según el rol</h3>
   <ul>
     <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
-    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Aprobaciones, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja en el dinero, y toda la academia en asistencia y mensualidades; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
+    <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Clases por completar, Aprobaciones, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja en el dinero, y toda la academia en asistencia y mensualidades; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
     <li><span class="rol entrenador">Entrenador</span>: Mi horario, Alumnos, Mis pagos y Asistencia de mis clases.</li>
-    <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, clases recuperables, progreso (con los comentarios de los entrenadores ya confirmados), fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
+    <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, el aviso de las clases que le faltan programar, clases recuperables, progreso (con los comentarios de los entrenadores ya confirmados), fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
 
   <h3>Preguntas frecuentes</h3>
@@ -3441,7 +3444,7 @@ npm ci</code></pre>
   <p>El cierre de mes es automático: no tienes que hacer nada. Ocurre al empezar el día 1, a la medianoche en hora de Lima.</p>
   <ul>
     <li>Las mensualidades del mes que terminó se dan por finalizadas.</li>
-    <li>Las clases que el alumno no usó <strong>se pierden</strong>, salvo que el administrador las haya marcado como recuperables (ver <a href="#recuperables">Clases recuperables</a>).</li>
+    <li>Las clases que el alumno no usó <strong>se pierden</strong>, salvo que la secretaria o el administrador las pasen al mes siguiente (ver <a href="#recuperables">Clases recuperables</a>).</li>
     <li>Un alumno activo que no renovó pasa a «Vencido».</li>
     <li>Un alumno vencido que ya pagó el mes nuevo vuelve a «Activo».</li>
   </ul>
@@ -3600,7 +3603,7 @@ npm ci</code></pre>
       <tr><td>Uso de imagen</td><td>Autorización para usar fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Fotos</td><td>Galería de fotos del alumno. Ver <a href="#multimedia">Multimedia</a>.</td><td class="si">✔</td><td class="si">✔ (solo mira)</td></tr>
       <tr><td>Mensualidad</td><td>Su mensualidad y el botón para renovar. Ver <a href="#mensualidades">Mensualidades</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
-      <tr><td>Clases recuperables</td><td>Ver <a href="#recuperables">Clases recuperables</a>. Solo el administrador puede habilitar y anular.</td><td class="si">✔</td><td class="si">✔</td></tr>
+      <tr><td>Clases recuperables</td><td>Ver <a href="#recuperables">Clases recuperables</a>. Solo el administrador y la secretaria pueden pasar y anular.</td><td class="si">✔</td><td class="si">✔</td></tr>
       <tr><td>Asistencia</td><td>Asistencia y faltas del mes. Ver <a href="#asistencia">Asistencia</a>.</td><td class="si">✔</td><td class="si">✔</td></tr>
     </table>
   </div>
@@ -4061,11 +4064,12 @@ npm ci</code></pre>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Sección</th><th>Qué muestra</th></tr>
+      <tr><td>Aviso de clases por programar</td><td>Solo aparece si te faltan programar clases de tu plan este mes: «Te faltan programar 3 clases de marzo. Pídelas en recepción antes del 31 de marzo.». Si te falta una sola, dice «Te falta programar 1 clase de marzo. Pídela en recepción antes del 31 de marzo.». Con 0, no sale nada. El sistema no envía mensajes: lo ves al entrar a tu panel.</td></tr>
       <tr><td>Mis datos</td><td>Tu nombre, DNI, edad y nivel.</td></tr>
       <tr><td>Aviso de la cuenta</td><td>Solo aparece si tu mensualidad terminó y todavía no está pagada: el aviso de renovación, la cuenta regresiva o, si tienes un comprobante en revisión, «Estamos revisando tu pago». Ver «El aviso de tu cuenta» más abajo.</td></tr>
       <tr><td>Mi mensualidad</td><td>El estado, tu plan, los días y horas de tus clases, las clases usadas y las que te quedan, y cuándo vence. También avisa si el mes siguiente está pagado o con el pago en verificación. Desde la 039c, también muestra «Pagado hasta el dd/mm/aaaa».</td></tr>
       <tr><td>Cierres y recuperaciones</td><td>Solo aparece si una clase tuya cayó en un día de cierre (por ejemplo, un feriado): cuándo se recupera, o «Recuperación por definir». La clase cerrada no gasta ninguna clase de tu mensualidad.</td></tr>
-      <tr><td>Clases recuperables</td><td>Solo aparece si la academia te habilitó clases recuperables: cuántas te quedan, hasta cuándo valen y el motivo. Ver <a href="#recuperables">Clases recuperables</a>.</td></tr>
+      <tr><td>Clases recuperables</td><td>Solo aparece si la academia te pasó clases recuperables del mes anterior: cuántas te quedan, hasta cuándo valen y el motivo. Ver <a href="#recuperables">Clases recuperables</a>.</td></tr>
       <tr><td>Mis recuperaciones</td><td>Solo aparece si tienes recuperaciones agendadas. Llega y marca con tu carnet como en una clase normal.</td></tr>
       <tr><td>Mi progreso</td><td>Tu nivel y la evolución mes a mes. Ver más abajo y <a href="#evaluaciones">Evaluaciones</a>.</td></tr>
       <tr><td>Mis fotos</td><td>Las fotos de tus clases que subió la academia. Puedes descargarlas, una a una o todas en un ZIP. Ver <a href="#multimedia">Multimedia</a>.</td></tr>
@@ -4990,28 +4994,28 @@ npm ci</code></pre>
 
 <section class="modulo" id="recuperables">
   <h2><span class="icono">🔁</span> Clases recuperables y agenda de recuperación</h2>
-  <p class="resumen">Si un alumno pagó su mes y no usó todas sus clases (por enfermedad, por ejemplo), el administrador puede habilitar esas clases como «recuperables», con una fecha límite. Después, recepción las agenda en otra clase del mismo nivel que tenga cupo.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (habilita, anula, agenda y cancela) <span class="rol secretaria">Secretaria</span> (solo agenda y cancela recuperaciones) <span class="rol alumno">Alumno o apoderado</span> (solo lo ve en su panel)</div>
+  <p class="resumen">Si un alumno pagó su mes y no usó todas sus clases (por enfermedad, por ejemplo), la secretaria o el administrador pueden pasar esas clases al mes siguiente, como «recuperables», con una fecha límite (como mucho, el último día de ese mes). Después, recepción las agenda en otra clase del mismo nivel que tenga cupo.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (pasa, anula, agenda y cancela) <span class="rol secretaria">Secretaria</span> (pasa, anula, agenda y cancela) <span class="rol alumno">Alumno o apoderado</span> (solo lo ve en su panel)</div>
   <p>Todo esto está en la ficha del alumno: <span class="ruta">Menú → Alumnos y carnets</span>, busca al alumno, ábrelo y baja hasta la sección <strong>Clases recuperables</strong>. Ver <a href="#alumnos">Alumnos</a>.</p>
 
-  <div class="regla"><p>Solo se habilitan las clases que el alumno <em>no usó</em> el mes anterior. No se pueden habilitar más que esas, y como máximo 50. Lo que vence sin usarse se pierde solo.</p></div>
+  <div class="regla"><p>Solo se pasan las clases que el alumno <em>no usó</em> el mes anterior. No se pueden pasar más que esas, y como máximo 50. Lo que no se use hasta la fecha límite (como mucho, el último día del mes en curso) se pierde solo.</p></div>
   <div class="regla"><p>Una recuperación agendada ocupa un lugar en la hora de esa clase solo ese día y cuenta para el cupo de esa hora. Al asistir, se descuenta de las clases recuperables, no del plan del alumno.</p></div>
 
   <h3>Entender la sección «Clases recuperables»</h3>
   <p>Arriba dice cuántas clases usó el alumno el mes anterior: «Mes anterior (noviembre de 2026): usó 6 de 8 clases · no usó 2.» (o «No tuvo una mensualidad el mes anterior.»). Debajo, cada habilitación muestra:</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Dato</th><th>Qué significa</th></tr>
-    <tr><td>«2 clases de noviembre de 2026»</td><td>Cuántas se habilitaron y de qué mes vienen.</td></tr>
+    <tr><td>«2 clases de noviembre de 2026»</td><td>Cuántas se pasaron y de qué mes vienen.</td></tr>
     <tr><td>Usadas / Disponibles</td><td>Cuántas ya se usaron y cuántas quedan por agendar.</td></tr>
     <tr><td>Vence el … / Venció el …</td><td>La fecha límite.</td></tr>
-    <tr><td>Motivo y «Autorizó …»</td><td>Por qué se habilitó, quién y cuándo.</td></tr>
+    <tr><td>Motivo y «Autorizó …»</td><td>Por qué se pasó, quién y cuándo.</td></tr>
   </table></div>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado</th><th>Qué significa</th></tr>
     <tr><td><span class="m-estado ok">Vigente</span></td><td>Se puede agendar mientras queden clases disponibles.</td></tr>
     <tr><td>Agotada</td><td>Ya se usaron o agendaron todas.</td></tr>
     <tr><td><span class="m-estado pend">Vencida</span></td><td>Pasó la fecha límite. Ya no se puede agendar.</td></tr>
-    <tr><td><span class="m-estado err">Anulada</span></td><td>El administrador la anuló (con su motivo).</td></tr>
+    <tr><td><span class="m-estado err">Anulada</span></td><td>Quien la anuló, el administrador o la secretaria, con su motivo.</td></tr>
   </table></div>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Estado de la recuperación agendada</th><th>Significado</th></tr>
@@ -5021,22 +5025,22 @@ npm ci</code></pre>
     <tr><td>Cancelada</td><td>Se canceló y la clase quedó disponible otra vez.</td></tr>
   </table></div>
 
-  <h3>Habilitar clases recuperables</h3>
+  <h3>Pasar clases al mes siguiente</h3>
   <ol class="pasos">
     <li>Abre la ficha del alumno y baja a <strong>Clases recuperables</strong>.</li>
-    <li>Haz clic en <kbd>Habilitar</kbd>. Este botón solo aparece al administrador y solo si el alumno tiene clases sin usar del mes anterior.</li>
-    <li>En «Habilitar clases recuperables» verás cuántas clases no usó. Escribe la <strong>Cantidad de clases</strong> (desde 1 hasta las que no usó).</li>
-    <li>Elige la <strong>Fecha límite</strong>: desde hoy hasta el último día del mes siguiente. Después de esa fecha, las clases que sobren se pierden.</li>
+    <li>Haz clic en <kbd>Pasar clases de noviembre</kbd> (el mes anterior al actual). Lo ven el administrador y la secretaria, y solo si el alumno tiene clases sin usar del mes anterior y todavía no tiene un pase vigente de ese mes.</li>
+    <li>En el diálogo «Pasar clases de noviembre» verás cuántas clases no usó. La <strong>Cantidad de clases</strong> ya dice todas, y puedes escribir de 1 hasta las que no usó.</li>
+    <li>La <strong>Fecha límite</strong> ya dice el último día del mes en curso. Puedes elegir una anterior, desde hoy. Después de esa fecha, las clases que sobren se pierden.</li>
     <li>Escribe el <strong>Motivo</strong> (de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes»). El alumno y su apoderado verán este motivo.</li>
-    <li>Haz clic en <kbd>Habilitar clases</kbd>. Verás «Se habilitaron 2 clases recuperables, hasta el …. El alumno y su apoderado ya las ven en su panel.»</li>
+    <li>Haz clic en <kbd>Pasar clases</kbd>. Verás «Se habilitaron 2 clases recuperables, hasta el …. El alumno y su apoderado ya las ven en su panel.»</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe → Clases recuperables</div>
     <div class="maqueta-cuerpo">
       <h5>Clases recuperables</h5>
       <div class="m-aviso">Mes anterior (noviembre de 2026): usó 6 de 8 clases · no usó 2.</div>
-      <div class="m-fila"><span class="m-boton">Habilitar</span></div>
-      <h5>Habilitar clases recuperables</h5>
+      <div class="m-fila"><span class="m-boton">Pasar clases de noviembre</span></div>
+      <h5>Pasar clases de noviembre</h5>
       <div class="m-fila">
         <label class="m-campo"><span>Cantidad de clases</span><span>2</span></label>
         <label class="m-campo"><span>Fecha límite</span><span>31/12/2026</span></label>
@@ -5044,15 +5048,15 @@ npm ci</code></pre>
       <div class="m-fila">
         <label class="m-campo"><span>Motivo</span><span>Estuvo enfermo todo el mes</span></label>
       </div>
-      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Habilitar clases</span></div>
+      <div class="m-fila"><span class="m-boton suave">Volver</span> <span class="m-boton">Pasar clases</span></div>
     </div>
     <figcaption>«Hasta 2, las que no usó»: la pantalla te dice el máximo que puedes escribir.</figcaption>
   </figure>
-  <div class="atencion"><p>Habilitar es una excepción: el motivo es obligatorio y queda en la auditoría. Las clases no usadas de un mes solo se habilitan una vez; si te equivocas, anula la habilitación y crea otra.</p></div>
+  <div class="atencion"><p>Pasar clases es una excepción: el motivo es obligatorio, la familia lo ve y queda en la auditoría. Las clases no usadas de un mes solo se pasan una vez; si te equivocas, anula el pase y pasa otro.</p></div>
 
   <h3>Agendar una recuperación</h3>
   <ol class="pasos">
-    <li>En la habilitación vigente con clases disponibles, haz clic en <kbd>Agendar</kbd>.</li>
+    <li>En el pase vigente con clases disponibles, haz clic en <kbd>Agendar</kbd>.</li>
     <li>Lee el resumen: «Usa 1 de las 2 disponibles de noviembre de 2026, que vencen el 31/12/2026.»</li>
     <li>Elige la <strong>Fecha de la recuperación</strong>, desde hoy hasta la fecha límite.</li>
     <li>La lista <strong>Clase</strong> se llena con las clases de ese día, del nivel del alumno, que no han empezado. Cada opción muestra la hora, los cupos y el entrenador: «18:00 a 19:00 · 3 cupos · con Mateo Rojas».</li>
@@ -5081,30 +5085,30 @@ npm ci</code></pre>
   </ol>
   <div class="atencion"><p>Al cancelar, el lugar en la clase se libera y la clase vuelve a las recuperables. Si el alumno ya asistió o la clase ya empezó, no se puede cancelar.</p></div>
 
-  <h3>Anular una habilitación</h3>
+  <h3>Anular un pase</h3>
   <ol class="pasos">
-    <li>En la habilitación, haz clic en <kbd>Anular</kbd> (solo el administrador).</li>
-    <li>Escribe el <strong>Motivo de la anulación</strong> (de 3 a 200 caracteres, por ejemplo «Se habilitó por error»).</li>
+    <li>En la habilitación, haz clic en <kbd>Anular</kbd> (el administrador y la secretaria).</li>
+    <li>Escribe el <strong>Motivo de la anulación</strong> (de 3 a 200 caracteres, por ejemplo «Se pasó por error»).</li>
     <li>Haz clic en <kbd>Confirmar anulación</kbd>. Verás «Se anularon las 2 clases recuperables de noviembre de 2026.»</li>
   </ol>
-  <div class="peligro"><p>Al anular, el alumno ya no puede usar esas clases. Solo se anula si todavía no se usó ni se agendó ninguna: si ya hay clases usadas o agendadas, el sistema no lo permite. Las clases no usadas de ese mes se podrán habilitar de nuevo.</p></div>
+  <div class="peligro"><p>Al anular, el alumno ya no puede usar esas clases. Solo se anula si todavía no se usó ni se agendó ninguna: si ya hay clases usadas o agendadas, el sistema no lo permite. Las clases no usadas de ese mes se podrán pasar de nuevo.</p></div>
 
   <h3>Qué ve el alumno</h3>
   <p>El alumno y su apoderado ven en su panel (ver <a href="#mi-panel">Mi panel</a>) las clases recuperables con cuántas le quedan y cuándo vencen, y una sección «Mis recuperaciones» con cada recuperación agendada (fecha, hora, entrenador y nivel). Es solo lectura.</p>
 
   <h3>Preguntas frecuentes</h3>
-  <details class="faq"><summary>¿Por qué no veo el botón «Habilitar»?</summary><div><p>Solo el administrador lo ve, y solo cuando el alumno tuvo mensualidad el mes anterior y le sobraron clases. La secretaria puede agendar y cancelar, pero no habilitar ni anular.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Solo puedes habilitar hasta 2 clases: son las que el alumno no usó el mes anterior.»?</summary><div><p>La cantidad que escribiste es mayor que las clases sin usar. Escribe un número menor o igual al que indica la pantalla.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «La fecha límite debe estar entre el … y el ….»?</summary><div><p>La fecha límite va desde hoy hasta el último día del mes siguiente. Elige una fecha dentro del rango que indica el mensaje.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Las clases no usadas del mes anterior ya están habilitadas.»?</summary><div><p>Ya existe una habilitación de ese mes. Si necesitas cambiarla, anúlala y crea otra.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo el botón «Pasar clases de noviembre»?</summary><div><p>Lo ven el administrador y la secretaria, y solo cuando el alumno está activo, tuvo mensualidad el mes anterior, le sobraron clases y ese mes todavía no tiene un pase vigente. Si ya pasaste las clases, anula el pase para volver a pasarlas.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Solo puedes pasar hasta 2 clases: son las que el alumno no usó el mes anterior.»?</summary><div><p>La cantidad que escribiste es mayor que las clases sin usar. Escribe un número menor o igual al que indica la pantalla.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La fecha límite debe estar entre el … y el ….»?</summary><div><p>La fecha límite va desde hoy hasta el último día del mes en curso. Elige una fecha dentro del rango que indica el mensaje.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Las clases no usadas del mes anterior ya están habilitadas.»?</summary><div><p>Ya existe un pase de ese mes. Si necesitas cambiarlo, anúlalo y pásalo otra vez.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La mensualidad del mes anterior todavía no se cerró.»?</summary><div><p>Vuelve a intentarlo en unos minutos: el sistema aún está cerrando el mes anterior.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo: no se le pueden habilitar clases recuperables.»?</summary><div><p>Solo los alumnos activos tienen clases recuperables. Lo mismo vale para agendar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El alumno está inactivo: no se le pueden pasar clases.»?</summary><div><p>Solo los alumnos activos tienen clases recuperables. Lo mismo vale para agendar.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esa fecha no es del día de la semana de la clase»?</summary><div><p>Vuelve a elegir la fecha y luego la clase. Las clases se ofrecen según el día elegido.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene una clase de su mensualidad ese día, de 18:00 a 19:00. Elige otro día.»?</summary><div><p>Un alumno no puede estar en dos clases el mismo día. Elige otro día. El mensaje también puede decir «una recuperación por un cierre» u «otra recuperación agendada».</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La piscina está cerrada en ese horario»?</summary><div><p>Hay un <a href="#dias-cierre">día de cierre</a> en esa fecha y hora. Elige otra fecha.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La fecha es posterior a la fecha límite de estas clases recuperables.»?</summary><div><p>Elige una fecha igual o anterior a la fecha límite que muestra el diálogo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esa clase no es del nivel del alumno. Elige otra.»?</summary><div><p>Solo se puede recuperar en una clase del mismo nivel. Elige otra de la lista.</p></div></details>
-  <details class="faq"><summary>¿Por qué me sale «Estas clases recuperables ya vencieron.»?</summary><div><p>Pasó la fecha límite y las clases se perdieron. El administrador puede habilitar otras si corresponde.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Estas clases recuperables ya vencieron.»?</summary><div><p>Pasó la fecha límite y las clases se perdieron. La secretaria o el administrador pueden pasar otras si corresponde.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Esta habilitación ya tiene clases usadas o agendadas y no se puede anular.»?</summary><div><p>Primero cancela las recuperaciones agendadas que aún no empezaron. Las ya usadas no se deshacen.</p></div></details>
 
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -5150,7 +5154,49 @@ npm ci</code></pre>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
-      <section class="modulo" id="glosario">
+      <section class="modulo" id="clases-por-completar">
+  <h2><span class="icono">📋</span> Clases por completar</h2>
+  <p class="resumen">La lista de recepción con los alumnos que tienen clases por programar este mes, y con los que tienen clases del mes anterior sin usar que todavía no se pasaron. El sistema no envía mensajes: avisas tú a la familia.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (el alumno y su apoderado ven su propio aviso en su panel; ver <a href="#mi-panel">Mi panel</a>)</div>
+
+  <p>En el menú del panel, pulsa <kbd>Clases por completar</kbd>. Hay dos pestañas, <kbd>Este mes</kbd> y <kbd>Del mes pasado</kbd>, y cada una dice cuántos alumnos tiene entre paréntesis. Si son más de 200, el número sale con un signo más («200+») y la lista avisa que se muestran los primeros 200.</p>
+
+  <h3>Este mes</h3>
+  <p>Son los alumnos a quienes les faltan clases por programar de este mes. Cada fila dice, por ejemplo, <strong>Faltan programar 7</strong> y «Le quedan 12 · 5 en su horario · 0 clases extra». Las clases se pueden usar hasta el último día del mes. Si ya no falta programar ninguna, el alumno no sale.</p>
+
+  <h3>Del mes pasado</h3>
+  <p>Son los alumnos que no usaron todas sus clases del mes anterior y todavía no se las pasaron a este mes. Cada fila dice, por ejemplo, «3 clases sin usar». Cuando las pasas, el alumno sale de esta lista.</p>
+
+  <h3>Qué pasa al pulsar una fila</h3>
+  <p>Se abre la ficha del alumno, donde se resuelve. En «Este mes», la ficha va a <strong>Clases del mes</strong>, para asignar clases extra (ver <a href="#clases-extra">Clases extra del mes</a>). En «Del mes pasado», va a <strong>Clases recuperables</strong>, para pasar las clases (ver <a href="#recuperables">Clases recuperables y agenda de recuperación</a>).</p>
+
+  <figure class="maqueta">
+    <div class="maqueta-barra">Menú → Clases por completar</div>
+    <div class="maqueta-cuerpo">
+      <h5>Clases por completar</h5>
+      <div class="m-fila"><span class="m-boton">Este mes (1)</span> <span class="m-boton suave">Del mes pasado (1)</span></div>
+      <div class="m-aviso">Les faltan programar clases de diciembre. Las pueden usar hasta el 31 de diciembre.</div>
+      <div class="m-fila"><span>Torres Campos, Ximena · Nivel Básico</span> <span class="m-estado pend">Faltan programar 7</span></div>
+      <div class="m-fila"><span>Le quedan 12 · 5 en su horario · 0 clases extra</span></div>
+    </div>
+    <figcaption>Recepción ve las dos listas y cada fila lleva a la ficha del alumno. Los nombres y los números son de ejemplo.</figcaption>
+  </figure>
+
+  <h3>El aviso del alumno</h3>
+  <p>Si a un alumno le faltan clases por programar este mes, su panel le muestra arriba, sin que nadie le envíe nada: «Te faltan programar 3 clases de marzo. Pídelas en recepción antes del 31 de marzo.». Si le falta una sola, dice «Te falta programar 1 clase de marzo. Pídela en recepción antes del 31 de marzo.». Sin clases por programar, no sale nada.</p>
+
+  <div class="atencion"><p>El aviso solo lo ve el alumno o su apoderado al entrar a su panel. Como el sistema no manda mensajes, avisa tú a la familia (D-08 y D-37).</p></div>
+
+  <div class="regla"><p>Esta página solo la ven el administrador y la secretaria. El entrenador y el alumno no la tienen en su menú.</p></div>
+
+  <h3>Preguntas frecuentes</h3>
+  <details class="faq"><summary>¿Por qué un alumno no sale en ninguna lista?</summary><div><p>Porque este mes ya tiene programadas todas sus clases, o porque no tiene clases sin usar del mes anterior sin pasar. Un alumno inactivo no sale en ninguna de las dos listas.</p></div></details>
+  <details class="faq"><summary>¿Por qué el aviso del alumno dice «antes del 31» el último día del mes?</summary><div><p>Es una deuda conocida: el aviso sigue saliendo aunque ya no quede ninguna clase por delante. Las clases que no se usaron se pierden al terminar el mes.</p></div></details>
+
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
+<section class="modulo" id="glosario">
         <h2><span class="icono">📖</span> Glosario</h2>
         <p class="resumen">Las palabras que se repiten en el sistema, explicadas sencillo.</p>
         <dl class="glosario">
@@ -5196,6 +5242,14 @@ npm ci</code></pre>
           <dt>Clase extra</dt>
           <dd>
             Una clase del mes que la secretaria o el administrador asigna a un alumno, en otro día u hora, para completar las clases de su plan. Cada asistencia descuenta una clase, y lo que no use se pierde al terminar el mes.
+          </dd>
+          <dt>Pasar clases</dt>
+          <dd>
+            Llevar al mes en curso las clases que el alumno no usó el mes anterior, para usarlas como recuperables hasta el último día de ese mes. Lo hacen la secretaria o el administrador, con un motivo que ve la familia. Las que se pasan no descuentan del plan del mes.
+          </dd>
+          <dt>Clases por completar</dt>
+          <dd>
+            La lista de recepción con los alumnos a quienes les faltan clases por programar este mes, y con los que tienen clases del mes anterior sin usar y todavía sin pasar.
           </dd>
           <dt>Inscripción en línea</dt>
           <dd>La que la persona hace sola desde la página web, sin que recepción la cargue. El reporte «Inscripciones en línea» solo cuenta las que ya tienen su Yape o transferencia aprobado.</dd>

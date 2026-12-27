@@ -481,6 +481,8 @@ describe('/panel del alumno: quién lo ve', () => {
       '/api/mi-panel/asistencias?mes=2026-11',
       // Spec 017b: «Cierres y recuperaciones» pide los cierres de la sesión, sin ningún id.
       '/api/mi-panel/cierres',
+      // Spec 045b: el aviso de las clases por programar, sin ningún id.
+      '/api/mi-panel/clases-por-programar',
       // Spec 018a: «Clases recuperables» pide las de la sesión, sin ningún id.
       '/api/mi-panel/clases-recuperables',
       // Spec 041a: «Comentarios de los entrenadores», sin ningún id.

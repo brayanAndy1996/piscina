@@ -2,21 +2,28 @@ import type { ClaseRecuperable, RecuperacionAgendada, RecuperablesDelAlumno } fr
 import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, Insignia } from '../../componentes/ui';
-import { formatearFechaCalendario, formatearFechaHora, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearFechaHora, formatearMes, nombreDelMes } from '../../lib/fechas';
 import { recuperacionEnTexto } from '../cierres/etiquetas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { DialogoAgendar } from './DialogoAgendar';
 import { DialogoAnular } from './DialogoAnular';
 import { DialogoCancelar } from './DialogoCancelar';
 import { DialogoHabilitar } from './DialogoHabilitar';
-import { clasesEnTexto, INSIGNIA_ESTADO_AGENDADA, INSIGNIA_ESTADO_RECUPERABLE, textoDelVencimiento } from './etiquetas';
+import {
+  clasesEnTexto,
+  INSIGNIA_ESTADO_AGENDADA,
+  INSIGNIA_ESTADO_RECUPERABLE,
+  textoDeClasesAnuladas,
+  textoDeClasesPasadas,
+  textoDelVencimiento,
+} from './etiquetas';
 import { useDetalleRecuperable, useRecuperablesDelAlumno } from './hooks';
 import { mensajeDeLaSeccion } from './mensajes';
 
 interface Propiedades {
   alumnoId: string;
   nombre: string;
-  /** `HABILITAR_CLASES_RECUPERABLES` (solo el administrador): sin él la sección es de solo consulta y no ofrece «Habilitar» ni «Anular». */
+  /** `HABILITAR_CLASES_RECUPERABLES` (administrador y secretaria, 045b): sin él la sección es de solo consulta y no ofrece «Pasar clases de…» ni «Anular». */
   puedeHabilitar: boolean;
 }
 
@@ -178,8 +185,8 @@ function Habilitacion({
 
 /**
  * La sección «Clases recuperables» de `/panel/alumnos/{id}` (HU-35, criterio 15 de 018a; `AGENDAR_RECUPERACION`): el mes anterior con sus clases
- * no usadas y las habilitaciones de los últimos 12 meses con su estado. «Habilitar» y «Anular» solo con `HABILITAR_CLASES_RECUPERABLES` (el
- * administrador). «Agendar» y «Cancelar» (018b, criterio 39) con `AGENDAR_RECUPERACION`, que ya es la condición de ver la sección. La web no decide nada: si se puede habilitar, el estado de cada habilitación, sus disponibles y el vencimiento los da la API.
+ * no usadas y las habilitaciones de los últimos 12 meses con su estado. «Pasar clases de <mes>» (045b, criterio 33) y «Anular» solo con
+ * `HABILITAR_CLASES_RECUPERABLES` (administrador y secretaria). «Agendar» y «Cancelar» (018b, criterio 39) con `AGENDAR_RECUPERACION`, que ya es la condición de ver la sección. La web no decide nada: si se puede habilitar, el estado de cada habilitación, sus disponibles y el vencimiento los da la API.
  */
 export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propiedades) {
   const idTitulo = useId();
@@ -211,7 +218,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
             }}
             className={ESTILO_BOTON.primario}
           >
-            Habilitar
+            Pasar clases de {nombreDelMes(mesAnterior.mes)}
           </button>
         ) : null}
       </div>
@@ -279,9 +286,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
           alCerrar={() => setHabilitando(false)}
           alTerminar={(creada) => {
             setHabilitando(false);
-            setHecho(
-              `Se habilitaron ${clasesEnTexto(creada.cantidad)} recuperables, hasta el ${formatearFechaCalendario(creada.fechaLimite)}. El alumno y su apoderado ya las ven en su panel.`,
-            );
+            setHecho(textoDeClasesPasadas(creada.cantidad, formatearFechaCalendario(creada.fechaLimite)));
           }}
         />
       ) : null}
@@ -321,9 +326,7 @@ export function SeccionRecuperables({ alumnoId, nombre, puedeHabilitar }: Propie
           alCerrar={() => setAnulando(null)}
           alTerminar={(anulada) => {
             setAnulando(null);
-            setHecho(
-              `Se anularon las ${clasesEnTexto(anulada.cantidad)} recuperables de ${formatearMes(anulada.mesOrigen)}.`,
-            );
+            setHecho(textoDeClasesAnuladas(anulada.cantidad, formatearMes(anulada.mesOrigen)));
           }}
         />
       ) : null}
