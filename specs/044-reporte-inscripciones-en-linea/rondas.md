@@ -15,3 +15,6 @@ Registro según D-31. Como máximo 3 rondas.
 
 Resistió: cada imagen en su fila con 400 imágenes, dos academias a la vez, los datos de más en el archivo, el flujo real con rechazos, varios meses y ajustes, los
 bordes de medianoche con la base en otra zona, las fórmulas, el XML, 31 variantes de parámetros e imágenes raras. No se atacó la web ni se abrió en Excel.
+
+Visto al documentar (baja, aceptada): si el cliente corta justo mientras se escribe la auditoría, queda registrada una descarga que no llegó. Se prefiere una
+auditoría de más a un archivo sin auditoría (criterio 14).

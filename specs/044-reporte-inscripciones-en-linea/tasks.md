@@ -18,12 +18,12 @@ Cada tarea indica su rol y los criterios que cubre. Una sola entrega, con un PR.
   - 200 y 201, el cambio de mes y una parte que repite o salta un día;
   - una descarga lenta que deja sin reportes a otra academia, o cortada a la mitad;
   - un archivo entregado sin su auditoría
-- [ ] T11 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T12 · documentador · Criterio 18 y cierre
+- [x] T11 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T12 · documentador · Criterio 18 y cierre
 
 ## Solo ruta crítica
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas
