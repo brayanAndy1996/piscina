@@ -1277,6 +1277,24 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/asistencia-sin-pago.spec.ts`) siembra su propia academia por SQL.
 
+## Después de traer la historia 044
+
+La 044 agrega el reporte de inscripciones en línea (D-43, punto 21): el administrador ve y descarga en Excel quiénes se inscribieron por la página y pagaron por Yape o transferencia, con su voucher y su foto. **No tiene migraciones y no cambia la semilla**: no hace falta `docker compose down -v`, ni recrear las bases, y no se pierde nada. Si todavía no tienes la 043b, sigue primero «Después de traer la historia 043b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- No hace falta `npm ci`: no hay paquetes nuevos y el esquema de Prisma no cambió. No hace falta `npm run db:preparar`: no hay migraciones ni datos de ejemplo nuevos. No hay variables nuevas en tu `.env`.
+- `npm run dev` vuelve a compilar el paquete de contratos (`packages/contratos`), que sí cambió. No hace falta nada más.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el reporte de inscripciones en línea».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E nuevo.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2133,6 +2151,24 @@ Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingr
 6. **Clase que ya empezó.** Si cobras después de las 08:00 y la clase ya empezó, marca primero la asistencia y cobra después. La mensualidad solo incluye las clases que empiezan después de que se creó. Si cobras (o renuevas) antes de marcar, el QR responde en amarillo, «Atención», con «La clase de hoy no está incluida en su mensualidad.»: es la regla de siempre para quien paga a mitad de clase.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el reporte de inscripciones en línea
+
+Desde la 044, el administrador ve **Inscripciones en línea** en **Reportes** y lo descarga en Excel: quiénes se inscribieron por la página web y pagaron por Yape o transferencia, con su voucher y su foto. Con `npm run dev` encendido, `delfines` trae un Yape pendiente de **AQ-SM0003** (Mateo Quispe Rojas, DNI `20000003`, con su apoderada Rosa Rojas Vega). Mateo se inscribió solo, desde su enlace: al aprobar ese Yape, sale en el reporte.
+
+1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar** y cambia la contraseña la primera vez.
+2. Abre tu caja en **Caja**. Si la de hoy ya está cerrada, pulsa **Abrir otra caja** (ver «Probar la caja del día»). Sin caja abierta no se aprueba.
+3. En **Pagos por verificar**, pulsa **Aprobar** en la tarjeta de **AQ-SM0003** y, en el diálogo, **Aprobar S/ 120.00**. Aparece «Pago aprobado: AQ-SM0003», como en «Probar el pago con Yape o transferencia», pasos 3 a 5.
+4. Entra a **Reportes**, en el grupo **Dinero**, elige **Inscripciones en línea** (es la última) y pulsa **Ver reporte** con un rango que incluya hoy. Arriba salen **Inscripciones: 1**, **Por Yape: S/ 120.00**, **Por transferencia: S/ 0.00** y **Monto total: S/ 120.00**. En la tabla, la fila de Mateo: **Quispe Rojas, Mateo**, DNI `20000003`, apoderado **Rojas Vega, Rosa**, celular `955123456`, plan **3 veces por semana**, periodo **el mes en curso**, método **Yape**, operación `00123456`, monto **S/ 120.00**, **Comprobante enviado por: La persona**, verificado por **Rosa Alvarez Prado** y **Sin foto**. La semilla no trae fotos.
+5. Pulsa **Descargar Excel**. El archivo se llama `delfines-inscripciones-en-linea-` seguido de las fechas, por ejemplo `delfines-inscripciones-en-linea-2026-12-01-al-2026-12-27.xlsx`. Arriba trae el aviso «Contiene datos personales y fotos, también de menores de edad. No lo compartas.». En la hoja **Inscripciones**, la fila de Mateo tiene en **Voucher** el comprobante de ejemplo (una imagen generada, sin datos reales) y en **Foto del alumno**, «Sin foto». La fila **Total** dice «1 inscripción» y S/ 120.00.
+
+Con una sola inscripción sale un solo botón, **Descargar Excel**. Las partes (cuando el periodo tiene más de 200 inscripciones) no se pueden probar con los datos de ejemplo.
+
+- **La descarga queda registrada.** Cada Excel entregado escribe en la tabla `auditoria` de la base de desarrollo la acción `REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO`, con quién, cuándo, desde qué IP, las fechas y la cantidad, sin nombres ni DNI. Ver el reporte en pantalla no se registra. La pantalla para consultar la auditoría es de la 036.
+- **La secretaria no lo ve.** Entra como la secretaria (`10000002`): en **Reportes** no aparece **Inscripciones en línea**, y la API responde 403 si la pide directamente.
+- **Repetir la prueba.** Si ya aprobaste el Yape, repetir `npm run db:preparar` no lo vuelve a dejar pendiente. Para empezar de nuevo, recrea la base de desarrollo (ver «Borrar la base de desarrollo y empezar de cero»).
+
+Esta sección no se ha probado en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar el panel del alumno
 

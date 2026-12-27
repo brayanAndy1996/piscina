@@ -935,6 +935,20 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que todavía no trae:** permisos para el mes siguiente (cada mes hay que darlo de nuevo), cobrar esas clases (lo decide el dueño fuera del sistema), pasar a un alumno a inactivo, autorizar otro horario o registrar después una asistencia sin pago, y varias asistencias por día (D-43, punto 15). No hay avisos por correo ni por WhatsApp (D-08 y D-37).
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 043b» y «Probar la asistencia sin pago» en la guía local.
 
+**044 · Reporte de inscripciones en línea** está en revisión. Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas. Dos medias, F1 (un archivo que no se recibía se quedaba en memoria) y F2 (una lectura del almacén que no terminaba dejaba sin este reporte a todas las academias), se corrigen en esta entrega. La web no pasó por el ataque adversarial. Deuda, baja, en [`rondas.md`](specs/044-reporte-inscripciones-en-linea/rondas.md). Es el reporte de D-43, punto 21 y P10; criterios 1 a 18 en [`spec.md`](specs/044-reporte-inscripciones-en-linea/spec.md). Trae:
+
+- **Quién lo ve:** en **Reportes**, en el grupo **Dinero**, al final: **Inscripciones en línea**. Solo lo ve el administrador: la secretaria recibe 403 también si pide la dirección directamente.
+- **Qué entra:** las inscripciones que la persona envió sola desde la página y cuyo Yape o transferencia ya se aprobó. La fecha es la de la caja en que entró el pago. Si recepción registró el voucher (por WhatsApp o en el mostrador), también entra, y la columna «Comprobante enviado por» dice «Recepción» (P-1). No entran los pagos pendientes o rechazados (están en R8), los pagados en efectivo, las inscripciones que hizo recepción, ni las renovaciones y las clases particulares.
+- **Datos:** DNI, celular, plan, periodo, método, número y fecha de la operación, monto, quién envió el comprobante y quién lo verificó. No salen la ficha médica, la fecha de nacimiento, el correo, la dirección, el colegio ni los ids de los archivos (P-2).
+- **Excel con voucher y foto:** cada fila lleva su voucher y la foto actual del alumno, o «Sin foto» si no tiene. En pantalla solo se ve si hay foto. El archivo lleva arriba el aviso de datos personales y de menores de edad.
+- **Por partes:** un archivo admite 200 inscripciones. Si el periodo tiene más, hay un botón por parte, partido por fechas. Un día con más de 200 no cabe en un archivo: sale sin botón, con su explicación.
+- **Auditoría:** cada archivo entregado queda registrado con quién, cuándo, desde qué IP, las fechas y la cantidad, sin nombres ni DNI (P-3). Ver el reporte en pantalla no se registra.
+- **Cola propia:** el archivo se arma de uno en uno, en su propia cola, así que los demás reportes no esperan.
+- **Sin migraciones:** ni el esquema ni la semilla cambian; no hace falta `npm ci` ni `npm run db:preparar`.
+- **Deuda** (en `specs/backlog.md`): **F3**, si cambian la foto mientras se arma el archivo, sale «No disponible»; volver a descargar lo arregla. Y una sospecha sin comprobar: un nombre como `_x003D_1+1` podría verse como fórmula en Excel. **F4** queda aceptada: si un administrador pasa a secretaria mientras se arma, recibe el archivo. El sistema no cambia roles, y desactivarlo, cerrar su sesión o suspender la academia sí lo impiden.
+- **Lo que todavía no trae:** PDF, un `.zip` con las imágenes, el envío por correo o su programación, el voucher o la foto dentro del reporte en pantalla, y filtros por plan, método o persona. La pantalla para ver quién descargó es de la 036.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 044» y «Probar el reporte de inscripciones en línea» en la guía local.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -1051,6 +1065,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Precio y cobro (039a):** `totalDelCobro` (`backend/src/modulos/matriculas/dominio/cobro.ts`) es el único cálculo del total, con `Decimal`: el precio del plan por el mes, redondeado hacia arriba al sol entero una sola vez, o el monto ajustado. Después de crear el cobro, el total sale de lo guardado en él (desde la 039b; en la 039a, en la matrícula). No hay códigos de descuento: el monto se cambia a mano, con motivo, y queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
 - **Cuenta y falta de pago (043a):** el estado de la cuenta del alumno sale de una sola función pura, `estadoDeLaCuenta` (`backend/src/modulos/cuentas/dominio/cuenta.ts`), que se calcula en cada petición con el reloj de Lima. La sesión de un alumno la lee con una segunda consulta, y el middleware de las rutas de academia responde 403 `CUENTA_BLOQUEADA_POR_PAGO` a una cuenta bloqueada, salvo las rutas de una lista exacta. Solo se guarda una fila en `bloqueos_cuenta` cuando alguien bloqueado paga, y solo recepción la reactiva. Las reglas están en `docs/arquitectura.md`.
 - **Asistencia sin pago (043b):** el permiso lo da recepción, con un tope de clases. El escáner lo usa solo si el mes no está pagado y la hora tiene lugar; la asistencia queda pendiente de avisar y se descuenta del plan cuando el alumno paga ese mes, en la misma transacción del pago. Las reglas están en `docs/arquitectura.md`.
+- **Reporte de inscripciones en línea (044):** el administrador lo descarga en Excel, en partes de hasta 200 inscripciones. El archivo se arma en memoria, con las imágenes reducidas y fuera de la transacción de la lectura, y cada descarga queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
