@@ -1,6 +1,6 @@
 # 045 · Tareas
 
-Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 en `main` y con P-2 y P-3 respondidas. La 045b empieza con la 045a en `main` y con P-1 y P-4 respondidas.
+Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 en `main`. La 045b empieza con la 045a en `main`.
 
 ## 045a · Clases extra y varias por día
 

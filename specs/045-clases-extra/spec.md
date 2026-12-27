@@ -6,7 +6,7 @@
   apoya en la [018](../018-clases-recuperables/spec.md) (clases recuperables y agenda), la [038](../038-cupo-por-hora/spec.md) (cupo por hora) y la
   [039](../039-cobro/spec.md) (todas las clases del plan).
 - **Ruta crítica:** sí. Asistencia, aforo, permisos y aislamiento entre academias.
-- **Estado:** borrador. Faltan las respuestas de P-1 a P-4; los criterios que dependen de una llevan su marca (P-n).
+- **Estado:** aprobada por Bryan el 26/12/2026, con las propuestas de P-1 a P-4. Los criterios que dependen de una llevan su marca (P-n).
 
 ## Objetivo
 
@@ -292,7 +292,9 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-8.** Se reutiliza `AGENDAR_RECUPERACION`: son las mismas dos celdas.
 - **DT-9.** Autorizar otro horario suma una clase y no reemplaza la del día, pero tampoco deja falta: D-43 permite las dos y D-08 mantiene la excepción.
 
-## Preguntas abiertas
+## Preguntas respondidas
+
+Bryan aprobó las cuatro propuestas el 26/12/2026. No quedan preguntas abiertas.
 
 - **P-1. Las clases que se pasan al mes siguiente, ¿hasta qué día se pueden usar?** Ejemplo: a Ana le sobraron 3 de marzo y se las pasan en abril. A) Hasta el 30 de abril. B) Hasta el 31 de mayo, como permite hoy el
   sistema al administrador. **Propuesta: A.** Dijiste «al mes siguiente», y así no se juntan clases de varios meses. Al pasarlas se puede poner una fecha más corta. (Criterio 27.)
@@ -305,5 +307,3 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **P-4. ¿Quién debe ver el aviso de que faltan clases por programar?** A) Solo recepción, en una lista de alumnos con clases por completar. B) Recepción y también la familia, en su panel: «Te faltan programar 3
   clases de marzo. Pídelas en recepción antes del 31 de marzo». **Propuesta: B.** Las pagaron y se pierden al terminar el mes; avisar antes evita reclamos después. El sistema no manda mensajes: se ve al entrar.
   (Criterios 31 y 32.)
-
-Mientras no haya respuesta, los criterios usan la propuesta de cada una. P-2 y P-3 hacen falta para la 045a; P-1 y P-4, para la 045b.
