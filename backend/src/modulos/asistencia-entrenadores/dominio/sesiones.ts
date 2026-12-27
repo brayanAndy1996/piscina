@@ -1,0 +1,125 @@
+import type { NivelNatacion } from '@aquagestion/contratos';
+import { diaIsoEnLima, instanteEnLima } from '../../asistencia/dominio/ventana';
+import { ocurrenciaCerrada } from '../../cierres/dominio/afectacion';
+import type { FranjaDeCierre } from '../../cierres/dominio/franja';
+import { vigenciaCubreElMes } from '../../clases/dominio/vigencia';
+import { claveDeSesion, type MarcaDeSesion, type SesionDeEntrenador } from './tipos';
+
+export interface ClaseBase {
+  readonly id: string;
+  readonly nivel: NivelNatacion;
+  /** 1 (lunes) a 7, como `diaIsoEnLima`. */
+  readonly diaSemana: number;
+  readonly horaInicio: string;
+  readonly horaFin: string;
+  readonly entrenadorId: string;
+  readonly activo: boolean;
+  readonly vigenciaInicio: string | null;
+  readonly vigenciaFin: string | null;
+  readonly creadoEn: Date;
+}
+
+export interface RecuperacionBase {
+  readonly claseId: string;
+  readonly fecha: string;
+  readonly horaInicio: string;
+  readonly horaFin: string;
+}
+
+export interface AsistenciaGuardada extends MarcaDeSesion {
+  readonly claseId: string;
+  readonly fecha: string;
+  readonly horaInicio: string;
+  readonly horaFin: string;
+  readonly anulada: boolean;
+}
+
+export interface FaltaGuardada {
+  readonly entrenadorId: string;
+  readonly claseId: string;
+  readonly fecha: string;
+  readonly horaInicio: string;
+  readonly horaFin: string;
+}
+
+export interface DatosDeSesiones {
+  readonly fechas: readonly string[];
+  readonly clases: readonly ClaseBase[];
+  /** Las recuperaciones de cierre vigentes de esas fechas. */
+  readonly recuperaciones: readonly RecuperacionBase[];
+  /** Los cierres vigentes de esas fechas. */
+  readonly cierres: readonly FranjaDeCierre[];
+  readonly asistencias: readonly AsistenciaGuardada[];
+  readonly faltas: readonly FaltaGuardada[];
+}
+
+interface Horas {
+  readonly horaInicio: string;
+  readonly horaFin: string;
+}
+
+/** La clase activa y vigente ese mes, creada antes de empezar a esa hora. */
+function seDicta(clase: ClaseBase, fecha: string, horaInicio: string): boolean {
+  const mes = { anio: Number(fecha.slice(0, 4)), mes: Number(fecha.slice(5, 7)) };
+  return (
+    clase.activo &&
+    vigenciaCubreElMes(clase, mes) &&
+    clase.creadoEn.getTime() < instanteEnLima(fecha, horaInicio).getTime()
+  );
+}
+
+/**
+ * Las sesiones de las fechas pedidas (spec 035a, «Definiciones»): las de las clases que se dictan ese día (o su recuperación de cierre vigente, con sus horas) y, además, las que ya tienen una asistencia válida o una
+ * falta guardada, aunque la clase ya no se dicte o sea de otro. Las cerradas también salen, marcadas. Ordenadas por fecha, hora y clase.
+ */
+export function armarSesiones(datos: DatosDeSesiones): SesionDeEntrenador[] {
+  const clases = new Map(datos.clases.map((clase) => [clase.id, clase]));
+  const sesiones: SesionDeEntrenador[] = [];
+  for (const fecha of datos.fechas) {
+    const dia = diaIsoEnLima(fecha);
+    const base = new Map<string, Horas>();
+    for (const clase of datos.clases) {
+      if (clase.diaSemana === dia && seDicta(clase, fecha, clase.horaInicio)) base.set(clase.id, clase);
+    }
+    for (const recuperacion of datos.recuperaciones) {
+      if (recuperacion.fecha !== fecha) continue;
+      const clase = clases.get(recuperacion.claseId);
+      if (clase && seDicta(clase, fecha, recuperacion.horaInicio)) base.set(clase.id, recuperacion);
+    }
+    const asistencias = datos.asistencias.filter((asistencia) => asistencia.fecha === fecha);
+    const faltas = datos.faltas.filter((falta) => falta.fecha === fecha);
+    const conDatos = new Set([
+      ...base.keys(),
+      ...faltas.map((falta) => falta.claseId),
+      ...asistencias.filter((asistencia) => !asistencia.anulada).map((asistencia) => asistencia.claseId),
+    ]);
+    for (const claseId of conDatos) {
+      const clase = clases.get(claseId);
+      if (!clase) continue;
+      const falta = faltas.find((candidata) => candidata.claseId === claseId) ?? null;
+      const deLaClase = asistencias.filter((asistencia) => asistencia.claseId === claseId);
+      const marca = deLaClase.find((asistencia) => !asistencia.anulada) ?? null;
+      const deTitular = falta ?? (marca?.tipo === 'TITULAR' ? marca : null);
+      const horas: Horas | null = deTitular ?? base.get(claseId) ?? marca;
+      if (!horas) continue;
+      sesiones.push({
+        claseId,
+        fecha,
+        nivel: clase.nivel,
+        horaInicio: horas.horaInicio,
+        horaFin: horas.horaFin,
+        titularId: deTitular?.entrenadorId ?? clase.entrenadorId,
+        cerrada: ocurrenciaCerrada(fecha, horas.horaInicio, horas.horaFin, datos.cierres),
+        conFalta: falta !== null,
+        marca,
+        anuladaPara: deLaClase.filter((asistencia) => asistencia.anulada).map((asistencia) => asistencia.entrenadorId),
+      });
+    }
+  }
+  return sesiones.sort(
+    (a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      a.horaInicio.localeCompare(b.horaInicio) ||
+      claveDeSesion(a.claseId, a.fecha).localeCompare(claveDeSesion(b.claseId, b.fecha)),
+  );
+}
