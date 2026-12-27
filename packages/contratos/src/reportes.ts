@@ -49,8 +49,7 @@ export const MENSAJE_REPORTE_DEMASIADO_GRANDE =
  * `TOPE_DE_FILAS_DE_REPORTE`; con más de 200, la descarga responde 422 `REPORTE_DEMASIADO_GRANDE` con `detalles.tope`.
  */
 export const TOPE_DE_INSCRIPCIONES_POR_ARCHIVO = 200;
-export const MENSAJE_DEMASIADAS_INSCRIPCIONES_PARA_UN_ARCHIVO =
-  'Hay más de 200 inscripciones en estas fechas y no caben en un archivo. Elige un periodo más corto.';
+export const MENSAJE_DEMASIADAS_INSCRIPCIONES_PARA_UN_ARCHIVO = `Hay más de ${TOPE_DE_INSCRIPCIONES_POR_ARCHIVO} inscripciones en estas fechas y no caben en un archivo. Elige un periodo más corto.`;
 
 /** El alcance con el que se lee un reporte (criterio 1): el administrador, `TODO`; la secretaria, `SU_CAJA`. */
 export const ALCANCES_DE_REPORTE = ['TODO', 'SU_CAJA'] as const;

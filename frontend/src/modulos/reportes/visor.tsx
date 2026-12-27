@@ -53,6 +53,8 @@ export function useVisorDeReporte() {
   const [pedido, setPedido] = useState<PedidoDeReporte | null>(null);
   const lectura = useReporte(pedido);
   const descarga = useDescargarReporte();
+  // Una descarga en camino al cambiar de reporte o de filtros: si falla después, su mensaje no es de lo que se está viendo.
+  const [ajena, setAjena] = useState<PedidoDeReporte | undefined>(undefined);
   const zonaDelResultado = useRef<HTMLDivElement>(null);
   const { reiniciar: reiniciarDescarga } = descarga;
   useEffect(() => {
@@ -69,15 +71,28 @@ export function useVisorDeReporte() {
       // Con los mismos filtros la clave de la consulta no cambia y no se volvería a pedir: «Ver reporte» lee de nuevo.
       void lectura.refetch();
     } else {
+      setAjena(descarga.pedido);
       setPedido(nuevo);
     }
   };
   /** Deja de ver el reporte (se eligió otro). */
   const dejarDeVer = () => {
+    setAjena(descarga.pedido);
     setPedido(null);
     reiniciarDescarga();
   };
-  return { pedido, lectura, descarga, zonaDelResultado, verReporte, dejarDeVer };
+  const descargaDeEsteReporte = descarga.pedido !== ajena && descarga.pedido?.reporte === pedido?.reporte;
+  const errorDeLaDescarga = descargaDeEsteReporte ? descarga.error : null;
+  return {
+    pedido,
+    lectura,
+    descarga,
+    descargaDeEsteReporte,
+    errorDeLaDescarga,
+    zonaDelResultado,
+    verReporte,
+    dejarDeVer,
+  };
 }
 
 export type Visor = ReturnType<typeof useVisorDeReporte>;
@@ -99,13 +114,10 @@ export function ResultadoDelReporte({
   /** R7: cambia el filtro de estado desde los totales y vuelve a pedir el reporte. */
   alCambiarFiltro?: (cambios: Readonly<Record<string, string | undefined>>) => void;
 }) {
-  const { pedido, lectura, descarga } = visor;
+  const { pedido, lectura, descarga, descargaDeEsteReporte, errorDeLaDescarga } = visor;
   if (pedido === null) return null;
   const datos = lectura.data;
   if (datos !== undefined) {
-    // Una descarga que se pidió desde otro reporte y termina tarde no deja su mensaje aquí.
-    const descargaDeEsteReporte = descarga.pedido?.reporte === pedido.reporte;
-    const errorDeLaDescarga = descargaDeEsteReporte ? descarga.error : null;
     const mensajeDeLaDescarga = mensajeDeDescarga(errorDeLaDescarga, pedido.reporte);
     const errorSinCampo =
       esErrorDeApi(errorDeLaDescarga, 400) &&
@@ -141,8 +153,10 @@ export function ResultadoDelReporte({
           )}
         </div>
         {mensajeDeLaDescarga ? <Alerta>{mensajeDeLaDescarga}</Alerta> : null}
-        {errorSinCampo ? <Alerta>{mensajeGeneral(descarga.error)}</Alerta> : null}
-        {lectura.isError && mensajeDelReporte(lectura.error) !== null && !esErrorDeApi(lectura.error, 422) ? (
+        {errorSinCampo ? <Alerta>{mensajeGeneral(errorDeLaDescarga)}</Alerta> : null}
+        {lectura.isError &&
+        mensajeDelReporte(lectura.error, pedido.reporte) !== null &&
+        !esErrorDeApi(lectura.error, 422) ? (
           <Alerta>No pudimos actualizar el reporte. Lo que ves puede estar desactualizado.</Alerta>
         ) : null}
         {datos.reporte === 'INSCRIPCIONES_EN_LINEA' ? (
@@ -153,7 +167,7 @@ export function ResultadoDelReporte({
     );
   }
   if (lectura.isError) {
-    const mensaje = mensajeDelReporte(lectura.error);
+    const mensaje = mensajeDelReporte(lectura.error, pedido.reporte);
     const errorSinCampo =
       esErrorDeApi(lectura.error, 400) && Object.keys(erroresDeLosCampos(pedido.reporte, lectura.error)).length === 0;
     return (
