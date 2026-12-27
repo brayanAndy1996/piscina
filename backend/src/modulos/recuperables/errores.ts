@@ -51,7 +51,7 @@ export function fechaLimiteNoPermitida(desde: string, hasta: string): ErrorNegoc
   return new ErrorNegocio(
     409,
     'FECHA_LIMITE_NO_PERMITIDA',
-    'La fecha límite debe ser desde hoy hasta el último día del mes siguiente.',
+    'La fecha límite debe ser desde hoy hasta el último día de este mes.',
     { desde, hasta },
   );
 }

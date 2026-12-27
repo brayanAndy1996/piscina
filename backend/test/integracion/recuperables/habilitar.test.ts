@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 045b (spec 045-clases-extra, criterio 27 y «Pruebas protegidas existentes que cambian»; P-1 y D-43 punto 15, aprobada por Bryan el 26/12/2026): la fecha límite llega como mucho al último día del mes en curso (M), ya no al de M+1. Cambian `hasta` y las fechas de ese borde; lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -31,14 +32,14 @@ import {
 import { IP_RE, type Objeto } from '../../utilidades/inscripciones';
 
 // Criterios 5 y 9 (críticos, HU-35, RN-23, RN-24, RN-22, 11.4, DR-1 a DR-3). `POST /api/alumnos/{id}/clases-recuperables` con `habilitarRecuperablesSchema` (estricto: `cantidad` entero de 1 a 50, `fechaLimite` `AAAA-MM-DD`, `motivo` de 3 a 200 visibles, `claveIdempotencia`; si no, 400 `SOLICITUD_INVALIDA` con el campo) responde 201 con `{ claseRecuperable }`. En una transacción: el actor vigente → el alumno con `FOR UPDATE` (404) → la clave (misma clave y mismo pedido, 200 con la misma habilitación sin escribir; otro pedido, 409 `CLAVE_YA_USADA`) → «ahora» → la matrícula de M−1 con `FOR SHARE` →
-// en este orden: alumno `INACTIVO` (409 `ALUMNO_INACTIVO`); 409 `SIN_CLASES_NO_USADAS` con `detalles.motivo` `SIN_MATRICULA`, `MES_NO_CERRADO` o `TODAS_USADAS`; ya hay una `VIGENTE` de esa matrícula (409 `YA_HABILITADAS` con `detalles.claseRecuperable`); `cantidad` mayor que las no usadas (409 `CANTIDAD_MAYOR_QUE_NO_USADAS` con `detalles.noUsadas`); `fechaLimite` anterior a hoy o posterior al último día de M+1 (409 `FECHA_LIMITE_NO_PERMITIDA` con `detalles: { desde, hasta }`); si no, inserta `VIGENTE` con `usadas` 0. No toca matrículas, asistencias, faltas, cupos, pagos ni caja. Auditoría
+// en este orden: alumno `INACTIVO` (409 `ALUMNO_INACTIVO`); 409 `SIN_CLASES_NO_USADAS` con `detalles.motivo` `SIN_MATRICULA`, `MES_NO_CERRADO` o `TODAS_USADAS`; ya hay una `VIGENTE` de esa matrícula (409 `YA_HABILITADAS` con `detalles.claseRecuperable`); `cantidad` mayor que las no usadas (409 `CANTIDAD_MAYOR_QUE_NO_USADAS` con `detalles.noUsadas`); `fechaLimite` anterior a hoy o posterior al último día de M (045b; antes, M+1) (409 `FECHA_LIMITE_NO_PERMITIDA` con `detalles: { desde, hasta }`); si no, inserta `VIGENTE` con `usadas` 0. No toca matrículas, asistencias, faltas, cupos, pagos ni caja. Auditoría
 // (criterio 9): en la misma transacción, con la IP y sin DNI, `CLASES_RECUPERABLES_HABILITADAS` (entidad `clase_recuperable`, `datosDespues` con alumno, mes de origen, no usadas, cantidad, fecha límite) con el `motivo`; un 200 de reintento o un rechazo no audita.
-// Lecturas estrictas elegidas: (1) el reloj va en el miércoles 9/12/2026 a las 10:00 de Lima (M−1 es noviembre de 2026; hoy y la fecha límite mínima es `2026-12-09`, la máxima `2027-01-31`) y la sesión del administrador se firma para ese instante; (2) la habilitación se guarda con `autorizado_en` igual a «ahora»; (3) `mesOrigen` es `AAAA-MM` (como `mesSchema` de la 005 y `?mes=` de la 009b), `hoy`, `fechaLimite`, `desde` y `hasta` son `AAAA-MM-DD`; (4) los nombres de las claves de `datosDespues` no los fija la spec: se buscan
+// Lecturas estrictas elegidas: (1) el reloj va en el miércoles 9/12/2026 a las 10:00 de Lima (M−1 es noviembre de 2026; hoy y la fecha límite mínima es `2026-12-09`, la máxima `2026-12-31`) y la sesión del administrador se firma para ese instante; (2) la habilitación se guarda con `autorizado_en` igual a «ahora»; (3) `mesOrigen` es `AAAA-MM` (como `mesSchema` de la 005 y `?mes=` de la 009b), `hoy`, `fechaLimite`, `desde` y `hasta` son `AAAA-MM-DD`; (4) los nombres de las claves de `datosDespues` no los fija la spec: se buscan
 // por su significado (la clave que contiene `alumno`, `mes`, `noUsadas`/`no_usadas`, `cantidad` y `fecha`); (5) las fechas de «Lima» de este archivo no dependen de la hora del día; (6) el 200 de un reintento repite la misma habilitación (la respuesta de la primera vez, salvo nada), también con el alumno ya inactivo, porque la clave se decide antes que el resto; (7) una 409 o 400 no escribe ni audita; (8) cada caso arma sus propios alumnos.
 
 const NUEVE_DIC = '2026-12-09';
 const PRIMER_MES_PERMITIDO = NUEVE_DIC;
-const ULTIMO_DIA_DE_M1 = '2027-01-31';
+const ULTIMO_DIA_DE_M = '2026-12-31';
 
 describe('habilitar clases recuperables (criterios 5 y 9)', () => {
   let ctx: AppCarnet;
@@ -264,7 +265,8 @@ describe('habilitar clases recuperables (criterios 5 y 9)', () => {
     it.each([
       ['el día anterior a hoy', '2026-12-08'],
       ['un año atrás', '2025-12-09'],
-      ['el día posterior al último día de M+1', '2027-02-01'],
+      ['el día posterior al último día de M', '2027-01-01'],
+      ['el último día de M+1, que ya no vale', '2027-01-31'],
       ['mucho después', '2030-01-01'],
     ])(
       'una fecha límite %s (%s) responde FECHA_LIMITE_NO_PERMITIDA con detalles desde y hasta',
@@ -274,16 +276,15 @@ describe('habilitar clases recuperables (criterios 5 y 9)', () => {
         const respuesta = await habilitar(a, { fechaLimite: fecha });
 
         const detalles = rechazoDeRecuperables(respuesta, 'FECHA_LIMITE_NO_PERMITIDA');
-        expect(detalles).toEqual({ desde: PRIMER_MES_PERMITIDO, hasta: ULTIMO_DIA_DE_M1 });
+        expect(detalles).toEqual({ desde: PRIMER_MES_PERMITIDO, hasta: ULTIMO_DIA_DE_M });
         await sinEscribir(a, respuesta);
       },
     );
 
     it.each([
       ['hoy', NUEVE_DIC],
-      ['el 31/12 (fin de M)', '2026-12-31'],
-      ['el 1/1 (inicio de M+1)', '2027-01-01'],
-      ['el último día de M+1', ULTIMO_DIA_DE_M1],
+      ['el 30/12 (penúltimo día de M)', '2026-12-30'],
+      ['el último día de M', ULTIMO_DIA_DE_M],
     ])('una fecha límite en %s (%s) se acepta', async (_nombre, fecha) => {
       const a = await alumno();
 

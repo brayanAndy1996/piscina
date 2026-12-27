@@ -3,6 +3,8 @@ import { AuditoriaModule } from '../auditoria';
 import { AgendaService } from './agenda.service';
 import { ClasesExtraController } from './extras.controller';
 import { ExtrasService } from './extras.service';
+import { ClasesPorCompletarController } from './por-completar.controller';
+import { PorCompletarService } from './por-completar.service';
 import {
   RecuperablesController,
   RecuperablesDelAlumnoController,
@@ -21,7 +23,8 @@ import { RecuperablesService } from './recuperables.service';
     ClasesExtraController,
     RecuperablesController,
     RecuperacionesAgendadasController,
+    ClasesPorCompletarController,
   ],
-  providers: [RecuperablesService, AgendaService, ExtrasService],
+  providers: [RecuperablesService, AgendaService, ExtrasService, PorCompletarService],
 })
 export class RecuperablesModule {}

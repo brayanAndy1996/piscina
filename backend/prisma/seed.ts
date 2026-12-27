@@ -257,6 +257,20 @@ const ALUMNOS_CON_MESES_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * La alumna de ejemplo de «Clases por completar» (spec 045b, criterio 34), inventada: sale en las dos listas cualquier día del mes en que se siembre. En «Este mes», porque su horario tiene a propósito solo dos de
+ * los tres días de su plan de 12 clases (lunes y miércoles), que nunca pasan de 10 en un mes: siempre le faltan al menos 2 por programar. En «Del mes pasado», porque su matrícula del mes anterior está `FINALIZADA`
+ * con 3 clases sin usar y nadie las pasó. Se crea solo si no existía (se reconoce por su DNI), sin pago ni auditoría: al cambiar de mes deja de salir (hay que sembrar una base nueva para volver a verla).
+ */
+const POR_COMPLETAR_DE_EJEMPLO = {
+  dni: '20000011',
+  nombres: 'Ximena',
+  apellidos: 'Torres Campos',
+  fechaNacimiento: '1999-03-08',
+  noUsadas: 3,
+  diasDelHorario: [1, 3],
+} as const;
+
+/**
  * Clases extra de ejemplo de `delfines` (spec 045a, criterio 24): hasta dos, en días distintos, para Lucía Ramos (la de los meses pagados) en su mensualidad del mes en curso, en clases de su nivel fuera de su
  * horario, sin empezar, sin cierre y con lugar. No mira cuántas le faltan: siempre se quiere ver alguna. Sin agregar alumnos ni usuarios, sin pago ni auditoría. Se crean una sola vez (se reconocen por sus claves fijas): repetir la semilla no
  * las duplica ni pisa lo que el administrador haya hecho. Al principio del mes su horario ya completa el plan y el panel muestra «faltan 0»; si no quedan clases por delante en el mes, no se crea ninguna.
@@ -883,6 +897,74 @@ async function sembrar(): Promise<number> {
         : conMesesCreados > 0
           ? `Alumnos de ejemplo con meses pagados por delante agregados a delfines: ${conMesesCreados}`
           : 'Los alumnos de ejemplo con meses pagados por delante de delfines ya existían',
+    );
+    // La alumna de «Clases por completar» (045b, criterio 34): sus dos matrículas en una sola transacción, solo si no existía.
+    const porCompletarCreada = plan
+      ? await enAcademia(cliente, delfinesId, async (tx) => {
+          const alumnos = await tx.$queryRaw<{ id: string }[]>`
+            INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
+            VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${POR_COMPLETAR_DE_EJEMPLO.dni}, ${POR_COMPLETAR_DE_EJEMPLO.nombres}, ${POR_COMPLETAR_DE_EJEMPLO.apellidos},
+                    ${POR_COMPLETAR_DE_EJEMPLO.fechaNacimiento}::date, '987000111', 'BASICO'::nivel_natacion, 'ALUMNO_ACTIVO'::estado_alumno,
+                    ${ahora}::timestamptz, ${ahora}::timestamptz)
+            ON CONFLICT (academia_id, dni) DO NOTHING
+            RETURNING id::text AS id`;
+          const alumna = alumnos[0];
+          if (!alumna) return false;
+          await tx.$executeRaw`
+            INSERT INTO fichas_medicas (alumno_id, academia_id, tipo_sangre, contacto_emergencia_nombre, contacto_emergencia_telefono, creado_en, actualizado_en)
+            VALUES (${alumna.id}::uuid, ${delfinesId}::uuid, 'O_POSITIVO'::tipo_sangre, 'Contacto de ejemplo', '987000222', ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+          const total = totalDelCobro({ precioPlan: new Decimal(plan.precio), meses: 1 }).toFixed(2);
+          const anterior = mes === 1 ? { anio: anio - 1, mes: 12 } : { anio, mes: mes - 1 };
+          const delMesPasado = {
+            ...anterior,
+            usadas: Math.max(0, clasesTotales - POR_COMPLETAR_DE_EJEMPLO.noUsadas),
+            dias: CLASES_DE_LOS_CLIENTES.map((clase): number => clase.dia),
+            cerrada: true,
+          };
+          const delMesEnCurso = {
+            anio,
+            mes,
+            usadas: 0,
+            dias: [...POR_COMPLETAR_DE_EJEMPLO.diasDelHorario] as number[],
+            cerrada: false,
+          };
+          for (const delMes of [delMesPasado, delMesEnCurso]) {
+            const texto = `${String(delMes.anio).padStart(4, '0')}-${String(delMes.mes).padStart(2, '0')}`;
+            const fin = new Date(Date.UTC(delMes.anio, delMes.mes, 0)).toISOString().slice(0, 10);
+            const matriculas = await tx.$queryRaw<{ id: string }[]>`
+              WITH cobro AS (
+                INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+                VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, ${delMes.anio}::smallint, ${delMes.mes}::smallint, 1,
+                        ${plan.precio}::numeric(10,2), ${total}::numeric(10,2), ${ahora}::timestamptz, ${ahora}::timestamptz)
+                RETURNING id)
+              INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
+                                      estado, reserva_vence_en, creado_en, actualizado_en)
+              SELECT gen_random_uuid(), ${delfinesId}::uuid, ${alumna.id}::uuid, ${plan.id}::uuid, cobro.id, ${delMes.anio}::smallint, ${delMes.mes}::smallint,
+                     ${`${texto}-01`}::date, ${fin}::date, ${clasesTotales}::smallint, ${delMes.usadas}::smallint, 'VIGENTE'::estado_matricula, NULL,
+                     ${ahora}::timestamptz, ${ahora}::timestamptz
+                FROM cobro
+              RETURNING id::text AS id`;
+            const matricula = matriculas[0];
+            if (!matricula) throw new Error('No se pudo crear una matrícula de la alumna de «Clases por completar».');
+            // El horario se escribe con la matrícula abierta; la del mes anterior se finaliza después.
+            await tx.$executeRaw`
+              INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+              SELECT ${delfinesId}::uuid, ${matricula.id}::uuid, dia, ${CLASES_DE_LOS_CLIENTES[0].hora}::time(0), 'BASICO'::nivel_natacion
+                FROM unnest(${delMes.dias}::smallint[]) AS dia`;
+            if (delMes.cerrada) {
+              await tx.$executeRaw`
+                UPDATE matriculas SET estado = 'FINALIZADA'::estado_matricula WHERE academia_id = ${delfinesId}::uuid AND id = ${matricula.id}::uuid`;
+            }
+          }
+          return true;
+        })
+      : false;
+    console.log(
+      !plan
+        ? 'No se agregó la alumna de ejemplo de «Clases por completar» a delfines: falta el plan de ejemplo'
+        : porCompletarCreada
+          ? 'Alumna de ejemplo de «Clases por completar» agregada a delfines'
+          : 'La alumna de ejemplo de «Clases por completar» de delfines ya existía',
     );
     // Los datos de pago de ejemplo (007b, criterio 57): solo si la academia no tiene ninguno.
     const datosDePago = await enAcademia(
