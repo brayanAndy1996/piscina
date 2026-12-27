@@ -765,7 +765,7 @@ export async function sembrarCapturas(
       );
     });
 
-    // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Habilitar».
+    // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Pasar clases de <mes>».
     await intentar('clases recuperables de la alumna', async () => {
       await llamar(
         api.post(`/api/alumnos/${base.alumnoConAlergia.id}/clases-recuperables`, {
