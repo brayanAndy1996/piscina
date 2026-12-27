@@ -16,7 +16,12 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { contarInscripcionesEnLineaPorDia, errorDeAborto, leerInscripcionesEnLineaPorRango } from '../caja';
+import {
+  contarInscripcionesEnLineaPorDia,
+  errorDeAborto,
+  esErrorDeAborto,
+  leerInscripcionesEnLineaPorRango,
+} from '../caja';
 import { type ConsultaCruda, type ConsultaResueltaDeInscripciones, resolverInscripciones } from './acceso';
 import { armarInscripcionesEnLinea, partirPorFechas } from './dominio/inscripciones-en-linea';
 import { reporteDemasiadoGrande } from './errores';
@@ -29,12 +34,16 @@ import {
   type ImagenesDeInscripciones,
   SIN_FOTO,
 } from './exportacion/documentos-inscripciones';
+import { conPlazo, LecturaSinRespuesta, PLAZO_DE_LECTURA_MS } from './exportacion/plazos';
 
 export const ACCION_REPORTE_INSCRIPCIONES_DESCARGADO = 'REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO';
 
 /** El lado mayor, en píxeles, con el que va cada imagen al archivo (044, criterio 11; DT-5). */
 const LADO_DEL_VOUCHER = 1200;
 const LADO_DE_LA_FOTO = 300;
+
+/** Con esta cantidad de lecturas sin respuesta el almacén se da por caído: 500 y se libera el lugar, en vez de esperar el plazo de cada imagen (criterio 13). */
+const MAXIMO_DE_LECTURAS_SIN_RESPUESTA = 3;
 
 /** La lectura del reporte: la respuesta ya validada y, aparte, las claves de los archivos de cada fila, que nunca salen de la API. */
 export interface LecturaDeInscripciones {
@@ -141,7 +150,7 @@ export class InscripcionesEnLineaService {
     );
   }
 
-  /** Las imágenes de cada fila, de a una (así el original se descarta antes de leer el siguiente). Si el cliente cortó, deja de leer. */
+  /** Las imágenes de cada fila, de a una (así el original se descarta antes de leer el siguiente). Si el cliente cortó, deja de leer, también a mitad de una lectura. */
   private async conImagenes(
     lectura: LecturaDeInscripciones,
     academiaId: string,
@@ -149,9 +158,20 @@ export class InscripcionesEnLineaService {
   ): Promise<LecturaDeInscripciones> {
     const imagenes: ImagenDeReporte[] = [];
     const filas: { voucher: CeldaDeImagen; foto: CeldaDeImagen }[] = [];
+    let sinRespuesta = 0;
+    const leer = async (clave: string): Promise<Buffer> => {
+      try {
+        return await conPlazo(this.almacen.leer(academiaId, clave), senal, PLAZO_DE_LECTURA_MS);
+      } catch (error) {
+        if (error instanceof LecturaSinRespuesta) sinRespuesta += 1;
+        throw error;
+      }
+    };
     const celda = async (clave: string, lado: number): Promise<CeldaDeImagen> => {
       if (senal.aborted) throw errorDeAborto();
-      const imagen = await this.leerImagen(academiaId, clave, lado);
+      const imagen = await this.leerImagen(academiaId, () => leer(clave), lado);
+      if (senal.aborted) throw errorDeAborto();
+      if (sinRespuesta >= MAXIMO_DE_LECTURAS_SIN_RESPUESTA) throw new LecturaSinRespuesta();
       return imagen === null ? IMAGEN_NO_DISPONIBLE : imagenes.push(imagen) - 1;
     };
     for (const { comprobante, foto } of lectura.claves) {
@@ -164,11 +184,16 @@ export class InscripcionesEnLineaService {
   }
 
   /** La imagen guardada, reducida y sin metadatos, o `null` si falta o no se puede leer. */
-  private async leerImagen(academiaId: string, clave: string, lado: number): Promise<ImagenDeReporte | null> {
+  private async leerImagen(
+    academiaId: string,
+    leer: () => Promise<Buffer>,
+    lado: number,
+  ): Promise<ImagenDeReporte | null> {
     try {
-      const contenido = await reducirJpeg(await this.almacen.leer(academiaId, clave), lado, { rapido: true });
+      const contenido = await reducirJpeg(await leer(), lado, { rapido: true });
       return { contenido, ...(await medirJpeg(contenido)) };
     } catch (error) {
+      if (esErrorDeAborto(error)) throw error;
       // Solo el tipo del error: su mensaje lleva la ruta del archivo (como `leerFotoComoData`).
       this.registro.warn(
         { academiaId, error: { tipo: tipoDeError(error) } },

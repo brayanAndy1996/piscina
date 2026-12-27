@@ -109,6 +109,10 @@ export class AlmacenVigilado implements AlmacenArchivosPrueba {
     this.abrir();
     this.puerta = null;
   }
+  /** Las lecturas ya retenidas siguen colgadas (hasta `liberar`), pero las nuevas responden: una sola lectura que no termina. */
+  dejarColgadas(): void {
+    this.puerta = null;
+  }
   restablecer(): void {
     this.liberar();
     this.lecturas.length = 0;
