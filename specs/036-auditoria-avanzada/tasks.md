@@ -1,6 +1,6 @@
 # 036 · Tareas
 
-Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con su PR. La 036a empieza con la 035a en `main` y la P-2 respondida; la 036b, con la 036a en `main` y P-1 y P-3 respondidas.
+Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con su PR. P-1 a P-3 están respondidas (27/12/2026). La 036a empieza con la 035a en `main`; la 036b, con la 036a en `main`.
 
 ## 036a · Consultar
 

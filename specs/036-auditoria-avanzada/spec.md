@@ -5,7 +5,7 @@
 - **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md). Se apoya en la [001](../001-academias-aislamiento/spec.md) (tabla `auditoria`), la [033](../033-reportes-dinero/spec.md) (base de exportación), la
   [042](../042-edicion-datos-alumno/spec.md) (valores de una edición) y la [044](../044-reporte-inscripciones-en-linea/spec.md) (descarga registrada). La 035a (`specs/035-asistencia-entrenadores/`, en desarrollo) suma tres operaciones.
 - **Ruta crítica:** sí. Permisos, aislamiento entre academias, datos de salud y de menores, y que nadie altere el registro.
-- **Estado:** borrador. Espera las respuestas a P-1, P-2 y P-3. Los criterios que dependen de una llevan su marca.
+- **Estado:** aprobada por Bryan el 27/12/2026, con las propuestas de P-1 a P-3. Los criterios que dependen de una llevan su marca (P-n).
 
 ## Objetivo
 
@@ -367,9 +367,9 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-9.** Mirar la lista o un detalle no se registra: llenaría el registro de consultas al registro.
 - **DT-10.** Módulo propio que usa la exportación de `reportes`, con su misma cola.
 
-## Preguntas abiertas
+## Preguntas respondidas
 
-Para Bryan. Los criterios ya están escritos con la propuesta, así que un «sí a todo» no cambia nada. Ninguna frena la 036a, salvo la P-2.
+Bryan aprobó las tres propuestas el 27/12/2026: P-1 A (los datos de salud anteriores no se muestran), P-2 y P-3 como se proponen. No quedan preguntas abiertas.
 
 - **P-1. Cuando alguien edita los datos de un alumno, el sistema guarda lo que decía antes, también la ficha médica. ¿El administrador puede ver aquí los datos de salud anteriores?** Ejemplo: la secretaria borró «alérgica a la penicilina».
   A) No: ves quién lo hizo, cuándo y que cambió «Alergias», pero no qué decía; se lo vuelves a preguntar a la familia. Los demás datos anteriores (DNI, nombres, celulares, dirección, apoderado) sí los ves, con un botón.
