@@ -230,6 +230,7 @@ En commits «Pruebas protegidas (035a|035b): …», antes del código. Sale de l
 | `backend/src/infraestructura/prisma/privilegios-app.test.ts` | a | La lista exacta suma las tres tablas |
 | `scripts/test/rol-app-ronda3.test.mjs` | a | Igual, en la lista de los scripts |
 | `backend/test/utilidades/sembradores.ts` | a | Un sembrador por tabla, para la prueba de RLS de todas las tablas |
+| `backend/test/integracion/aprobaciones/lo-que-no-lleva.test.ts` | a | El inventario de rutas del entrenador (041a) suma `GET /api/mi-horario/qr`, que tampoco puede traer datos de alumnos |
 | `backend/test/integracion/reportes-asistencia/permisos.test.ts` | b | Los reportes del administrador pasan de siete a ocho y los de la secretaria, de tres a cuatro |
 
 **No cambian:** `qr-no-reconocido` (009), los inventarios de escrituras del alumno y del entrenador, `tarea-programada` (siguen tres tareas) y las que cuentan 29 filas de permisos.
