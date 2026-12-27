@@ -1004,7 +1004,8 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 033b | Reportes de dinero: pagos pendientes y rechazados, descuentos y pagos a entrenadores | En parte | ✅ (PR #71) |
 | 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | ✅ (PR #72) |
 | 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ✅ (PR #73) |
-| 035 | Asistencia de los entrenadores | Sí | ⬜ |
+| 035a | Asistencia de los entrenadores: marcar | Sí | 🟨 |
+| 035b | Asistencia de los entrenadores: reporte R6 y «Mi asistencia» | En parte | ⬜ (especificada) |
 | 036 | Auditoría avanzada | Sí | ⬜ |
 
 ### Notas

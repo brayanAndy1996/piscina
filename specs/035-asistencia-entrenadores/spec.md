@@ -5,7 +5,7 @@
 - **Fuente:** [`docs/decisiones.md`](../../docs/decisiones.md). Se apoya en la [009](../009-asistencia/spec.md) (escáner, tolerancia, tarea de faltas), la [008](../008-carnet-qr/spec.md) (QR), la
   [004](../004-planes-clases-aforo/spec.md) (clase y su entrenador), la [017](../017-dias-cierre-recuperacion/spec.md) (cierres y recuperaciones) y la [034](../034-reportes-asistencia/spec.md) (base de reportes).
 - **Ruta crítica:** sí. Permisos, aislamiento entre academias, QR y auditoría. El reporte, en parte.
-- **Estado:** borrador. Falta la respuesta de Bryan a P-1 a P-7. Los criterios que dependen de una llevan su marca (P-n) y están escritos con la propuesta.
+- **Estado:** aprobada por Bryan el 27/12/2026, con las propuestas de P-1 a P-7. Los criterios que dependen de una llevan su marca (P-n).
 
 ## Objetivo
 
@@ -248,7 +248,9 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-7.** Antes de cambiar o desactivar una clase o a un entrenador, se registra lo pendiente en una transacción aparte.
 - **DT-8.** R6 usa la base de la 034. La secretaria lo ve porque D-42 punto 2 le da los de asistencia y es ella quien registra.
 
-## Preguntas abiertas
+## Preguntas respondidas
+
+Bryan aprobó las siete propuestas el 27/12/2026. No quedan preguntas abiertas.
 
 Para Bryan. Los criterios ya están escritos con la propuesta, así que un «sí a todo» no cambia nada.
 
