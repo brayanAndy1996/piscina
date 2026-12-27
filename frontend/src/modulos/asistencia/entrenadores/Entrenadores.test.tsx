@@ -402,3 +402,55 @@ describe('la pestaña «Entrenadores» (criterio 22 b)', () => {
     expect(cuerpo.claveIdempotencia).toMatch(UUID);
   });
 });
+
+describe('un QR escrito por la lectora en el motivo (criterio 3, R2-9)', () => {
+  const MENSAJE = 'El motivo no puede llevar el código de un QR. Escribe con tus palabras lo que pasó.';
+
+  it.each<[string, () => Promise<void>, string, string, string]>([
+    [
+      'al registrar a mano',
+      async () => {
+        await userEvent.setup().click(within(await abrirPestana()).getByRole('button', { name: /^Registrar llegada/ }));
+      },
+      'Registrar llegada',
+      'Registrar llegada',
+      RUTA_MANUAL,
+    ],
+    [
+      'al anular',
+      async () => {
+        await userEvent
+          .setup()
+          .click(within(await abrirPestana()).getByRole('button', { name: /^Anular la asistencia/ }));
+      },
+      'Anular asistencia',
+      'Anular asistencia',
+      RUTA_ANULAR,
+    ],
+    [
+      'al cambiar el QR',
+      async () => {
+        await abrirPestana();
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Cambiar su QR de Mario Castro Vega' }));
+      },
+      'Cambiar su QR',
+      'Cambiar QR',
+      RUTA_CAMBIAR,
+    ],
+  ])('%s: lo dice junto al motivo, borra el campo y no envía nada', async (_operacion, abrir, titulo, boton, ruta) => {
+    const api = servidor();
+    const usuario = userEvent.setup();
+    await abrir();
+    const dialogo = screen.getByRole('dialog', { name: titulo });
+    const motivo = within(dialogo).getByRole('textbox', { name: 'Motivo' });
+    // En cualquier parte y sin distinguir mayúsculas; el Enter de la lectora queda como salto de línea.
+    await usuario.type(motivo, `Leyó ${CONTENIDO.toLowerCase()}{Enter}`);
+
+    await usuario.click(within(dialogo).getByRole('button', { name: boton }));
+
+    expect(motivo).toHaveValue('');
+    expect(motivo).toHaveAccessibleDescription(expect.stringContaining(MENSAJE));
+    expect(document.body.innerHTML.toUpperCase()).not.toContain(CONTENIDO.toUpperCase());
+    expect(llamadas(api, ruta)).toHaveLength(0);
+  });
+});

@@ -1,4 +1,4 @@
-import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
 import type { MarcaDeSesion, SesionDeEntrenador } from './dominio/tipos';
 
 /** Los `INSERT` de asistencias y faltas de entrenador, comunes al marcado, al registro a mano, a la tarea y a la anulación. */
@@ -20,22 +20,15 @@ export async function insertarAsistencia(
   siNoChoca = false,
 ): Promise<boolean> {
   const { marca, sesion } = nueva;
-  const filas = siNoChoca
-    ? await tx.cliente.$queryRaw<{ id: string }[]>`
-        INSERT INTO asistencias_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, tipo, llegada_en, estado_llegada, metodo, motivo,
-                                            registrado_por, registrado_en, clave_idempotencia, continua_de)
-        VALUES (${marca.id}::uuid, ${tx.academiaId}::uuid, ${marca.entrenadorId}::uuid, ${sesion.claseId}::uuid, ${sesion.fecha}::date, ${sesion.horaInicio}::time(0),
-                ${sesion.horaFin}::time(0), ${marca.tipo}::tipo_asistencia_entrenador, ${marca.llegadaEn}::timestamptz, ${marca.estadoLlegada}::estado_llegada,
-                ${marca.metodo}::metodo_asistencia, ${marca.motivo}, ${marca.registradoPor}::uuid, ${nueva.registradoEn}::timestamptz, ${nueva.clave}::uuid, ${marca.continuaDe}::uuid)
-        ON CONFLICT DO NOTHING
-        RETURNING id::text AS id`
-    : await tx.cliente.$queryRaw<{ id: string }[]>`
-        INSERT INTO asistencias_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, tipo, llegada_en, estado_llegada, metodo, motivo,
-                                            registrado_por, registrado_en, clave_idempotencia, continua_de)
-        VALUES (${marca.id}::uuid, ${tx.academiaId}::uuid, ${marca.entrenadorId}::uuid, ${sesion.claseId}::uuid, ${sesion.fecha}::date, ${sesion.horaInicio}::time(0),
-                ${sesion.horaFin}::time(0), ${marca.tipo}::tipo_asistencia_entrenador, ${marca.llegadaEn}::timestamptz, ${marca.estadoLlegada}::estado_llegada,
-                ${marca.metodo}::metodo_asistencia, ${marca.motivo}, ${marca.registradoPor}::uuid, ${nueva.registradoEn}::timestamptz, ${nueva.clave}::uuid, ${marca.continuaDe}::uuid)
-        RETURNING id::text AS id`;
+  const alChocar = siNoChoca ? sql`ON CONFLICT DO NOTHING` : vacio;
+  const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
+    INSERT INTO asistencias_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, tipo, llegada_en, estado_llegada, metodo, motivo,
+                                        registrado_por, registrado_en, clave_idempotencia, continua_de)
+    VALUES (${marca.id}::uuid, ${tx.academiaId}::uuid, ${marca.entrenadorId}::uuid, ${sesion.claseId}::uuid, ${sesion.fecha}::date, ${sesion.horaInicio}::time(0),
+            ${sesion.horaFin}::time(0), ${marca.tipo}::tipo_asistencia_entrenador, ${marca.llegadaEn}::timestamptz, ${marca.estadoLlegada}::estado_llegada,
+            ${marca.metodo}::metodo_asistencia, ${marca.motivo}, ${marca.registradoPor}::uuid, ${nueva.registradoEn}::timestamptz, ${nueva.clave}::uuid, ${marca.continuaDe}::uuid)
+    ${alChocar}
+    RETURNING id::text AS id`;
   return filas.length === 1;
 }
 

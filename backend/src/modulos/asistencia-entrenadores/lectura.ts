@@ -8,6 +8,7 @@ import type { FranjaDeCierre } from '../cierres/dominio/franja';
 import {
   armarSesiones,
   type AsistenciaGuardada,
+  type CambiosDelTitular,
   type ClaseBase,
   type FaltaGuardada,
   type RecuperacionBase,
@@ -32,6 +33,9 @@ export interface DatosDelRango {
   readonly cierres: readonly FranjaDeCierre[];
   readonly sesiones: SesionDeEntrenador[];
   readonly particulares: ParticularDelDia[];
+  readonly entrenadores: Map<string, EntrenadorLeido>;
+  /** Cuándo se desactivó o reactivó cada entrenador desde el primer día del rango (criterio 18, f y g). */
+  readonly titulares: ReadonlyMap<string, CambiosDelTitular>;
 }
 
 export interface EntrenadorLeido {
@@ -210,6 +214,30 @@ function diasDe(desde: string, hasta: string): string[] {
   return dias;
 }
 
+/**
+ * La última baja y la última reactivación de cada cuenta desde `desde` (las de antes no cambian nada: son anteriores a todas las sesiones que se leen). Salen de la auditoría, que se escribe en la misma transacción
+ * que el cambio de estado, con el mismo reloj, y no se modifica: `usuarios.actualizado_en` no sirve (lo mueve también cada ingreso) y no hace falta una columna nueva (DT-25).
+ */
+async function leerCambiosDeEstado(
+  tx: TransaccionAcademia,
+  desde: string,
+): Promise<Map<string, { bajaEn: Date | null; reactivadoEn: Date | null }>> {
+  const filas = await tx.cliente.$queryRaw<{ id: string; accion: string; en: Date }[]>`
+    SELECT entidad_id::text AS id, accion, max(fecha_hora) AS en
+      FROM auditoria
+     WHERE academia_id = ${tx.academiaId}::uuid AND fecha_hora >= ${instanteEnLima(desde, '00:00')}::timestamptz
+       AND accion IN ('USUARIO_DESACTIVADO', 'USUARIO_REACTIVADO') AND entidad = 'usuario' AND entidad_id IS NOT NULL
+     GROUP BY entidad_id, accion`;
+  const cambios = new Map<string, { bajaEn: Date | null; reactivadoEn: Date | null }>();
+  for (const fila of filas) {
+    const propios = cambios.get(fila.id) ?? { bajaEn: null, reactivadoEn: null };
+    if (fila.accion === 'USUARIO_DESACTIVADO') propios.bajaEn = fechaDeBase(fila.en);
+    else propios.reactivadoEn = fechaDeBase(fila.en);
+    cambios.set(fila.id, propios);
+  }
+  return cambios;
+}
+
 /** Las sesiones de todos los entrenadores en un rango corto de fechas, con lo que hace falta para sus bloques (`dominio/sesiones.ts`). */
 export async function leerSesionesDeEntrenadores(
   tx: TransaccionAcademia,
@@ -222,6 +250,15 @@ export async function leerSesionesDeEntrenadores(
   const asistencias = await leerAsistenciasDelRango(tx, desde, hasta);
   const faltas = await leerFaltas(tx, desde, hasta);
   const particulares = await leerParticulares(tx, desde, hasta, cierres);
+  // Primero las cuentas y después sus cambios: si una se reactiva entre las dos lecturas, o sigue inactiva aquí o ya se ve cuándo se reactivó.
+  const entrenadores = await leerEntrenadores(tx);
+  const cambios = await leerCambiosDeEstado(tx, desde);
+  const titulares = new Map<string, CambiosDelTitular>(
+    [...entrenadores.values()].map(({ id, activo }) => [
+      id,
+      { activo, bajaEn: null, reactivadoEn: null, ...cambios.get(id) },
+    ]),
+  );
   const sesiones = armarSesiones({
     fechas: diasDe(desde, hasta),
     clases,
@@ -229,14 +266,15 @@ export async function leerSesionesDeEntrenadores(
     cierres,
     asistencias,
     faltas,
+    titulares,
   });
-  return { clases, cierres, sesiones, particulares };
+  return { clases, cierres, sesiones, particulares, entrenadores, titulares };
 }
 
 /**
  * Las llaves de las sesiones con alumnos (P-4): ese día la clase tiene al menos un alumno con la mensualidad `VIGENTE` o `FINALIZADA` que cubre la fecha, una clase extra o recuperación agendada, o alguna asistencia de
- * alumno. Son los que había al empezar (criterio 18, e): no cuenta la mensualidad cuyo pago se confirmó después del inicio de la sesión, ni la hora que se le agregó después con un cambio de horario; sin pago confirmado
- * en la base, cuenta.
+ * alumno. Son los que había al empezar (criterio 18, e): no cuenta la mensualidad cuyo pago se confirmó después del inicio de la sesión, ni la hora que se le agregó después con un cambio de horario, ni la fila que
+ * pasó a ese nivel después; sin pago confirmado en la base, cuenta.
  */
 export async function leerConAlumnos(
   tx: TransaccionAcademia,
@@ -265,6 +303,7 @@ export async function leerConAlumnos(
       fecha_fin: string;
       cobro_tardio: string | null;
       agregada_tarde: Date | null;
+      nivel_tarde: Date | null;
     }[]
   >`
     WITH mat AS MATERIALIZED (
@@ -275,13 +314,14 @@ export async function leerConAlumnos(
     SELECT DISTINCT h.dia_semana::int AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio, h.nivel::text AS nivel,
            to_char(mat.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(mat.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
            CASE WHEN mat.cobro_id = ANY(${[...confirmadoEn.keys()]}::uuid[]) THEN mat.cobro_id::text END AS cobro_tardio,
-           CASE WHEN h.agregada_en >= ${primerInicio}::timestamptz THEN h.agregada_en END AS agregada_tarde
+           CASE WHEN h.agregada_en >= ${primerInicio}::timestamptz THEN h.agregada_en END AS agregada_tarde,
+           CASE WHEN h.nivel_desde >= ${primerInicio}::timestamptz THEN h.nivel_desde END AS nivel_tarde
       FROM matricula_horarios h
       JOIN mat ON mat.id = h.matricula_id
      WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY (ARRAY(SELECT m.id FROM mat m))`;
   const porHorario = new Map<
     string,
-    { inicio: string; fin: string; confirmada: Date | null; agregada: Date | null }[]
+    { inicio: string; fin: string; confirmada: Date | null; agregada: Date | null; conEseNivel: Date | null }[]
   >();
   for (const fila of horarios) {
     const llave = `${fila.dia_semana}|${fila.hora_inicio}|${fila.nivel}`;
@@ -291,6 +331,7 @@ export async function leerConAlumnos(
       fin: fila.fecha_fin,
       confirmada: (fila.cobro_tardio === null ? undefined : confirmadoEn.get(fila.cobro_tardio)) ?? null,
       agregada: fila.agregada_tarde === null ? null : fechaDeBase(fila.agregada_tarde),
+      conEseNivel: fila.nivel_tarde === null ? null : fechaDeBase(fila.nivel_tarde),
     });
     porHorario.set(llave, periodos);
   }
@@ -314,7 +355,8 @@ export async function leerConAlumnos(
           periodo.inicio <= sesion.fecha &&
           periodo.fin >= sesion.fecha &&
           (periodo.confirmada === null || periodo.confirmada <= inicioDe(sesion)) &&
-          (periodo.agregada === null || periodo.agregada < inicioDe(sesion)),
+          (periodo.agregada === null || periodo.agregada < inicioDe(sesion)) &&
+          (periodo.conEseNivel === null || periodo.conEseNivel < inicioDe(sesion)),
       );
     if (deSuHorario || directas.has(clave)) conAlumnos.add(clave);
   }

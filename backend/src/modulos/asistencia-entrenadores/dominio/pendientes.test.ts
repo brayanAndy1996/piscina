@@ -131,3 +131,46 @@ describe('antes de un cambio, lo del titular en la sesión en curso (criterio 18
     expect(estadoDeSesion(propia, { seguida: false, conAlumnos: true, ahora: a('19:00') })).toBe('REGISTRADA');
   });
 });
+
+describe('el titular que no estaba y dos sesiones a la misma hora (criterio 18, f a h)', () => {
+  const recuperada = (datos: Partial<SesionDeEntrenador> = {}) => sesion('17:00', { claseId: 'recuperada', ...datos });
+
+  it('f y g) sin falta ni seguida para quien no estaba al empezar', () => {
+    const marcada = sesion('17:00', { marca: marca('e1', { id: 'uno' }) });
+    const sinEl = sesion('18:00', { titularAusente: true });
+
+    expect(planificar('20:00', [marcada, sinEl])).toEqual([]);
+    expect(planificar('20:00', [sesion('17:00', { titularAusente: true })])).toEqual([]);
+  });
+
+  it('h) sin falta si a esa hora asistió en otra, en cualquier orden y también como reemplazo', () => {
+    const conMarca = { marca: marca('e1') };
+
+    expect(planificar('20:00', [sesion('17:00', conMarca), recuperada()])).toEqual([]);
+    expect(planificar('20:00', [sesion('17:00'), recuperada(conMarca)])).toEqual([]);
+    const cubriendo = recuperada({ titularId: 'e2', marca: marca('e1', { tipo: 'REEMPLAZO', estadoLlegada: null }) });
+    expect(planificar('20:00', [sesion('17:00'), cubriendo])).toEqual([]);
+  });
+
+  it('h) la seguida que se resuelve después, a la misma hora, también lo hace presente', () => {
+    const primera = sesion('17:00', { marca: marca('e1', { id: 'uno' }) });
+    const anulada = sesion('18:00', { anuladaPara: ['e1'] });
+    const seguida = sesion('18:00', { claseId: 'z18:00' });
+
+    expect(planificar('20:00', [primera, anulada, seguida])).toEqual(['seguida 18:00 PUNTUAL uno']);
+  });
+
+  it('h) con la marca a otra hora, la falta sigue', () => {
+    const otraHora = sesion('19:00', { marca: marca('e1') });
+
+    expect(planificar('18:00', [sesion('17:00'), otraHora])).toEqual(['falta 17:00']);
+  });
+
+  it('h) el día no muestra la falta guardada de quien a esa hora asistió en otra', () => {
+    const opciones = { seguida: false, conAlumnos: true, ahora: a('20:00') };
+    const conFalta = sesion('17:00', { conFalta: true });
+
+    expect(estadoDeSesion(conFalta, opciones)).toBe('FALTA');
+    expect(estadoDeSesion(conFalta, { ...opciones, enOtraALaVez: true })).toBe('SIN_MARCAR');
+  });
+});

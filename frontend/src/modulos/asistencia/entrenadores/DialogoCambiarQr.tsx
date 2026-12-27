@@ -1,4 +1,9 @@
-import { type EntrenadorDeAsistencia, regenerarQrEntrenadorSchema } from '@aquagestion/contratos';
+import {
+  contienePrefijoQrEntrenador,
+  type EntrenadorDeAsistencia,
+  MENSAJE_MOTIVO_CON_QR,
+  regenerarQrEntrenadorSchema,
+} from '@aquagestion/contratos';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../../api/cliente';
@@ -17,7 +22,7 @@ interface Propiedades {
 /** Cambiar el QR de un entrenador con motivo (criterio 5). La clave se genera al abrir: un reintento no lo cambia otra vez. */
 export function DialogoCambiarQr({ entrenador, alCerrar, alCambiar }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<{ motivo: string }>({
+  const { register, handleSubmit, setError, setValue, clearErrors, formState } = useForm<{ motivo: string }>({
     defaultValues: { motivo: '' },
   });
   const cambiar = useCambiarQrDeEntrenador();
@@ -31,6 +36,11 @@ export function DialogoCambiarQr({ entrenador, alCerrar, alCambiar }: Propiedade
 
   const alEnviar = ({ motivo }: { motivo: string }) => {
     if (enCurso.current || pendiente) return;
+    // Si la lectora escribió un QR en el motivo, se borra: el código no se queda en la pantalla (criterio 3).
+    if (contienePrefijoQrEntrenador(motivo)) {
+      setValue('motivo', '');
+      return setError('motivo', { message: MENSAJE_MOTIVO_CON_QR });
+    }
     const validado = regenerarQrEntrenadorSchema.safeParse({ motivo, claveIdempotencia: clave });
     if (!validado.success) return setError('motivo', { message: validado.error.issues[0]?.message ?? '' });
     enCurso.current = true;

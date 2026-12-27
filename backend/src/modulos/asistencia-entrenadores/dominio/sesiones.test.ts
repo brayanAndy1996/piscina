@@ -24,6 +24,7 @@ const armar = (datos: Partial<DatosDeSesiones> = {}) =>
     cierres: [],
     asistencias: [],
     faltas: [],
+    titulares: new Map(),
     ...datos,
   });
 
@@ -100,5 +101,33 @@ describe('desde cuándo valen el entrenador, el estado y la vigencia (criterio 1
     for (const datos of [{ asistencias: [asistencia] }, { faltas: [{ ...asistencia }] }]) {
       expect(armar({ clases: [cambiada], ...datos })).toMatchObject([{ titularId: 'e1', cambiadaYaEmpezada: false }]);
     }
+  });
+});
+
+describe('el titular que no estaba (criterio 18, f y g)', () => {
+  const titulares = (activo: boolean, bajaEn: string | null, reactivadoEn: string | null) =>
+    new Map([
+      [
+        'e1',
+        {
+          activo,
+          bajaEn: bajaEn === null ? null : a(bajaEn),
+          reactivadoEn: reactivadoEn === null ? null : a(reactivadoEn),
+        },
+      ],
+    ]);
+
+  it.each<[string, boolean, string | null, string | null, boolean]>([
+    ['activo sin cambios', true, null, null, false],
+    ['de baja justo antes de empezar', false, '16:59:59.999', null, true],
+    ['de baja justo al empezar: estaba en curso', false, '17:00:00.000', null, false],
+    ['de baja después', false, '17:30', null, false],
+    ['inactivo desde antes de lo que se lee', false, null, null, true],
+    ['reactivado justo antes de empezar', true, null, '16:59:59.999', false],
+    ['reactivado justo al empezar', true, null, '17:00:00.000', true],
+    ['reactivado después', true, null, '18:30', true],
+    ['reactivado y vuelto a desactivar después de empezar', false, '17:30', '16:00', false],
+  ])('%s', (_caso, activo, bajaEn, reactivadoEn, ausente) => {
+    expect(armar({ titulares: titulares(activo, bajaEn, reactivadoEn) })).toMatchObject([{ titularAusente: ausente }]);
   });
 });

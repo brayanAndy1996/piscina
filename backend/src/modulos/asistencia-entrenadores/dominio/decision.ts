@@ -9,6 +9,7 @@ import {
   type MarcaDeSesion,
   minutosDeLaHora,
   type ParticularDelDia,
+  seCruzanLasHoras,
   type SesionDeEntrenador,
 } from './tipos';
 
@@ -27,14 +28,6 @@ export function inicioDeLaVentana(fecha: string, inicioDelBloque: string): Date 
 export function diaAnterior(fecha: string): string {
   const [anio = 0, mes = 1, dia = 1] = fecha.split('-').map(Number);
   return new Date(Date.UTC(anio, mes - 1, dia - 1)).toISOString().slice(0, 10);
-}
-
-/** ¿Se cruzan las franjas `[inicio, fin)`? */
-function seCruzanLasHoras(
-  a: { horaInicio: string; horaFin: string },
-  b: { horaInicio: string; horaFin: string },
-): boolean {
-  return a.horaInicio < b.horaFin && b.horaInicio < a.horaFin;
 }
 
 export interface ProximaSesion {

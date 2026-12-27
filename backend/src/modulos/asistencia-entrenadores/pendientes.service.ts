@@ -12,7 +12,7 @@ import { diaAnterior } from './dominio/decision';
 import { type Pendiente, planificarPendientes } from './dominio/pendientes';
 import { claveDeSesion, type SesionDeEntrenador } from './dominio/tipos';
 import { insertarAsistencia, insertarFalta } from './escritura';
-import { leerConAlumnos, leerEntrenadores, leerSesionesDeEntrenadores } from './lectura';
+import { leerConAlumnos, leerSesionesDeEntrenadores } from './lectura';
 
 export interface PendientesRegistrados {
   readonly seguidas: number;
@@ -157,7 +157,7 @@ export class PendientesService {
       ahora,
       sesiones: datos.sesiones,
       particulares: datos.particulares,
-      entrenadores: await leerEntrenadores(tx),
+      entrenadores: datos.entrenadores,
       conAlumnos,
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       nuevoId: randomUUID,

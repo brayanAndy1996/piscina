@@ -1,7 +1,13 @@
 import { estadoDeLlegada } from '../../asistencia/dominio/llegada';
 import { ventanaDeLaClase } from '../../asistencia/dominio/ventana';
 import { analizarBloques } from './bloque';
-import { claveDeSesion, type MarcaDeSesion, type ParticularDelDia, type SesionDeEntrenador } from './tipos';
+import {
+  claveDeSesion,
+  type MarcaDeSesion,
+  type ParticularDelDia,
+  seCruzanLasHoras,
+  type SesionDeEntrenador,
+} from './tipos';
 
 /**
  * Lo que queda por registrar de las sesiones terminadas (spec 035a, criterios 8 y 17) y, antes de un cambio, de las que están en curso (criterio 18): la asistencia de las seguidas y las faltas. Dominio puro.
@@ -14,7 +20,8 @@ export interface DatosDelTitular {
 
 /**
  * ¿Le toca falta al titular de una sesión (ya terminada o, antes de un cambio, en curso y cubierta)? No si está cerrada, ya la tiene, él tiene una asistencia válida de cualquier tipo (criterio 18, d), es seguida, la
- * clase cambió cuando ya había empezado (18, a), no tiene alumnos (P-4), o el titular está inactivo o se creó después de empezar.
+ * clase cambió cuando ya había empezado (18, a), no tiene alumnos (P-4), o el titular está inactivo, se creó o se reactivó después de empezar (18, f). La de quien a esa hora asistió en otra sesión la descarta
+ * `asistioALaMismaHora` (18, h).
  */
 export function correspondeFalta(
   sesion: SesionDeEntrenador,
@@ -26,11 +33,23 @@ export function correspondeFalta(
     !sesion.conFalta &&
     sesion.marca?.entrenadorId !== sesion.titularId &&
     !sesion.cambiadaYaEmpezada &&
+    !sesion.titularAusente &&
     !datos.seguida &&
     datos.conAlumnos &&
     datos.titular !== undefined &&
     datos.titular.activo &&
     datos.titular.creadoEn < inicio
+  );
+}
+
+/** Criterio 18, h: ¿tiene el titular, a esa misma hora, una asistencia válida en otra sesión (la suya de una recuperación, o un reemplazo)? */
+export function asistioALaMismaHora(sesion: SesionDeEntrenador, sesiones: readonly SesionDeEntrenador[]): boolean {
+  return sesiones.some(
+    (otra) =>
+      otra.fecha === sesion.fecha &&
+      otra.claseId !== sesion.claseId &&
+      otra.marca?.entrenadorId === sesion.titularId &&
+      seCruzanLasHoras(otra, sesion),
   );
 }
 
@@ -105,5 +124,8 @@ export function planificarPendientes(entrada: EntradaDePendientes): Pendiente[] 
     });
     if (corresponde) pendientes.push({ tipo: 'FALTA', sesion });
   }
-  return pendientes;
+  // Al final: una seguida resuelta después, a la misma hora, también lo hace presente.
+  return pendientes.filter(
+    (pendiente) => pendiente.tipo !== 'FALTA' || !asistioALaMismaHora(pendiente.sesion, sesiones),
+  );
 }

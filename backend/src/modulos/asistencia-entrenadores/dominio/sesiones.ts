@@ -44,6 +44,25 @@ export interface FaltaGuardada {
   readonly horaFin: string;
 }
 
+/** Desde cuándo vale lo último que se hizo con la cuenta de un entrenador. */
+export interface CambiosDelTitular {
+  readonly activo: boolean;
+  /** Su última baja desde el primer día que se lee; `null` si no la hubo en ese tiempo. */
+  readonly bajaEn: Date | null;
+  /** Su última reactivación desde el primer día que se lee; `null` si no la hubo en ese tiempo. */
+  readonly reactivadoEn: Date | null;
+}
+
+/**
+ * Criterio 18, f y g: a quien estaba desactivado al empezar la sesión, o se reactivó cuando ya había empezado, no le toca ni falta ni seguida. La baja hecha justo al empezar no cuenta (la sesión estaba en curso) y
+ * la reactivación hecha justo al empezar ya no vale para ella. Un inactivo sin baja en el tiempo que se lee lo estaba desde antes.
+ */
+export function titularAusente(titular: CambiosDelTitular | undefined, inicio: Date): boolean {
+  if (!titular) return false;
+  if (titular.reactivadoEn !== null && inicio <= titular.reactivadoEn) return true;
+  return !titular.activo && (titular.bajaEn === null || inicio > titular.bajaEn);
+}
+
 export interface DatosDeSesiones {
   readonly fechas: readonly string[];
   readonly clases: readonly ClaseBase[];
@@ -53,6 +72,8 @@ export interface DatosDeSesiones {
   readonly cierres: readonly FranjaDeCierre[];
   readonly asistencias: readonly AsistenciaGuardada[];
   readonly faltas: readonly FaltaGuardada[];
+  /** Los entrenadores de la academia, por id. */
+  readonly titulares: ReadonlyMap<string, CambiosDelTitular>;
 }
 
 interface Horas {
@@ -104,18 +125,21 @@ export function armarSesiones(datos: DatosDeSesiones): SesionDeEntrenador[] {
       const deTitular = falta ?? (marca?.tipo === 'TITULAR' ? marca : null);
       const horas: Horas | null = deTitular ?? base.get(claseId) ?? marca;
       if (!horas) continue;
+      const titularId = deTitular?.entrenadorId ?? clase.entrenadorId;
+      const inicio = instanteEnLima(fecha, horas.horaInicio);
       sesiones.push({
         claseId,
         fecha,
         nivel: clase.nivel,
         horaInicio: horas.horaInicio,
         horaFin: horas.horaFin,
-        titularId: deTitular?.entrenadorId ?? clase.entrenadorId,
+        titularId,
         cerrada: ocurrenciaCerrada(fecha, horas.horaInicio, horas.horaFin, datos.cierres),
         conFalta: falta !== null,
         marca,
         // Con `<=`: un cambio hecho justo al empezar ya no vale para esa sesión.
-        cambiadaYaEmpezada: deTitular === null && instanteEnLima(fecha, horas.horaInicio) <= clase.cambiadaEn,
+        cambiadaYaEmpezada: deTitular === null && inicio <= clase.cambiadaEn,
+        titularAusente: titularAusente(datos.titulares.get(titularId), inicio),
         anuladaPara: deLaClase.filter((asistencia) => asistencia.anulada).map((asistencia) => asistencia.entrenadorId),
       });
     }

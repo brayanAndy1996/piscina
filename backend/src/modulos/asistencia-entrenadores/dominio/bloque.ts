@@ -12,7 +12,8 @@ import {
  *
  * Un bloque son los tramos que van uno tras otro sin hueco: las sesiones del entrenador (de las que es titular y las que cubre como reemplazo; una cerrada no es un tramo) y sus clases particulares no canceladas.
  * Una sesión de la que es titular, sin asistencia válida, es **seguida** si el tramo anterior del bloque tiene la marca de él (con asistencia válida o también seguida) y a él no se le anuló la de esa sesión. Una
- * particular deja pasar la marca de antes, pero no la inicia. Tampoco es seguida la que pasó a ser suya cuando ya había empezado (`cambiadaYaEmpezada`, criterio 18, a).
+ * particular deja pasar la marca de antes, pero no la inicia. Tampoco es seguida la que pasó a ser suya cuando ya había empezado (`cambiadaYaEmpezada`, criterio 18, a), ni la que empezó con él desactivado o antes de
+ * reactivarlo (`titularAusente`, 18, f y g).
  */
 export interface SesionEnBloque {
   readonly sesion: SesionDeEntrenador;
@@ -82,6 +83,7 @@ export function analizarBloques(
       } else if (
         sesion.titularId === entrenadorId &&
         !sesion.cambiadaYaEmpezada &&
+        !sesion.titularAusente &&
         !sesion.anuladaPara.includes(entrenadorId) &&
         anterior
       ) {

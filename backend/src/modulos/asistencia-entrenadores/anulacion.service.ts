@@ -23,7 +23,6 @@ import {
   bloquearAsistencia,
   type DatosDelRango,
   leerConAlumnos,
-  leerEntrenadores,
   leerSesionesDeEntrenadores,
 } from './lectura';
 import { PendientesService } from './pendientes.service';
@@ -133,7 +132,7 @@ export class AnulacionService {
       ahora,
       sesiones,
       particulares: datos.particulares,
-      entrenadores: await leerEntrenadores(tx),
+      entrenadores: datos.entrenadores,
       conAlumnos: await leerConAlumnos(tx, [sesion], datos.clases),
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       nuevoId: randomUUID,
@@ -173,10 +172,16 @@ export class AnulacionService {
       return null;
     }
     const horas = { horaInicio: asistencia.horaInicio, horaFin: asistencia.horaFin };
+    // Criterio 18, f, como lo de arriba: una marca hecha después de reactivarlo, en una sesión ya empezada entonces, no le pone falta al anularla; una de antes de la baja, sí.
+    const reactivadoEn = datos.titulares.get(asistencia.entrenadorId)?.reactivadoEn ?? null;
     const comun = {
       ...horas,
       titularId: asistencia.entrenadorId,
       cambiadaYaEmpezada: false,
+      titularAusente:
+        reactivadoEn !== null &&
+        asistencia.registradoEn >= reactivadoEn &&
+        instanteEnLima(asistencia.fecha, asistencia.horaInicio) <= reactivadoEn,
       cerrada: ocurrenciaCerrada(asistencia.fecha, horas.horaInicio, horas.horaFin, datos.cierres),
     };
     if (armada) return { ...armada, ...comun };

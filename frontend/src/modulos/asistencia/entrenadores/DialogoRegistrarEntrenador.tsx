@@ -1,6 +1,8 @@
 import {
+  contienePrefijoQrEntrenador,
   type DiaDeEntrenadores,
   type EntrenadorDeAsistencia,
+  MENSAJE_MOTIVO_CON_QR,
   NOMBRE_NIVEL,
   registrarAsistenciaEntrenadorManualSchema,
   type SesionDelDiaDeEntrenadores,
@@ -151,7 +153,7 @@ function Formulario({
   alCerrar,
   alRegistrar,
 }: PropiedadesFormulario) {
-  const { register, handleSubmit, setError, clearErrors, control, formState } = useForm<Campos>({
+  const { register, handleSubmit, setError, setValue, clearErrors, control, formState } = useForm<Campos>({
     defaultValues: {
       entrenadorId: entrenadorFijo?.id ?? '',
       claseId: sesionFija?.clase.id ?? (opcionesDeSesion.length === 1 ? (opcionesDeSesion[0]?.clase.id ?? '') : ''),
@@ -187,6 +189,11 @@ function Formulario({
   const alEnviar = (campos: Campos) => {
     if (enCurso.current || pendiente) return;
     const horaLlegada = campos.horaLlegada.trim();
+    // Si la lectora escribió un QR en el motivo, se borra: el código no se queda en la pantalla (criterio 3).
+    if (contienePrefijoQrEntrenador(campos.motivo)) {
+      setValue('motivo', '');
+      return setError('motivo', { message: MENSAJE_MOTIVO_CON_QR });
+    }
     if (campos.entrenadorId === '') return setError('entrenadorId', { message: 'Elige al entrenador.' });
     if (campos.claseId === '') return setError('claseId', { message: 'Elige la clase que cubre.' });
     if (terminada && horaLlegada === '') {

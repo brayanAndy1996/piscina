@@ -1,4 +1,9 @@
-import { anularAsistenciaEntrenadorSchema, type SesionDelDiaDeEntrenadores } from '@aquagestion/contratos';
+import {
+  anularAsistenciaEntrenadorSchema,
+  contienePrefijoQrEntrenador,
+  MENSAJE_MOTIVO_CON_QR,
+  type SesionDelDiaDeEntrenadores,
+} from '@aquagestion/contratos';
 import { useRef } from 'react';
 import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../../api/cliente';
@@ -16,7 +21,7 @@ interface Propiedades {
 
 /** Anular una asistencia con motivo (criterio 19): se leyó a otra persona o se fue antes. No se borra; la API la deja anotada. */
 export function DialogoAnular({ sesion, asistencia, alCerrar, alAnular }: Propiedades) {
-  const { register, handleSubmit, setError, clearErrors, formState } = useForm<{ motivo: string }>({
+  const { register, handleSubmit, setError, setValue, clearErrors, formState } = useForm<{ motivo: string }>({
     defaultValues: { motivo: '' },
   });
   const anular = useAnularAsistenciaDeEntrenador();
@@ -30,6 +35,11 @@ export function DialogoAnular({ sesion, asistencia, alCerrar, alAnular }: Propie
 
   const alEnviar = ({ motivo }: { motivo: string }) => {
     if (enCurso.current || pendiente) return;
+    // Si la lectora escribió un QR en el motivo, se borra: el código no se queda en la pantalla (criterio 3).
+    if (contienePrefijoQrEntrenador(motivo)) {
+      setValue('motivo', '');
+      return setError('motivo', { message: MENSAJE_MOTIVO_CON_QR });
+    }
     const validado = anularAsistenciaEntrenadorSchema.safeParse({ motivo });
     if (!validado.success) return setError('motivo', { message: validado.error.issues[0]?.message ?? '' });
     enCurso.current = true;

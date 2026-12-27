@@ -38,6 +38,10 @@ export interface SesionDeEntrenador {
    * El titular se lee de la clase (no hay nada guardado de la sesión) y el entrenador, el estado o la vigencia de la clase cambiaron cuando ella ya había empezado: ese titular no recibe falta ni seguida (criterio 18, a).
    */
   readonly cambiadaYaEmpezada: boolean;
+  /**
+   * El titular estaba desactivado cuando ella empezó, o se reactivó cuando ya había empezado: no recibe falta ni seguida (criterio 18, f y g).
+   */
+  readonly titularAusente: boolean;
 }
 
 /** Una clase particular no cancelada: solo une bloques y ocupa al entrenador (P-3: no se marca). */
@@ -54,6 +58,14 @@ export function minutosDeLaHora(hora: string): number {
 
 export function horaDeLosMinutos(minutos: number): string {
   return `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+}
+
+/** ¿Se cruzan las franjas `[inicio, fin)`? */
+export function seCruzanLasHoras(
+  a: { horaInicio: string; horaFin: string },
+  b: { horaInicio: string; horaFin: string },
+): boolean {
+  return a.horaInicio < b.horaFin && b.horaInicio < a.horaFin;
 }
 
 /** La llave de una sesión: como mucho hay una por clase y fecha. */

@@ -24,6 +24,15 @@ export function tokenDelContenidoQrEntrenador(texto: string): string | null {
   return token.length === 43 && PATRON_TOKEN_QR.test(token) ? token : null;
 }
 
+/** Lo que se responde a un motivo con el código de un QR (criterio 3): no repite el contenido. */
+export const MENSAJE_MOTIVO_CON_QR =
+  'El motivo no puede llevar el código de un QR. Escribe con tus palabras lo que pasó.';
+
+/** ¿Trae el texto el prefijo del QR de un entrenador, en cualquier parte y con cualquier mayúscula? La lectora puede escribirlo en el campo que tenga el foco. */
+export function contienePrefijoQrEntrenador(texto: string): boolean {
+  return texto.toUpperCase().includes(PREFIJO_QR_ENTRENADOR);
+}
+
 export const TIPOS_ASISTENCIA_ENTRENADOR = ['TITULAR', 'REEMPLAZO'] as const;
 export const tipoAsistenciaEntrenadorSchema = z.enum(TIPOS_ASISTENCIA_ENTRENADOR);
 export type TipoAsistenciaEntrenador = z.infer<typeof tipoAsistenciaEntrenadorSchema>;
@@ -50,7 +59,11 @@ export type CodigoRechazoEntrenador = keyof typeof CODIGOS_RECHAZO_ENTRENADOR;
 
 const horaSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'La hora debe tener el formato HH:MM.');
 const claveSchema = z.uuid('La clave del intento no es válida.');
-const motivoSchema = textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 });
+// El motivo se guarda y va a la auditoría: el token de un QR no puede quedar ahí (criterio 3).
+const motivoSchema = textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }).refine(
+  (texto) => !contienePrefijoQrEntrenador(texto),
+  { message: MENSAJE_MOTIVO_CON_QR },
+);
 
 /** `POST /api/asistencias-entrenadores/qr`: lo que leyó la lectora o la cámara, tal cual, y la clave del intento. */
 export const registrarAsistenciaEntrenadorQrSchema = z.strictObject({

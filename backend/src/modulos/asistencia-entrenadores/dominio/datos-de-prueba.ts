@@ -35,6 +35,7 @@ export function sesion(hora: string, datos: Partial<SesionDeEntrenador> = {}): S
     marca: null,
     anuladaPara: [],
     cambiadaYaEmpezada: false,
+    titularAusente: false,
     ...datos,
   };
 }

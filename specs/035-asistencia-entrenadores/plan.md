@@ -21,8 +21,8 @@
 
 ### 1. Sesiones, bloque y estado: una sola definición
 
-`leerSesionesDeEntrenadores(tx, { desde, hasta, entrenadorId?, claseId? })` da las sesiones de un rango corto, con su titular, sus asistencias válidas, si a ese entrenador se le anuló una, su falta, si está cerrada y si tiene
-alumnos. Usa `claseVigenteElDiaSql`, `recuperaciones_cierre` y los cierres vigentes. Para una fecha pasada suma las guardadas en `asistencias_entrenador` y `faltas_entrenador`, aunque la clase ya no sea de ese entrenador.
+`leerSesionesDeEntrenadores(tx, { desde, hasta, entrenadorId?, claseId? })` da las sesiones de un rango corto, con su titular, sus asistencias válidas, si a ese entrenador se le anuló una, su falta, si está cerrada, si el titular
+no estaba cuando empezó (18, f y g; DT-25) y si tiene alumnos. Usa `claseVigenteElDiaSql`, `recuperaciones_cierre` y los cierres vigentes. Para una fecha pasada suma las guardadas en `asistencias_entrenador` y `faltas_entrenador`, aunque la clase ya no sea de ese entrenador.
 
 `dominio/bloque.ts` arma los bloques (sesiones y particulares no canceladas que encajan exactas) y marca las **seguidas**. `dominio/estado.ts` da el estado de cada sesión en un instante. Las usan el marcado, la tarea, el día y «Mi asistencia»:
 no hay otra cuenta. La ventana y puntual o tarde salen de `asistencia/dominio/ventana.ts` y `llegada.ts`.
@@ -49,7 +49,8 @@ La regeneración también toma la fila del entrenador, así que el paso 3 ve el 
 - si no, y cumple el criterio 17, `INSERT` de la falta.
 
 Antes de un cambio, `registrarAntesDeUnCambio` recibe la clase que cambia o el entrenador que se desactiva y, para sus sesiones **en curso**, resuelve lo del titular de antes (18, b y c): la seguida, o la falta si ya la cubre un reemplazo.
-Sin nadie todavía, no escribe nada. Una sesión empezada antes del último cambio de su clase (`cambiadaYaEmpezada`, DT-21) no es seguida ni da falta al titular leído de la clase (18, a).
+Sin nadie todavía, no escribe nada. Una sesión empezada antes del último cambio de su clase (`cambiadaYaEmpezada`, DT-21) no es seguida ni da falta al titular leído de la clase (18, a). Tampoco la que empezó con el titular desactivado o
+antes de reactivarlo (`titularAusente`, DT-25 y DT-26). Al final de la vuelta se descartan las faltas de quien a esa hora asistió en otra sesión (18, h; DT-28).
 
 Los dos con `ON CONFLICT DO NOTHING`. Se recorre en orden de hora: la de las 18:00 se resuelve antes que la de las 19:00. Un registro a mano simultáneo puede dejar falta y asistencia: es correcto, porque la falta se lee como cubierta.
 
@@ -116,6 +117,15 @@ Las seis primeras son ambigüedades de la especificación resueltas por el orque
 | **DT-22.** La anulación toma también el consultivo de los pendientes, primero | Solo el orden de `usuarios` | Sin él, la tarea y dos anulaciones podían insertar las mismas faltas en distinto orden |
 | **DT-23.** Para la P-4 tampoco cuenta la hora agregada al horario (`agregada_en`) después de empezar la sesión | Solo la fecha del pago | Los alumnos son los que había al empezar (18, e), como en las faltas de alumnos |
 | **DT-24.** Anular la marca de quien recibió la clase ya empezada no le pone falta; anular una hecha antes del cambio sí, a quien era el titular | Falta a quien tenga la marca | 18, a: el cambio no trae faltas hacia atrás |
+| **DT-25.** Desde cuándo vale la reactivación (18, f) se lee de la auditoría (`USUARIO_REACTIVADO`), desde el primer día que se lee. **Quien agregue otra vía que active o desactive a un entrenador** debe auditar con esas dos acciones, en la misma transacción | Mover `clases.actualizado_en` de sus clases al reactivar | La reactivación escribiría `clases` después de `usuarios` (bloqueos nuevos contra el `PATCH` y las inscripciones), solo alcanzaría a las clases que tenga en ese momento y mezclaría dos motivos en el dato de DT-21 |
+| DT-25 | `usuarios.actualizado_en` | Lo escriben también cada ingreso, cada clave fallida, el cambio y el restablecimiento de clave: un entrenador que entra a la app a media clase se quedaría sin falta |
+| DT-25 | Una columna nueva | Las pruebas protegidas fijan las columnas y los privilegios de `usuarios` |
+| **DT-26.** Sin seguidas para un inactivo (18, g), solo en las sesiones que empezaron después de su baja (`USUARIO_DESACTIVADO`) | Sin seguidas para todo inactivo | Lo que estaba en curso al darlo de baja sigue siendo suyo (18, b), también si el paso previo falló y lo guarda la tarea |
+| **DT-27.** Al anular después de reactivarlo: una marca de antes de la baja deja la falta; una hecha ya reactivado, en una sesión empezada antes, no | Nunca falta en las sesiones de antes de reactivarlo | Como DT-24: entonces estaba activo y la corrección de una lectura mal hecha no lo perdona |
+| **DT-28.** «A esa misma hora» (18, h) es que las horas se cruzan, como en `ENTRENADOR_OCUPADO`. La falta ya guardada no se borra: el día la deja de mostrar (`SIN_MARCAR`) mientras la otra asistencia sea válida. **La 035b debe leer igual** (`asistioALaMismaHora`) | Solo la misma hora de inicio | No se puede estar en dos clases que se cruzan |
+| **DT-29.** Bloque a medias: marcó c1, lo dan de baja y vuelve a las 18:30. c2 ya había empezado y no es seguida, así que c3 (19:00) necesita otra marca | Seguir la marca de c1 | Sale de la definición de «seguida»: el tramo anterior no tiene asistencia ni es seguido |
+| **DT-30.** Un registro a mano de una fecha anterior a reactivarlo no arrastra seguidas: se registra cada clase | Guardarlas | 18, f: no recibe seguidas de las sesiones que empezaron antes de reactivarlo |
+| **DT-31.** El motivo con `AQE1:` lo rechaza el esquema compartido; la web, además, borra el campo | Recortar solo el código | Así no queda ningún trozo del token en la pantalla (criterio 3) |
 
 Otras diferencias con lo planeado: las lecturas son una consulta por tabla y el cruce se hace en memoria (`lectura.ts`), sin filtro por entrenador ni por clase; hay además `dominio/sesiones.ts`, `dominio/pendientes.ts` y `bloqueos.ts`; y
 `backend/carga/verificar-aislamiento.ts` no cambia, porque ya recorre toda tabla con `academia_id`.

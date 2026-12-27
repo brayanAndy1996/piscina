@@ -8,8 +8,9 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { analizarBloques, type SesionEnBloque } from './dominio/bloque';
 import { fechaPermitida } from './dominio/decision';
 import { estadoDeSesion } from './dominio/estado';
+import { asistioALaMismaHora } from './dominio/pendientes';
 import { claveDeSesion } from './dominio/tipos';
-import { leerConAlumnos, leerEntrenadores, leerSesionesDeEntrenadores } from './lectura';
+import { leerConAlumnos, leerSesionesDeEntrenadores } from './lectura';
 import { aAsistenciaDeRespuesta, aClaseDeRespuesta, aEntrenador } from './respuestas';
 
 const ORDEN = new Intl.Collator('es');
@@ -36,7 +37,7 @@ export class DiaDeEntrenadoresService {
         });
       }
       const datos = await leerSesionesDeEntrenadores(tx, { desde: fecha, hasta: fecha });
-      const entrenadores = await leerEntrenadores(tx);
+      const { entrenadores } = datos;
       const conAlumnos = await leerConAlumnos(tx, datos.sesiones, datos.clases);
       const porTitular = new Map<string, Map<string, SesionEnBloque>>();
       const sesiones = datos.sesiones.map((sesion) => {
@@ -55,6 +56,7 @@ export class DiaDeEntrenadoresService {
           estado: estadoDeSesion(sesion, {
             seguida: analisis.get(clave)?.seguida ?? false,
             conAlumnos: conAlumnos.has(clave),
+            enOtraALaVez: asistioALaMismaHora(sesion, datos.sesiones),
             ahora,
           }),
           asistencia:
