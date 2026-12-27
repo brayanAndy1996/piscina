@@ -1316,6 +1316,25 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/clases-extra.spec.ts`) siembra su propia academia por SQL.
 
 
+## Después de traer la historia 045b
+
+La 045b es la segunda y última entrega de la 045 (D-43, punto 15). La secretaria también puede pasar a un alumno las clases que no usó el mes anterior, igual que el administrador, y esas clases valen hasta el último día del mes en curso. Hay una lista nueva, **Clases por completar**, en el menú de recepción, y el alumno ve en su panel cuántas clases le faltan programar. **No tiene migraciones, paquetes ni variables nuevas**: no hace falta `npm ci`, ni `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 045a, sigue primero «Después de traer la historia 045a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` corre la semilla, que agrega a `delfines` a Ximena Torres Campos (DNI `20000011`), la alumna de ejemplo de «Clases por completar» (ver «Probar el pase de clases y los avisos»). Si ya existe, no la vuelve a crear. Si solo quieres correr la semilla, usa `npm run db:semilla`.
+- La semilla crea a Ximena con las matrículas del mes en que se siembra. Si la sembraste en otro mes, ya no sale en las listas, porque la semilla no la vuelve a crear. Para verla otra vez, empieza de cero (ver «Borrar la base de desarrollo y empezar de cero»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el pase de clases y los avisos».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pase-de-clases.spec.ts`) crea su propia academia por SQL en cada corrida.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1421,7 +1440,7 @@ La contraseña inicial de cada uno es su DNI, y debe cambiarla al entrar. El DNI
 configuración de la academia"). Además tiene un segundo entrenador (Paula Fuentes Ibarra), dos planes y ocho clases de
 ejemplo (ver "Probar planes y clases"), y tres clientes con una solicitud de inscripción (ver "Probar la inscripción pública"). Además tiene una caja cerrada de
 ejemplo del 2 de noviembre de 2026, de la secretaria, y una caja cerrada de hoy del administrador con un ajuste de S/ 20.00
-que la corrige (ver "Probar la caja del día"). Desde la 043a, también una caja cerrada de hoy de la secretaria, con el cobro en efectivo de Carla Herrera Poma (ver «Probar los avisos y el bloqueo de la cuenta»). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
+que la corrige (ver "Probar la caja del día"). Desde la 043a, también una caja cerrada de hoy de la secretaria, con el cobro en efectivo de Carla Herrera Poma (ver «Probar los avisos y el bloqueo de la cuenta»). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Desde la 045b, `delfines` tiene también a Ximena Torres Campos (DNI `20000011`), una alumna de ejemplo sin cuenta de acceso que sale en «Clases por completar» (ver «Probar el pase de clases y los avisos»).
 
 Lo que ves en `/panel` depende del rol:
 
@@ -2552,7 +2571,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las clases recuperables
 
-La historia 018a (HU-35) deja al administrador habilitar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/1**) y en su panel, si tiene cuenta. Desde la 018b también se agendan en otra clase (ver «Probar la agenda de recuperación», más abajo). Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 018a (HU-35) deja al administrador pasar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Desde la 045b, también la secretaria las pasa (ver «Probar el pase de clases y los avisos»). Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/1**) y en su panel, si tiene cuenta. Desde la 018b también se agendan en otra clase (ver «Probar la agenda de recuperación», más abajo). Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2570,26 +2589,26 @@ npm run dev
 
 **1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/01/2027.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
 
-**No aparece «Habilitar».** Como noviembre ya tiene una habilitación vigente, la web no ofrece el botón, y no explica por qué no está. Para probar habilitar, primero anula la habilitación (paso 2).
+**No aparece «Pasar clases de noviembre».** Como noviembre ya tiene un pase vigente, la web no ofrece el botón, y no explica por qué no está. Para probar pasar de nuevo, primero anula el pase (paso 2).
 
-**2. Anular.** Pulsa **Anular** en la habilitación. En **Anular clases recuperables**, escribe un **Motivo de la anulación** de 3 a 200 caracteres, por ejemplo «Prueba de anular», y pulsa **Confirmar anulación**. La sección dice «Se anularon las 2 clases recuperables de noviembre de 2026.», la habilitación pasa a **Anulada** con la fecha y el motivo de la anulación, y aparece **Habilitar**. La anulación queda en la auditoría. Como en esta entrega nada suma clases usadas (eso lo hace la agenda, 018b), anular siempre se puede desde la web.
+**2. Anular.** Pulsa **Anular** en la habilitación. En **Anular clases recuperables**, escribe un **Motivo de la anulación** de 3 a 200 caracteres, por ejemplo «Prueba de anular», y pulsa **Confirmar anulación**. La sección dice «Se anularon las 2 clases recuperables de noviembre de 2026.», el pase pasa a **Anulada** con la fecha y el motivo de la anulación, y aparece **Pasar clases de noviembre**. La anulación queda en la auditoría. Como en esta entrega nada suma clases usadas (eso lo hace la agenda, 018b), anular siempre se puede desde la web.
 
-**3. Habilitar de nuevo.** Pulsa **Habilitar**. En **Habilitar clases recuperables**, el diálogo dice «Alumno: Camila Sofía Huamán Torres. De noviembre de 2026 no usó 4 clases de 12.». Deja **Cantidad de clases** en 4 o escribe 3; elige una **Fecha límite** entre hoy y el último día del mes siguiente (el diálogo dice hasta cuándo); escribe el **Motivo** de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes», y pulsa **Habilitar clases**. La sección dice «Se habilitaron 4 clases recuperables, hasta el…» con la fecha que elegiste, y el alumno y su apoderado verán ese motivo.
+**3. Pasar de nuevo.** Pulsa **Pasar clases de noviembre**. En el diálogo del mismo nombre, el texto dice «Alumno: Camila Sofía Huamán Torres. De noviembre de 2026 no usó 4 clases de 12.» y que las clases que pases no descuentan de su plan de este mes. **Cantidad de clases** ya dice 4 y **Fecha límite** ya dice el último día del mes en curso (en diciembre de 2026, 31/12/2026); puedes cambiarla, pero no puede ser posterior a ese día. Escribe el **Motivo** de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes», y pulsa **Pasar clases**. La sección dice «Se habilitaron 4 clases recuperables, hasta el 31/12/2026. El alumno y su apoderado ya las ven en su panel.», y el alumno y su apoderado verán ese motivo.
 
 **4. Los errores que puedes provocar.** La web los muestra junto al campo que falla:
 
-- **Cantidad de clases** mayor que 4: «Solo puedes habilitar hasta 4 clases: son las que el alumno no usó el mes anterior.»
-- **Cantidad de clases** vacía: «Escribe cuántas clases habilitas.»
+- **Cantidad de clases** mayor que 4: «Solo puedes pasar hasta 4 clases: son las que el alumno no usó el mes anterior.»
+- **Cantidad de clases** vacía: «Escribe cuántas clases pasas.»
 - **Fecha límite** vacía: «Elige la fecha límite.»
-- **Fecha límite** fuera de lo permitido, por ejemplo el 01/02/2027: «La fecha límite debe estar entre el DD/MM/AAAA y el 31/01/2027.», donde la primera fecha es hoy.
+- **Fecha límite** fuera de lo permitido, por ejemplo el 01/01/2027: «La fecha límite debe estar entre el DD/MM/AAAA y el 31/12/2026.», donde la primera fecha es hoy (el último día es el de este mes).
 - **Motivo** vacío: «Escribe el motivo (de 3 a 200 caracteres).»
-- **Dos pestañas:** si abres **Habilitar** en dos pestañas y confirmas en las dos, la segunda muestra en el diálogo «Las clases no usadas del mes anterior ya están habilitadas. Si necesitas cambiarlas, anula la habilitación y crea otra. Actualizamos la página.», y ya no deja enviar: hay que cerrarlo.
+- **Dos pestañas:** si abres **Pasar clases de noviembre** en dos pestañas y confirmas en las dos, la segunda muestra en el diálogo «Las clases no usadas del mes anterior ya están habilitadas. Si necesitas cambiarlas, anúlalas y pásalas otra vez. Actualizamos la página.», y ya no deja enviar: hay que cerrarlo.
 
-**Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. La sección **Clases recuperables** muestra el mes anterior y la habilitación, pero no tiene **Habilitar** ni **Anular**.
+**Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. Desde la 045b, la sección **Clases recuperables** le muestra lo mismo que al administrador: si Camila tiene un pase vigente de noviembre, el pase con el botón **Anular**; si no lo tiene y le sobran clases de noviembre, el botón **Pasar clases de noviembre**.
 
 **5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el menú del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
 
-**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y las de ejemplo de la 043a (Andrea, Bruno y Carla) sí están ligadas a un alumno, pero no tienen clases recuperables (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
+**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y las de ejemplo de la 043a (Andrea, Bruno y Carla) sí están ligadas a un alumno, pero no tienen clases recuperables (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador pasa y anula, que la secretaria también ve «Pasar clases» y «Anular», que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
 
 **7. Otras comprobaciones**
 
@@ -2757,6 +2776,22 @@ Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de e
 - Mover una clase extra cuyas fechas ya superan lo que le queda se rechaza; quitarla sí se puede.
 - El aviso «puede ir a las dos» sale también si le queda una sola clase.
 - El entrenador ve las clases extra con la etiqueta «Recuperación».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el pase de clases y los avisos
+
+Desde la 045b, recepción pasa a un alumno las clases que no usó el mes anterior, para usarlas hasta el último día del mes en curso. La lista **Clases por completar** muestra a quién le faltan clases por programar este mes y a quién le sobran clases del mes anterior sin pasar, y el alumno ve su aviso en el panel. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Ximena Torres Campos** (DNI `20000011`). Es inventada y **no tiene cuenta de acceso**. Su plan es de 12 clases con horario solo de lunes y miércoles, así que siempre le faltan clases por programar este mes; del mes anterior tiene 3 clases sin usar. Las fechas dependen del día en que sembraste la base.
+
+1. **Ver las listas.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En el menú del panel, pulsa **Clases por completar**. Hay dos pestañas, **Este mes** y **Del mes pasado**, y cada una dice cuántos alumnos tiene entre paréntesis. En **Este mes** aparece Ximena con **Faltan programar** y un número, y debajo «Le quedan 12 · N en su horario · 0 clases extra» (N cambia según el día). En **Del mes pasado** aparece con **3 clases sin usar**. Con el administrador (`10000001`) se ve igual.
+2. **Pasar las clases.** Pulsa la fila de Ximena en **Del mes pasado**. Se abre su ficha en la sección **Clases recuperables**. Pulsa **Pasar clases de noviembre** (si estás en diciembre de 2026, es el mes anterior). En el diálogo del mismo nombre, **Cantidad de clases** ya dice 3 y **Fecha límite** ya dice el último día del mes en curso. Deja la cantidad en **2**, para que el paso 3 deje una clase libre; escribe un **Motivo** de 3 a 200 caracteres (la familia lo verá) y pulsa **Pasar clases**. Verás «Se habilitaron 2 clases recuperables, hasta el 31/12/2026. El alumno y su apoderado ya las ven en su panel.», y Ximena sale de **Del mes pasado**, porque ya tiene un pase.
+3. **Agendar y marcar.** En la misma sección, pulsa **Agendar** en el pase, elige una fecha entre hoy y el 31/12/2026 y una clase de Básico con cupo ese día, y pulsa **Confirmar recuperación**. Para marcarla el mismo día, agenda hoy una clase que todavía no haya empezado; luego entra a **Asistencia**, busca `20000011` en **Buscar por DNI o nombre** y pulsa **Registrar asistencia** dentro de la hora de esa clase. El resultado dice **Le queda 1 de 2 recuperables**. Si no hay ninguna clase de Básico con cupo ese día, elige otra fecha.
+4. **Ver el aviso del alumno.** Con la semilla tal como viene, Ximena no puede entrar, así que su aviso no se ve a mano. Un alumno con clases por programar ve, arriba de su panel, «Te faltan programar 3 clases de marzo. Pídelas en recepción antes del 31 de marzo.» (si le falta una sola, «Te falta programar 1 clase de…», en singular). Con 0 clases por programar, no sale nada. La prueba E2E `e2e/pruebas/pase-de-clases.spec.ts` crea su propia alumna con cuenta y comprueba este aviso.
+5. **Lo que no ve nadie más.** **Clases por completar** no aparece en el menú del entrenador ni en el del alumno. El aviso solo lo ve el alumno o su apoderado en su panel; recepción ve la misma cuenta en la lista **Este mes**.
+
+**Deudas que verás** (en `specs/backlog.md`):
+
+- El último día del mes, después de la última clase, el aviso del alumno sigue diciendo «Pídelas en recepción antes del 31», aunque ya no quede ninguna clase por delante.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
