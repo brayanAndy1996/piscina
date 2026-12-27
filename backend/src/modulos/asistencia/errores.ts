@@ -16,7 +16,7 @@ export function claveYaUsada(): ErrorNegocio {
 
 const MENSAJES_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>> = {
   ALUMNO_INACTIVO: 'El alumno está inactivo.',
-  ASISTENCIA_YA_REGISTRADA: 'El alumno ya registró su asistencia de hoy.',
+  ASISTENCIA_YA_REGISTRADA: 'El alumno ya registró su asistencia.',
   PAGO_EN_VERIFICACION: 'El pago de su mensualidad está en verificación.',
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tiene una mensualidad vigente.',
   SIN_CLASES_RESTANTES: 'El alumno no tiene clases restantes en su mensualidad.',

@@ -265,6 +265,21 @@ describe('R5: el documento', () => {
     expect(documento.periodo).toBe('De 10/2026 a 11/2026');
     expect(JSON.stringify(documento)).not.toMatch(/PUNTUAL|TARDE|"QR"|"MANUAL"/);
   });
+
+  it('la asistencia y la falta de una clase extra lo dicen en las observaciones (045a, criterio 23)', () => {
+    const conExtras: RespuestaAsistenciaAlumno = {
+      ...respuesta,
+      meses: respuesta.meses.map((mes) => ({
+        ...mes,
+        registros: mes.registros.map((registro) => ({ ...registro, claseExtra: true as const })),
+      })),
+    };
+
+    const filas = documentoDeAsistenciaAlumno(conExtras, CONTEXTO).hojas[1]?.tablas[0]?.filas;
+
+    expect(filas?.[0]?.[7]).toBe('Clase extra');
+    expect(filas?.[2]?.[7]).toBe('Clase extra; Cubrió una falta');
+  });
 });
 
 describe('R7: el documento', () => {

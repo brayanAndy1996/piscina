@@ -336,7 +336,7 @@ describe('el resultado amarillo (criterios 7 y 19)', () => {
     await screen.findByRole('textbox', { name: 'Lectora de QR' });
     await leerConLectora(CONTENIDO);
     const resultado = await screen.findByRole('article', { name: 'Resultado: Atención' });
-    expect(within(resultado).getByText('Ya registró su asistencia de hoy.')).toBeInTheDocument();
+    expect(within(resultado).getByText('Ya registró su asistencia.')).toBeInTheDocument();
     expect(within(resultado).getByText('Marcó a las 18:12 (Tarde, de forma manual).')).toBeInTheDocument();
   });
 

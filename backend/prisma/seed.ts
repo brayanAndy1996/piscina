@@ -258,7 +258,7 @@ const ALUMNOS_CON_MESES_DE_EJEMPLO = [
 
 /**
  * Clases extra de ejemplo de `delfines` (spec 045a, criterio 24): hasta dos, en días distintos, para Lucía Ramos (la de los meses pagados) en su mensualidad del mes en curso, en clases de su nivel fuera de su
- * horario que la API aceptaría hoy (sin empezar, sin cierre y con lugar). Sin agregar alumnos ni usuarios, sin pago ni auditoría. Se crean una sola vez (se reconocen por sus claves fijas): repetir la semilla no
+ * horario, sin empezar, sin cierre y con lugar. No mira cuántas le faltan: siempre se quiere ver alguna. Sin agregar alumnos ni usuarios, sin pago ni auditoría. Se crean una sola vez (se reconocen por sus claves fijas): repetir la semilla no
  * las duplica ni pisa lo que el administrador haya hecho. Al principio del mes su horario ya completa el plan y el panel muestra «faltan 0»; si no quedan clases por delante en el mes, no se crea ninguna.
  */
 const EXTRAS_DE_EJEMPLO = {

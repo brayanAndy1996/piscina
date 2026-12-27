@@ -431,7 +431,7 @@ describe('el envío (criterio 32)', () => {
 
   it.each([
     ['ALUMNO_INACTIVO', 'ROJA', 'Resultado: No puede ingresar', 'El alumno está inactivo.'],
-    ['ASISTENCIA_YA_REGISTRADA', 'AMARILLA', 'Resultado: Atención', 'Ya registró su asistencia de hoy.'],
+    ['ASISTENCIA_YA_REGISTRADA', 'AMARILLA', 'Resultado: Atención', 'Ya registró su asistencia.'],
     ['SIN_CLASES_RESTANTES', 'ROJA', 'Resultado: No puede ingresar', 'No le quedan clases en su mensualidad.'],
   ] as const)('%s cierra el diálogo y muestra su tarjeta como el escaneo', async (codigo, alerta, titulo, motivo) => {
     servidor({ [RUTA_AUTORIZAR]: () => rechazo(codigo, alerta) });
