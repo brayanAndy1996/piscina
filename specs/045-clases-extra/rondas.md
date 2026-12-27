@@ -25,6 +25,7 @@ F1 y F2 corregidas y vueltas a atacar: resisten. No hace falta una tercera ronda
   descuenta, no crea falta y no cambia el cupo. Pasa en `estadoVisibleDeLaAgendada`, que no mira si hubo otra asistencia a esa hora.
 - **O1 (baja, anterior a la 045, pregunta para el responsable):** con el plan completo, si a la hora de una clase recuperable se asigna después la recuperación de un cierre, la
   lectura responde `SIN_CLASES_RESTANTES` y no usa la recuperable. Es el orden escrito (P-1 de la 018b).
+  - **Resuelta (Bryan, 27/12/2026):** usa la recuperable y el alumno entra. Criterio 14; se entrega con la 035a.
 
 Resistió: dos quitadas a la misma hora, el registro posterior en todos los bordes, el horario cambiado después y otra matrícula; una clase particular a la misma hora; dos
 procesos de la API en zonas distintas, en diez carreras, sin duplicar ni pasarse; R4, R5, R11 y el dashboard con extras asistidas, faltadas y canceladas; quitar y volver a
