@@ -976,7 +976,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Rutas nuevas:** `GET /api/clases-por-completar` (`AGENDAR_RECUPERACION`) y `GET /api/mi-panel/clases-por-programar` (la sesión del alumno, con alcance propio).
 - **Datos de ejemplo:** Ximena Torres Campos (`delfines`, DNI `20000011`), sin cuenta de acceso, sale en las dos listas. La semilla la crea una sola vez, con las matrículas del mes en que se siembra.
 - **Sin migraciones, paquetes ni variables nuevas.** Hace falta `npm run db:preparar`, que corre la semilla.
-- **Deuda** (en `specs/backlog.md`): el último día del mes, después de la última clase, el aviso sigue diciendo «Pídelas en recepción antes del 31»; y la condición de `horarios_con_clase` está repetida en `backend/src/modulos/recuperables/lectura-extras.ts`; y la sección «Mensualidad» de la ficha no se vuelve a pedir sola tras registrar una asistencia posterior desde la ficha.
+- **Deuda** (en `specs/backlog.md`): el último día del mes, después de la última clase, el aviso sigue diciendo «Pídelas en recepción antes del 31»; y la condición de `horarios_con_clase` está repetida en `backend/src/modulos/recuperables/lectura-extras.ts`.
 - **Lo que no trae:** los avisos por WhatsApp o correo (D-08 y D-37), pasar clases antes de que cierre el mes o más de un mes adelante, y cobrar o devolver dinero por clases no usadas.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 045b» y «Probar el pase de clases y los avisos» en la guía local.
 

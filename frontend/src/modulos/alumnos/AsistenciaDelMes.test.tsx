@@ -277,6 +277,51 @@ describe('«Registrar asistencia posterior» (criterio 32)', () => {
     await waitFor(() => expect(total('Faltas')).toHaveTextContent('1'));
   });
 
+  it('después de registrar vuelve a pedir la mensualidad de la ficha, para que sus clases usadas no queden atrás', async () => {
+    const ruta = `GET /api/mensualidades?alumnoId=${ID_ALUMNO}`;
+    // La sección «Mensualidad» solo pide el estado cuando ya tiene la oferta de renovación del alumno.
+    const api = servidor('SECRETARIA', {
+      [RUTA_POSTERIOR]: () => ({ estado: 201, cuerpo: resultadoPosterior() }),
+      [`GET /api/alumnos/${ID_ALUMNO}/renovacion`]: () => ({
+        estado: 200,
+        cuerpo: {
+          alumno: {
+            id: ID_ALUMNO,
+            nombres: 'Lucía Fernanda',
+            apellidos: 'Prado Quispe',
+            nivel: 'INTERMEDIO',
+            estado: 'ALUMNO_ACTIVO',
+          },
+          mesesPermitidos: [],
+          mes: '2026-11',
+          pagadoHasta: null,
+          proximoInicio: null,
+          mensualidadActual: null,
+          planes: [],
+          horas: [],
+        },
+      }),
+      [ruta]: () => ({
+        estado: 200,
+        cuerpo: {
+          mes: '2026-11',
+          hoy: '2026-11-26',
+          totales: { AL_DIA: 0, POR_VENCER: 0, VENCIDO: 0, PENDIENTE_VERIFICACION: 0 },
+          alumnos: [],
+          hayMas: false,
+        },
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const { usuario, dialogo } = await abrirDialogo();
+    await waitFor(() => expect(llamadas(api, ruta)).toHaveLength(1));
+    fireEvent.change(within(dialogo).getByLabelText('Hora de llegada'), { target: { value: '18:10' } });
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'No se leyó su QR en la puerta');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
+
+    await waitFor(() => expect(llamadas(api, ruta)).toHaveLength(2));
+  });
+
   it('para otro día escribe la fecha y la manda tal cual', async () => {
     const api = servidor('ADMIN', { [RUTA_POSTERIOR]: () => ({ estado: 201, cuerpo: resultadoPosterior() }) });
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
