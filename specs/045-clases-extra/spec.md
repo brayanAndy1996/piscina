@@ -109,7 +109,8 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
 
     Igual por QR y por búsqueda. Cada asistencia descuenta una clase del plan y tiene su puntual o tarde contra el inicio de su propia clase. _(crítico)_ (RN-14, D-11, D-16)
 12. **[a] Entre dos clases.** Sin ninguna en curso, la sesión que se mira es la próxima de hoy y, si ya no hay, la última. Quien marcó a las 08:00 y tiene una extra a las 17:00 recibe a las 12:00
-    `FUERA_DE_HORARIO` con la de las 17:00, no «ya registrada». Con una sola clase ese día, o sin ninguna, todo responde como hoy. _(crítico)_
+    `FUERA_DE_HORARIO` con la de las 17:00, no «ya registrada». Con una sola clase ese día, o sin ninguna, todo responde como hoy: con la clase de las 18:00 y una autorización a las
+    19:00, leer a las 19:35 da `ASISTENCIA_YA_REGISTRADA`. _(crítico)_
 13. **[a] Dos seguidas (P-2).** Se marca una vez en cada clase: una sola lectura nunca registra dos. El 201 lleva `siguienteClase: { horaInicio, horaFin }` si otra sesión suya empieza justo al
     terminar esta y le quedan clases, para que recepción lo sepa. La segunda se puede marcar por búsqueda sin sacar al alumno del agua. _(crítico)_ (D-16)
 14. **[a] Validaciones.** En una extra valen, en el orden de hoy: `ALUMNO_INACTIVO`, `ASISTENCIA_YA_REGISTRADA`, `PAGO_EN_VERIFICACION` o `MENSUALIDAD_NO_VIGENTE`, `SIN_CLASES_RESTANTES`,
@@ -287,7 +288,7 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-3.** «Una por hora» en la base y en todas las vías, sin excepciones por tipo.
 - **DT-4.** F se calcula en cada lectura con una sola función; no se guarda ninguna bolsa de extras.
 - **DT-5.** Al completar el plan, o si la hora pasa a su horario, las extras se quitan de verdad, no se ignoran al leer.
-- **DT-6.** Un solo `POST` asigna, mueve y quita, todo o nada. Quitar no pide motivo: la causa queda como texto fijo.
+- **DT-6.** Un solo `POST` asigna, mueve y quita, todo o nada. Quitar no pide motivo: la causa queda como texto fijo. Lo que quita el sistema (cierre, cambio de horario o de nivel, plan completo) se audita igual, como `CLASES_EXTRA_QUITADAS`.
 - **DT-7.** El pase es la habilitación de la 018a; cambian el permiso y el tope de la fecha.
 - **DT-8.** Se reutiliza `AGENDAR_RECUPERACION`: son las mismas dos celdas.
 - **DT-9.** Autorizar otro horario suma una clase y no reemplaza la del día, pero tampoco deja falta: D-43 permite las dos y D-08 mantiene la excepción.

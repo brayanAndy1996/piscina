@@ -4,12 +4,12 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
 
 ## 045a · Clases extra y varias por día
 
-- [ ] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 1, 2, 12, 13, 18, 22)
-- [ ] T2 · test-writer · Nuevas en rojo: modelo, como app y como dueño (criterios 1 a 3)
-- [ ] T3 · test-writer · Nuevas en rojo: cuántas faltan, asignar, orden, bordes, cupo, último lugar, cambiar y quitar (criterios 4 a 10)
-- [ ] T4 · test-writer · Nuevas en rojo: qué escaneo cuenta, dos seguidas, reintentos, completar el plan, faltas, registro posterior y otro horario (criterios 11 a 18)
-- [ ] T5 · test-writer · Nuevas en rojo: permisos, aislamiento, idempotencia, auditoría, cierres, horario y nivel (criterios 19 a 22)
-- [ ] T6 · tester · Confirma que fallan por la razón esperada
+- [x] T1 · test-writer · Protegidas que cambian, según la tabla de `spec.md`, con su motivo en la cabecera. Commit propio (criterios 1, 2, 12, 13, 18, 22)
+- [x] T2 · test-writer · Nuevas en rojo: modelo, como app y como dueño (criterios 1 a 3)
+- [x] T3 · test-writer · Nuevas en rojo: cuántas faltan, asignar, orden, bordes, cupo, último lugar, cambiar y quitar (criterios 4 a 10)
+- [x] T4 · test-writer · Nuevas en rojo: qué escaneo cuenta, dos seguidas, reintentos, completar el plan, faltas, registro posterior y otro horario (criterios 11 a 18)
+- [x] T5 · test-writer · Nuevas en rojo: permisos, aislamiento, idempotencia, auditoría, cierres, horario y nivel (criterios 19 a 22)
+- [x] T6 · tester · Confirma que fallan por la razón esperada
 - [ ] T7 · backend · Contratos, las dos migraciones y `schema.prisma` (criterios 1 a 3)
 - [ ] T8 · backend · Dominio puro con unitarias, `leerClasesDelMes`, ocupación por rango de días, ficha, oferta y el `POST` (criterios 4 a 10, 19 a 21)
 - [ ] T9 · backend · Marcado, registro posterior, faltas, completar el plan y otro horario (criterios 11 a 18)

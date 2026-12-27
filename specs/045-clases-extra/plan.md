@@ -66,7 +66,8 @@ El de la 038 (criterio 33) y la 043b, sin cambios de lugar: `usuarios` → consu
 ### 5. El marcado
 
 - `elegirSesion`: la que contiene el instante; si no, la primera que empieza después; si no, la última.
-- `esAsistenciaDeLaSesion`: la de la misma `hora_inicio`. `asistenciaDeGrupoEn` queda como respaldo cuando la sesión ya no está en su horario. Sin ninguna sesión ese día, cualquier asistencia de grupo, como hoy.
+- `esAsistenciaDeLaSesion`: la de la misma `hora_inicio`. `asistenciaDeGrupoEn` queda como respaldo cuando la sesión ya no está en su horario. Sin ninguna sesión ese día, cualquier asistencia de grupo, como hoy. Ya sin clase en curso ni próxima, también
+  cuenta una autorizada hoy en otro horario (criterio 12): se relee la de las 19:00 a las 19:35 y sale `ASISTENCIA_YA_REGISTRADA`.
 - Una extra entra a `decidirMarcado` por el camino de la mensualidad (`sesionAgendada: false`), con `incluida`; registra `RECUPERACION`, llena `asistencia_id` y suma en `matriculas`.
 - `quitarExtrasAlCompletar(tx, matriculaId, ahora, actor)` se llama en el marcado, el posterior y la autorización cuando el `UPDATE` devuelve `usadas = totales`.
 - Las constantes `RESTRICCION_UN_DIA` pasan al nombre nuevo en `marcado.service.ts` y `autorizacion.service.ts`.
