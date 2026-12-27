@@ -20,7 +20,7 @@ export interface EntradaDeHabilitar {
   readonly yaHabilitada: boolean;
   readonly cantidad: number;
   readonly fechaLimite: string;
-  /** El rango permitido de la fecha límite: hoy de Lima y el último día de M+1. */
+  /** El rango permitido de la fecha límite: hoy de Lima y el último día de M. */
   readonly desde: string;
   readonly hasta: string;
 }

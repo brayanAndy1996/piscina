@@ -58,8 +58,8 @@ describe('las decisiones de habilitar clases recuperables (criterio 5)', () => {
   it.each([
     ['el día anterior a hoy', '2026-12-08', false],
     ['hoy', '2026-12-09', true],
-    ['el último día de M+1', '2027-01-31', true],
-    ['el día posterior al último día de M+1', '2027-02-01', false],
+    ['el último día permitido', '2027-01-31', true],
+    ['el día posterior al último permitido', '2027-02-01', false],
   ])('la fecha límite %s (%s)', (_nombre, fechaLimite, valida) => {
     const decision = decidirHabilitacion(entrada({ fechaLimite }));
 
