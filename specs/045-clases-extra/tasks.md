@@ -33,7 +33,7 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
 - [ ] T18 · test-writer · Nuevas en rojo: quién pasa, cuántas, una sola vez, hasta cuándo, sin mensualidad, dos bolsas y auditoría (criterios 25 a 30)
 - [ ] T19 · test-writer · Nuevas en rojo: acceso y aislamiento de las dos lecturas nuevas (criterios 31, 32)
 - [ ] T20 · tester · Confirma el rojo
-- [ ] T21 · backend · Permiso, fecha límite, «Clases por completar» y el aviso del alumno (criterios 25 a 32)
+- [x] T21 · backend · Permiso, fecha límite, «Clases por completar» y el aviso del alumno (criterios 25 a 32)
 - [ ] T22 · frontend · Menú y página, «Pasar clases de…» y aviso en el panel, con pruebas de componentes (criterio 33)
 - [ ] T23 · frontend y backend · E2E, semilla y medición de la lista con la carga de la 026 (criterios 31, 34)
 - [ ] T24 · adversarial · Máximo 3 rondas. Atacar:

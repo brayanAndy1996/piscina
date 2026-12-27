@@ -100,6 +100,26 @@ se pidió a propósito la misma primera hora libre, y por eso se ordenan en la f
 - `permisos.ts`: `HABILITAR_CLASES_RECUPERABLES` suma `SECRETARIA: 'TODO'`. `SeccionRecuperables` ya mira el permiso: solo cambian los textos y los valores iniciales.
 - `mesesDeLaHabilitacion`: `hasta` pasa a `ultimoDiaDelMes(enCurso)`. La semilla de la 018b conserva su fecha de M+1, escrita directo en la base, para funcionar el último día del mes.
 - «Clases por completar»: `leerClasesDelMes` con `alumnoId` nulo, y una consulta de matrículas `FINALIZADA` de M−1 con no usadas y sin habilitación `VIGENTE`. Lectura `RepeatableRead`, sin bloqueos.
+- El aviso del alumno es la misma función con su id; con el alumno `INACTIVO`, a quien no se le asigna ninguna extra, responde 0.
+
+### Medición de «Clases por completar» (T23, 27/12/2026, en la nube)
+
+Base de carga de la 026 (5 academias, 2 000 alumnos, 450 427 filas; `--ahora` lunes 28/12/2026 09:05) en `aq038_carga`, más 455 pases vigentes, 1 130 clases extra y un cierre con recuperaciones por academia. Se mide la mayor
+(700 alumnos y 7 110 matrículas, 595 de ellas de diciembre): la API compilada en un proceso, rol sin privilegios, 10 conexiones y reloj fijo, sin k6 ni red. Tres copias: con `ANALYZE`; sin `pg_stats`; y
+con las estadísticas tomadas **sin** la academia medida (PostgreSQL estima una fila en todo).
+
+| `GET /api/clases-por-completar`, p50 / p95 en ms (n = 100) | Reloj | Con `ANALYZE` | Sin estadísticas | Academia desconocida |
+| --- | --- | --- | --- | --- |
+| c=1 | 01/12 09:05 (`mesPasado` 200 y `hayMas`) | 60 / 66 | 84 / 87 | 166 / 185 |
+| c=5 | 01/12 09:05 | 91 / 124 | 116 / 172 | 246 / 372 |
+| c=1 | 28/12 09:05 (las dos listas en 200 y `hayMas`, 61 KB) | 35 / 40 | 60 / 65 | 144 / 167 |
+| c=5 | 28/12 09:05 | 62 / 85 | 89 / 123 | 244 / 325 |
+
+El máximo fue 461 ms. La ficha (`GET …/clases-extra`, c=1) queda en p95 de 14 a 25 ms en las tres.
+
+**La primera versión no servía:** `leerClasesDelMes` de toda la academia tardaba 60 s incluso con `ANALYZE` (un anti-join contra `asistencias` descartaba 575 millones de filas) y más de 2 min con la academia desconocida.
+La definición sigue siendo una, con la consulta reescrita: asistencias, cierres, horarios y recuperaciones de cierre en pasos `MATERIALIZED` por lista de ids, `NOT IN` con hash para las ya asistidas, y la clase de una
+recuperación de cierre unida con la condición de la vista `horarios_con_clase` (la vista, dentro, cruzaba toda la academia). Se comparó con la versión anterior sobre 8 505 filas de la carga: ninguna distinta.
 
 ## Decisiones
 
