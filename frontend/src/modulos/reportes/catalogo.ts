@@ -2,7 +2,7 @@ import type { NombreDeReporte, NombreDeReporteDeAsistencia } from '@aquagestion/
 
 /**
  * Los reportes que la pantalla `/panel/reportes` sabe mostrar (spec 033, DT-18). La 033a trae R1, R2 y R3; la 033b suma R8, R9 y R14; la 034a suma R4, R5 y R7 en el
- * grupo «Asistencia y operación» y la 034b, R10, R11, R13 y R15: cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en
+ * grupo «Asistencia y operación» y la 034b, R10, R11, R13 y R15; la 044, «Inscripciones en línea» (R17): cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en
  * `visor.tsx`). Lo que llega de `opciones.reportes` y no está en el catálogo no se ofrece.
  */
 export type ReporteDeDinero = Extract<
@@ -13,6 +13,7 @@ export type ReporteDeDinero = Extract<
   | 'PAGOS_YAPE_TRANSFERENCIA'
   | 'AJUSTES_DE_MONTO'
   | 'PAGOS_ENTRENADORES'
+  | 'INSCRIPCIONES_EN_LINEA'
 >;
 export type ReporteDeAsistencia = Extract<
   NombreDeReporteDeAsistencia,
@@ -52,6 +53,8 @@ export interface DefinicionDeReporte {
   conFuturo?: boolean;
   /** R11: no tiene periodo, siempre es el mes de hoy (034, criterio 11 c). */
   sinPeriodo?: boolean;
+  /** «Inscripciones en línea» (044): no hay PDF y el Excel se descarga desde sus partes (`DescargasPorPartes`). */
+  soloExcel?: boolean;
   grupo: GrupoDeReporte;
 }
 
@@ -105,6 +108,16 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
     ruta: 'pagos-entrenadores',
     unSoloDia: false,
     porMeses: true,
+    grupo: 'DINERO',
+  },
+  INSCRIPCIONES_EN_LINEA: {
+    nombre: 'INSCRIPCIONES_EN_LINEA',
+    titulo: 'Inscripciones en línea',
+    descripcion:
+      'Quiénes se inscribieron por la página web y pagaron por Yape o transferencia. El Excel lleva además su voucher y su foto.',
+    ruta: 'inscripciones-en-linea',
+    unSoloDia: false,
+    soloExcel: true,
     grupo: 'DINERO',
   },
   ASISTENCIA_GENERAL: {

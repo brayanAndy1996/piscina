@@ -603,6 +603,13 @@ docker compose ps</code></pre>
         <td><a href="#asistencia-sin-pago">Asistencia sin pago</a></td>
       </tr>
       <tr>
+        <td><strong>Inscripciones en línea (044)</strong></td>
+        <td>
+          El Yape pendiente de <code>AQ-SM0003</code> (Mateo Quispe Rojas, <code>20000003</code>), que se inscribió solo desde la página. Al aprobarlo, sale en el reporte de «Inscripciones en línea». La semilla no trae fotos: su foto sale como «Sin foto».
+        </td>
+        <td><a href="#reportes-inscripciones-en-linea">Inscripciones en línea</a></td>
+      </tr>
+      <tr>
         <td><strong>Pagos a entrenadores</strong></td>
         <td>
           A Mario Castro Vega: «Sueldo de octubre» y «Sueldo de noviembre» (S/ 1200.00 cada uno, ya pagados) y un
@@ -1303,7 +1310,7 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto y los pagos a entrenadores. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto, los pagos a entrenadores y, solo para el administrador, las inscripciones en línea. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF; las inscripciones en línea, solo en Excel.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
@@ -2987,10 +2994,10 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se rebajó o recargó en los cobros con monto ajustado y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Cualquier reporte lo puedes llevar a Excel o a PDF.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se rebajó o recargó en los cobros con monto ajustado y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Casi todos los reportes los puedes llevar a Excel o a PDF; «Inscripciones en línea», solo a Excel.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones, los cierres y recuperaciones y las inscripciones en línea, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
 
-  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación por hora, las excepciones y los cierres y recuperaciones son solo del administrador: la secretaria no los ve.</p></div>
+  <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. Solo «Inscripciones en línea», que ve el administrador, muestra el DNI y un celular de cada alumno, y su Excel lleva el voucher y la foto. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación por hora, las excepciones, los cierres y recuperaciones y las inscripciones en línea son solo del administrador: la secretaria no los ve.</p></div>
 
   <h3>Qué reportes hay</h3>
   <p>Los reportes están en dos grupos del selector: <strong>Dinero</strong>, con los de dinero, y <strong>Asistencia y operación</strong>, con los de asistencia y mensualidades.</p>
@@ -3002,6 +3009,7 @@ npm ci</code></pre>
     <tr><td><strong>Pagos por Yape y transferencia</strong></td><td>Los pagos que todavía no están confirmados: los pendientes de verificar y los rechazados, con la fecha de envío, el monto, el número de operación y, si fue rechazado, quién lo rechazó y el motivo. Los pagos confirmados no salen aquí: están en «Ingresos y finanzas».</td></tr>
     <tr><td><strong>Ajustes de monto</strong></td><td>Los cobros en los que se cambió el monto: cuánto se rebajó o recargó, lo calculado, lo cobrado, quién lo hizo y por qué. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Pagos a entrenadores</strong></td><td>Los pagos ya cancelados a los entrenadores, por mes de trabajo, con su origen (desde la caja o externo) y su monto. Los anulados no salen. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Inscripciones en línea</strong></td><td>Quiénes se inscribieron por la página web y pagaron por Yape o transferencia, con sus datos, el voucher y la foto del alumno. Solo lo ve el administrador, y se descarga solo en Excel: si el periodo tiene más de 200 inscripciones, en partes.</td></tr>
     <tr><td><strong>Asistencia general</strong></td><td>Cuántos alumnos asistieron a cada clase, a cada hora y en cada día, cuántos faltaron, y qué tan llena estuvo cada clase y cada hora frente a su cupo. No trae nombres de alumnos.</td></tr>
     <tr><td><strong>Asistencia por alumno</strong></td><td>La asistencia de un alumno mes por mes: cada clase a la que vino, cada falta, su hora de llegada y sus totales, con las clases que le quedan de su matrícula.</td></tr>
     <tr><td><strong>Mensualidades</strong></td><td>Quién está al día, por vencer, vencido o con el pago en verificación en un mes, con su plan, su horario y las clases que usó.</td></tr>
@@ -3014,7 +3022,7 @@ npm ci</code></pre>
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» o «Pagos a entrenadores») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Ajustes de monto», «Pagos a entrenadores», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto», «Pagos a entrenadores» o «Inscripciones en línea») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Ajustes de monto», «Pagos a entrenadores», «Inscripciones en línea», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
     <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación por hora» no tiene fechas: siempre es el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
@@ -3170,7 +3178,7 @@ npm ci</code></pre>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
   <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación por hora», siempre el mes de hoy.</p>
-  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.».</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.». «Inscripciones en línea» tiene el mismo límite en pantalla, pero su Excel lleva como mucho 200 inscripciones por archivo: si hay más, se divide en partes (ver <a href="#reportes-inscripciones-en-linea">Inscripciones en línea</a>).</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3186,6 +3194,7 @@ npm ci</code></pre>
     <li><strong>Pagos por Yape y transferencia</strong>: las hojas «Pagos» y «Totales».</li>
     <li><strong>Ajustes de monto</strong>: las hojas «Por persona» y «Ajustes».</li>
     <li><strong>Pagos a entrenadores</strong>: las hojas «Pagos» y «Por entrenador».</li>
+    <li><strong>Inscripciones en línea</strong>: la hoja «Inscripciones», con el aviso de datos personales arriba, una fila por inscripción con su voucher y su foto, y la fila «Total». Solo en Excel.</li>
     <li><strong>Asistencia general</strong>: las hojas «Por clase», «Por hora» (si hay horas con cupo) y «Sesiones».</li>
     <li><strong>Asistencia por alumno</strong>: las hojas «Resumen» y «Registros».</li>
     <li><strong>Mensualidades</strong>: las hojas «Alumnos» y «Totales».</li>
@@ -3197,6 +3206,17 @@ npm ci</code></pre>
   </ul>
   <div class="consejo"><p>El archivo no se guarda en el sistema: cada descarga se arma con los datos de ese momento. Si alguien cobra entre «Ver reporte» y «Descargar», el archivo trae ese cobro y dice a qué hora se generó.</p></div>
 
+  <h3 id="reportes-inscripciones-en-linea">Inscripciones en línea</h3>
+  <p>Son las personas que se inscribieron por la página web y pagaron por Yape o transferencia, con el pago ya aprobado. Las ves con sus datos y, en el Excel, con su voucher y su foto. Solo lo ve el administrador, y solo se descarga en Excel.</p>
+  <div class="atencion"><p>El Excel contiene datos personales y fotos, también de menores de edad. No lo compartas: una vez descargado, el sistema no puede protegerlo. Queda registrado quién lo descargó y cuándo.</p></div>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Reportes</span>, en el grupo <strong>Dinero</strong>, elige <strong>Inscripciones en línea</strong> y pulsa <kbd>Ver reporte</kbd> con las fechas del periodo (como mucho 12 meses).</li>
+    <li>Arriba ves cuántas inscripciones hay y cuánto suman, por Yape y por transferencia. Debajo, la tabla de 50 en 50: la fecha de la caja, cuándo se envió el comprobante, el alumno, su DNI, el apoderado, un celular, el plan, el periodo, el método, el número y la fecha de la operación, el monto, quién envió el comprobante («La persona» o «Recepción»), quién lo verificó y si tiene foto («Con foto» o «Sin foto»). En la pantalla no se ven el voucher ni la foto.</li>
+    <li>Pulsa <kbd>Descargar Excel</kbd>. Si el periodo tiene 200 inscripciones o menos, sale un solo archivo. Si tiene más, aparece un botón por parte, como <kbd>Del 01/12/2026 al 04/12/2026 (150)</kbd>: descarga una parte cada vez. Si un día tiene más de 200, esa parte sale sin botón y con «Son más de 200 en un día: no caben en un archivo.».</li>
+  </ol>
+  <p>En el Excel, cada fila lleva su voucher (la imagen del pago aprobado) y la foto actual del alumno. Sin foto dice «Sin foto», y una imagen que no se pudo leer dice «No disponible».</p>
+  <div class="regla"><p>Si entre que ves el reporte y descargas se aprueba otro pago en esas fechas y la parte pasa de 200, la web dice «Hay inscripciones nuevas en estas fechas. Vuelve a ver el reporte.»: pulsa <kbd>Ver reporte</kbd> y descarga la parte nueva.</p></div>
+
   <h3>Qué puede hacer cada rol</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Acción</th><th>Administrador</th><th>Secretaria</th></tr>
@@ -3205,6 +3225,7 @@ npm ci</code></pre>
     <tr><td>Ver «Ajustes de monto» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Ver «Asistencia general», «Asistencia por alumno» y «Mensualidades»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
     <tr><td>Ver «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
+    <tr><td>Ver «Inscripciones en línea» y descargar su Excel</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Descargar en Excel y en PDF</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (lo que ve en pantalla)</td></tr>
   </table></div>
@@ -3221,6 +3242,11 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Hay muchas descargas en curso. Intenta en unos segundos.»?</summary><div><p>Ya hay varias descargas de reportes en curso. Espera unos segundos y vuelve a hacer clic en <kbd>Descargar Excel</kbd> o en <kbd>Descargar PDF</kbd>.</p></div></details>
   <details class="faq"><summary>¿Qué hago si sale «No se pudo cargar el reporte»?</summary><div><p>Haz clic en <kbd>Reintentar</kbd>. Si vuelve a fallar, revisa que el sistema siga encendido y que tengas conexión.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo el filtro «Persona de la caja»?</summary><div><p>Solo lo ve el administrador. La secretaria siempre ve sus propias cajas.</p></div></details>
+  <details class="faq"><summary>¿Por qué no sale una inscripción que sí pagó por Yape?</summary><div><p>El reporte solo tiene las inscripciones que la persona hizo sola desde la página web y cuyo Yape o transferencia ya está aprobado. Si el pago sigue pendiente o lo rechazaste, revisa <a href="#pagos">Verificación de pagos</a>. Si pagó en efectivo, está en «Ingresos y finanzas». Si recepción hizo la inscripción, tampoco sale; si solo registró el voucher que la persona le mandó, sí sale, con «Recepción» en «Comprobante enviado por». Las renovaciones y las clases particulares no salen aquí.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Hay inscripciones nuevas en estas fechas. Vuelve a ver el reporte.»?</summary><div><p>Entre que viste el reporte y descargaste, se aprobó otro pago en esas fechas, y la parte que elegiste ya pasa de 200. Pulsa <kbd>Ver reporte</kbd> otra vez: aparecen los botones con las partes nuevas.</p></div></details>
+  <details class="faq"><summary>¿Por qué dice «Son más de 200 en un día: no caben en un archivo.»?</summary><div><p>Ese día se aprobaron más de 200 inscripciones en línea, y un archivo no puede llevar más de 200. La pantalla sí las muestra. Es un caso raro: avísale a quien administra el sistema.</p></div></details>
+  <details class="faq"><summary>¿Por qué dice «No disponible» en el voucher o en la foto?</summary><div><p>La imagen no está en el almacén, no se pudo leer o tardó más de 15 segundos. Vuelve a descargar el Excel. Si sigue igual, avísalo.</p></div></details>
+  <details class="faq"><summary>¿Por qué dice «Sin foto»?</summary><div><p>El alumno no tiene foto cargada. La foto es opcional, y el Excel toma la que tiene hoy.</p></div></details>
 
   <p>Para las cajas de un día, mira <a href="#cajas-del-dia">Cajas del día</a>; para las de días anteriores, <a href="#historial-cajas">Historial de caja</a>. Para aprobar o rechazar un pago, mira <a href="#pagos">Verificación de pagos</a>.</p>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -5125,6 +5151,10 @@ npm ci</code></pre>
           <dd>El número de clases (de 1 a 31) que recepción permite a un alumno que todavía no pagó el mes en curso. Vale solo ese mes.</dd>
           <dt>Asistencia sin pago</dt>
           <dd>La clase que el alumno asiste con su permiso. Queda pendiente de avisar a sus padres hasta que pulses «Ya avisé», y se descuenta de su mensualidad si después paga ese mes.</dd>
+          <dt>Inscripción en línea</dt>
+          <dd>La que la persona hace sola desde la página web, sin que recepción la cargue. El reporte «Inscripciones en línea» solo cuenta las que ya tienen su Yape o transferencia aprobado.</dd>
+          <dt>Parte de un archivo</dt>
+          <dd>Lo que cabe en un Excel de «Inscripciones en línea»: como mucho 200 inscripciones, de fechas seguidas. Si el periodo tiene más, son varias partes, una por botón.</dd>
           <dt>QR</dt>
           <dd>El código cuadrado del carnet que se escanea para marcar asistencia. Es un código al azar, no el DNI.</dd>
         </dl>

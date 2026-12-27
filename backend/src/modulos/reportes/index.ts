@@ -3,11 +3,17 @@
 // Excel y PDF que reutilizan la 034 y la 036 (sin Nest las funciones de documento y los generadores):
 //   DocumentoDeReporte                el modelo común que arma la función de documento de cada reporte y leen los dos generadores.
 //   GENERADOR_EXCEL_REPORTE y GENERADOR_PDF_REPORTE  los tokens de los generadores (las pruebas los reemplazan); `generarExcelDeReporte` y `generarPdfDeReporte` son los reales.
-//   ColaDeExportacion                 la cola por proceso de las exportaciones (2 a la vez, 8 en espera, 2 por persona y 4 por academia).
+//   ColaDeExportacion                 la cola por proceso de las exportaciones (2 a la vez, 8 en espera, 2 por persona y 4 por academia). «Inscripciones en línea» (044),
+//                                     con imágenes, tiene la suya (`ColaDeExportacionConImagenes`: 1, 4, 1 y 2).
 //   DefinicionDeReporte               lo que cada reporte aporta a la exportación (034, DT-5): permiso, resolución de la consulta, lectura, documento y nombre en el archivo.
 //   ExportacionService.exportar(...)  turno, nueva comprobación de la sesión, lectura, documento, generación y nombre del archivo, para la definición que se le pase.
 //   atenderDescarga(...)              la respuesta de una descarga abandonable, con las cabeceras escritas con el `Buffer` completo.
-export { ColaDeExportacion, LIMITES_DE_EXPORTACION } from './exportacion/cola';
+export {
+  ColaDeExportacion,
+  ColaDeExportacionConImagenes,
+  LIMITES_DE_EXPORTACION,
+  LIMITES_DE_EXPORTACION_CON_IMAGENES,
+} from './exportacion/cola';
 export type { ContextoDelArchivo, DefinicionDeReporte } from './exportacion/definicion';
 export { atenderDescarga } from './exportacion/descarga';
 export {

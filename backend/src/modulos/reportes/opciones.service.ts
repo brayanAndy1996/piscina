@@ -10,7 +10,7 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { type ConsultaCruda, resolverOpciones } from './acceso';
 
 /**
- * Los reportes que cada alcance puede ver, en el orden de la tabla del criterio 1. R8 lo ven los dos alcances; R9 y R14 (033b), solo `TODO`.
+ * Los reportes que cada alcance puede ver, en el orden de la tabla del criterio 1. R8 lo ven los dos alcances; R9 y R14 (033b) y las inscripciones en línea (044), solo `TODO`.
  */
 const REPORTES_POR_ALCANCE: Readonly<Record<AlcanceDeReporte, readonly NombreDeReporte[]>> = {
   TODO: [
@@ -20,6 +20,7 @@ const REPORTES_POR_ALCANCE: Readonly<Record<AlcanceDeReporte, readonly NombreDeR
     'PAGOS_YAPE_TRANSFERENCIA',
     'AJUSTES_DE_MONTO',
     'PAGOS_ENTRENADORES',
+    'INSCRIPCIONES_EN_LINEA',
   ],
   SU_CAJA: ['INGRESOS', 'INGRESOS_DIARIOS', 'CIERRES_CAJA', 'PAGOS_YAPE_TRANSFERENCIA'],
 };

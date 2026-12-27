@@ -7,9 +7,13 @@ export function consultaInvalida(campo: string, mensaje: string): ErrorNegocio {
   return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores: [{ campo, mensaje }] });
 }
 
-/** El 422 de un reporte con más de `TOPE_DE_FILAS_DE_REPORTE` filas de detalle (criterio 12): nunca se corta en silencio. */
-export function reporteDemasiadoGrande(): ErrorNegocio {
-  return new ErrorNegocio(422, 'REPORTE_DEMASIADO_GRANDE', MENSAJE_REPORTE_DEMASIADO_GRANDE, {
-    tope: TOPE_DE_FILAS_DE_REPORTE,
-  });
+/**
+ * El 422 de un reporte con más filas que su tope (criterio 12): nunca se corta en silencio. Por omisión, las 5 000 filas de detalle; el archivo de «Inscripciones en
+ * línea» (044) tiene el suyo, de 200, con su mensaje y el mismo código.
+ */
+export function reporteDemasiadoGrande(
+  tope: number = TOPE_DE_FILAS_DE_REPORTE,
+  mensaje: string = MENSAJE_REPORTE_DEMASIADO_GRANDE,
+): ErrorNegocio {
+  return new ErrorNegocio(422, 'REPORTE_DEMASIADO_GRANDE', mensaje, { tope });
 }

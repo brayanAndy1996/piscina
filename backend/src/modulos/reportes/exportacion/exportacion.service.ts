@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { SesionVerificada } from '../../autenticacion/tipos';
-import { errorDeAborto } from '../../caja';
+import { type ColaDeGeneracion, errorDeAborto } from '../../caja';
 import type { ConsultaCruda } from '../acceso';
 import { ColaDeExportacion } from './cola';
 import type { DefinicionDeReporte } from './definicion';
@@ -12,6 +12,8 @@ export type FormatoDeArchivo = 'xlsx' | 'pdf';
 export interface OpcionesDeLaExportacion {
   readonly senal: AbortSignal;
   readonly volverAVerificar: () => Promise<SesionVerificada>;
+  /** La IP del cliente, para los reportes que auditan la descarga (044). */
+  readonly ip?: string | null;
 }
 
 /** El archivo ya armado: su nombre, su tipo y los bytes completos. */
@@ -42,6 +44,9 @@ function exigirQueSigaViva(senal: AbortSignal): void {
  * 5. una sola lectura del reporte (la misma función y la misma validación del JSON);
  * 6. fuera de la transacción, el documento (puro) y el generador (con la señal). El archivo vive solo en memoria (criterio 36).
  * El turno se libera siempre (200, 4xx, 500 o descarga abandonada).
+ *
+ * Los pasos opcionales de la definición (044) van entre 5 y 6 (`preparar`, ya sin transacción) y después de 6 (`antesDeEntregar`, con el archivo armado y la conexión
+ * viva). Hay una segunda instancia con su propia cola para «Inscripciones en línea» (`EXPORTACION_CON_IMAGENES`): no comparte turno ni orden de arranque.
  */
 @Injectable()
 export class ExportacionService {
@@ -53,7 +58,7 @@ export class ExportacionService {
   private ultimoArranque: Promise<void> = Promise.resolve();
 
   constructor(
-    private readonly cola: ColaDeExportacion,
+    @Inject(ColaDeExportacion) private readonly cola: ColaDeGeneracion,
     @Inject(GENERADOR_EXCEL_REPORTE) private readonly excel: GeneradorDeReporte,
     @Inject(GENERADOR_PDF_REPORTE) private readonly pdf: GeneradorDeReporte,
   ) {}
@@ -84,8 +89,12 @@ export class ExportacionService {
       const vigente = await opciones.volverAVerificar();
       exigirQueSigaViva(senal);
       const consulta = definicion.resolver(vigente, cruda);
-      const lectura = await definicion.leer(vigente.usuario.academiaId, consulta);
+      let lectura = await definicion.leer(vigente.usuario.academiaId, consulta);
       exigirQueSigaViva(senal);
+      if (definicion.preparar !== undefined) {
+        lectura = await definicion.preparar(lectura, vigente.usuario.academiaId, senal);
+        exigirQueSigaViva(senal);
+      }
 
       // La transacción ya terminó: nada de la base queda abierto mientras se arma el archivo.
       const documento = definicion.documento(lectura, { academia: vigente.academia.nombre, usuario: vigente.usuario });
@@ -97,6 +106,9 @@ export class ExportacionService {
       const contenido = await generacion;
       // Un generador que ignora la señal termina como sea: si el cliente ya cortó, el resultado no se entrega.
       exigirQueSigaViva(senal);
+      if (definicion.antesDeEntregar !== undefined) {
+        await definicion.antesDeEntregar(vigente, lectura, opciones.ip ?? null);
+      }
       return {
         nombreArchivo: `${vigente.academia.nombreCorto}-${definicion.nombreEnArchivo}-${definicion.periodoEnElNombre(lectura)}.${formato}`,
         tipo: TIPO_DE_CONTENIDO[formato],

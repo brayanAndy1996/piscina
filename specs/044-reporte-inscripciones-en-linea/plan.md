@@ -5,7 +5,7 @@
 - `packages/contratos/src/reportes.ts` e `index.ts`: consulta, respuesta, nombre `INSCRIPCIONES_EN_LINEA` y tope.
 - `backend/src/modulos/`:
   - `caja/lecturas-por-rango.ts` e `index.ts`: contar por día y leer las inscripciones en línea pagadas;
-  - `reportes/`: `inscripciones-en-linea.service.ts` (nuevo), `dominio/inscripciones-en-linea.ts` (nuevo, puro), dos rutas en `reportes.controller.ts`,
+  - `reportes/`: `inscripciones-en-linea.service.ts` (nuevo), `dominio/inscripciones-en-linea.ts` (nuevo, puro), dos rutas en `inscripciones-en-linea.controller.ts` (nuevo),
     `opciones.service.ts`, `errores.ts`, `reportes.module.ts`;
   - `reportes/exportacion/`: `documento.ts`, `excel.ts`, `pdf.ts` (solo el tipo de celda), `definicion.ts`, `exportacion.service.ts`, `cola.ts`,
     `documentos-inscripciones.ts` (nuevo).
@@ -53,7 +53,7 @@ de arranque con los demás reportes: `ultimoArranque` hace que cada descarga esp
 ### 5. Web
 
 `CATALOGO` suma la entrada con `soloExcel: true`. `visor.tsx` muestra el botón de PDF solo sin esa marca y, si la respuesta trae `archivos`, un botón por parte que descarga el mismo reporte con las
-fechas de la parte. `useDescargarReporte` no cambia: ya permite una descarga a la vez.
+fechas de la parte. `useDescargarReporte` ya permite una descarga a la vez; además dice qué se está descargando y no suelta la que sigue en camino al volver a ver un reporte.
 
 ## Decisiones
 
@@ -83,3 +83,21 @@ Ninguna.
 - **Cruce con la 043b:** solo si toca `reportes/`; la segunda en unirse actualiza su rama.
 - **Respuestas de Bryan:** con P-1 B, el fragmento suma `p.registrado_por IS NULL` y desaparece `comprobantePor`. Con P-2 B, cambian la lectura, el esquema y la tabla del criterio 10. Con P-3 en no,
   desaparecen `antesDeEntregar` y el criterio 14.
+
+## Medición (T8, criterio 17)
+
+26/12/2026, en el contenedor de la nube (4 CPU). Una descarga de 200 inscripciones, cada una con un voucher de 1125 × 2000 píxeles y una foto de 600 × 800, generadas
+con ruido para que no se compriman de más. Mientras se armaba, otra academia pedía sin parar la pantalla de este reporte y la de R1. La memoria es la del proceso entero
+de la prueba (API y Vitest), con el aumento sobre lo que había antes de descargar.
+
+| Caso | Voucher guardado | Tiempo | Memoria máxima | Archivo | Otra petición, la más lenta |
+| --- | --- | --- | --- | --- | --- |
+| Realista (como una captura o una foto nítida) | 233 KB | 8,2 s | 549 MB (+118) | 10 MB | 43 ms |
+| Estrés (ruido fuerte) | 987 KB | 16,8 s | 727 MB (+295) | 48 MB | 57 ms |
+
+Cumple (menos de 60 s y de 1 s de espera, y el aumento no llega a 400 MB): **el tope sigue en 200** y no hace falta tocar la guía del proxy (no llega a 30 s).
+
+Para llegar ahí hubo dos cambios, solo en este reporte. La primera medición del estrés dio 55 s y +590 MB:
+
+- Las imágenes se reducen sin `mozjpeg` (calidad 80): tardaba de 2,5 a 4 veces más por un peso parecido y era casi todo el tiempo.
+- El zip del `.xlsx` no comprime: los JPEG no se achican y comprimirlos gastaba unos 3 s y cientos de MB.

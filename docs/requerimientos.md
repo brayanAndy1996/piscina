@@ -1055,7 +1055,7 @@ AUDITORIA id, usuario_id, accion, entidad, entidad_id, datos_antes, datos_despue
 
 ## 10. Reportes
 
-Todos los reportes son exportables a Excel y PDF y tienen filtros por rango de fechas.  
+Todos los reportes son exportables a Excel y PDF, salvo R17 (D-43, punto 21), y tienen filtros por rango de fechas.  
 # Reporte Filtros Contenido  
 R1 Ingresos y finanzas Fechas, método de pago,  
 concepto, plan, secretaria, código  
@@ -1101,6 +1101,9 @@ Fechas, alumno, clase, estado del
 mensaje  
 Faltas registradas y mensajes enviados, entregados,  
 leídos y fallidos  
+R17 Inscripciones en línea (D-43, punto 21)  
+Fechas, solo el administrador  
+Inscripciones de la página web pagadas por Yape o transferencia, con sus datos, su voucher y su foto, sin la ficha médica. Solo en Excel, por rango de fechas si pesa mucho (P10)  
 
 <!-- Página 33 -->
 

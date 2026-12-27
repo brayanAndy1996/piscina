@@ -45,12 +45,12 @@ Cada tarea indica su rol y los criterios que cubre. Empieza con la 039 completa 
   - marcar con un permiso retirado, agotado, del mes anterior o de B;
   - cuenta abierta o bloqueada de más al agotar, retirar o vencer el permiso;
   - un pendiente que se da por avisado sin haberse visto
-- [ ] T28 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T29 · documentador · Criterio 39, `CLAUDE.md` y cierre
+- [x] T28 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T29 · documentador · Criterio 39, `CLAUDE.md` y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas

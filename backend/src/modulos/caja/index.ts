@@ -22,7 +22,8 @@
 //   Tramos, conexionCerrada, errorDeAborto y esErrorDeAborto  lo que comparten el PDF del cierre y los archivos de los reportes (033): ceder el bucle por tramos, ver si el cliente cortó y abandonar una generación.
 //   ColaDeGeneracion(limites)        la cola genérica de la que `ColaPdfCierre` es el caso del cierre; la 033 tiene la suya para las exportaciones de los reportes.
 // Las lecturas por rango de la 033 (reportes de dinero), solo lectura y con el alcance de quien lee (`condicionDeAlcance`): `leerIngresosAgregadosPorRango`,
-//   `leerEgresosAgregadosPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`; y los cobros con el monto ajustado de R1 y R9 (039): `leerMontosAjustadosPorRango`, `contarCobrosAjustadosPorRango` y `leerCobrosAjustadosPorRango`.
+//   `leerEgresosAgregadosPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`; y los cobros con el monto ajustado de R1 y R9 (039): `leerMontosAjustadosPorRango`, `contarCobrosAjustadosPorRango` y `leerCobrosAjustadosPorRango`;
+//   y las inscripciones en línea pagadas (044): `contarInscripcionesEnLineaPorDia` y `leerInscripcionesEnLineaPorRango`, con el DNI, un celular y las claves del comprobante y de la foto.
 export { type AlcanceDeCajas, alcanceDeCajas, condicionDeAlcance } from './alcance';
 export { CajaModule } from './caja.module';
 export { CajasService } from './cajas.service';
@@ -70,11 +71,13 @@ export {
   contarCajasPorRango,
   contarCobrosAjustadosPorRango,
   contarIngresosPorRango,
+  contarInscripcionesEnLineaPorDia,
   type FilaDeCajaDelRango,
   type FilaDeCobro,
   type FilaDeCobroAjustado,
   type FilaDeEgresoAgregado,
   type FilaDeIngresoAgregado,
+  type FilaDeInscripcionEnLinea,
   type FilaDeMontosAjustados,
   type FiltrosDeCobrosAjustados,
   type FiltrosDeEgresosPorRango,
@@ -84,6 +87,7 @@ export {
   leerEgresosAgregadosPorRango,
   leerIngresosAgregadosPorRango,
   leerIngresosConDetallePorRango,
+  leerInscripcionesEnLineaPorRango,
   leerMontosAjustadosPorRango,
   type RangoDeLectura,
 } from './lecturas-por-rango';
