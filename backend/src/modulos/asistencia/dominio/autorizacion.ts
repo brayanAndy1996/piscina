@@ -33,8 +33,8 @@ export interface EntradaDeLaAutorizacion {
   /** La tolerancia de tardanza de la academia, en minutos. */
   readonly toleranciaMinutos: number;
   readonly alumnoInactivo: boolean;
-  /** Hoy ya tiene una asistencia `NORMAL` o `FUERA_HORARIO`, de cualquier clase. */
-  readonly yaTieneAsistenciaHoy: boolean;
+  /** Hoy ya tiene una asistencia (sin las particulares) a la hora de inicio de C: una por hora (045a, criterio 18). */
+  readonly yaTieneAsistenciaAEsaHora: boolean;
   /** La matrícula del día, o `null` si no hay. */
   readonly matricula: { readonly clasesTotales: number; readonly clasesUsadas: number } | null;
   /** Sin matrícula del día, un pago `PENDIENTE_VERIFICACION` de una matrícula `RESERVADA` del mes. */
@@ -91,7 +91,7 @@ export function motivoDeClaseNoEnCurso(
 }
 
 /**
- * Qué hacer con la autorización (criterio 4). La primera validación que falla decide, en este orden: alumno inactivo → ya tiene una asistencia hoy → sin matrícula del día con un pago en verificación →
+ * Qué hacer con la autorización (criterio 4). La primera validación que falla decide, en este orden: alumno inactivo → ya tiene una asistencia a esa hora (045a) → sin matrícula del día con un pago en verificación →
  * sin matrícula del día → sin clases restantes → alguna sesión suya contiene «ahora» → C no está en curso → la ocurrencia de C está cerrada → sin cupo en la hora de C hoy. Si pasan todas, registrar con el estado de
  * llegada contra el inicio de C (D-11, por minuto). No mira `CLASE_NO_INCLUIDA`, los días ni las franjas del plan, ni el nivel.
  */
@@ -99,7 +99,7 @@ export function decidirAutorizacion(entrada: EntradaDeLaAutorizacion): DecisionD
   const rechazo = (codigo: CodigoDeRechazoDeLaAutorizacion): DecisionDeAutorizacion => ({ tipo: 'RECHAZO', codigo });
 
   if (entrada.alumnoInactivo) return rechazo('ALUMNO_INACTIVO');
-  if (entrada.yaTieneAsistenciaHoy) return rechazo('ASISTENCIA_YA_REGISTRADA');
+  if (entrada.yaTieneAsistenciaAEsaHora) return rechazo('ASISTENCIA_YA_REGISTRADA');
   const { matricula } = entrada;
   if (matricula === null)
     return rechazo(entrada.pagoEnVerificacion ? 'PAGO_EN_VERIFICACION' : 'MENSUALIDAD_NO_VIGENTE');

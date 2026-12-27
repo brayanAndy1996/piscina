@@ -240,19 +240,24 @@ export class FaltasService {
    * alumno que no es `INACTIVO` ni `CLIENTE`: su ventana ya terminó (`hora_fin` de la clase, en Lima) y la ocurrencia no está cerrada. La falta es de la clase y la fecha de la agendada, con la matrícula **de origen** de la
    * habilitación; no se mira la mensualidad (DR-8) ni se descuenta nada. A la misma hora vale P-1 (criterio 34): como mucho una falta por hora, de modo que no se genera si el alumno ya tiene la asistencia de otra sesión
    * que empieza a esa hora (la clase normal, una recuperación de cierre), ni si tiene ese día, a esa hora, su clase normal con la ocurrencia incluida en la mensualidad o una recuperación de cierre vigente (las dos van antes
-   * que la agendada).
+   * que la agendada). Una clase extra (045a, criterio 17) entra igual, con su matrícula del mes, y solo si le quedan clases: no descuenta, así que vuelve a faltar programarla.
    */
   private candidatosDeAgendada(academiaId: string, fechas: readonly string[], ahora: Date): Fragmento {
     return sql`
-      SELECT ra.academia_id, ra.alumno_id, h.matricula_origen_id AS matricula_id, ra.clase_id, c.nivel, c.hora_inicio, ra.fecha
+      SELECT ra.academia_id, ra.alumno_id, COALESCE(ra.matricula_id, h.matricula_origen_id) AS matricula_id, ra.clase_id, c.nivel, c.hora_inicio, ra.fecha
         FROM unnest(${fechas}::date[]) AS f(fecha)
         JOIN recuperaciones_agendadas ra
           ON ra.academia_id = ${academiaId}::uuid AND ra.fecha = f.fecha AND ra.estado = 'AGENDADA' AND ra.asistencia_id IS NULL
-        JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id AND h.estado = 'VIGENTE'
+        LEFT JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
         JOIN alumnos a
           ON a.academia_id = ra.academia_id AND a.id = ra.alumno_id AND a.estado NOT IN ('INACTIVO', 'CLIENTE')
         JOIN clases c ON c.academia_id = ra.academia_id AND c.id = ra.clase_id
        WHERE ((f.fecha + c.hora_fin) AT TIME ZONE 'America/Lima') <= ${ahora}::timestamptz
+         AND (h.id IS NULL OR h.estado = 'VIGENTE')
+         AND (ra.matricula_id IS NULL
+              OR EXISTS (SELECT 1 FROM matriculas mx
+                          WHERE mx.academia_id = ra.academia_id AND mx.id = ra.matricula_id AND mx.estado IN ('VIGENTE', 'FINALIZADA')
+                            AND mx.clases_usadas < mx.clases_totales))
          AND NOT EXISTS (
                SELECT 1 FROM asistencias s
                 WHERE s.academia_id = ra.academia_id AND s.alumno_id = ra.alumno_id AND s.fecha = f.fecha AND s.tipo = 'RECUPERACION' AND s.clase_id = c.id)

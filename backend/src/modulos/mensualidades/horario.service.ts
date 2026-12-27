@@ -5,6 +5,7 @@ import { anioYMesEnLima } from '../../comun/fechas';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
+import { quitarExtrasPorCambioDeHorario } from '../recuperables/quitar-extras';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
@@ -142,6 +143,18 @@ export class HorarioService {
       const plan = exigir((await leerPlan(tx, otra.planId)) ?? undefined, 'el plan de la matrícula');
       const errores = validarHorario(plan, datos.horario, 'horario');
       if (errores.length > 0) throw seleccionNoValida(errores);
+    }
+
+    // 045a (criterio 22 b): una extra en un día y hora que entra deja de serlo (ya es de su horario) y no cuenta contra él al mirar el cupo. Si el cambio se rechaza, todo se revierte.
+    for (const { matricula: otra, diferencia } of cambios) {
+      await quitarExtrasPorCambioDeHorario(tx, {
+        matriculaId: otra.id,
+        alumnoId: alumno.id,
+        entran: diferencia.entran,
+        actorId: actor.id,
+        ahora,
+        ip,
+      });
     }
 
     // El cupo de cada día y hora que entra, para este alumno y en el mes de cada matrícula (criterio 27); los que se quedan no se vuelven a comprobar. La misma cuenta que la lectura (criterio 46).

@@ -124,7 +124,9 @@ export async function cubrirLaFaltaDeSuClase(
        AND NOT EXISTS (SELECT 1 FROM recuperaciones_cierre r
                         WHERE r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha AND r.vigente)
        AND NOT EXISTS (SELECT 1 FROM recuperaciones_agendadas ra
-                        WHERE ra.academia_id = i.academia_id AND ra.alumno_id = i.alumno_id AND ra.clase_id = i.clase_id AND ra.fecha = i.fecha)
+                        WHERE ra.academia_id = i.academia_id AND ra.alumno_id = i.alumno_id AND ra.clase_id = i.clase_id AND ra.fecha = i.fecha
+                          -- Una extra quitada (045a) ya no es la sesión de esa falta.
+                          AND (ra.matricula_id IS NULL OR ra.estado = 'AGENDADA'::estado_recuperacion_agendada))
     RETURNING i.id::text AS id`;
   return filas.map((fila) => fila.id).sort();
 }

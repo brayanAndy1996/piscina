@@ -12,6 +12,7 @@ import { anioYMesEnLima } from '../../comun/fechas';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
+import { quitarExtrasPorCambioDeHorario } from '../recuperables/quitar-extras';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearHorasParaCupo } from '../clases';
@@ -166,6 +167,15 @@ export class CambioDeNivelDirectoService {
       if (!planAplicaAlNivel(plan, datos.nivel)) throw planNoAplicaAlNivel();
       const errores = validarHorario(plan, horario.horario, 'horario');
       if (errores.length > 0) throw seleccionNoValida(errores);
+      // 045a (criterio 22 b): una extra en un día y hora que entra se quita y no cuenta contra él al mirar el cupo; si algo se rechaza, se revierte.
+      await quitarExtrasPorCambioDeHorario(tx, {
+        matriculaId: matricula.id,
+        alumnoId: alumno.id,
+        entran: diferencia.entran,
+        actorId: actor.id,
+        ahora,
+        ip,
+      });
       // Conservar los mismos días y horas nunca responde `SIN_CUPO` (criterio 28): solo se mira lo que entra.
       await exigirCupoDeLasQueEntran(tx, {
         alumnoId: alumno.id,

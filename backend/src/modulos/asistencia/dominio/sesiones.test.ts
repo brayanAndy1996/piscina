@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   type AsistenciaParaComparar,
   asistenciaDeLaSesionElegida,
+  autorizadaSinSesionPorVenir,
   elegirSesion,
   esAsistenciaDeLaSesion,
   type SesionParaElegir,
@@ -23,9 +24,9 @@ const recuperacion = (id: string, inicio: string, fin: string): SesionParaElegir
   hora_fin: fin,
 });
 const noIncluida = (sesion: SesionParaElegir): SesionParaElegir => ({ ...sesion, incluida: false });
-const asistencia = (tipo: AsistenciaParaComparar['tipo'], claseId: string | null): AsistenciaParaComparar => ({
+const asistencia = (tipo: AsistenciaParaComparar['tipo'], horaInicio: string | null): AsistenciaParaComparar => ({
   tipo,
-  clase_id: claseId,
+  hora_inicio: horaInicio,
 });
 const en = (hora: string) => new Date(`${DIA}T${hora}:00-05:00`);
 
@@ -38,14 +39,20 @@ describe('elegirSesion', () => {
     expect(elegirSesion([lunes, miercoles], DIA, en('18:20'))).toBe(miercoles);
   });
 
-  it('la ventana es [inicio, fin): en el fin ya no es esa sesión', () => {
-    expect(elegirSesion([lunes, miercoles], DIA, en('11:00'))).toBe(lunes);
-    expect(elegirSesion([lunes, miercoles], DIA, en('19:00'))).toBe(lunes);
+  it('la ventana es [inicio, fin): en el fin ya no es esa sesión, sino la próxima o, sin ninguna, la última', () => {
+    expect(elegirSesion([lunes, miercoles], DIA, en('11:00'))).toBe(miercoles);
+    expect(elegirSesion([lunes, miercoles], DIA, en('19:00'))).toBe(miercoles);
   });
 
-  it('sin ninguna que lo contenga, la primera; sin sesiones, null', () => {
-    expect(elegirSesion([lunes, miercoles], DIA, en('14:00'))).toBe(lunes);
+  it('045a: sin ninguna en curso, la próxima; antes de todas, la primera; sin sesiones, null', () => {
+    expect(elegirSesion([lunes, miercoles], DIA, en('07:00'))).toBe(lunes);
+    expect(elegirSesion([lunes, miercoles], DIA, en('14:00'))).toBe(miercoles);
     expect(elegirSesion([], DIA, en('14:00'))).toBeNull();
+  });
+
+  it('045a: la última, a igual hora, la primera por prioridad', () => {
+    const recuperada = recuperacion('lunes', '18:00', '19:00');
+    expect(elegirSesion([miercoles, recuperada], DIA, en('20:00'))).toBe(miercoles);
   });
 
   it('P-1: con dos que contienen el instante, gana la primera de la lista (la clase normal)', () => {
@@ -85,60 +92,51 @@ describe('elegirSesion con la clase normal no incluida (ronda 2, B-2)', () => {
   });
 });
 
-describe('esAsistenciaDeLaSesion', () => {
-  it('la clase normal: cualquier asistencia que no sea PARTICULAR ni RECUPERACION', () => {
+describe('esAsistenciaDeLaSesion (045a: una por hora)', () => {
+  it('la de la misma hora de inicio, sea del tipo que sea; nunca una particular', () => {
     const sesion = normal('miercoles', '18:00', '19:00');
-    expect(esAsistenciaDeLaSesion(asistencia('NORMAL', 'miercoles'), sesion)).toBe(true);
-    expect(esAsistenciaDeLaSesion(asistencia('FUERA_HORARIO', 'otra'), sesion)).toBe(true);
-    expect(esAsistenciaDeLaSesion(asistencia('RECUPERACION', 'lunes'), sesion)).toBe(false);
+    expect(esAsistenciaDeLaSesion(asistencia('NORMAL', '18:00'), sesion)).toBe(true);
+    expect(esAsistenciaDeLaSesion(asistencia('FUERA_HORARIO', '18:00'), sesion)).toBe(true);
+    expect(esAsistenciaDeLaSesion(asistencia('RECUPERACION', '18:00'), sesion)).toBe(true);
+    expect(esAsistenciaDeLaSesion(asistencia('NORMAL', '19:00'), sesion)).toBe(false);
     expect(esAsistenciaDeLaSesion(asistencia('PARTICULAR', null), sesion)).toBe(false);
-  });
-
-  it('la recuperación: solo la RECUPERACION de su clase', () => {
-    const sesion = recuperacion('lunes', '10:00', '11:00');
-    expect(esAsistenciaDeLaSesion(asistencia('RECUPERACION', 'lunes'), sesion)).toBe(true);
-    expect(esAsistenciaDeLaSesion(asistencia('RECUPERACION', 'martes'), sesion)).toBe(false);
-    expect(esAsistenciaDeLaSesion(asistencia('NORMAL', 'lunes'), sesion)).toBe(false);
   });
 });
 
 describe('asistenciaDeLaSesionElegida', () => {
   const recuperada = recuperacion('lunes', '10:00', '11:00');
   const miercoles = normal('miercoles', '18:00', '19:00');
-  const sesiones = [recuperada, miercoles];
 
-  it('la asistencia de otra sesión del día no cuenta para la elegida', () => {
-    const delaClase = [asistencia('NORMAL', 'miercoles')];
-    expect(asistenciaDeLaSesionElegida(delaClase, sesiones, recuperada)).toBeNull();
-    const delaRecuperacion = [asistencia('RECUPERACION', 'lunes')];
-    expect(asistenciaDeLaSesionElegida(delaRecuperacion, sesiones, miercoles)).toBeNull();
+  it('la asistencia de otra hora del día no cuenta para la elegida', () => {
+    expect(asistenciaDeLaSesionElegida([asistencia('NORMAL', '18:00')], recuperada)).toBeNull();
+    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', '10:00')], miercoles)).toBeNull();
   });
 
-  it('la asistencia de la propia sesión sí', () => {
-    const delaRecuperacion = asistencia('RECUPERACION', 'lunes');
-    const delaClase = asistencia('NORMAL', 'miercoles');
-    expect(asistenciaDeLaSesionElegida([delaRecuperacion, delaClase], sesiones, recuperada)).toBe(delaRecuperacion);
-    expect(asistenciaDeLaSesionElegida([delaRecuperacion, delaClase], sesiones, miercoles)).toBe(delaClase);
+  it('la de la hora de la sesión sí', () => {
+    const delaRecuperacion = asistencia('RECUPERACION', '10:00');
+    const delaClase = asistencia('NORMAL', '18:00');
+    expect(asistenciaDeLaSesionElegida([delaRecuperacion, delaClase], recuperada)).toBe(delaRecuperacion);
+    expect(asistenciaDeLaSesionElegida([delaRecuperacion, delaClase], miercoles)).toBe(delaClase);
   });
 
-  it('P-1: la de otra sesión que empieza a la misma hora cuenta como la de la elegida', () => {
-    const a = normal('miercoles', '18:00', '19:00');
-    const b = recuperacion('lunes', '18:00', '19:00');
-    const delaRecuperacion = asistencia('RECUPERACION', 'lunes');
-    expect(asistenciaDeLaSesionElegida([delaRecuperacion], [a, b], a)).toBe(delaRecuperacion);
-    const delaClase = asistencia('NORMAL', 'miercoles');
-    expect(asistenciaDeLaSesionElegida([delaClase], [a, b], b)).toBe(delaClase);
+  it('sin sesión elegida cuenta la asistencia de grupo que no es RECUPERACION', () => {
+    const delaClase = asistencia('NORMAL', '18:00');
+    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', '10:00'), delaClase], null)).toBe(delaClase);
+    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', '10:00')], null)).toBeNull();
+  });
+});
+
+describe('autorizadaSinSesionPorVenir (045a, criterio 12)', () => {
+  const sesiones = [normal('miercoles', '18:00', '19:00')];
+  const autorizada = asistencia('FUERA_HORARIO', '19:00');
+
+  it('después de todas las sesiones cuenta la autorizada', () => {
+    expect(autorizadaSinSesionPorVenir([autorizada], sesiones, DIA, en('19:35'))).toBe(autorizada);
   });
 
-  it('P-1: una sesión de otra hora no cuenta aunque sea del mismo día', () => {
-    const a = normal('miercoles', '18:00', '19:00');
-    const b = recuperacion('lunes', '17:00', '18:00');
-    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', 'lunes')], [a, b], a)).toBeNull();
-  });
-
-  it('sin sesión elegida cuenta la asistencia de la clase normal y no la de una recuperación', () => {
-    const delaClase = asistencia('NORMAL', 'miercoles');
-    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', 'lunes'), delaClase], [], null)).toBe(delaClase);
-    expect(asistenciaDeLaSesionElegida([asistencia('RECUPERACION', 'lunes')], [], null)).toBeNull();
+  it('con una sesión en curso o por venir, no; tampoco una normal', () => {
+    expect(autorizadaSinSesionPorVenir([autorizada], sesiones, DIA, en('17:00'))).toBeNull();
+    expect(autorizadaSinSesionPorVenir([autorizada], sesiones, DIA, en('18:30'))).toBeNull();
+    expect(autorizadaSinSesionPorVenir([asistencia('NORMAL', '08:00')], sesiones, DIA, en('19:35'))).toBeNull();
   });
 });
