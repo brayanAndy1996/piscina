@@ -161,8 +161,8 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
 25. **[b] Es la clase recuperable de la 018, abierta a la secretaria.** `HABILITAR_CLASES_RECUPERABLES` pasa a `ADMIN` y `SECRETARIA`: los dos pasan clases y anulan un pase sin usos. No hay otra tabla
     ni otra ruta. `ENTRENADOR` y `ALUMNO`, 403. La matriz sigue en 29 filas. R13 sigue siendo solo del administrador y muestra quién pasó cada una. _(crítico)_ (D-43 punto 15; reemplaza RN-23, HU-35)
 26. **[b] Cuántas y una sola vez.** Siguen las reglas de la 018a: desde el día 1, cuando el mes ya cerró; como mucho las no usadas (12 del plan y 9 usadas, 3); con motivo; un pase vigente por mes de
-    origen. El 31/03 responde `MES_NO_CERRADO` o lo de febrero, y el 01/04, 201. Una extra a la que faltó queda como no usada y se puede pasar. Una clase pasada que vence sin usarse se pierde: no se pasa
-    otra vez, ni entra en las no usadas de abril. _(crítico)_ (RN-23)
+    origen. El 31/03 el mes que se puede pasar es febrero: quien solo tiene marzo recibe `SIN_CLASES_NO_USADAS` con motivo `SIN_MATRICULA`. El 01/04, `MES_NO_CERRADO` mientras marzo no cierre y 201 después.
+    Una extra a la que faltó queda como no usada y se puede pasar. Una clase pasada que vence sin usarse se pierde: no se pasa otra vez, ni entra en las no usadas de abril. _(crítico)_ (RN-23)
 27. **[b] Hasta cuándo valen (P-1).** `fechaLimite` va de hoy al **último día de M**. Las de marzo, pasadas en abril, hasta el 30/04: el 30/04 se acepta y el 01/05 responde
     `FECHA_LIMITE_NO_PERMITIDA` con `hasta` 2027-04-30. Hoy se aceptaba hasta el 31/05. Bordes con el proceso en `Asia/Tokyo`, en febrero de 2028 (hasta el 29/02) y de diciembre a enero. _(crítico)_
 28. **[b] Sin exigir el mes siguiente.** Se puede pasar, agendar y marcar una clase pasada aunque no haya pagado abril (DR-8 de 018: ya la pagó), también con la cuenta del panel bloqueada (043a). No abre la
@@ -177,7 +177,7 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
     menos (nombre, nivel, `restantes`, `enSuHorario`, `extras`, `porAsignar`); y `mesPasado`, los que tienen clases no usadas de M−1 ya cerrado y sin pase vigente (nombre, nivel, `noUsadas`). F es la misma
     del criterio 4. Sin DNI, teléfonos ni montos; un `INACTIVO` no sale. No se envía ningún mensaje. _(crítico el acceso y el aislamiento; prueba obligatoria lo demás)_ (D-08, D-37)
 32. **[b] El aviso del alumno (P-4).** `GET /api/mi-panel/clases-por-programar` da `{ hoy, hasta, porProgramar }`, solo del alumno de la sesión, y el panel dice «Te faltan programar 3 clases de marzo.
-    Pídelas en recepción antes del 31 de marzo.»; con 0, nada. `ALUMNO` con alcance `PROPIO`; los demás roles, 403; con la cuenta bloqueada, el 403 de la 043a. `mi-panel` no cambia. _(crítico el acceso;
+    Pídelas en recepción antes del 31 de marzo.»; con 0, nada. Con el alumno `INACTIVO`, `porProgramar: 0`. `ALUMNO` con alcance `PROPIO`; los demás roles, 403; con la cuenta bloqueada, el 403 de la 043a. `mi-panel` no cambia. _(crítico el acceso;
     prueba obligatoria lo demás)_ (D-14, HU-33)
 33. **[b] Web.** El menú de recepción suma «Clases por completar», con «Este mes» y «Del mes pasado»; cada fila lleva a la ficha. En la ficha, «Habilitar» pasa a «Pasar clases de marzo», para los dos roles, con
     todas las no usadas y el último día del mes ya puestos, y el aviso de que la familia verá el motivo. _(prueba obligatoria)_
