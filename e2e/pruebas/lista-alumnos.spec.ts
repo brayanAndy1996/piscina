@@ -6,6 +6,7 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
 import { sqlMatriculaConCobro } from '../utilidades/cobros';
+import { pagarUnMesFuturo } from '../utilidades/mes-futuro';
 import { SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Historia 025a, criterio 23 (E2E; HU-13, P9, P12, P13): la lista de alumnos de recepción, de punta a punta con un navegador real. Siembra su propia academia
@@ -99,6 +100,9 @@ test('la secretaria recorre la lista de alumnos: orden, filtros, búsqueda sin t
     await cliente.query(SQL_HORARIO_DE_LA_CLASE, [datos.academiaId, matricula.rows[0]?.id, claseId]);
     return insertada.rows[0]?.id as string;
   });
+
+  // Ana y Diego pagan también el mes siguiente: en los últimos días del mes quien solo pagó el mes en curso sale «Por vencer» y no «Al día» (010b).
+  for (const alumnoId of [idDeAna, datos.alumnoSinAviso.id]) await pagarUnMesFuturo(datos.academiaId, alumnoId, 1);
 
   const contextos = new Map<string, BrowserContext>();
   const nuevoContexto = () =>

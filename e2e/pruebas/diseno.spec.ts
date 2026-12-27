@@ -1818,6 +1818,8 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     await page.getByRole('button', { name: /^Renovar$/ }).click();
     const dialogo = page.getByRole('dialog', { name: 'Renovar la mensualidad' });
     await expect(dialogo).toBeVisible();
+    // Desde el mes siguiente: en los últimos días del mes puede no quedar ninguna clase del mes en curso en los días elegidos y no habría qué cobrar.
+    await dialogo.getByLabel('¿Desde qué mes?').selectOption({ index: 1 });
     await dialogo.getByRole('radio').first().check();
     // Primero los días (hasta completar los del plan) y después una sola hora para todos, la primera libre (038b, criterio 42). Si ya van marcados por ser los
     // de su mensualidad, quedan como están.
