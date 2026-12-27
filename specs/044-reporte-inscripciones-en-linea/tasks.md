@@ -10,8 +10,8 @@ Cada tarea indica su rol y los criterios que cubre. Una sola entrega, con un PR.
 - [x] T6 · backend · Contratos, lectura en `caja`, dominio puro (totales y `partirPorFechas`, con unitarias), servicio, ruta JSON y `opciones` (criterios 1, 3 a 10, 12)
 - [x] T7 · backend · Celdas con imagen, `preparar` y `antesDeEntregar`, cola propia, documento, ruta `/xlsx` y auditoría (criterios 2, 11 a 15)
 - [x] T8 · backend · Medición con 200 inscripciones y vouchers de 2 000 píxeles; el resultado va a `plan.md` (criterio 17)
-- [ ] T9 · frontend · Catálogo, resultado, botones por parte y avisos, con pruebas de componentes (criterio 16)
-- [ ] T10 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T9 · frontend · Catálogo, resultado, botones por parte y avisos, con pruebas de componentes (criterio 16)
+- [x] T10 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - una fila, una foto o un voucher de otra academia o de otro alumno;
   - datos de más en la respuesta o dentro del `.xlsx` descomprimido;
   - un pago rechazado, repetido, de una renovación o registrado por recepción que se cuela, o uno que falta;
