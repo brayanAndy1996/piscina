@@ -369,10 +369,10 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     expect(dialogo.getByRole('button', { name: 'Confirmar recuperación' })).toBeEnabled();
   });
 
-  it('un 409 de día ocupado se muestra junto a la fecha, con el horario de lo que ya tiene', async () => {
+  it('un 409 de hora ocupada se muestra junto a la fecha, con el horario de lo que ya tiene', async () => {
     const { usuario, dialogo } = await abrirDialogoDeAgendar({
       [RUTA_AGENDAR]: () =>
-        error('ALUMNO_CON_SESION_ESE_DIA', 409, {
+        error('ALUMNO_CON_SESION_A_ESA_HORA', 409, {
           sesion: { tipo: 'NORMAL', horaInicio: '18:00', horaFin: '19:00' },
         }),
     });
@@ -380,7 +380,7 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
     expect(
       await dialogo.findByText(
-        'El alumno ya tiene una clase de su mensualidad ese día, de 18:00 a 19:00. Elige otro día.',
+        'El alumno ya tiene una clase de su mensualidad a esa hora ese día, de 18:00 a 19:00. Elige otra hora u otro día.',
       ),
     ).toBeInTheDocument();
     expect(dialogo.getAllByRole('alert')).toHaveLength(1);

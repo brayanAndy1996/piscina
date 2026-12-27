@@ -156,11 +156,14 @@ export function errorDeCampoDeAgendar(error: unknown): { campo: CampoDeAgendar; 
       mensaje: `La piscina está cerrada en ese horario${cierre ? ` (${cierre})` : ''}. Elige otra fecha.`,
     };
   }
-  if (esErrorDeApi(error, 409, 'ALUMNO_CON_SESION_ESE_DIA')) {
+  if (esErrorDeApi(error, 409, 'ALUMNO_CON_SESION_A_ESA_HORA')) {
     const { sesion } = detallesDelError(error);
     const que = (sesion?.tipo ? SESION_EN_FRASE[sesion.tipo] : undefined) ?? 'otra clase';
     const horas = sesion?.horaInicio && sesion.horaFin ? `, de ${sesion.horaInicio} a ${sesion.horaFin}` : '';
-    return { campo: 'fecha', mensaje: `El alumno ya tiene ${que} ese día${horas}. Elige otro día.` };
+    return {
+      campo: 'fecha',
+      mensaje: `El alumno ya tiene ${que} a esa hora ese día${horas}. Elige otra hora u otro día.`,
+    };
   }
   if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
     return { campo: 'claseId', mensaje: 'La hora de esa clase ya no tiene cupo ese día. Elige otra hora.' };

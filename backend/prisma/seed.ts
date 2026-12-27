@@ -257,6 +257,16 @@ const ALUMNOS_CON_MESES_DE_EJEMPLO = [
 ] as const;
 
 /**
+ * Clases extra de ejemplo de `delfines` (spec 045a, criterio 24): hasta dos, en días distintos, para Lucía Ramos (la de los meses pagados) en su mensualidad del mes en curso, en clases de su nivel fuera de su
+ * horario que la API aceptaría hoy (sin empezar, sin cierre y con lugar). Sin agregar alumnos ni usuarios, sin pago ni auditoría. Se crean una sola vez (se reconocen por sus claves fijas): repetir la semilla no
+ * las duplica ni pisa lo que el administrador haya hecho. Al principio del mes su horario ya completa el plan y el panel muestra «faltan 0»; si no quedan clases por delante en el mes, no se crea ninguna.
+ */
+const EXTRAS_DE_EJEMPLO = {
+  dni: '20000006',
+  claves: ['045a0001-0000-4000-8000-000000000001', '045a0001-0000-4000-8000-000000000002'],
+} as const;
+
+/**
  * Clase recuperable de ejemplo de `delfines` (spec 018a, criterio 16), inventada: una alumna con la mensualidad vencida (`ALUMNO_VENCIDO`, el caso de DR-8: sin matrícula del mes en curso) con su matrícula del mes anterior `FINALIZADA` (con 4 clases sin usar) y una habilitación `VIGENTE`
  * de 2 clases hasta el último día del mes siguiente (DR-2; ataque ronda 1 de la 018b, F2: así siempre queda un día hábil para su agendada de ejemplo, también el último día del mes), autorizada por la administradora de ejemplo. Todo se crea junto y solo si la alumna no existía (se reconoce por su DNI): repetir la semilla no la duplica ni
  * pisa lo que el administrador haya hecho (anular la habilitación, por ejemplo), y no deja auditoría. `tiburones` queda sin habilitaciones.
@@ -1369,6 +1379,58 @@ async function sembrar(): Promise<number> {
         : agendadaCreada.length > 0
           ? 'Recuperación agendada de ejemplo agregada a delfines'
           : 'La recuperación agendada de ejemplo de delfines ya existía o no hay una clase disponible hasta su fecha límite',
+    );
+    // Las clases extra de ejemplo (spec 045a, criterio 24): de la mensualidad en curso de una alumna de ejemplo, si no se habían creado antes; sin auditoría.
+    const extrasCreadas = administradorId
+      ? await enAcademia(
+          cliente,
+          delfinesId,
+          (tx) => tx.$queryRaw<{ id: string }[]>`
+            WITH m AS (
+              SELECT m.id, m.alumno_id, m.fecha_fin, a.nivel
+                FROM matriculas m
+                JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id AND a.dni = ${EXTRAS_DE_EJEMPLO.dni}
+               WHERE m.academia_id = ${delfinesId}::uuid AND m.estado = 'VIGENTE'::estado_matricula AND m.anio = ${anio}::smallint AND m.mes = ${mes}::smallint
+                 AND m.fecha_inicio <= ${hoy}::date AND m.fecha_fin >= ${hoy}::date
+                 AND NOT EXISTS (SELECT 1 FROM recuperaciones_agendadas r WHERE r.academia_id = m.academia_id AND r.clave_idempotencia = ANY(${[...EXTRAS_DE_EJEMPLO.claves]}::uuid[]))
+            ), candidatas AS (
+              SELECT DISTINCT ON (d.fecha) m.id AS matricula_id, m.alumno_id, c.id AS clase_id, d.fecha::date AS fecha
+                FROM m
+               CROSS JOIN generate_series(${hoy}::date, m.fecha_fin, INTERVAL '1 day') AS d(fecha)
+                JOIN clases c ON c.academia_id = ${delfinesId}::uuid AND c.activo AND c.nivel = m.nivel AND c.dia_semana = EXTRACT(ISODOW FROM d.fecha)::int
+               WHERE ((d.fecha::date + c.hora_inicio) AT TIME ZONE 'America/Lima') > ${ahora}::timestamptz
+                 AND NOT EXISTS (
+                       SELECT 1 FROM cierres z
+                        WHERE z.academia_id = c.academia_id AND z.fecha = d.fecha::date AND z.estado = 'VIGENTE'::estado_cierre
+                          AND (z.todo_el_dia OR (z.hora_inicio < c.hora_fin AND c.hora_inicio < z.hora_fin)))
+                 AND NOT EXISTS (
+                       SELECT 1 FROM matricula_horarios h
+                        WHERE h.academia_id = c.academia_id AND h.matricula_id = m.id AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio)
+                 AND (SELECT p.cupo FROM cupos_por_hora p WHERE p.academia_id = c.academia_id AND p.hora_inicio = c.hora_inicio)
+                     > (SELECT count(*) FROM matricula_horarios mh
+                                  JOIN matriculas x ON x.academia_id = mh.academia_id AND x.id = mh.matricula_id
+                                 WHERE mh.academia_id = c.academia_id AND mh.dia_semana = c.dia_semana AND mh.hora_inicio = c.hora_inicio
+                                   AND x.anio = ${anio}::smallint AND x.mes = ${mes}::smallint
+                                   AND (x.estado = 'VIGENTE'::estado_matricula
+                                        OR (x.estado = 'RESERVADA'::estado_matricula AND (x.reserva_vence_en IS NULL OR x.reserva_vence_en > ${ahora}::timestamptz))))
+               ORDER BY d.fecha, c.hora_inicio, c.id
+            ), elegidas AS (
+              SELECT *, row_number() OVER (ORDER BY fecha)::int AS n FROM candidatas
+            )
+            INSERT INTO recuperaciones_agendadas (id, academia_id, matricula_id, alumno_id, clase_id, fecha, estado, agendada_por, agendada_en, clave_idempotencia, actualizado_en)
+            SELECT gen_random_uuid(), ${delfinesId}::uuid, e.matricula_id, e.alumno_id, e.clase_id, e.fecha, 'AGENDADA'::estado_recuperacion_agendada, ${administradorId}::uuid,
+                   ${ahora}::timestamptz, (${[...EXTRAS_DE_EJEMPLO.claves]}::uuid[])[e.n], ${ahora}::timestamptz
+              FROM elegidas e
+             WHERE e.n <= ${EXTRAS_DE_EJEMPLO.claves.length}::int
+            RETURNING id::text AS id`,
+        )
+      : [];
+    console.log(
+      !administradorId
+        ? 'No se agregaron clases extra de ejemplo a delfines: falta la administradora de ejemplo'
+        : extrasCreadas.length > 0
+          ? `Clases extra de ejemplo agregadas a delfines: ${extrasCreadas.length}`
+          : 'Las clases extra de ejemplo de delfines ya existían o no queda ninguna clase disponible este mes',
     );
     // Los pagos a entrenadores de ejemplo (spec 019, criterio 26; DT-18): solo externos, con clave fija. El `ANULADO` se inserta `CANCELADO` y se anula en la misma transacción (el trigger de la base
     // no deja insertar un pago ya anulado), y solo si se acaba de crear: repetir la semilla no lo duplica ni pisa lo que el administrador haya hecho. Sin auditoría.

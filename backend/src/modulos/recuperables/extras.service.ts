@@ -221,7 +221,11 @@ export class ExtrasService {
             previa.fecha === pedida.fecha
           );
         });
-        if (!elMismo) throw claveYaUsada();
+        // Lo que ese pedido quitó sigue quitado (una cancelada no cambia): un `quitar` con una extra todavía agendada es otro pedido.
+        const quitadasAntes = await bloquearExtras(tx, alumno.id, quitar);
+        const yaQuitadas =
+          quitadasAntes.length === quitar.length && quitadasAntes.every((extra) => extra.estado === 'CANCELADA');
+        if (!elMismo || !yaQuitadas) throw claveYaUsada();
         return { respuesta: await this.leerRespuesta(tx, alumno.id, this.reloj.ahora()), asignadas: false };
       }
     }
