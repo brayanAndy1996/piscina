@@ -17,9 +17,10 @@ import {
   Insignia,
 } from '../../../componentes/ui';
 import { mensajeGeneral } from '../../../lib/errores';
-import { nombreDelMes, ultimoDiaDelMes } from '../../../lib/fechas';
+import { mesAnterior, nombreDelMes, ultimoDiaDelMes } from '../../../lib/fechas';
 import { useAlPerderSesion } from '../../sesion/hooks';
 import { RequierePermiso } from '../../sesion/RequierePermiso';
+import { clasesExtraEnTexto, leQuedanEnTexto } from '../extras/mensajes';
 import { useClasesPorCompletar } from './hooks';
 
 /**
@@ -36,13 +37,6 @@ export function PaginaClasesPorCompletar() {
 }
 
 type Lista = 'este-mes' | 'mes-pasado';
-
-/** El mes (`AAAA-MM`) anterior a `mes`. */
-function mesAnteriorDe(mes: string): string {
-  const [anio = 0, numero = 1] = mes.split('-').map(Number);
-  const [anioAnterior, anterior] = numero === 1 ? [anio - 1, 12] : [anio, numero - 1];
-  return `${anioAnterior}-${String(anterior).padStart(2, '0')}`;
-}
 
 /** «3», o «200+» si la lista viene recortada. */
 function contador({ alumnos, hayMas }: { alumnos: readonly unknown[]; hayMas: boolean }): string {
@@ -124,6 +118,7 @@ function EsteMes({ datos }: { datos: ClasesPorCompletar }) {
       titulo="Alumnos con clases por programar"
       explicacion={`Les faltan programar clases de ${mes}. Las pueden usar hasta el ${ultimoDia} de ${mes}.`}
       vacio="Nadie tiene clases por programar este mes."
+      alCompletar="Al completar sus clases"
       cantidad={alumnos.length}
       hayMas={hayMas}
     >
@@ -136,13 +131,14 @@ function EsteMes({ datos }: { datos: ClasesPorCompletar }) {
 
 function DelMesPasado({ datos }: { datos: ClasesPorCompletar }) {
   const mes = nombreDelMes(datos.mes);
-  const anterior = nombreDelMes(mesAnteriorDe(datos.mes));
+  const anterior = nombreDelMes(mesAnterior(datos.mes));
   const { alumnos, hayMas } = datos.mesPasado;
   return (
     <ListaDeAlumnos
       titulo="Alumnos con clases del mes pasado"
       explicacion={`No usaron todas sus clases de ${anterior} y todavía no se las pasaron a ${mes}.`}
       vacio={`No hay clases de ${anterior} por pasar.`}
+      alCompletar="Al pasarlas"
       cantidad={alumnos.length}
       hayMas={hayMas}
     >
@@ -157,6 +153,7 @@ function ListaDeAlumnos({
   titulo,
   explicacion,
   vacio,
+  alCompletar,
   cantidad,
   hayMas,
   children,
@@ -164,6 +161,8 @@ function ListaDeAlumnos({
   titulo: string;
   explicacion: string;
   vacio: string;
+  /** Cómo empieza la frase que dice cuándo aparecen los siguientes. */
+  alCompletar: string;
   cantidad: number;
   hayMas: boolean;
   children: ReactNode;
@@ -177,7 +176,7 @@ function ListaDeAlumnos({
       </ul>
       {hayMas ? (
         <p className="text-sm text-pizarra">
-          Se muestran los primeros {cantidad}. Al completar sus clases, aparecen los siguientes.
+          Se muestran los primeros {cantidad}. {alCompletar}, aparecen los siguientes.
         </p>
       ) : null}
     </>
@@ -218,13 +217,18 @@ function Fila({
 }
 
 function FilaDeEsteMes({ alumno }: { alumno: AlumnoPorCompletar }) {
-  const extras = alumno.extras === 1 ? '1 clase extra' : `${alumno.extras} clases extra`;
+  // Como en la ficha: sin clases extra no se nombran.
+  const detalle = [
+    leQuedanEnTexto(alumno.restantes),
+    `${alumno.enSuHorario} en su horario`,
+    ...(alumno.extras > 0 ? [clasesExtraEnTexto(alumno.extras)] : []),
+  ].join(' · ');
   return (
     <Fila
       alumno={alumno}
       seccion="clases-del-mes"
       insignia={alumno.porAsignar === 1 ? 'Falta programar 1' : `Faltan programar ${alumno.porAsignar}`}
-      detalle={`Le quedan ${alumno.restantes} · ${alumno.enSuHorario} en su horario · ${extras}`}
+      detalle={detalle}
     />
   );
 }

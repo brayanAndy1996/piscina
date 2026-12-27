@@ -72,7 +72,8 @@ describe('«Clases por completar» (045b, criterios 31 y 33)', () => {
     expect(filas).toHaveLength(2);
     expect(filas[0]).toHaveTextContent('Castro Ruiz, Ana');
     expect(filas[0]).toHaveTextContent('Faltan programar 7');
-    expect(filas[0]).toHaveTextContent('Nivel Básico · Le quedan 12 · 5 en su horario · 0 clases extra');
+    expect(filas[0]).toHaveTextContent('Nivel Básico · Le quedan 12 · 5 en su horario');
+    expect(filas[0]).not.toHaveTextContent('clases extra');
     expect(filas[0]).toHaveAttribute('href', `/panel/alumnos/${ID_ANA}#clases-del-mes`);
     expect(filas[1]).toHaveTextContent('Falta programar 1');
     expect(filas[1]).toHaveTextContent('1 clase extra');
@@ -121,7 +122,24 @@ describe('«Clases por completar» (045b, criterios 31 y 33)', () => {
     servidor('ADMIN', () => ({ estado: 200, cuerpo: listas([ANA], [CARLA], { masEsteMes: true }) }));
     mostrar('/panel/clases-por-completar');
     expect(await screen.findByRole('button', { name: 'Este mes (1+)' })).toBeInTheDocument();
-    expect(screen.getByText(/Se muestran los primeros 1\./)).toBeInTheDocument();
+    expect(
+      screen.getByText('Se muestran los primeros 1. Al completar sus clases, aparecen los siguientes.'),
+    ).toBeInTheDocument();
+  });
+
+  it('en «Del mes pasado», los siguientes aparecen al pasarlas', async () => {
+    servidor('ADMIN', () => ({ estado: 200, cuerpo: listas([ANA], [CARLA], { masPasado: true }) }));
+    mostrar('/panel/clases-por-completar?lista=mes-pasado');
+    expect(
+      await screen.findByText('Se muestran los primeros 1. Al pasarlas, aparecen los siguientes.'),
+    ).toBeInTheDocument();
+  });
+
+  it('con una sola clase por usar lo dice en singular', async () => {
+    servidor('ADMIN', () => ({ estado: 200, cuerpo: listas([{ ...ANA, restantes: 1, porAsignar: 1 }]) }));
+    mostrar('/panel/clases-por-completar');
+    const fila = await screen.findByRole('link', { name: /Castro Ruiz/ });
+    expect(fila).toHaveTextContent('Nivel Básico · Le queda 1 · 5 en su horario');
   });
 
   it('dice que carga, y ante un error ofrece volver a intentar', async () => {

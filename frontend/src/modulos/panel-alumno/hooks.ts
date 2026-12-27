@@ -49,7 +49,7 @@ export function useMisCierres() {
   });
 }
 
-/** Las clases recuperables del alumno (018a). Siempre se vuelve a pedir al entrar: el administrador las habilita en cualquier momento y vencen con el día. */
+/** Las clases recuperables del alumno (018a). Siempre se vuelve a pedir al entrar: el administrador o la secretaria las pasan en cualquier momento y vencen con el día. */
 export function useMisRecuperables() {
   const claves = useClavesMiPanel();
   return useQuery({

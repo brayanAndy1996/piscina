@@ -765,6 +765,8 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: abrirDialogoPorNombre(/^Pasar clases de /),
   },
   { nombre: 'mensualidades', rol: 'ADMIN', ruta: () => '/panel/mensualidades' },
+  // 045b: «Clases por completar».
+  { nombre: 'clases-por-completar', rol: 'ADMIN', ruta: () => '/panel/clases-por-completar' },
   // Clases particulares (021b-2, criterios 75 y 85): cada pestaña y sus diálogos, sin confirmar nada.
   { nombre: 'clases-particulares', rol: 'ADMIN', ruta: () => '/panel/clases-particulares' },
   {

@@ -92,9 +92,10 @@ export function esHabilitarSinSalida(error: unknown): boolean {
 /** Lo que se dice de «Anular» cuando no se pudo anular. */
 export function mensajeDeAnular(error: unknown): string {
   if (esErrorDeApi(error, 409, 'RECUPERABLES_CON_USO')) {
-    return 'Esta habilitación ya tiene clases usadas o agendadas y no se puede anular. Actualizamos la página.';
+    return 'Este pase ya tiene clases usadas o agendadas y no se puede anular. Actualizamos la página.';
   }
-  if (esErrorDeApi(error, 404)) return 'La habilitación ya no existe o no es de tu academia. Actualizamos la página.';
+  if (esErrorDeApi(error, 404))
+    return 'Lo que querías anular ya no existe o no es de tu academia. Actualizamos la página.';
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para anular clases recuperables.';
   return mensajeGeneral(error);
 }

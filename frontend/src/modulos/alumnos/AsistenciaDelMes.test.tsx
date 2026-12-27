@@ -507,3 +507,66 @@ describe('«Registrar asistencia posterior» con dos faltas el mismo día (crite
     expect(llamadas(api, RUTA_POSTERIOR)[0]).toMatchObject({ fecha: '2026-11-10' });
   });
 });
+
+// 045b: una asistencia posterior puede usar una clase recuperable y cambia las clases del mes; las dos secciones de la ficha se piden de nuevo.
+describe('tras registrar una asistencia posterior, las otras secciones de la ficha se actualizan sin recargar', () => {
+  const ID_HABILITACION = 'f1111111-1111-4111-8111-111111111111';
+  const habilitacion = (usadas: number) => ({
+    id: ID_HABILITACION,
+    mesOrigen: '2026-10',
+    cantidad: 2,
+    usadas,
+    disponibles: 2 - usadas,
+    fechaLimite: '2026-11-30',
+    motivo: 'Estuvo enfermo',
+    estadoVisible: 'VIGENTE',
+    autorizadoPor: { nombres: 'Rosa', apellidos: 'Quispe Mamani' },
+    autorizadoEn: '2026-11-02T14:00:00.000Z',
+    anulacion: null,
+  });
+  const delMes = (usadas: number) => ({
+    hoy: '2026-11-26',
+    mes: {
+      clasesTotales: 12,
+      clasesUsadas: usadas,
+      restantes: 12 - usadas,
+      enSuHorario: 1,
+      extras: 0,
+      porAsignar: 11 - usadas,
+      hasta: '2026-11-30',
+    },
+    clasesExtra: [],
+  });
+
+  it('«Clases recuperables» y «Clases del mes» dicen lo nuevo', async () => {
+    let registrada = false;
+    servidor('SECRETARIA', {
+      [`GET /api/alumnos/${ID_ALUMNO}/clases-recuperables`]: () => ({
+        estado: 200,
+        cuerpo: { hoy: '2026-11-26', mesAnterior: null, claseRecuperables: [habilitacion(registrada ? 1 : 0)] },
+      }),
+      [`GET /api/clases-recuperables/${ID_HABILITACION}`]: () => ({
+        estado: 200,
+        cuerpo: { claseRecuperable: { ...habilitacion(registrada ? 1 : 0), agendadas: [] } },
+      }),
+      [`GET /api/alumnos/${ID_ALUMNO}/clases-extra`]: () => ({ estado: 200, cuerpo: delMes(registrada ? 4 : 3) }),
+      [RUTA_POSTERIOR]: () => {
+        registrada = true;
+        return { estado: 201, cuerpo: resultadoPosterior() };
+      },
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const recuperables = await screen.findByRole('region', { name: 'Clases recuperables' });
+    const clasesDelMes = await screen.findByRole('region', { name: 'Clases del mes' });
+    expect(await within(recuperables).findByText('Usadas: 0 · Disponibles: 2')).toBeInTheDocument();
+    expect(await within(clasesDelMes).findByText(/Le quedan 9 · /)).toBeInTheDocument();
+
+    const { usuario, dialogo } = await abrirDialogo();
+    await usuario.type(within(dialogo).getByLabelText('Hora de llegada'), '18:10');
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'No se leyó su QR');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Registrar asistencia' }));
+
+    expect(await within(recuperables).findByText('Usadas: 1 · Disponibles: 1')).toBeInTheDocument();
+    expect(await within(clasesDelMes).findByText(/Le quedan 8 · /)).toBeInTheDocument();
+  });
+});

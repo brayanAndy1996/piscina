@@ -1567,6 +1567,13 @@ const PANTALLAS_DE_ALUMNOS: readonly PantallaDeAlumnos[] = [
     roles: ['ADMIN'],
   },
   { nombre: 'mensualidades', ruta: () => '/panel/mensualidades', roles: ROLES_DE_RECEPCION },
+  // 045b, criterio 33: «Clases por completar», con sus dos listas.
+  { nombre: 'clases por completar: este mes', ruta: () => '/panel/clases-por-completar', roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'clases por completar: del mes pasado',
+    ruta: () => '/panel/clases-por-completar?lista=mes-pasado',
+    roles: ROLES_DE_RECEPCION,
+  },
   { nombre: 'clases particulares: todas', ruta: () => '/panel/clases-particulares', roles: ROLES_DE_RECEPCION },
   {
     nombre: 'clases particulares: nueva clase con la persona encontrada',
@@ -1764,6 +1771,13 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     await expect(page.getByRole('button', { name: /^Agendar una recuperación/ }).first()).toBeVisible();
     await abrirPantalla(page, '/panel/mensualidades', 1280);
     await expect(page.getByRole('list', { name: 'Alumnos' }).getByRole('listitem').first()).toBeVisible();
+    for (const [ruta, lista] of [
+      ['/panel/clases-por-completar', 'Alumnos con clases por programar'],
+      ['/panel/clases-por-completar?lista=mes-pasado', 'Alumnos con clases del mes pasado'],
+    ] as const) {
+      await abrirPantalla(page, ruta, 1280);
+      await expect(page.getByRole('list', { name: lista }).getByRole('listitem').first()).toBeVisible();
+    }
     await abrirPantalla(page, '/panel/clases-particulares', 1280);
     await expect(page.getByRole('list', { name: 'Clases particulares' }).getByRole('listitem').first()).toBeVisible();
     await page.close();
