@@ -3,6 +3,7 @@ import { AuditoriaModule } from '../auditoria';
 import { AnulacionService } from './anulacion.service';
 import { AsistenciaEntrenadoresController } from './asistencia-entrenadores.controller';
 import { MarcadoEntrenadorService } from './marcado.service';
+import { PendientesService } from './pendientes.service';
 import { QrEntrenadorService } from './qr.service';
 
 /**
@@ -12,7 +13,7 @@ import { QrEntrenadorService } from './qr.service';
 @Module({
   imports: [AuditoriaModule],
   controllers: [AsistenciaEntrenadoresController],
-  providers: [MarcadoEntrenadorService, AnulacionService, QrEntrenadorService],
-  exports: [QrEntrenadorService],
+  providers: [MarcadoEntrenadorService, AnulacionService, PendientesService, QrEntrenadorService],
+  exports: [PendientesService, QrEntrenadorService],
 })
 export class AsistenciaEntrenadoresModule {}

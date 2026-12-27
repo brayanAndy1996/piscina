@@ -26,10 +26,12 @@ import {
   leerEntrenadores,
   leerSesionesDeEntrenadores,
 } from './lectura';
+import { PendientesService } from './pendientes.service';
 import { aAsistenciaDeRespuesta } from './respuestas';
 
 /**
- * Anular una asistencia de entrenador con motivo (spec 035a, criterio 19; P-6, RN-22). No se borra: la fila queda con quién, cuándo y el motivo. Si la clase ya terminó, la falta queda en la misma transacción.
+ * Anular una asistencia de entrenador con motivo (spec 035a, criterio 19; P-6, RN-22). No se borra: la fila queda con quién, cuándo y el motivo. Si la clase ya terminó, la falta queda en la misma transacción. Antes, en
+ * una transacción aparte, se guardan las seguidas de las clases ya terminadas: anular no les quita la marca.
  *
  * Orden: `usuarios` (actor y entrenador) → consultivo de cierres → la asistencia `FOR UPDATE`.
  */
@@ -40,17 +42,22 @@ export class AnulacionService {
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly registro: PinoLogger,
     private readonly auditoria: AuditoriaService,
+    private readonly pendientes: PendientesService,
   ) {
     this.registro.setContext(AnulacionService.name);
   }
 
-  anular(
+  async anular(
     sesion: SesionVerificada,
     id: string,
     motivo: string,
     ip: string | null,
   ): Promise<AsistenciaEntrenadorAnulada> {
     const actor = actorDeSesion(sesion);
+    const previa = await this.baseDatos.conAcademia(actor.academiaId, (tx) => this.leerSinBloquear(tx, id));
+    if (previa && !previa.anulada && fechaPermitida(previa.fecha, hoyEnLima(this.reloj.ahora()))) {
+      await this.pendientes.registrarAntesDeUnCambio(actor.academiaId);
+    }
     return this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       const objetivo = await this.leerSinBloquear(tx, id);
       await bloquearActorVigente(

@@ -7,7 +7,7 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { hashearClave } from '../../infraestructura/seguridad';
-import { crearQrDeEntrenador } from '../asistencia-entrenadores';
+import { crearQrDeEntrenador, PendientesService } from '../asistencia-entrenadores';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
@@ -98,6 +98,7 @@ export class UsuariosService {
     private readonly auditoria: AuditoriaService,
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly registro: PinoLogger,
+    private readonly asistenciaDeEntrenadores: PendientesService,
   ) {
     this.registro.setContext(UsuariosService.name);
   }
@@ -410,16 +411,20 @@ export class UsuariosService {
    * ordenada por `id` y la auditoría en la misma transacción. Orden de las respuestas: id que no es UUID (404), sobre sí mismo
    * (409), actor ya no vigente (401), objetivo inexistente o no es del personal (404), ya en ese estado (409).
    */
-  private cambiarEstado(
+  private async cambiarEstado(
     actor: ActorQueCambiaEstado,
     id: string,
     ip: string | null,
     nuevo: 'ACTIVO' | 'INACTIVO',
   ): Promise<UsuarioResumen> {
     const accion = nuevo === 'INACTIVO' ? 'USUARIO_DESACTIVADO' : 'USUARIO_REACTIVADO';
-    if (!PATRON_UUID.test(id)) return Promise.reject(noEncontrado());
+    if (!PATRON_UUID.test(id)) throw noEncontrado();
     // Sobre sí mismo se decide antes que "ya activo" o "ya inactivo", al desactivar y al reactivar (criterios 31 y 55).
-    if (id.toLowerCase() === actor.id.toLowerCase()) return Promise.reject(sobreSiMismo());
+    if (id.toLowerCase() === actor.id.toLowerCase()) throw sobreSiMismo();
+    // 035a (criterio 18): antes de desactivar a un entrenador se guardan sus seguidas y faltas ya terminadas, en una transacción aparte (DT-7).
+    if (nuevo === 'INACTIVO' && (await this.esEntrenadorActivo(actor.academiaId, id))) {
+      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId);
+    }
     return this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       const { objetivo: actual } = await bloquearActorVigente(tx, actor, {
         objetivoId: id,
@@ -457,6 +462,16 @@ export class UsuariosService {
         ip,
       });
       return this.aResumen(fila, ahora);
+    });
+  }
+
+  /** ¿Es un entrenador activo de la academia? Sin bloquear: solo decide si antes hay algo que registrar. */
+  private async esEntrenadorActivo(academiaId: string, id: string): Promise<boolean> {
+    return this.baseDatos.conAcademia(academiaId, async (tx) => {
+      const filas = await tx.cliente.$queryRaw<{ activo: boolean }[]>`
+        SELECT (rol = 'ENTRENADOR'::rol_usuario AND estado = 'ACTIVO'::estado_usuario) AS activo
+          FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
+      return filas[0]?.activo === true;
     });
   }
 

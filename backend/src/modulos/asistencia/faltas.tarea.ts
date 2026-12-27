@@ -2,6 +2,7 @@ import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { PinoLogger } from 'nestjs-pino';
 import { errorParaRegistro } from '../../infraestructura/prisma';
+import { PendientesService } from '../asistencia-entrenadores';
 import { FaltasService } from './faltas.service';
 
 /** Cada 5 minutos, en el segundo 0 (spec 009b, criterio 23; DT-9). */
@@ -11,7 +12,7 @@ export const NOMBRE_DE_LA_TAREA_DE_FALTAS = 'faltas';
 /**
  * La tarea programada de las faltas (spec 009b, criterios 23 y 33; D-08, D-10, D-25): corre `FaltasService.registrarFaltas` cada 5 minutos y una vez al
  * arrancar (si el servidor estuvo apagado de noche, registra las faltas de ayer y de hoy, criterio 25). Solo se carga con `TAREAS_PROGRAMADAS=activas`
- * (`TareasAsistenciaModule`), junto con `ScheduleModule`: con `inactivas` no hay ninguna tarea y las pruebas llaman al servicio directamente.
+ * (`TareasAsistenciaModule`), junto con `ScheduleModule`: con `inactivas` no hay ninguna tarea y las pruebas llaman al servicio directamente. Desde la 035a, la misma vuelta registra después lo de los entrenadores (`PendientesService`).
  * Una bandera en memoria evita que dos vueltas del mismo proceso se pisen: si una sigue, la siguiente se salta; entre instancias lo ordena el bloqueo
  * consultivo por academia del servicio.
  */
@@ -21,6 +22,7 @@ export class FaltasTarea implements OnApplicationBootstrap {
 
   constructor(
     private readonly faltas: FaltasService,
+    private readonly entrenadores: PendientesService,
     private readonly registro: PinoLogger,
   ) {
     this.registro.setContext(FaltasTarea.name);
@@ -46,6 +48,12 @@ export class FaltasTarea implements OnApplicationBootstrap {
       await this.faltas.registrarFaltas();
     } catch (error) {
       this.registro.error({ err: errorParaRegistro(error) }, 'La vuelta de la tarea de faltas falló');
+    }
+    try {
+      // Las seguidas y las faltas de los entrenadores (035a, criterio 17): aparte, para que un error en una parte no deje sin hacer la otra.
+      await this.entrenadores.registrarDeTodas();
+    } catch (error) {
+      this.registro.error({ err: errorParaRegistro(error) }, 'La vuelta de la asistencia de los entrenadores falló');
     } finally {
       this.enCurso = false;
     }

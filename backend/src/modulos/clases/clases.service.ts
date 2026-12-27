@@ -26,6 +26,7 @@ import {
   type TransaccionAcademia,
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
+import { PendientesService } from '../asistencia-entrenadores';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { contarInscritos, leerHorariosSinClase, leerOcupacionDeLaSemana, mesesConOcupacion } from '../matriculas';
@@ -212,6 +213,7 @@ export class ClasesService {
     private readonly auditoria: AuditoriaService,
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly registro: PinoLogger,
+    private readonly asistenciaDeEntrenadores: PendientesService,
   ) {
     this.registro.setContext(ClasesService.name);
   }
@@ -449,6 +451,13 @@ export class ClasesService {
    */
   async actualizar(sesion: SesionVerificada, id: string, pedido: ActualizarClase, ip: string | null): Promise<Clase> {
     const actor = actorDeSesion(sesion);
+    // 035a (criterio 18): antes de cambiar el entrenador, el estado o la vigencia, se guarda lo ya terminado de los entrenadores, en una transacción aparte (DT-7).
+    const cambiaQuienDicta = [pedido.entrenadorId, pedido.activo, pedido.vigenciaInicio, pedido.vigenciaFin].some(
+      (valor) => valor !== undefined,
+    );
+    if (cambiaQuienDicta && PATRON_UUID.test(id)) {
+      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId);
+    }
     // El bloque de la clase bloqueada, para afinar entre los dos 409 si el índice detiene la escritura.
     const bloque: { actual: (BloqueDeClase & { id: string }) | null } = { actual: null };
     try {
