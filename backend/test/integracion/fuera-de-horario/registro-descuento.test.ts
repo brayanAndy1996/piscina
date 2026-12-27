@@ -1,5 +1,6 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 045a (spec 045-clases-extra, criterio 18 y «Pruebas protegidas existentes que cambian»: 020, criterio 8; D-43 punto 15, aprobada por Bryan el 26/12/2026): con una autorizada a las 19:00, el registro posterior de su clase de las 18:00 responde 201 y descuenta otra clase. La segunda autorización a la misma hora y la falta no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -49,7 +50,7 @@ import {
 // Criterio 7 (crítico, HU-38, RN-30, D-07, D-11): con el paso j, en la misma transacción: `INSERT` en `asistencias` (`tipo` `FUERA_HORARIO`, `clase_id` C, `matricula_id` la del día, `fecha` hoy, `llegada_en` = `registrado_en` = «ahora», `metodo` `QR` o `MANUAL` según el cuerpo, `estado_llegada` contra el inicio de C con la tolerancia de la academia
 // comparando por minuto, `registrado_por` el actor, `registro_posterior` falso y `motivo` nulo); `clases_usadas + 1` en la matrícula del día (una sola clase, nunca de las recuperables); la falta de su clase normal de hoy se cubre; la auditoría. Responde 201 con `resultadoAsistenciaSchema`: `asistencia`, `alumno`, `clase` (C), `clases` después del descuento, `repetida: false` y
 // `fueraDeHorario: { autorizadoPor: { nombres, apellidos }, nivelDistinto }`, sin `recuperacion`, `recuperacionAgendada` ni `recuperables`. Con la tolerancia de 10 y C a las 19:00, `00:10:59.999Z` es `PUNTUAL` y `00:11:00.000Z` es `TARDE`.
-// Criterio 8 (crítico, RN-16, D-08, D-33, HU-42): la autorizada es la asistencia del día (`asistencias_un_dia_key`): después, el marcado en su clase, una segunda autorización y el registro posterior de su clase responden `ASISTENCIA_YA_REGISTRADA` y su clase normal no genera falta.
+// Criterio 8 (crítico, D-08, D-33, HU-42; 045a, criterio 18): la autorizada ocupa su hora (`asistencias_una_por_hora_key`): una segunda autorización a la misma hora responde `ASISTENCIA_YA_REGISTRADA`, el registro posterior de su clase (otra hora) responde 201 y descuenta otra clase, y su clase normal no genera falta.
 // Criterio 9 (crítico, D-08, HU-42, DR-2): si ya tiene hoy la falta de su clase normal (la tarea la registró porque esa clase terminó antes), la autorización la cubre con `asistencia_id` y `cubierta_en` = «ahora»; no cubre faltas de recuperaciones de cierre ni de agendadas (otra matrícula y otra clase) ni de otros días; sin falta no hace nada.
 // Criterio 14 (crítico): además de la autorizada solo cambian `clases_usadas` de la matrícula del día, la falta del criterio 9 y la fila de auditoría.
 // Criterio 15 (crítico, RN-22, 11.4, R13): `auditoria.registrarEnAcademia` con `actorTipo` `USUARIO`, `actorId` el actor, la IP, `accion` `ASISTENCIA_FUERA_DE_HORARIO_AUTORIZADA`, `entidad` `asistencia`, `entidadId` la autorizada y `datosDespues { alumnoId, claseId, fecha, horaLlegada, estadoLlegada, metodo, nivelDistinto, motivo, faltasCubiertas }`;
@@ -240,7 +241,7 @@ describe.each(ZONAS)(
       });
     });
 
-    describe('la autorizada es la asistencia del día (criterio 8)', () => {
+    describe('la autorizada ocupa su hora (criterio 8)', () => {
       it('una segunda autorización con otra clave y otra clase responde ASISTENCIA_YA_REGISTRADA y no descuenta otra vez', async () => {
         const alumno = await crearAlumno020(ctx, esc);
         resultadoDe020(await autorizar(ctx, cookies.secretaria, alumno, C()));
@@ -254,7 +255,7 @@ describe.each(ZONAS)(
         expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
       });
 
-      it('el registro posterior de su clase normal de ese día responde ASISTENCIA_YA_REGISTRADA', async () => {
+      it('045a: el registro posterior de su clase normal de ese día, a otra hora, responde 201 y descuenta otra clase', async () => {
         const alumno = await crearAlumno020(ctx, esc);
         resultadoDe020(await autorizar(ctx, cookies.secretaria, alumno, C()));
 
@@ -270,8 +271,8 @@ describe.each(ZONAS)(
           { cookie: cookies.secretaria },
         );
 
-        expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-        expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
+        expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+        expect(await usadasDe(A(), alumno.matriculaId)).toBe(2);
       });
 
       it('la tarea de faltas no registra la falta de su clase normal de hoy después de la autorización', async () => {

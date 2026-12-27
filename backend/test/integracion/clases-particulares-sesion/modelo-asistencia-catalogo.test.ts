@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 1; D-43 punto 15, aprobada por Bryan el 26/12/2026): el único `asistencias_un_dia_key` se reemplaza por `asistencias_una_por_hora_key` sobre `(academia_id, alumno_id, fecha, hora_inicio)`. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -108,16 +109,16 @@ describe('criterio 29: lo que cambia en asistencias (catálogo)', () => {
     expect(indice?.parcial).toMatch(/clase_particular_id IS NOT NULL/);
   });
 
-  it('criterio 29: los únicos de la 009 no cambian: (academia_id, id), (academia_id, id, alumno_id, fecha), la clave y asistencias_un_dia_key (sin las PARTICULAR)', async () => {
+  it('criterio 29: los únicos de la 009 siguen: (academia_id, id), (academia_id, id, alumno_id, fecha), la clave y el de una por hora de la 045a (sin las PARTICULAR)', async () => {
     const indices = await indicesDe('asistencias');
     const unicos = indices.filter((i) => i.unico && i.parcial === null).map((i) => i.columnas.join(','));
-    const unDia = indices.find((i) => i.nombre === 'asistencias_un_dia_key');
+    const porHora = indices.find((i) => i.nombre === 'asistencias_una_por_hora_key');
 
     expect(unicos).toEqual(
       expect.arrayContaining(['academia_id,id', 'academia_id,id,alumno_id,fecha', 'academia_id,clave_idempotencia']),
     );
-    expect(unDia?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha']);
-    expect(unDia?.parcial).toMatch(/PARTICULAR/);
+    expect(porHora?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha', 'hora_inicio']);
+    expect(porHora?.parcial).toMatch(/PARTICULAR/);
   });
 
   it('criterio 29: existe el CHECK asistencias_particular_coherente y los tres de la 009 siguen', async () => {

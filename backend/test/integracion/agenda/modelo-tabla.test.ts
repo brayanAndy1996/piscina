@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// Actualizada por la 045a (spec 045-clases-extra, criterio 2 y «Pruebas protegidas existentes que cambian»: 018b, criterio 19; D-43 punto 15, aprobada por Bryan el 26/12/2026): `clase_recuperable_id` admite nulos, se suman `matricula_id` y su llave `(academia_id, matricula_id, alumno_id)`, y el único de «una por día» pasa a uno por alumno, clase y fecha. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -41,7 +42,7 @@ import { problemasDeLaPolitica } from '../../utilidades/politicas';
 import { ejecutarTransaccion } from '../../utilidades/pagos';
 
 // Criterio 19 (crítico, HU-36, D-23), en lo que dice la tabla y sus restricciones: la migración `<marca>_recuperaciones_agendadas` crea el tipo `estado_recuperacion_agendada` (`AGENDADA`, `CANCELADA`) y la tabla `recuperaciones_agendadas` con sus columnas, únicos
-// (`recuperaciones_agendadas_academia_id_clave_idempotencia_key`, `recuperaciones_agendadas_una_asistencia_key` y el parcial `recuperaciones_agendadas_una_por_dia_key` sobre `(academia_id, alumno_id, fecha)` donde `estado = 'AGENDADA'`), el índice `(academia_id, clase_id, fecha)`, llaves compuestas
+// (`recuperaciones_agendadas_academia_id_clave_idempotencia_key`, `recuperaciones_agendadas_una_asistencia_key` y, desde la 045a, un parcial sobre `(academia_id, alumno_id, clase_id, fecha)` donde `estado = 'AGENDADA'`, que reemplaza al de «una por día»), el índice `(academia_id, clase_id, fecha)`, llaves compuestas
 // sin cascada, `CHECK` (fecha de 2000 a 2100; `CANCELADA` si y solo si las tres columnas de la cancelación, con motivo de 3 a 200 visibles y `cancelada_en ≥ agendada_en`, y entonces `asistencia_id` nula), el trigger `recuperaciones_agendadas_coherente` (al insertar: `AGENDADA` sin
 // asistencia, habilitación `VIGENTE` con `fecha ≤ fecha_limite`, clase `activo` y día ISO de la fecha igual a su `dia_semana`; al actualizar: solo `AGENDADA → CANCELADA` sin asistencia, o `asistencia_id` de nula a una asistencia `RECUPERACION` de la misma clase; ninguna otra columna cambia y una
 // `CANCELADA` no cambia nunca; si no, 23514), RLS activada y forzada (sin `DELETE`) y los privilegios de `aquagestion_app` (SELECT, INSERT y UPDATE solo de `estado`, `asistencia_id`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y `actualizado_en`).
@@ -80,7 +81,9 @@ describe('criterio 19: columnas, claves, únicos, índice, llaves y CHECK', () =
     const esperado: Record<string, { tipo: RegExp; obligatoria: boolean }> = {
       id: { tipo: /^uuid$/, obligatoria: true },
       academia_id: { tipo: /^uuid$/, obligatoria: true },
-      clase_recuperable_id: { tipo: /^uuid$/, obligatoria: true },
+      // 045a, criterio 2: una extra lleva `matricula_id` en lugar de la habilitación.
+      clase_recuperable_id: { tipo: /^uuid$/, obligatoria: false },
+      matricula_id: { tipo: /^uuid$/, obligatoria: false },
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
       clase_id: { tipo: /^uuid$/, obligatoria: true },
       fecha: { tipo: /^date$/, obligatoria: true },
@@ -141,12 +144,15 @@ describe('criterio 19: columnas, claves, únicos, índice, llaves y CHECK', () =
     ).toBe(false);
   });
 
-  it("criterio 19: tiene el único parcial recuperaciones_agendadas_una_por_dia_key sobre (academia_id, alumno_id, fecha) WHERE estado = 'AGENDADA'", async () => {
-    const unico = (await indicesDe(TABLA)).find((i) => i.nombre === 'recuperaciones_agendadas_una_por_dia_key');
+  it("criterio 19 (045a): tiene un único parcial sobre (academia_id, alumno_id, clase_id, fecha) WHERE estado = 'AGENDADA', y ya ninguno de «una por día»", async () => {
+    const indices = await indicesDe(TABLA);
+    const unico = indices.find((i) => i.unico && i.columnas.join(',') === 'academia_id,alumno_id,clase_id,fecha');
 
-    expect(unico, 'falta recuperaciones_agendadas_una_por_dia_key').toBeDefined();
-    expect(unico?.unico).toBe(true);
-    expect(unico?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha']);
+    expect(unico, 'falta el único por alumno, clase y fecha').toBeDefined();
+    expect(
+      indices.filter((i) => i.unico && i.columnas.join(',') === 'academia_id,alumno_id,fecha'),
+      'el único de «una por día» se reemplaza',
+    ).toEqual([]);
     expect(unico?.parcial, "único parcial WHERE estado = 'AGENDADA'").toMatch(
       /\(?\s*\(?"?estado"?\)?(::text)?\s*=\s*'AGENDADA'(::\w+)?\s*\)?/,
     );
@@ -171,6 +177,8 @@ describe('criterio 19: columnas, claves, únicos, índice, llaves y CHECK', () =
       [
         'clases_recuperables: academia_id->academia_id,alumno_id->alumno_id,clase_recuperable_id->id',
         'clases: academia_id->academia_id,clase_id->id',
+        // 045a: la matrícula de M de una clase extra, del mismo alumno.
+        'matriculas: academia_id->academia_id,alumno_id->alumno_id,matricula_id->id',
         'asistencias: academia_id->academia_id,alumno_id->alumno_id,asistencia_id->id,fecha->fecha',
         'usuarios: academia_id->academia_id,agendada_por->id',
         'usuarios: academia_id->academia_id,cancelada_por->id',
@@ -240,6 +248,7 @@ describe('criterio 19: RLS activada y forzada, políticas, privilegios y trigger
       'id',
       'academia_id',
       'clase_recuperable_id',
+      'matricula_id',
       'alumno_id',
       'clase_id',
       'fecha',
@@ -411,11 +420,18 @@ describe.each(ROLES)('criterio 19: CHECK, trigger, únicos y llaves de recuperac
     expect((await leerAgendadas(e.A.id)).filter((x) => [a.alumnoId, b.alumnoId].includes(x.alumno_id))).toEqual([]);
   });
 
-  it('criterio 19: dos AGENDADA del mismo alumno el mismo día responden 23505 por recuperaciones_agendadas_una_por_dia_key', async () => {
+  it('criterio 19 (045a): dos AGENDADA del mismo alumno, clase y fecha responden 23505 por el único parcial; en otra clase del mismo día se aceptan', async () => {
     const a = await alumnoConHabilitacion({ cantidad: 3 });
     await insertar(fila(a, e.lunes.id));
+    const unico = (await indicesDe(TABLA)).find(
+      (i) => i.unico && i.columnas.join(',') === 'academia_id,alumno_id,clase_id,fecha',
+    );
+    expect(unico, 'falta el único por alumno, clase y fecha').toBeDefined();
 
-    await rechazada(fila(a, e.lunes17.id), '23505', 'recuperaciones_agendadas_una_por_dia_key');
+    await rechazada(fila(a, e.lunes.id), '23505', unico?.nombre);
+    await insertar(fila(a, e.lunes17.id));
+
+    expect((await leerAgendadas(e.A.id)).filter((x) => x.alumno_id === a.alumnoId)).toHaveLength(2);
   });
 
   it('criterio 19: una CANCELADA más una AGENDADA del mismo alumno y día se aceptan (y dos CANCELADA no chocan)', async () => {

@@ -1,5 +1,6 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` (antes `claseIds`).
+// Actualizada por la 045a (spec 045-clases-extra, criterio 18 y «Pruebas protegidas existentes que cambian»: 020, criterio 4 b; D-43 punto 15, aprobada por Bryan el 26/12/2026): el paso b rechaza solo una asistencia a la misma hora de inicio que C; las pruebas de ese paso y las que lo comparan con otros siembran la asistencia a las 19:00. Se agrega que la de otra hora ya no impide autorizar. El orden de los pasos no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { en, enLima, cambiarMatricula, type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -22,7 +23,7 @@ import {
   sembrarAsistenciaDeHoy,
 } from './ayudantes';
 
-// Criterio 4 (crítico, HU-38, RN-15, RN-30, D-16): `decidirAutorizacion` decide en este orden y el primer caso que aplica gana: a) alumno INACTIVO (409 `ALUMNO_INACTIVO`, roja); b) hoy ya tiene una asistencia `NORMAL` o `FUERA_HORARIO` de cualquier clase (409 `ASISTENCIA_YA_REGISTRADA`, amarilla);
+// Criterio 4 (crítico, HU-38, RN-15, RN-30, D-16): `decidirAutorizacion` decide en este orden y el primer caso que aplica gana: a) alumno INACTIVO (409 `ALUMNO_INACTIVO`, roja); b) hoy ya tiene una asistencia `NORMAL` o `FUERA_HORARIO` a la misma hora de inicio de C (045a; 409 `ASISTENCIA_YA_REGISTRADA`, amarilla);
 // c) sin matrícula del día y con un pago en verificación (409 `PAGO_EN_VERIFICACION`, roja); d) sin matrícula del día (409 `MENSUALIDAD_NO_VIGENTE`, roja); e) sin clases restantes (409 `SIN_CLASES_RESTANTES`, roja); f) alguna de sus sesiones de hoy, cerrada o no, contiene «ahora» (409 `EN_SU_HORARIO` con
 // `detalles: { sesion: { horaInicio, horaFin } }`); g) C inactiva, de otro día, que no empezó o que ya terminó (409 `CLASE_NO_EN_CURSO` con `detalles: { motivo }` en el orden `CLASE_INACTIVA`, `OTRO_DIA`, `NO_EMPIEZA`, `YA_TERMINO`); h) la ocurrencia de C hoy está cerrada (409 `HORARIO_CERRADO` con `detalles: { cierre }`);
 // i) ocupación de C hoy >= aforo (409 `SIN_CUPO` con `detalles.horas` (038b)); j) registra. Los pasos a a e usan los `detalles` de `rechazoAsistenciaSchema` (`alerta`, `alumno`, `claseDeHoy`, `asistenciaDeHoy`, `clases`, sin `recuperables`); los pasos f a i no. No se miran `CLASE_NO_INCLUIDA`, los días y franjas del plan ni el nivel.
@@ -85,7 +86,7 @@ describe('el orden de validación de la autorización fuera de horario (criterio
 
     it('gana a todas las demás: inactivo y con asistencia hoy, sin clases restantes, con C que ya terminó y llena', async () => {
       await cambiarAlumno(A(), alumno.alumnoId, { estado: 'INACTIVO' });
-      await sembrarAsistenciaDeHoy(esc, { ...alumno, claseId: alumno.claseId });
+      await aLaHoraDeC(alumno);
       await cambiarMatricula(A(), alumno.matriculaId, { clases_usadas: 12 });
       await ocuparClase(esc, C(), 20);
       await sembrarCierre(esc, { fecha: LUNES_14, horaInicio: '19:00', horaFin: '20:00' });
@@ -94,15 +95,33 @@ describe('el orden de validación de la autorización fuera de horario (criterio
     });
   });
 
-  describe('b: hoy ya tiene una asistencia', () => {
-    it('una asistencia NORMAL de su clase de hoy responde 409 ASISTENCIA_YA_REGISTRADA (amarilla) con asistenciaDeHoy', async () => {
-      await sembrarAsistenciaDeHoy(esc, { ...alumno, claseId: alumno.claseId });
+  /** La asistencia del alumno a las 19:05, la misma hora de inicio que C (045a, criterio 18). */
+  const aLaHoraDeC = (de: AlumnoDeAsistencia) =>
+    sembrarAsistenciaDeHoy(esc, {
+      alumnoId: de.alumnoId,
+      matriculaId: de.matriculaId,
+      claseId: esc.lunes19b.id,
+      llegadaEn: enLima(LUNES_14, '19:05'),
+    });
+
+  describe('b: hoy ya tiene una asistencia a la misma hora de C (045a)', () => {
+    it('una asistencia NORMAL a las 19:00 responde 409 ASISTENCIA_YA_REGISTRADA (amarilla) con asistenciaDeHoy', async () => {
+      await aLaHoraDeC(alumno);
 
       const respuesta = await esperarRechazo(() => intentar(), 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
 
       const delDia = detallesDe(respuesta)['asistenciaDeHoy'] as Record<string, unknown>;
       expect(Object.keys(delDia).sort()).toEqual(['estadoLlegada', 'horaLlegada', 'metodo']);
-      expect(delDia['horaLlegada']).toBe('18:05');
+      expect(delDia['horaLlegada']).toBe('19:05');
+    });
+
+    it('045a: la asistencia NORMAL de su clase de las 18:00 ya no impide autorizarle C, a las 19:00', async () => {
+      await sembrarAsistenciaDeHoy(esc, { ...alumno, claseId: alumno.claseId });
+
+      const respuesta = await intentar();
+
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect(await autorizadasDe(A(), alumno.alumnoId)).toHaveLength(1);
     });
 
     it('una asistencia FUERA_HORARIO de hoy en otra clase también cuenta: la segunda autorización responde 409 ASISTENCIA_YA_REGISTRADA', async () => {
@@ -132,7 +151,7 @@ describe('el orden de validación de la autorización fuera de horario (criterio
 
     it('va antes que c, d, e, f, g, h e i: con asistencia hoy y sin matrícula del día, sin clases restantes, dentro de su sesión, con C que ya terminó, cerrada y llena responde ASISTENCIA_YA_REGISTRADA', async () => {
       const otro = await crearAlumno020(ctx, esc);
-      await sembrarAsistenciaDeHoy(esc, { ...otro, claseId: otro.claseId });
+      await aLaHoraDeC(otro);
       await cambiarMatricula(A(), otro.matriculaId, { clases_usadas: 12 });
       await ocuparClase(esc, C(), 20);
       await sembrarCierre(esc, { fecha: LUNES_14, horaInicio: '19:00', horaFin: '20:00' });

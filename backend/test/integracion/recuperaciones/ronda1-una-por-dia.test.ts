@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 13 y «Pruebas protegidas existentes que cambian»; D-43 punto 15, aprobada por Bryan el 26/12/2026): con la recuperación a las 17:00 y la clase a las 18:00, la primera lectura suma `siguienteClase`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -493,7 +494,12 @@ describe('la recuperación y la clase normal el mismo día, con el proceso en TZ
       const deLaRecuperacion = delResultado(await marcar(ctx, 'QR', secretariaEn(EN('17:05')), alumno));
       const delaClase = delResultado(await marcar(ctx, 'QR', secretariaEn(EN('18:05')), alumno));
 
-      expect(Object.keys(deLaRecuperacion).sort()).toEqual(CLAVES_CON_RECUPERACION);
+      // 045a, criterio 13: la de las 18:00 empieza justo al terminar la de las 17:00, así que la primera lectura avisa de ella (la segunda, no).
+      expect(Object.keys(deLaRecuperacion).sort()).toEqual([...CLAVES_CON_RECUPERACION, 'siguienteClase'].sort());
+      expect((deLaRecuperacion as unknown as { siguienteClase: unknown }).siguienteClase).toEqual({
+        horaInicio: '18:00',
+        horaFin: '19:00',
+      });
       expect(Object.keys(delaClase).sort()).toEqual([...CLAVES_DEL_RESULTADO].sort());
       expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
     });
