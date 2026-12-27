@@ -45,6 +45,7 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -456,6 +457,19 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'asistencias_sin_pago|avisado_en|UPDATE',
       'asistencias_sin_pago|matricula_id|UPDATE',
       'asistencias_sin_pago|descontada_en|UPDATE',
+      // Historia 035a, criterio 1: `qr_entrenadores`, `asistencias_entrenador` y `faltas_entrenador` (sin DELETE).
+      'qr_entrenadores|*|SELECT',
+      'qr_entrenadores|*|INSERT',
+      'qr_entrenadores|token|UPDATE',
+      'qr_entrenadores|generado_en|UPDATE',
+      'qr_entrenadores|clave_idempotencia|UPDATE',
+      'asistencias_entrenador|*|SELECT',
+      'asistencias_entrenador|*|INSERT',
+      'asistencias_entrenador|anulada_en|UPDATE',
+      'asistencias_entrenador|anulada_por|UPDATE',
+      'asistencias_entrenador|motivo_anulacion|UPDATE',
+      'faltas_entrenador|*|SELECT',
+      'faltas_entrenador|*|INSERT',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

@@ -33,6 +33,7 @@
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -330,6 +331,15 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['avisado_por', 'avisado_en', 'matricula_id', 'descontada_en'].map((c) =>
     efectivo('asistencias_sin_pago', c, 'UPDATE'),
   ),
+  // Historia 035a, criterio 1: `qr_entrenadores` (se regenera el token), `asistencias_entrenador` (solo se anula) y `faltas_entrenador` (solo se inserta). Sin `DELETE`.
+  efectivo('qr_entrenadores', null, 'SELECT'),
+  efectivo('qr_entrenadores', null, 'INSERT'),
+  ...['token', 'generado_en', 'clave_idempotencia'].map((c) => efectivo('qr_entrenadores', c, 'UPDATE')),
+  efectivo('asistencias_entrenador', null, 'SELECT'),
+  efectivo('asistencias_entrenador', null, 'INSERT'),
+  ...['anulada_en', 'anulada_por', 'motivo_anulacion'].map((c) => efectivo('asistencias_entrenador', c, 'UPDATE')),
+  efectivo('faltas_entrenador', null, 'SELECT'),
+  efectivo('faltas_entrenador', null, 'INSERT'),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
