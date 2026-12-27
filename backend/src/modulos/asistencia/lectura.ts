@@ -2,6 +2,7 @@ import type { NivelNatacion } from '@aquagestion/contratos';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import { recuperacionEsDelAlumnoSql } from '../cierres';
 import { CAUSA_PLAN_COMPLETO } from '../recuperables/quitar-extras';
+import { sinExtrasQuitadas } from './dominio/sesiones';
 import { ocurrenciaIncluida } from './dominio/validaciones';
 import { instanteEnLima } from './dominio/ventana';
 
@@ -77,6 +78,8 @@ export interface SesionDelDia extends FilaDeClase {
   agendada?: DatosDeLaAgendada;
   /** Solo de una clase extra (045a), que también es de tipo `AGENDADA`: su fila y la matrícula del mes de la que descuenta. */
   extra?: DatosDeLaExtra;
+  /** Solo de una extra que se quitó al completar el plan (045a, criterio 16). */
+  quitada?: true;
   /** Solo de la sesión de quien asiste sin pagar (043b): su horario de siempre, sin mensualidad. */
   conPermiso?: true;
 }
@@ -299,11 +302,11 @@ export async function leerClasesDelDia(
  * las agendadas por `agendada_en` e `id`, P-1): las clases normales de la matrícula de ese día de la semana, las recuperaciones vigentes con fecha `dia` de las clases de la matrícula para las que es «alumno con la
  * recuperación» (`recuperacionEsDelAlumnoSql`: su ocurrencia cerrada está incluida en su mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre) y las recuperaciones agendadas `AGENDADA` del
  * alumno con fecha `dia` de habilitaciones `VIGENTE` (asistidas o no: así «ya tiene su asistencia» se ve) y sus clases extra (045a). Sin matrícula del día, solo las agendadas y las extras. La clase normal se devuelve aunque esté cerrada: el cierre se
- * decide con `ocurrenciaCerrada`.
+ * decide con `ocurrenciaCerrada`. Las extras quitadas al completar el plan solo están si a `instante` son la única sesión de su hora (`sinExtrasQuitadas`).
  */
 export async function leerSesionesDelDia(
   tx: TransaccionAcademia,
-  entrada: { alumnoId: string; matriculaId: string | null; dia: string; diaIso: number },
+  entrada: { alumnoId: string; matriculaId: string | null; dia: string; diaIso: number; instante: Date },
 ): Promise<SesionDelDia[]> {
   const { alumnoId, matriculaId, dia, diaIso } = entrada;
   const delPlan = matriculaId === null ? [] : await leerSesionesDeLaMatricula(tx, matriculaId, dia, diaIso);
@@ -312,6 +315,7 @@ export async function leerSesionesDelDia(
       agendada_id: string;
       asistencia_id: string | null;
       matricula_id: string | null;
+      quitada: boolean;
       habilitacion_id: string | null;
       matricula_origen_id: string | null;
       cantidad: number | null;
@@ -323,24 +327,25 @@ export async function leerSesionesDelDia(
   >`
     SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
            to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-           ra.id::text AS agendada_id, ra.asistencia_id::text AS asistencia_id, ra.matricula_id::text AS matricula_id, h.id::text AS habilitacion_id,
+           ra.id::text AS agendada_id, ra.asistencia_id::text AS asistencia_id, ra.matricula_id::text AS matricula_id, ra.quitada, h.id::text AS habilitacion_id,
            h.matricula_origen_id::text AS matricula_origen_id, h.cantidad::int AS cantidad, h.usadas::int AS usadas, to_char(h.fecha_limite, 'YYYY-MM-DD') AS fecha_limite,
            mo.anio::int AS anio_origen, mo.mes::int AS mes_origen
-      FROM (SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, 0 AS quitada
+      FROM (SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, false AS quitada
               FROM recuperaciones_agendadas a
              WHERE a.academia_id = ${tx.academiaId}::uuid AND a.alumno_id = ${alumnoId}::uuid AND a.fecha = ${dia}::date AND a.estado = 'AGENDADA'::estado_recuperacion_agendada
             UNION ALL
-            -- 045a: la extra que se quitó al completar el plan sigue siendo la sesión de esa hora, para que la lectura responda que no le quedan clases (criterios 15 y 16); no se puede marcar.
-            SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, 1
+            -- 045a: la extra que se quitó al completar el plan sigue siendo la sesión de esa hora, para que la lectura responda que no le quedan clases (criterios 15 y 16). Solo mientras el plan siga completo: nunca se marca.
+            SELECT a.id, a.academia_id, a.clase_id, a.clase_recuperable_id, a.matricula_id, a.asistencia_id, a.agendada_en, true
               FROM recuperaciones_agendadas a
              WHERE a.academia_id = ${tx.academiaId}::uuid AND a.matricula_id = ${matriculaId}::uuid AND a.fecha = ${dia}::date AND a.estado = 'CANCELADA'::estado_recuperacion_agendada
-               AND a.motivo_cancelacion = ${CAUSA_PLAN_COMPLETO}::text) AS ra
+               AND a.motivo_cancelacion = ${CAUSA_PLAN_COMPLETO}::text
+               AND EXISTS (SELECT 1 FROM matriculas m WHERE m.academia_id = a.academia_id AND m.id = a.matricula_id AND m.clases_usadas >= m.clases_totales)) AS ra
       LEFT JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
       LEFT JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
       JOIN clases c ON c.academia_id = ra.academia_id AND c.id = ra.clase_id
      WHERE h.id IS NULL OR h.estado = 'VIGENTE'::estado_clase_recuperable
      ORDER BY (ra.matricula_id IS NULL), ra.quitada, ra.agendada_en, ra.id`;
-  return [
+  const sesiones: SesionDelDia[] = [
     ...delPlan,
     ...agendadas.map((fila) => ({
       id: fila.id,
@@ -353,9 +358,11 @@ export async function leerSesionesDelDia(
       clase_hora_inicio: fila.hora_inicio,
       clase_hora_fin: fila.hora_fin,
       incluida: true,
+      ...(fila.quitada ? { quitada: true as const } : {}),
       ...datosDeLaAgendadaOExtra(fila),
     })),
   ].sort((a, b) => a.hora_inicio.localeCompare(b.hora_inicio));
+  return sinExtrasQuitadas(sesiones, dia, entrada.instante);
 }
 
 /** Una fila de `recuperaciones_agendadas` es una extra (con su matrícula) o una agendada de la 018 (con su habilitación). */

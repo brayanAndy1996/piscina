@@ -18,6 +18,8 @@ export interface SesionParaElegir {
   readonly hora_fin: string;
   /** Solo de la clase normal: ¿su ocurrencia de ese día está incluida en la mensualidad? (`false` si la clase entró después de empezar, 010c). Sin dato, se toma por incluida. */
   readonly incluida?: boolean;
+  /** Solo de una clase extra que se quitó al completar el plan (045a, criterio 16). */
+  readonly quitada?: true;
 }
 
 /** Lo que estas funciones saben de una asistencia del día (ya sin las `PARTICULAR`). */
@@ -25,6 +27,23 @@ export interface AsistenciaParaComparar {
   readonly tipo: 'NORMAL' | 'RECUPERACION' | 'FUERA_HORARIO' | 'PARTICULAR' | 'SIN_PAGO';
   /** `HH:MM`: la de la sesión registrada; nula en una particular. */
   readonly hora_inicio: string | null;
+}
+
+/**
+ * Las sesiones del día sin las extras quitadas que no cuentan a `instante` (045a, criterio 16; F1 y F2 de la ronda 1): una quitada solo se queda dentro de su propia hora y si no hay otra sesión a esa hora, para
+ * responder que no le quedan clases. Así nunca tapa una clase recuperable agendada después en su lugar, ni es la próxima clase del día.
+ */
+export function sinExtrasQuitadas<S extends SesionParaElegir>(
+  sesiones: readonly S[],
+  dia: string,
+  instante: Date,
+): S[] {
+  return sesiones.filter(
+    (sesion) =>
+      sesion.quitada !== true ||
+      (dentroDeLaVentana(instante, ventanaDeLaClase(dia, sesion.hora_inicio, sesion.hora_fin)) &&
+        !sesiones.some((otra) => otra.quitada !== true && otra.hora_inicio === sesion.hora_inicio)),
+  );
 }
 
 /**

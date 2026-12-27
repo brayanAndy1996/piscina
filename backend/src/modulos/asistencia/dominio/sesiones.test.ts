@@ -6,6 +6,7 @@ import {
   elegirSesion,
   esAsistenciaDeLaSesion,
   type SesionParaElegir,
+  sinExtrasQuitadas,
 } from './sesiones';
 
 // Pruebas del dominio de las sesiones del día (017b, ronda 1, criterio 41, D-33 y P-1). No protegidas: las del criterio mismo son las de integración.
@@ -138,5 +139,21 @@ describe('autorizadaSinSesionPorVenir (045a, criterio 12)', () => {
     expect(autorizadaSinSesionPorVenir([autorizada], sesiones, DIA, en('17:00'))).toBeNull();
     expect(autorizadaSinSesionPorVenir([autorizada], sesiones, DIA, en('18:30'))).toBeNull();
     expect(autorizadaSinSesionPorVenir([asistencia('NORMAL', '08:00')], sesiones, DIA, en('19:35'))).toBeNull();
+  });
+});
+
+describe('sinExtrasQuitadas (045a, criterio 16)', () => {
+  const clase = normal('clase', '18:00', '19:00');
+  const extra: SesionParaElegir = { id: 'extra', tipo: 'AGENDADA', hora_inicio: '19:00', hora_fin: '20:00' };
+  const quitada: SesionParaElegir = { ...extra, id: 'quitada', quitada: true };
+
+  it('una quitada cuenta solo dentro de su hora, sin incluir el final', () => {
+    expect(sinExtrasQuitadas([clase, quitada], DIA, en('18:59'))).toEqual([clase]);
+    expect(sinExtrasQuitadas([clase, quitada], DIA, en('19:00'))).toEqual([clase, quitada]);
+    expect(sinExtrasQuitadas([clase, quitada], DIA, en('20:00'))).toEqual([clase]);
+  });
+
+  it('nunca tapa otra sesión a su misma hora', () => {
+    expect(sinExtrasQuitadas([clase, quitada, extra], DIA, en('19:05'))).toEqual([clase, extra]);
   });
 });
