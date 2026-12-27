@@ -10,7 +10,11 @@ export function estadoDeSesion(
   opciones: { seguida: boolean; conAlumnos: boolean; ahora: Date },
 ): EstadoSesionEntrenador {
   if (sesion.cerrada) return 'CERRADA';
-  if (sesion.marca) return sesion.marca.tipo === 'TITULAR' ? 'REGISTRADA' : 'REEMPLAZADA';
+  // Quien la cubrió y ahora es el titular no está reemplazado por sí mismo (criterio 18, d).
+  if (sesion.marca) {
+    const delTitular = sesion.marca.tipo === 'TITULAR' || sesion.marca.entrenadorId === sesion.titularId;
+    return delTitular ? 'REGISTRADA' : 'REEMPLAZADA';
+  }
   // La falta registrada manda mientras no haya una asistencia guardada que la cubra.
   if (sesion.conFalta) return 'FALTA';
   if (opciones.seguida) return 'SEGUIDA';

@@ -34,6 +34,10 @@ export interface SesionDeEntrenador {
   readonly marca: MarcaDeSesion | null;
   /** Entrenadores a los que se les anuló la asistencia de esta sesión. */
   readonly anuladaPara: readonly string[];
+  /**
+   * El titular se lee de la clase (no hay nada guardado de la sesión) y el entrenador, el estado o la vigencia de la clase cambiaron cuando ella ya había empezado: ese titular no recibe falta ni seguida (criterio 18, a).
+   */
+  readonly cambiadaYaEmpezada: boolean;
 }
 
 /** Una clase particular no cancelada: solo une bloques y ocupa al entrenador (P-3: no se marca). */

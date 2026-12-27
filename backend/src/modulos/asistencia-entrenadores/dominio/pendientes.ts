@@ -4,7 +4,7 @@ import { analizarBloques } from './bloque';
 import { claveDeSesion, type MarcaDeSesion, type ParticularDelDia, type SesionDeEntrenador } from './tipos';
 
 /**
- * Lo que queda por registrar de las sesiones terminadas (spec 035a, criterios 8 y 17): la asistencia de las seguidas y las faltas. Dominio puro.
+ * Lo que queda por registrar de las sesiones terminadas (spec 035a, criterios 8 y 17) y, antes de un cambio, de las que están en curso (criterio 18): la asistencia de las seguidas y las faltas. Dominio puro.
  */
 
 export interface DatosDelTitular {
@@ -13,19 +13,19 @@ export interface DatosDelTitular {
 }
 
 /**
- * ¿Le toca falta a la sesión ya terminada? No si está cerrada, ya la tiene, hay una asistencia válida del titular, es seguida, no tiene alumnos (P-4), o el titular está inactivo o se creó después de empezar.
+ * ¿Le toca falta al titular de una sesión (ya terminada o, antes de un cambio, en curso y cubierta)? No si está cerrada, ya la tiene, él tiene una asistencia válida de cualquier tipo (criterio 18, d), es seguida, la
+ * clase cambió cuando ya había empezado (18, a), no tiene alumnos (P-4), o el titular está inactivo o se creó después de empezar.
  */
 export function correspondeFalta(
   sesion: SesionDeEntrenador,
-  datos: { seguida: boolean; conAlumnos: boolean; titular: DatosDelTitular | undefined; ahora: Date },
+  datos: { seguida: boolean; conAlumnos: boolean; titular: DatosDelTitular | undefined },
 ): boolean {
-  const { inicio, fin } = ventanaDeLaClase(sesion.fecha, sesion.horaInicio, sesion.horaFin);
-  const asistioElTitular = sesion.marca?.tipo === 'TITULAR' && sesion.marca.entrenadorId === sesion.titularId;
+  const { inicio } = ventanaDeLaClase(sesion.fecha, sesion.horaInicio, sesion.horaFin);
   return (
-    fin <= datos.ahora &&
     !sesion.cerrada &&
     !sesion.conFalta &&
-    !asistioElTitular &&
+    sesion.marca?.entrenadorId !== sesion.titularId &&
+    !sesion.cambiadaYaEmpezada &&
     !datos.seguida &&
     datos.conAlumnos &&
     datos.titular !== undefined &&
@@ -53,18 +53,26 @@ export interface EntradaDePendientes {
   readonly conAlumnos: ReadonlySet<string>;
   readonly toleranciaMinutos: number;
   readonly nuevoId: () => string;
+  /**
+   * Las sesiones que un cambio va a tocar (criterio 18, b y c). De ellas, si están en curso, se resuelve ya lo del titular de antes: su seguida o, si ya la cubre un reemplazo, su falta.
+   */
+  readonly seVaACambiar?: (sesion: SesionDeEntrenador) => boolean;
 }
 
 /** Las acciones en orden de hora: una seguida se resuelve antes que la siguiente. */
 export function planificarPendientes(entrada: EntradaDePendientes): Pendiente[] {
   const pendientes: Pendiente[] = [];
   const sesiones = entrada.sesiones.map((sesion) => ({ ...sesion }));
+  // El orden es estable (fecha, hora y clase): todos insertan en el mismo, así dos escrituras no se esperan en cruz.
   const ordenadas = [...sesiones].sort(
-    (a, b) => a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio),
+    (a, b) =>
+      a.fecha.localeCompare(b.fecha) || a.horaInicio.localeCompare(b.horaInicio) || a.claseId.localeCompare(b.claseId),
   );
   for (const sesion of ordenadas) {
     const { inicio, fin } = ventanaDeLaClase(sesion.fecha, sesion.horaInicio, sesion.horaFin);
-    if (fin > entrada.ahora || sesion.cerrada || sesion.marca?.tipo === 'TITULAR') continue;
+    const enCurso = fin > entrada.ahora;
+    if (enCurso && !(inicio <= entrada.ahora && entrada.seVaACambiar?.(sesion))) continue;
+    if (sesion.cerrada || sesion.marca?.tipo === 'TITULAR') continue;
     const delDia = sesiones.filter((otra) => otra.fecha === sesion.fecha);
     const particulares = entrada.particulares.filter((particular) => particular.fecha === sesion.fecha);
     const enBloque = analizarBloques(sesion.titularId, delDia, particulares).get(
@@ -87,12 +95,13 @@ export function planificarPendientes(entrada: EntradaDePendientes): Pendiente[] 
       pendientes.push({ tipo: 'SEGUIDA', sesion, marca });
       continue;
     }
+    // En curso y sin nadie todavía, aún se puede marcar: solo queda la falta si ya la cubre un reemplazo.
+    if (enCurso && sesion.marca === null) continue;
     const clave = claveDeSesion(sesion.claseId, sesion.fecha);
     const corresponde = correspondeFalta(sesion, {
       seguida: enBloque?.seguida ?? false,
       conAlumnos: entrada.conAlumnos.has(clave),
       titular,
-      ahora: entrada.ahora,
     });
     if (corresponde) pendientes.push({ tipo: 'FALTA', sesion });
   }

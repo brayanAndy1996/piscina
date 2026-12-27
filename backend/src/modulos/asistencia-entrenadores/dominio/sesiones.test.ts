@@ -13,6 +13,7 @@ const clase: ClaseBase = {
   vigenciaInicio: null,
   vigenciaFin: null,
   creadoEn: a('09:00', '2027-01-01'),
+  cambiadaEn: a('09:00', '2027-01-01'),
 };
 
 const armar = (datos: Partial<DatosDeSesiones> = {}) =>
@@ -81,5 +82,23 @@ describe('qué es una sesión («Definiciones»)', () => {
 
     expect(armar({ cierres: [cierre] })[0]?.cerrada).toBe(true);
     expect(armar({ cierres: [{ ...cierre, horaInicio: '18:00' }] })[0]?.cerrada).toBe(false);
+  });
+});
+
+describe('desde cuándo valen el entrenador, el estado y la vigencia (criterio 18, a)', () => {
+  it.each<[string, boolean]>([
+    ['16:59:59.999', false],
+    ['17:00:00.000', true],
+    ['17:30', true],
+  ])('cambiada a las %s: ya empezada, %s', (hora, esperado) => {
+    expect(armar({ clases: [{ ...clase, cambiadaEn: a(hora) }] })).toMatchObject([{ cambiadaYaEmpezada: esperado }]);
+  });
+
+  it('con algo guardado del titular, el titular ya no se lee de la clase', () => {
+    const cambiada = { ...clase, entrenadorId: 'e2', cambiadaEn: a('17:30') };
+
+    for (const datos of [{ asistencias: [asistencia] }, { faltas: [{ ...asistencia }] }]) {
+      expect(armar({ clases: [cambiada], ...datos })).toMatchObject([{ titularId: 'e1', cambiadaYaEmpezada: false }]);
+    }
   });
 });

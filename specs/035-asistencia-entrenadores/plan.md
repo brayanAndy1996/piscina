@@ -8,7 +8,7 @@
 - `backend/src/modulos/`:
   - `asistencia/faltas.tarea.ts`: la vuelta llama también a los pendientes de entrenadores;
   - `usuarios/usuarios.service.ts`: QR al crear un entrenador; pendientes antes de desactivar;
-  - `clases/clases.service.ts`: pendientes antes de un `PATCH` con `entrenadorId`, `activo` o vigencia;
+  - `clases/clases.service.ts`: pendientes antes de un `PATCH` con `entrenadorId`, `activo` o vigencia (su `actualizado_en` es desde cuándo valen, DT-21);
   - `panel-entrenador/`: `GET /mi-horario/qr` (035a) y `/mi-asistencia` (035b);
   - `reportes/`: R6 en `acceso-asistencia.ts`, su servicio, su controlador y sus documentos (035b);
   - `caja/head-sin-ruta.ts`: suma `/asistencias-entrenadores` (el patrón de `/asistencias` no lo cubre).
@@ -48,6 +48,9 @@ La regeneración también toma la fila del entrenador, así que el paso 3 ve el 
 - si es seguida, `INSERT` de la asistencia con la llegada, el método, el motivo y quién registró la marca de origen, `continua_de` y sin clave;
 - si no, y cumple el criterio 17, `INSERT` de la falta.
 
+Antes de un cambio, `registrarAntesDeUnCambio` recibe la clase que cambia o el entrenador que se desactiva y, para sus sesiones **en curso**, resuelve lo del titular de antes (18, b y c): la seguida, o la falta si ya la cubre un reemplazo.
+Sin nadie todavía, no escribe nada. Una sesión empezada antes del último cambio de su clase (`cambiadaYaEmpezada`, DT-21) no es seguida ni da falta al titular leído de la clase (18, a).
+
 Los dos con `ON CONFLICT DO NOTHING`. Se recorre en orden de hora: la de las 18:00 se resuelve antes que la de las 19:00. Un registro a mano simultáneo puede dejar falta y asistencia: es correcto, porque la falta se lee como cubierta.
 
 La tarea usa `pg_try_advisory_xact_lock` (si otra instancia lo tiene, se salta la academia). El `PATCH` de una clase y la desactivación lo **esperan**, en una transacción previa a la suya: así no mezclan sus bloqueos con los de `clases` y
@@ -55,8 +58,8 @@ La tarea usa `pg_try_advisory_xact_lock` (si otra instancia lo tiene, se salta l
 
 ### 4. Anular
 
-`bloquearActorVigente` con el entrenador de la asistencia como objetivo (leído antes, sin bloquear) → la asistencia `FOR UPDATE` → fecha → `UPDATE` de la anulación → si la sesión terminó y la asistencia era de titular, su falta con las reglas del 17 →
-auditoría.
+Consultivo de los pendientes → las filas de `usuarios`, por `id` (DT-19 y DT-22) → `bloquearActorVigente` con el entrenador de la asistencia como objetivo (leído antes, sin bloquear) → cierres → la asistencia `FOR UPDATE` → fecha → `UPDATE`
+de la anulación → si la sesión terminó, su falta (o seguida) con las reglas del 17 → auditoría.
 
 ### 5. R6 y «Mi asistencia»
 
@@ -72,8 +75,8 @@ y `OPCIONES_QR`, como el carnet.
 
 ### 7. Orden de bloqueos
 
-`usuarios` (actor y entrenador) → consultivo de cierres → `asistencias_entrenador`. No se toma `alumnos`, `matriculas`, `cupos_por_hora` ni `clases`, salvo el `KEY SHARE` de las llaves foráneas. El consultivo de pendientes va antes que el de cierres y
-nadie más toma los dos.
+Consultivo de pendientes (solo la tarea, lo pendiente antes de un cambio y la anulación) → `usuarios`, por `id`, incluidos los que solo nombrarán las llaves foráneas → consultivo de cierres → `asistencias_entrenador`. No se toma `alumnos`,
+`matriculas`, `cupos_por_hora` ni `clases`, salvo el `KEY SHARE` de las llaves foráneas. Los que insertan varias filas lo hacen en orden de fecha, hora y clase.
 
 ## Decisiones
 
@@ -103,15 +106,18 @@ Las seis primeras son ambigüedades de la especificación resueltas por el orque
 | **DT-12.** Una particular al principio no abre la ventana antes: se cuentan 30 minutos desde la primera clase | Contar desde la particular | P-3: la particular no se marca |
 | **DT-13.** Una lectura que choca con un reemplazo vuelve a decidir: marca otra clase de su ventana o responde 409 | Responder siempre 409 | Criterio 16 |
 | **DT-14.** Una lectura por QR con éxito no se audita aparte | Auditar cada lectura | La fila ya guarda quién y cuándo; a mano, reemplazo, anular y regenerar, sí |
-| **DT-15.** Una clase que cubre como reemplazo es un tramo de su bloque: si sigue con la suya sin hueco, es seguida | Pedirle otra lectura | P-2: ya está en el agua; sin esto tendría una falta quien sí vino. La cuenta no pasa al titular reemplazado |
-| **DT-16.** A mano, el titular de una seguida de hoy o de ayer recibe `CLASE_YA_REGISTRADA`. En una fecha anterior se puede registrar, y el registro guarda en el acto las seguidas ya terminadas | Dejarlas a la tarea | La tarea solo mira hoy y ayer |
+| **DT-15.** Una clase que cubre como reemplazo es un tramo de su bloque: si sigue con la suya sin hueco, es seguida. Lo que ya terminó se guarda al registrar el reemplazo | Pedirle otra lectura | P-2: ya está en el agua; sin esto tendría una falta quien sí vino. La cuenta no pasa al titular reemplazado |
+| **DT-16.** A mano, el titular de una seguida de hoy o de ayer recibe `CLASE_YA_REGISTRADA`; antes de ayer se puede registrar. En cualquier fecha anterior a hoy, y en un reemplazo de cualquier fecha, el registro guarda en el acto las seguidas ya terminadas | Dejarlas a la tarea | La tarea solo mira hoy y ayer, y la respuesta ya dice hasta cuándo vale (M-4 y M-5) |
 | **DT-17.** En el día, `FALTA` sale solo de la falta guardada (hasta 5 minutos después se ve `SIN_MARCAR`), y `SIN_ALUMNOS` también antes de que empiece | Calcularla al leer | Cuadra con lo que leerá R6 (criterio 26) |
 | **DT-18.** Anular un reemplazo de una fecha anterior a ayer no crea la falta del titular | Crearla a quien tenga hoy la clase | No se sabe de quién era; la tarea ya la habría registrado |
-| **DT-19.** Lo pendiente se mira primero sin bloquear; si hay algo, `FOR KEY SHARE` de los usuarios afectados antes del consultivo de cierres | Insertar sin más | Las llaves foráneas tomarían `usuarios` después: interbloqueo con una marca que los tiene `FOR UPDATE` |
+| **DT-19.** Lo pendiente se mira primero sin bloquear; si hay algo, `FOR KEY SHARE` de los usuarios afectados antes del consultivo de cierres. La anulación hace lo mismo, fila por fila y en orden de `id`, con `FOR UPDATE` para quien pide y el entrenador (M-1) | Insertar sin más | Las llaves foráneas tomarían `usuarios` después y fuera de orden: interbloqueo con una marca que los tiene `FOR UPDATE` |
 | **DT-20.** `CLASE_CERRADA` si la piscina está cerrada en ese instante o si una clase suya cerrada está en su ventana | Solo lo primero | Antes de la clase cerrada diría que no tiene clase |
-| **DT-21.** `clases` suma una columna nula con el instante (`RELOJ`) del último cambio de entrenador, estado o vigencia. Una sesión que empezó antes de ese instante no recibe falta ni seguida de la tarea | Un historial de cambios de cada clase | Basta para no reescribir el pasado; el historial ya está en la auditoría |
+| **DT-21.** `clases.actualizado_en` es el instante (`RELOJ`) del último cambio de entrenador, estado o vigencia: solo lo escribe el `PATCH`, y solo si cambió alguno. Una sesión que empezó antes (o justo entonces) no recibe falta ni seguida del titular leído de la clase | Una columna nueva o un historial de cambios | No necesita migración ni privilegios, que las pruebas protegidas de la 004 y la 001 fijan columna por columna; el historial ya está en la auditoría. **Quien agregue otra escritura de `clases` debe tenerlo en cuenta** |
+| **DT-22.** La anulación toma también el consultivo de los pendientes, primero | Solo el orden de `usuarios` | Sin él, la tarea y dos anulaciones podían insertar las mismas faltas en distinto orden |
+| **DT-23.** Para la P-4 tampoco cuenta la hora agregada al horario (`agregada_en`) después de empezar la sesión | Solo la fecha del pago | Los alumnos son los que había al empezar (18, e), como en las faltas de alumnos |
+| **DT-24.** Anular la marca de quien recibió la clase ya empezada no le pone falta; anular una hecha antes del cambio sí, a quien era el titular | Falta a quien tenga la marca | 18, a: el cambio no trae faltas hacia atrás |
 
-Otras diferencias con lo planeado: las lecturas son una consulta por tabla y el cruce se hace en memoria (`lectura.ts`), sin filtro por entrenador ni por clase; hay además `dominio/sesiones.ts` y `dominio/pendientes.ts`; y
+Otras diferencias con lo planeado: las lecturas son una consulta por tabla y el cruce se hace en memoria (`lectura.ts`), sin filtro por entrenador ni por clase; hay además `dominio/sesiones.ts`, `dominio/pendientes.ts` y `bloqueos.ts`; y
 `backend/carga/verificar-aislamiento.ts` no cambia, porque ya recorre toda tabla con `academia_id`.
 
 ### Medición del marcado, el día y la tarea (035a, T12, 27/12/2026, en la nube)
@@ -131,6 +137,10 @@ tomaron antes de cambiarle el id a la medida. La máquina (4 núcleos) se compar
 | Tarea sin nada nuevo (p50, n = 5) | 94 | 89 | 160 | 20 | 20 | 94 |
 
 El máximo del marcado fue 194 ms (el primer pedido del proceso). Antes de cambiar una clase o desactivar a un entrenador corre lo de la tarea de una academia.
+
+**Tras la ronda 1** (mismo método, base de carga nueva de 450 427 filas; «con `ANALYZE` / sin estadísticas / desconocida»), porque cambió la consulta de «con alumnos»: día c=1 p50/p95 con 5 academias 17/21, 18/21 y 86/90 ms, y con 1, 15/20, 17/23 y
+87/91 ms; día c=5 con 5, 36/47, 39/45 y 112/148 ms; un día del mes anterior (todos los pagos confirmados desde entonces), 17/21, 21/25 y 108/111 ms; tarea llena con 5, 262 a 297, 276 a 291 y 396 a 439 ms, y con 1, 61 a 76, 65 a 72 y 200 a 208 ms;
+tarea sin nada nuevo, 77, 86 y 146 ms (1 academia: 19, 22 y 94). Nada empeora respecto de la tabla.
 
 ## Migraciones
 

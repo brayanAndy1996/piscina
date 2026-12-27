@@ -1,6 +1,7 @@
 import type { NivelNatacion, TipoAsistenciaEntrenador } from '@aquagestion/contratos';
 import { fechaDeBase } from '../../comun/fechas';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
+import { instanteEnLima } from '../asistencia/dominio/ventana';
 import { leerCierresVigentesDelRango } from '../cierres/lectura';
 import { ocurrenciaCerrada } from '../cierres/dominio/afectacion';
 import type { FranjaDeCierre } from '../cierres/dominio/franja';
@@ -56,6 +57,7 @@ interface FilaDeClase {
   vigencia_inicio: string | null;
   vigencia_fin: string | null;
   creado_en: Date;
+  actualizado_en: Date;
 }
 
 interface FilaDeAsistencia {
@@ -99,7 +101,7 @@ function aAsistencia(fila: FilaDeAsistencia): AsistenciaLeida {
 export async function leerClases(tx: TransaccionAcademia): Promise<ClaseBase[]> {
   const filas = await tx.cliente.$queryRaw<FilaDeClase[]>`
     SELECT id::text AS id, nivel::text AS nivel, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin,
-           entrenador_id::text AS entrenador_id, activo, to_char(vigencia_inicio, 'YYYY-MM-DD') AS vigencia_inicio, to_char(vigencia_fin, 'YYYY-MM-DD') AS vigencia_fin, creado_en
+           entrenador_id::text AS entrenador_id, activo, to_char(vigencia_inicio, 'YYYY-MM-DD') AS vigencia_inicio, to_char(vigencia_fin, 'YYYY-MM-DD') AS vigencia_fin, creado_en, actualizado_en
       FROM clases
      WHERE academia_id = ${tx.academiaId}::uuid`;
   return filas.map((fila) => ({
@@ -113,6 +115,7 @@ export async function leerClases(tx: TransaccionAcademia): Promise<ClaseBase[]> 
     vigenciaInicio: fila.vigencia_inicio,
     vigenciaFin: fila.vigencia_fin,
     creadoEn: fechaDeBase(fila.creado_en),
+    cambiadaEn: fechaDeBase(fila.actualizado_en),
   }));
 }
 
@@ -232,7 +235,8 @@ export async function leerSesionesDeEntrenadores(
 
 /**
  * Las llaves de las sesiones con alumnos (P-4): ese día la clase tiene al menos un alumno con la mensualidad `VIGENTE` o `FINALIZADA` que cubre la fecha, una clase extra o recuperación agendada, o alguna asistencia de
- * alumno.
+ * alumno. Son los que había al empezar (criterio 18, e): no cuenta la mensualidad cuyo pago se confirmó después del inicio de la sesión, ni la hora que se le agregó después con un cambio de horario; sin pago confirmado
+ * en la base, cuenta.
  */
 export async function leerConAlumnos(
   tx: TransaccionAcademia,
@@ -244,24 +248,50 @@ export async function leerConAlumnos(
   const fechas = sesiones.map((sesion) => sesion.fecha).sort();
   const desde = fechas[0] as string;
   const hasta = fechas.at(-1) as string;
+  const inicioDe = (sesion: SesionDeEntrenador): Date => instanteEnLima(sesion.fecha, sesion.horaInicio);
+  const primerInicio = new Date(Math.min(...sesiones.map((sesion) => inicioDe(sesion).getTime())));
+  // Solo importan los pagos confirmados después de que empezó la primera sesión: casi siempre, pocos o ninguno. Una tabla sola, sin cruces.
+  const tardios = await tx.cliente.$queryRaw<{ cobro_id: string; verificado_en: Date }[]>`
+    SELECT cobro_id::text AS cobro_id, verificado_en
+      FROM pagos
+     WHERE academia_id = ${tx.academiaId}::uuid AND estado = 'CONFIRMADO'::estado_pago AND verificado_en > ${primerInicio}::timestamptz AND cobro_id IS NOT NULL`;
+  const confirmadoEn = new Map(tardios.map((pago) => [pago.cobro_id, fechaDeBase(pago.verificado_en)]));
   const horarios = await tx.cliente.$queryRaw<
-    { dia_semana: number; hora_inicio: string; nivel: string; fecha_inicio: string; fecha_fin: string }[]
+    {
+      dia_semana: number;
+      hora_inicio: string;
+      nivel: string;
+      fecha_inicio: string;
+      fecha_fin: string;
+      cobro_tardio: string | null;
+      agregada_tarde: Date | null;
+    }[]
   >`
     WITH mat AS MATERIALIZED (
-      SELECT id, fecha_inicio, fecha_fin FROM matriculas
+      SELECT id, fecha_inicio, fecha_fin, cobro_id FROM matriculas
        WHERE academia_id = ${tx.academiaId}::uuid AND estado IN ('VIGENTE'::estado_matricula, 'FINALIZADA'::estado_matricula)
          AND fecha_inicio <= ${hasta}::date AND fecha_fin >= ${desde}::date
     )
     SELECT DISTINCT h.dia_semana::int AS dia_semana, to_char(h.hora_inicio, 'HH24:MI') AS hora_inicio, h.nivel::text AS nivel,
-           to_char(mat.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(mat.fecha_fin, 'YYYY-MM-DD') AS fecha_fin
+           to_char(mat.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(mat.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
+           CASE WHEN mat.cobro_id = ANY(${[...confirmadoEn.keys()]}::uuid[]) THEN mat.cobro_id::text END AS cobro_tardio,
+           CASE WHEN h.agregada_en >= ${primerInicio}::timestamptz THEN h.agregada_en END AS agregada_tarde
       FROM matricula_horarios h
       JOIN mat ON mat.id = h.matricula_id
      WHERE h.academia_id = ${tx.academiaId}::uuid AND h.matricula_id = ANY (ARRAY(SELECT m.id FROM mat m))`;
-  const porHorario = new Map<string, { inicio: string; fin: string }[]>();
+  const porHorario = new Map<
+    string,
+    { inicio: string; fin: string; confirmada: Date | null; agregada: Date | null }[]
+  >();
   for (const fila of horarios) {
     const llave = `${fila.dia_semana}|${fila.hora_inicio}|${fila.nivel}`;
     const periodos = porHorario.get(llave) ?? [];
-    periodos.push({ inicio: fila.fecha_inicio, fin: fila.fecha_fin });
+    periodos.push({
+      inicio: fila.fecha_inicio,
+      fin: fila.fecha_fin,
+      confirmada: (fila.cobro_tardio === null ? undefined : confirmadoEn.get(fila.cobro_tardio)) ?? null,
+      agregada: fila.agregada_tarde === null ? null : fechaDeBase(fila.agregada_tarde),
+    });
     porHorario.set(llave, periodos);
   }
   const conOtros = await tx.cliente.$queryRaw<{ clase_id: string; fecha: string }[]>`
@@ -280,7 +310,11 @@ export async function leerConAlumnos(
     const deSuHorario =
       clase !== undefined &&
       (porHorario.get(`${clase.diaSemana}|${clase.horaInicio}|${clase.nivel}`) ?? []).some(
-        (periodo) => periodo.inicio <= sesion.fecha && periodo.fin >= sesion.fecha,
+        (periodo) =>
+          periodo.inicio <= sesion.fecha &&
+          periodo.fin >= sesion.fecha &&
+          (periodo.confirmada === null || periodo.confirmada <= inicioDe(sesion)) &&
+          (periodo.agregada === null || periodo.agregada < inicioDe(sesion)),
       );
     if (deSuHorario || directas.has(clave)) conAlumnos.add(clave);
   }
@@ -325,17 +359,21 @@ export async function leerAsistenciaPorClave(tx: TransaccionAcademia, clave: str
 export async function bloquearAsistencia(
   tx: TransaccionAcademia,
   id: string,
-): Promise<(AsistenciaLeida & { readonly anuladaEn: Date | null }) | null> {
-  const filas = await tx.cliente.$queryRaw<(FilaDeAsistencia & { anulada_en: Date | null })[]>`
+): Promise<(AsistenciaLeida & { readonly registradoEn: Date; readonly anuladaEn: Date | null }) | null> {
+  const filas = await tx.cliente.$queryRaw<(FilaDeAsistencia & { registrado_en: Date; anulada_en: Date | null })[]>`
     SELECT id::text AS id, entrenador_id::text AS entrenador_id, clase_id::text AS clase_id, to_char(fecha, 'YYYY-MM-DD') AS fecha,
            to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin, tipo::text AS tipo, llegada_en, estado_llegada::text AS estado_llegada,
            metodo::text AS metodo, motivo, registrado_por::text AS registrado_por, clave_idempotencia::text AS clave_idempotencia, continua_de::text AS continua_de,
-           (anulada_en IS NOT NULL) AS anulada, anulada_en
+           (anulada_en IS NOT NULL) AS anulada, registrado_en, anulada_en
       FROM asistencias_entrenador
      WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid
        FOR UPDATE`;
   const fila = filas[0];
   return fila
-    ? { ...aAsistencia(fila), anuladaEn: fila.anulada_en === null ? null : fechaDeBase(fila.anulada_en) }
+    ? {
+        ...aAsistencia(fila),
+        registradoEn: fechaDeBase(fila.registrado_en),
+        anuladaEn: fila.anulada_en === null ? null : fechaDeBase(fila.anulada_en),
+      }
     : null;
 }

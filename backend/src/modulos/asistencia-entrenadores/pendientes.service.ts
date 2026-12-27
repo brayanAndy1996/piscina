@@ -7,9 +7,10 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { ventanaDeLaClase } from '../asistencia/dominio/ventana';
 import { bloquearCierresCompartido } from '../cierres/bloqueo';
 import { leerConfiguracion } from '../configuracion/lectura';
+import { bloquearPendientes, bloquearUsuariosEnOrden } from './bloqueos';
 import { diaAnterior } from './dominio/decision';
 import { type Pendiente, planificarPendientes } from './dominio/pendientes';
-import { claveDeSesion } from './dominio/tipos';
+import { claveDeSesion, type SesionDeEntrenador } from './dominio/tipos';
 import { insertarAsistencia, insertarFalta } from './escritura';
 import { leerConAlumnos, leerEntrenadores, leerSesionesDeEntrenadores } from './lectura';
 
@@ -20,13 +21,32 @@ export interface PendientesRegistrados {
 
 const NADA: PendientesRegistrados = { seguidas: 0, faltas: 0 };
 
+/** El cambio que está por hacerse: la clase cuyo entrenador, estado o vigencia cambia, o el entrenador que se desactiva. */
+export interface CambioPrevisto {
+  readonly claseId?: string;
+  readonly entrenadorId?: string;
+}
+
+/** Cuántas veces se vuelve a bloquear si, al recalcular, aparece alguien más a quien nombrar. */
+const INTENTOS_DE_BLOQUEO = 3;
+
+/** Las filas de `usuarios` que nombran las llaves foráneas de lo que se va a insertar. */
+function usuariosDe(pendientes: readonly Pendiente[]): string[] {
+  return pendientes.flatMap((pendiente) =>
+    pendiente.tipo === 'SEGUIDA'
+      ? [pendiente.marca.entrenadorId, pendiente.marca.registradoPor]
+      : [pendiente.sesion.titularId],
+  );
+}
+
 /**
  * Al terminar cada sesión de hoy o de ayer (spec 035a, criterios 8, 17 y 18): la asistencia de las seguidas y, si no hay asistencia válida del titular, su falta. La llama la tarea `faltas` cada 5 minutos para cada
- * academia activa y, antes de cambiar o desactivar una clase o a un entrenador, quien hace ese cambio (DT-7), en una transacción aparte para no mezclar sus bloqueos.
+ * academia activa y, antes de cambiar o desactivar una clase o a un entrenador, quien hace ese cambio (DT-7), en una transacción aparte para no mezclar sus bloqueos. En ese caso resuelve además lo del titular de
+ * antes en la sesión en curso que el cambio toca (criterio 18, b y c).
  *
  * Cada academia: primero, sin bloquear nada, se mira si hay algo pendiente. Si lo hay, en otra transacción: el consultivo `faltas-entrenadores:{academia}` (la tarea se salta la academia si otra instancia lo tiene; un
  * cambio lo espera) → las filas de los usuarios afectados con `FOR KEY SHARE` (así las marcas, que las toman `FOR UPDATE`, se ordenan con esto) → el compartido de los cierres → la cuenta otra vez → los `INSERT`, con
- * `ON CONFLICT DO NOTHING`, así que repetir o correr dos a la vez no duplica.
+ * `ON CONFLICT DO NOTHING`, así que repetir o correr dos a la vez no duplica (`bloqueos.ts`).
  */
 @Injectable()
 export class PendientesService {
@@ -59,13 +79,18 @@ export class PendientesService {
   }
 
   /** Lo pendiente de una academia antes de un cambio que lo alteraría (criterio 18). Si falla, se registra el error y el cambio sigue. */
-  async registrarAntesDeUnCambio(academiaId: string): Promise<void> {
-    await this.registrarSinFallar(academiaId, this.reloj.ahora(), true);
+  async registrarAntesDeUnCambio(academiaId: string, cambio?: CambioPrevisto): Promise<void> {
+    await this.registrarSinFallar(academiaId, this.reloj.ahora(), true, cambio);
   }
 
-  private async registrarSinFallar(academiaId: string, ahora: Date, esperar: boolean): Promise<void> {
+  private async registrarSinFallar(
+    academiaId: string,
+    ahora: Date,
+    esperar: boolean,
+    cambio?: CambioPrevisto,
+  ): Promise<void> {
     try {
-      const { seguidas, faltas } = await this.registrar(academiaId, ahora, esperar);
+      const { seguidas, faltas } = await this.registrar(academiaId, ahora, esperar, cambio);
       if (seguidas + faltas > 0) {
         this.registro.info({ academiaId, seguidas, faltas }, 'Asistencia de entrenadores registrada');
       }
@@ -77,50 +102,50 @@ export class PendientesService {
     }
   }
 
-  private async registrar(academiaId: string, ahora: Date, esperar: boolean): Promise<PendientesRegistrados> {
-    const previstos = await this.baseDatos.conAcademia(academiaId, (tx) => this.calcular(tx, ahora));
+  private async registrar(
+    academiaId: string,
+    ahora: Date,
+    esperar: boolean,
+    cambio: CambioPrevisto | undefined,
+  ): Promise<PendientesRegistrados> {
+    const previstos = await this.baseDatos.conAcademia(academiaId, (tx) => this.calcular(tx, ahora, cambio));
     if (previstos.length === 0) return NADA;
-    const usuarios = [
-      ...new Set(
-        previstos.flatMap((pendiente) =>
-          pendiente.tipo === 'SEGUIDA'
-            ? [pendiente.marca.entrenadorId, pendiente.marca.registradoPor]
-            : [pendiente.sesion.titularId],
-        ),
-      ),
-    ];
-    return this.baseDatos.conAcademia(academiaId, async (tx) => {
-      if (!(await this.tomarElConsultivo(tx, esperar))) return NADA;
-      await tx.cliente.$queryRaw`
-        SELECT id FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ANY(${usuarios}::uuid[]) ORDER BY id FOR KEY SHARE`;
-      await bloquearCierresCompartido(tx);
-      return this.guardar(tx, ahora, await this.calcular(tx, ahora));
-    });
-  }
-
-  private async tomarElConsultivo(tx: TransaccionAcademia, esperar: boolean): Promise<boolean> {
-    const llave = `faltas-entrenadores:${tx.academiaId}`;
-    if (esperar) {
-      // `$executeRaw` y no `$queryRaw`: la función devuelve `void`, que Prisma no sabe leer.
-      await tx.cliente
-        .$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${llave}::text, 0))`;
-      return true;
+    const usuarios = new Set(usuariosDe(previstos));
+    for (let intento = 1; ; intento++) {
+      const registrados = await this.baseDatos.conAcademia(academiaId, async (tx) => {
+        if (!(await bloquearPendientes(tx, esperar))) return NADA;
+        await bloquearUsuariosEnOrden(tx, { soloLlaves: [...usuarios] });
+        await bloquearCierresCompartido(tx);
+        const pendientes = await this.calcular(tx, ahora, cambio);
+        const sinBloquear = usuariosDe(pendientes).filter((id) => !usuarios.has(id));
+        // Alguien más marcó mientras se esperaba: sin escribir nada, se vuelve a bloquear con él, en orden.
+        if (sinBloquear.length > 0 && intento < INTENTOS_DE_BLOQUEO) {
+          for (const id of sinBloquear) usuarios.add(id);
+          return null;
+        }
+        return this.guardar(tx, ahora, pendientes);
+      });
+      if (registrados) return registrados;
     }
-    const filas = await tx.cliente.$queryRaw<{ tomado: boolean }[]>`
-      SELECT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(${llave}::text, 0)) AS tomado`;
-    return filas[0]?.tomado === true;
   }
 
   /** Lo pendiente de ayer y de hoy, sin escribir. */
-  private async calcular(tx: TransaccionAcademia, ahora: Date): Promise<Pendiente[]> {
+  private async calcular(
+    tx: TransaccionAcademia,
+    ahora: Date,
+    cambio: CambioPrevisto | undefined,
+  ): Promise<Pendiente[]> {
     const hoy = hoyEnLima(ahora);
     const datos = await leerSesionesDeEntrenadores(tx, { desde: diaAnterior(hoy), hasta: hoy });
-    const porResolver = datos.sesiones.filter(
-      (sesion) =>
-        !sesion.cerrada &&
-        (sesion.marca === null || (sesion.marca.tipo === 'REEMPLAZO' && !sesion.conFalta)) &&
-        ventanaDeLaClase(sesion.fecha, sesion.horaInicio, sesion.horaFin).fin <= ahora,
-    );
+    const seVaACambiar = (sesion: SesionDeEntrenador): boolean =>
+      sesion.claseId === cambio?.claseId || sesion.titularId === cambio?.entrenadorId;
+    const porResolver = datos.sesiones.filter((sesion) => {
+      if (sesion.cerrada || !(sesion.marca === null || (sesion.marca.tipo === 'REEMPLAZO' && !sesion.conFalta))) {
+        return false;
+      }
+      const { inicio, fin } = ventanaDeLaClase(sesion.fecha, sesion.horaInicio, sesion.horaFin);
+      return fin <= ahora || (inicio <= ahora && seVaACambiar(sesion));
+    });
     if (porResolver.length === 0) return [];
     const conAlumnos = await leerConAlumnos(
       tx,
@@ -136,6 +161,7 @@ export class PendientesService {
       conAlumnos,
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       nuevoId: randomUUID,
+      seVaACambiar,
     });
   }
 

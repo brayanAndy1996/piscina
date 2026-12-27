@@ -85,3 +85,49 @@ describe('el estado de una sesión en el día (criterio 21)', () => {
     expect(LUNES).toBe('2027-03-08');
   });
 });
+
+describe('antes de un cambio, lo del titular en la sesión en curso (criterio 18, a a d)', () => {
+  const enCurso = (hora: string, sesiones: SesionDeEntrenador[]) => {
+    let id = 0;
+    return planificarPendientes({
+      ahora: a(hora),
+      sesiones,
+      particulares: [],
+      entrenadores: new Map([['e1', ACTIVO]]),
+      conAlumnos: new Set(sesiones.map((s) => claveDeSesion(s.claseId, s.fecha))),
+      toleranciaMinutos: 10,
+      nuevoId: () => `nueva-${++id}`,
+      seVaACambiar: (s) => s.claseId === 'c18:00',
+    }).map((pendiente) => `${pendiente.tipo} ${pendiente.sesion.horaInicio}`);
+  };
+  const primera = () => sesion('17:00', { marca: marca('e1', { id: 'uno' }) });
+
+  it('la seguida en curso se guarda, y solo la de la clase que cambia', () => {
+    expect(enCurso('18:30', [primera(), sesion('18:00'), sesion('19:00')])).toEqual(['SEGUIDA 18:00']);
+  });
+
+  it('cubierta por un reemplazo, queda la falta del titular; sin nadie, nada', () => {
+    const cubierta = sesion('18:00', { marca: marca('e2', { tipo: 'REEMPLAZO', estadoLlegada: null }) });
+
+    expect(enCurso('18:30', [cubierta])).toEqual(['FALTA 18:00']);
+    expect(enCurso('18:30', [sesion('18:00')])).toEqual([]);
+  });
+
+  it('antes de empezar no se resuelve nada', () => {
+    expect(enCurso('17:59:59.999', [sesion('18:00')])).toEqual([]);
+  });
+
+  it('a) la que cambió cuando ya había empezado no da falta ni seguida', () => {
+    const cambiada = sesion('18:00', { cambiadaYaEmpezada: true });
+
+    expect(enCurso('18:30', [primera(), cambiada])).toEqual([]);
+    expect(enCurso('19:00', [primera(), cambiada])).toEqual([]);
+  });
+
+  it('d) quien la cubrió y ahora es el titular no tiene falta y la ve registrada', () => {
+    const propia = sesion('18:00', { marca: marca('e1', { tipo: 'REEMPLAZO', estadoLlegada: null }) });
+
+    expect(enCurso('19:00', [propia])).toEqual([]);
+    expect(estadoDeSesion(propia, { seguida: false, conAlumnos: true, ahora: a('19:00') })).toBe('REGISTRADA');
+  });
+});

@@ -421,9 +421,11 @@ export class UsuariosService {
     if (!PATRON_UUID.test(id)) throw noEncontrado();
     // Sobre sí mismo se decide antes que "ya activo" o "ya inactivo", al desactivar y al reactivar (criterios 31 y 55).
     if (id.toLowerCase() === actor.id.toLowerCase()) throw sobreSiMismo();
-    // 035a (criterio 18): antes de desactivar a un entrenador se guardan sus seguidas y faltas ya terminadas, en una transacción aparte (DT-7).
+    // 035a (criterio 18): antes de desactivar a un entrenador se guardan sus seguidas y faltas ya terminadas, y la de su sesión en curso, en una transacción aparte (DT-7).
     if (nuevo === 'INACTIVO' && (await this.esEntrenadorActivo(actor.academiaId, id))) {
-      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId);
+      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId, {
+        entrenadorId: id.toLowerCase(),
+      });
     }
     return this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       const { objetivo: actual } = await bloquearActorVigente(tx, actor, {

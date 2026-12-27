@@ -451,12 +451,12 @@ export class ClasesService {
    */
   async actualizar(sesion: SesionVerificada, id: string, pedido: ActualizarClase, ip: string | null): Promise<Clase> {
     const actor = actorDeSesion(sesion);
-    // 035a (criterio 18): antes de cambiar el entrenador, el estado o la vigencia, se guarda lo ya terminado de los entrenadores, en una transacción aparte (DT-7).
+    // 035a (criterio 18): antes de cambiar el entrenador, el estado o la vigencia, se guarda lo ya terminado de los entrenadores y lo del titular de antes en esta clase si está en curso, en una transacción aparte (DT-7).
     const cambiaQuienDicta = [pedido.entrenadorId, pedido.activo, pedido.vigenciaInicio, pedido.vigenciaFin].some(
       (valor) => valor !== undefined,
     );
     if (cambiaQuienDicta && PATRON_UUID.test(id)) {
-      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId);
+      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId, { claseId: id.toLowerCase() });
     }
     // El bloque de la clase bloqueada, para afinar entre los dos 409 si el índice detiene la escritura.
     const bloque: { actual: (BloqueDeClase & { id: string }) | null } = { actual: null };
@@ -590,6 +590,7 @@ export class ClasesService {
       if (fuera.length > 0) throw vigenciaConInscritos(fuera);
     }
 
+    // `actualizado_en` es, además, desde cuándo valen el entrenador, el estado y la vigencia (035a, DT-21): la asistencia de los entrenadores no juzga una sesión empezada antes. Solo se escribe si cambió alguno de los tres.
     const actualizadas = await tx.cliente.$queryRaw<{ id: string }[]>`
       UPDATE clases
          SET entrenador_id = ${cambios.resultante.entrenadorId}::uuid, activo = ${cambios.resultante.activo}, vigencia_inicio = ${fechaDeInicioDeVigencia(vigencia.resultante.vigenciaInicio)}::date,
