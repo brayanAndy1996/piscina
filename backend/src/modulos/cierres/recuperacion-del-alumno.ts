@@ -53,7 +53,14 @@ export function ocurrenciaEsDeSuMensualidadSql(alias: AliasDeLaRecuperacion): Fr
   return sql`((${c.cierreFecha} + ${c.horaInicio}) AT TIME ZONE 'America/Lima') > GREATEST(${c.creadoEn}, ${c.agregadaEn})`;
 }
 
-export function recuperacionEsDelAlumnoSql(alias: AliasDeLaRecuperacion): Fragmento {
+/**
+ * `horariosConClase` es de dónde sale, en la condición 3, «la clase es de su horario actual»: por defecto, la vista. Quien mira a toda una academia pasa sus propios pasos (con las columnas `academia_id`,
+ * `matricula_id` y `clase_id`, y **las mismas filas que la vista para las matrículas que consulta**): PostgreSQL calcula la vista entera, y con una academia que las estadísticas no conocen tarda casi un minuto.
+ */
+export function recuperacionEsDelAlumnoSql(
+  alias: AliasDeLaRecuperacion,
+  horariosConClase: Fragmento = sql`horarios_con_clase`,
+): Fragmento {
   const c = COLUMNAS_POR_ALIAS[alias];
   // `GREATEST` ignora los nulos; sin ninguno de los dos, o sin recuperación, la comparación es nula y `IS NOT FALSE` la deja pasar.
   return sql`(${ocurrenciaEsDeSuMensualidadSql(alias)}
@@ -61,7 +68,7 @@ export function recuperacionEsDelAlumnoSql(alias: AliasDeLaRecuperacion): Fragme
     AND NOT EXISTS (
           SELECT 1 FROM recuperaciones_cierre rp
            WHERE rp.academia_id = ${c.academiaId} AND rp.cierre_id = ${c.cierreId}
-             AND NOT EXISTS (SELECT 1 FROM horarios_con_clase hp
+             AND NOT EXISTS (SELECT 1 FROM ${horariosConClase} hp
                               WHERE hp.academia_id = rp.academia_id AND hp.matricula_id = ${c.matriculaId} AND hp.clase_id = rp.clase_id)
              AND (EXISTS (SELECT 1 FROM asistencias sp
                            WHERE sp.academia_id = rp.academia_id AND sp.alumno_id = ${c.alumnoId} AND sp.clase_id = rp.clase_id AND sp.fecha = rp.fecha
