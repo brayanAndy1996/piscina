@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuditoriaModule } from '../auditoria';
 import { AnulacionService } from './anulacion.service';
 import { AsistenciaEntrenadoresController } from './asistencia-entrenadores.controller';
+import { DiaDeEntrenadoresService } from './dia.service';
 import { MarcadoEntrenadorService } from './marcado.service';
 import { PendientesService } from './pendientes.service';
 import { QrEntrenadorService } from './qr.service';
@@ -13,7 +14,13 @@ import { QrEntrenadorService } from './qr.service';
 @Module({
   imports: [AuditoriaModule],
   controllers: [AsistenciaEntrenadoresController],
-  providers: [MarcadoEntrenadorService, AnulacionService, PendientesService, QrEntrenadorService],
+  providers: [
+    MarcadoEntrenadorService,
+    AnulacionService,
+    DiaDeEntrenadoresService,
+    PendientesService,
+    QrEntrenadorService,
+  ],
   exports: [PendientesService, QrEntrenadorService],
 })
 export class AsistenciaEntrenadoresModule {}

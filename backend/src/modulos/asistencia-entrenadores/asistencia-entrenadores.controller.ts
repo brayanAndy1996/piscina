@@ -1,8 +1,11 @@
-import { Body, Controller, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
 import {
   type AnularAsistenciaEntrenador,
   anularAsistenciaEntrenadorSchema,
   type AsistenciaEntrenadorAnulada,
+  type ConsultaDiaDeEntrenadores,
+  consultaDiaDeEntrenadoresSchema,
+  type DiaDeEntrenadores,
   type QrEntrenadorRegenerado,
   type RegenerarQrEntrenador,
   regenerarQrEntrenadorSchema,
@@ -18,6 +21,7 @@ import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { AnulacionService } from './anulacion.service';
+import { DiaDeEntrenadoresService } from './dia.service';
 import { type MarcadoDeEntrenador, MarcadoEntrenadorService } from './marcado.service';
 import { QrEntrenadorService } from './qr.service';
 
@@ -30,6 +34,7 @@ export class AsistenciaEntrenadoresController {
   constructor(
     private readonly marcado: MarcadoEntrenadorService,
     private readonly anulacion: AnulacionService,
+    private readonly dia: DiaDeEntrenadoresService,
     private readonly qr: QrEntrenadorService,
   ) {}
 
@@ -73,6 +78,16 @@ export class AsistenciaEntrenadoresController {
     @Req() solicitud: Request,
   ): Promise<AsistenciaEntrenadorAnulada> {
     return this.anulacion.anular(sesion, id.toLowerCase(), datos.motivo, solicitud.ip ?? null);
+  }
+
+  @Get()
+  @Permiso('REGISTRAR_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  elDia(
+    @SesionActual() sesion: SesionVerificada,
+    @Query(new ValidarCon(consultaDiaDeEntrenadoresSchema)) consulta: ConsultaDiaDeEntrenadores,
+  ): Promise<DiaDeEntrenadores> {
+    return this.dia.leer(sesion.usuario.academiaId, consulta.fecha);
   }
 
   @Post('entrenadores/:id/qr')

@@ -27,6 +27,7 @@ import { guardarSuperadmin, hayDatosDeSuperadmin, leerDatosSuperadmin } from '..
 import { leerNodeEnv } from '../src/infraestructura/entorno/node-env';
 import { hashearClave } from '../src/infraestructura/seguridad/claves';
 import { sembrarCuentasDeEjemplo, sembrarPermisoDeEjemplo } from './semilla-cuentas';
+import { sembrarAsistenciaDeEntrenadores } from './semilla-entrenadores';
 
 const ACADEMIAS_DE_EJEMPLO = [
   { nombreCorto: 'delfines', nombre: 'Academia de Natación Los Delfines' },
@@ -1561,6 +1562,8 @@ async function sembrar(): Promise<number> {
           ? `Pagos a entrenadores de ejemplo agregados a delfines: ${pagosAEntrenadoresCreados}`
           : 'Los pagos a entrenadores de ejemplo de delfines ya existían',
     );
+    // La asistencia de los entrenadores de ejemplo (spec 035a, criterio 22 e): su QR y un día con puntual, tarde, falta y reemplazo.
+    for (const linea of await sembrarAsistenciaDeEntrenadores(cliente, delfinesId, hoy)) console.log(linea);
     // Las cuentas de ejemplo de pagos pendientes (spec 043a, criterio 21): con aviso, bloqueada y por reactivar. Al final, así su ticket sigue al de la renovación con rebaja.
     for (const linea of await sembrarCuentasDeEjemplo(cliente, delfinesId, ahora)) console.log(linea);
     // El permiso para asistir sin pagar (spec 043b, criterio 39): a la alumna de la clase recuperable de ejemplo, que no pagó este mes.
