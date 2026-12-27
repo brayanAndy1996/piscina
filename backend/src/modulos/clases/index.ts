@@ -2,16 +2,18 @@
 //   bloquearHorasParaCupo(tx, horas)   bloquea con una sola sentencia, ORDER BY hora_inicio FOR UPDATE, las filas de cupo de esas horas de `tx.academiaId` y devuelve el cupo de cada una (0 si está
 //                                      cerrada o sin fila). Toda operación que ocupa, libera o mueve cupos la llama una sola vez, antes de contar y de leer «ahora». Sin Nest, como `leerConfiguracion`.
 //   leerCuposPorHora(tx), leerHorasAbiertas(tx)   lecturas sin bloqueo de los cupos.
-//   leerHoraDeClase(tx, claseId), bloquearClase(tx, claseId)   para quien además bloquea la fila de una clase: primero la hora (inmutable) y después la clase.
+//   leerHoraDeClase(tx, claseId), bloquearClase(tx, claseId)   para quien además bloquea la fila de una clase: primero la hora (inmutable) y después la clase; `leerHorasDeClases` y `bloquearClases` hacen lo mismo con varias.
 export { ClasesModule } from './clases.module';
 export { ClasesService } from './clases.service';
 export {
   bloquearClase,
+  bloquearClases,
   bloquearHorasParaCupo,
   type ClaseBloqueada,
   leerCuposPorHora,
   leerHoraDeClase,
   leerHorasAbiertas,
+  leerHorasDeClases,
 } from './cupo';
 // Vigencia de las clases (spec 031a, D-40):
 //   claseVigenteEnMes(clase, { anio, mes })      la regla única, pura (`dominio/vigencia.ts`): activa, con inicio nulo o ≤ el día 1 del mes y fin nulo o ≥ el día 1.

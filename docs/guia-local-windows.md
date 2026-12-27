@@ -1295,6 +1295,27 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E nuevo.
 
+## Después de traer la historia 045a
+
+La 045a trae las clases extra (D-43, punto 15): la secretaria o el administrador asigna a un alumno clases de su mes en otros días u horas, una o varias a la vez, y puede cambiarlas o quitarlas. Además, la asistencia ya es por hora y no por día. Tiene dos migraciones nuevas, `20261228120000_asistencia_una_por_hora` y `20261228120100_clases_extra`. **No convierten datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 044, sigue primero «Después de traer la historia 044».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes nuevos ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica las dos migraciones a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla agrega a `delfines` hasta dos clases extra de ejemplo para Lucía Ramos Ortiz (ver «Probar las clases extra»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar las clases extra».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/clases-extra.spec.ts`) siembra su propia academia por SQL.
+
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2009,7 +2030,7 @@ Con `npm run dev` encendido:
 5. Antes de la primera prueba, revisa la lectora (ver "La lectora USB" más abajo).
 6. En el menú del panel, pulsa **Asistencia**. Queda seleccionado **Escanear**, con el campo **Lectora de QR** listo para leer. Para tener el QR del alumno, abre **Alumnos y carnets**, busca su DNI y pulsa su tarjeta: el carnet muestra el QR (el alumno también puede mostrarlo desde **Mi carnet** en su celular). Acerca el QR a la lectora: escribe su contenido y lo envía con Enter, y la web marca la asistencia.
 7. Con la tolerancia por defecto (10 minutos), una marca hasta las 18:10 es **Puntual**, y después de las 18:10 es **Tarde**. El resultado es verde, con **Asistencia registrada**, la foto o «Foto pendiente», el nombre, el nivel, la clase, «Llegó a las …» y «Le quedan X de Y», que ya descuenta esta clase.
-8. Vuelve a acercar el mismo QR en seguida. Dentro de los 5 segundos, la web lo ignora y, con la lectora, avisa «Ese QR se acaba de leer. Espera unos segundos para leerlo otra vez.». Después, el mismo alumno responde en amarillo, **Atención**: «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).».
+8. Vuelve a acercar el mismo QR en seguida. Dentro de los 5 segundos, la web lo ignora y, con la lectora, avisa «Ese QR se acaba de leer. Espera unos segundos para leerlo otra vez.». Después, el mismo alumno responde en amarillo, **Atención**: «Ya registró su asistencia.» y «Marcó a las HH:MM (Puntual, con el QR).».
 
 **Marcar con la cámara**
 
@@ -2671,7 +2692,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar la asistencia autorizada en otro horario
 
-La historia 020 (HU-38) deja a la secretaria y al administrador dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Si el alumno llega fuera de su horario, la tarjeta amarilla de la asistencia dice «Está fuera del horario de su clase.» y aparece el botón **Autorizar**. La asistencia queda como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y es la asistencia del día: después, el alumno ya no puede marcar su propia clase de ese día. Solo la secretaria y el administrador ven el botón. Para traer los cambios, en PowerShell, dentro de la carpeta del proyecto:
+La historia 020 (HU-38) deja a la secretaria y al administrador dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Si el alumno llega fuera de su horario, la tarjeta amarilla de la asistencia dice «Está fuera del horario de su clase.» y aparece el botón **Autorizar**. La asistencia queda como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y cuenta como su asistencia de esa hora. Desde la 045a, no le impide marcar otra clase suya de ese día, a otra hora: cada una descuenta una clase. Solo la secretaria y el administrador ven el botón. Para traer los cambios, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2695,12 +2716,12 @@ npm run dev
 
 **6. Verla en el panel de la alumna.** Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno" (la primera vez te pide cambiar la contraseña). En **Mi asistencia**, con el mes en curso, el día de hoy lleva la misma etiqueta. La alumna no ve quién la autorizó ni el motivo, y no hay nada que autorizar desde su panel.
 
-**7. Una segunda vez no entra.** Vuelve a escanear o a buscar a Valeria. La tarjeta amarilla dice «Atención», «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).», o «de forma manual», según cómo la autorizaste, y no aparece el botón **Autorizar**.
+**7. Una segunda vez no entra.** Vuelve a escanear o a buscar a Valeria. La tarjeta amarilla dice «Atención», «Ya registró su asistencia.» y «Marcó a las HH:MM (Puntual, con el QR).», o «de forma manual», según cómo la autorizaste, y aparece el botón **Autorizar otra clase**. Autorizarla a la misma hora no registra otra asistencia: esa opción solo sirve para otra clase.
 
 **Avisos y errores que puedes provocar.** La web los muestra en el diálogo:
 
 - **Otro nivel:** un lunes entre las 19:00 y las 19:59, la clase de **Intermedio** de Mario Castro Vega sale con la insignia **Otro nivel**. Al elegirla aparece el aviso «Esta clase es de nivel Intermedio y el alumno es de nivel Básico. Se recomienda que asista a una clase de su mismo nivel.». No bloquea: la autorización se registra igual, y la tarjeta verde dice «Clase de otro nivel.».
-- **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy tiene su clase de … a …. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.».
+- **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy también tiene su clase de 18:00 a 19:00: puede ir a las dos, y cada una descuenta una clase.». Desde la 045a, autorizar no le quita esa clase. El aviso sale también si le queda una sola clase en el plan (deuda, ver `specs/backlog.md`).
 - **Sin cupo:** una clase sin lugares ese día sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La piscina ya no tiene cupo a esta hora.» y la lista se vuelve a pedir.
 - **Sin clases en curso:** «No hay clases en curso en este momento.», con solo el botón **Cerrar**.
 - **Falta la clase o el motivo:** «Elige una clase.» o «Escribe el motivo (de 3 a 200 caracteres).». No se envía nada.
@@ -2715,6 +2736,29 @@ npm run dev
 - La prueba de navegador es `e2e/pruebas/asistencia-otro-horario.spec.ts` y corre con `npm run e2e`. Siembra su propia academia por SQL, con una asistencia autorizada del mes anterior, y comprueba la etiqueta en la ficha de la secretaria y en «Mi asistencia» de la alumna. No usa los datos de la semilla y no depende de la hora, así que el flujo en vivo lo cubren las pruebas de integración y las de componentes.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar las clases extra
+
+Desde la 045a, recepción puede dar a un alumno clases extra de su mes: clases en otros días u horas, de su nivel, con entrenador y con lugar, que completan las de su plan. Cada asistencia descuenta una clase, y nunca hay más clases extra que las que le faltan programar. Lo que no use se pierde al terminar el mes. Puede tener dos clases el mismo día, si son a horas distintas.
+
+Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Lucía Ramos Ortiz** (DNI `20000006`), con sus meses pagados por delante. La semilla le agrega hasta dos clases extra del mes en curso, en días distintos. Si a fin de mes ya no quedan clases de su nivel con lugar, la semilla no crea ninguna: por eso, antes de probar, crea una clase de Básico en una hora libre.
+
+1. **Crear una clase de prueba (si hace falta).** Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Clases**, pulsa **Nueva clase**, elige **Nivel** Básico, marca un día y un **Bloque** libres, y en **Entrenador** elige a uno de Básico, por ejemplo «Castro Vega, Mario». La grilla muestra qué horas están libres. Pulsa el botón de crear; dice cuántas clases vas a crear.
+2. **Ver lo que le falta.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En **Alumnos y carnets**, busca `20000006` y abre su tarjeta. Baja hasta **Clases del mes**: ahí dice, por ejemplo, «Le quedan 12 · 5 en su horario · faltan programar 7». Si ya no falta programar ninguna, el resumen lo dice y el botón **Asignar clases extra** no sale.
+3. **Asignar clases extra.** Pulsa **Asignar clases extra**. El diálogo muestra las clases de hoy a fin de mes, por semana y día, con sus lugares libres («3 lugares» o «Sin lugar»). Elige una o varias, sin pasar de lo que falta programar: el contador dice «2 de 7 clases elegidas». Pulsa **Asignar 2 clases** (o **Asignar 1 clase**). Aparece «Se asignaron 2 clases extra.» y cada una sale con **Cambiar** y **Quitar**. Si una de las elegidas ya no se puede, no se asigna ninguna, y el diálogo dice el motivo.
+4. **Cambiar o quitar una.** **Cambiar** la mueve a otra clase; si la nueva no se puede, la anterior queda como estaba. **Quitar** pide confirmación con el botón **Quitar clase extra** y deja «Se quitó la clase extra.». Una clase que ya empezó, o a la que el alumno ya asistió, no se puede cambiar ni quitar.
+5. **Marcar las clases.** La asistencia solo se marca durante la clase, en hora de Lima. Si una clase extra es de hoy y su hora está en curso, entra a **Asistencia**, busca `20000006` y pulsa **Registrar asistencia**. La tarjeta dice **Clase extra**. Si tiene otra clase enseguida, dice «También tiene clase de 19:00 a 20:00: vuelve a marcarla a esa hora». Si ya registró su asistencia a esa hora, aparece «Ya registró su asistencia.» y el botón **Autorizar otra clase**, que no registra dos veces la misma hora. Si no hay ninguna clase en curso hoy, este paso no se puede ver en vivo: lo cubren las pruebas automáticas.
+6. **Verla en la ficha y en los reportes.** En la ficha de Lucía, la sección **Asistencia** del mes marca cada clase extra con la etiqueta **Clase extra**. En **Reportes**, **Asistencia por alumno** (R5) también la marca, en pantalla, en el Excel y en el PDF. R13 no las lista: están dentro de su plan.
+7. **El panel del alumno.** Muestra las clases extra con la etiqueta **Clase extra**, también dos o más en un mismo día. Con la semilla tal como viene, Lucía no tiene cuenta de alumno, así que ese panel no se puede ver con ella; lo cubren las pruebas automáticas.
+8. **Completar el plan.** Cuando una asistencia usa la última clase del plan, las clases extra que todavía no empiezan se quitan solas. Queda registrado en la auditoría (`CLASES_EXTRA_QUITADAS`), que todavía no tiene pantalla.
+
+**Deudas que verás** (en `specs/backlog.md`):
+
+- Mover una clase extra cuyas fechas ya superan lo que le queda se rechaza; quitarla sí se puede.
+- El aviso «puede ir a las dos» sale también si le queda una sola clase.
+- El entrenador ve las clases extra con la etiqueta «Recuperación».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Día a día
 

@@ -1,4 +1,5 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterios 11, 12 y 18 y «Pruebas protegidas existentes que cambian»: 020, criterios 25 y 26; D-43 punto 15, aprobada por Bryan el 26/12/2026): con una autorizada a otra hora, la clase del alumno se marca durante su hora y se registra después (antes `ASISTENCIA_YA_REGISTRADA`). El escaneo fuera de su única clase y los casos de faltas y de recuperación agendada no cambian.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearAlumnoDeAgenda, sembrarAgendada } from '../../utilidades/escenario-agenda';
 import { type AlumnoDeAsistencia, en, enLima, marcar } from '../../utilidades/escenario-asistencia';
@@ -18,8 +19,8 @@ import {
   usadasDe,
 } from './ayudantes';
 
-// Criterio 25 (crítico, RN-16): con una autorizada hoy, el escaneo del alumno en su clase responde `ASISTENCIA_YA_REGISTRADA` con `asistenciaDeHoy` de la autorizada (hora, estado y método): es el comportamiento actual de `asistenciaDeLaSesionElegida` y debe seguir así.
-// Criterio 26 (crítico, D-16): el registro posterior de su clase normal de ese día responde `ASISTENCIA_YA_REGISTRADA` y el de una recuperación de ese día sigue su regla (D-33).
+// Criterio 25 (crítico; 045a, criterios 11, 12 y 18): con una autorizada hoy a otra hora, su clase se marca igual (201) mientras está en curso y descuenta otra; fuera de ella, con una sola clase ese día, todo responde como hoy (`ASISTENCIA_YA_REGISTRADA`).
+// Criterio 26 (crítico, D-16; 045a, criterio 18): el registro posterior de su clase normal de ese día, a otra hora que la autorizada, responde 201, y el de una recuperación de ese día sigue su regla (D-33).
 // Criterio 27 (crítico, D-08, HU-42, D-33): la consulta `candidatos` de la tarea de faltas no cambia: con una autorizada ese día, la clase normal del alumno no genera falta; con P-1, tampoco la de una recuperación o agendada que empieza a la misma hora que C; una recuperación o agendada a otra hora sí genera su falta si no asistió. Del criterio 8: una recuperación de cierre o agendada del mismo día, a otra
 // hora, se sigue marcando (no cuenta para «una por día», D-33).
 // Lecturas estrictas elegidas: (1) la «autorizada» se crea por la API (la autorización de las 19:30 en C, o de las 17:30 en una clase de los lunes de 17:00 a 18:00 cuando hace falta que el escaneo caiga dentro de su clase de las 18:00); (2) «sigue su regla» del posterior de una recuperación se prueba comparando con un alumno de control idéntico que no tiene ninguna autorizada: la respuesta es la misma; en cambio
@@ -74,7 +75,7 @@ describe('lo existente frente a la autorizada: el marcado, el registro posterior
       },
     );
 
-    it('autorizada a las 17:30 en una clase de las 17:00: el escaneo dentro de su clase de las 18:00 (18:10) responde 409 ASISTENCIA_YA_REGISTRADA con la hora y el estado de la autorizada', async () => {
+    it('045a: autorizada a las 17:30 en una clase de las 17:00: el escaneo dentro de su clase de las 18:00 (18:10) la registra (201) y descuenta otra clase', async () => {
       const lunes17 = await en17();
       const antes = en(ctx, esc, enLima(LUNES_14, '17:30'));
       resultadoDe020(await autorizar(ctx, antes.secretaria, alumno, lunes17.id));
@@ -82,34 +83,30 @@ describe('lo existente frente a la autorizada: el marcado, el registro posterior
 
       const respuesta = await marcar(ctx, 'QR', dentro.secretaria, alumno);
 
-      expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-      expect(detallesDe(respuesta)['asistenciaDeHoy']).toEqual({
-        horaLlegada: '17:30',
-        estadoLlegada: 'TARDE',
-        metodo: 'QR',
-      });
-      expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect((respuesta.body?.['clase'] as { id: string }).id).toBe(alumno.claseId);
+      expect(await usadasDe(A(), alumno.matriculaId)).toBe(2);
     });
 
-    it('una asistencia autorizada sembrada del mismo día se trata igual que una hecha por la API', async () => {
+    it('045a: una autorizada sembrada a las 19:00 del mismo día se trata igual que una hecha por la API: su clase de las 18:00 se marca (201)', async () => {
       await sembrarAutorizada(esc, { alumnoId: alumno.alumnoId, matriculaId: alumno.matriculaId, claseId: C() });
       const dentro = en(ctx, esc, enLima(LUNES_14, '18:10'));
 
       const respuesta = await marcar(ctx, 'QR', dentro.secretaria, alumno);
 
-      expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-      expect(detallesDe(respuesta)['asistenciaDeHoy']).toMatchObject({ metodo: 'QR', estadoLlegada: 'PUNTUAL' });
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect((respuesta.body?.['asistencia'] as { estadoLlegada: string }).estadoLlegada).toBe('PUNTUAL');
     });
   });
 
   describe('el registro posterior después de la autorizada (criterio 26)', () => {
-    it('el posterior de su clase normal de ese día responde 409 ASISTENCIA_YA_REGISTRADA y no cambia nada', async () => {
+    it('045a: el posterior de su clase normal de ese día, a otra hora que la autorizada, responde 201 y descuenta otra clase', async () => {
       resultadoDe020(await autorizar(ctx, cookies.secretaria, alumno, C()));
 
       const respuesta = await registrarPosterior(ctx, cookies.secretaria, alumno.alumnoId, LUNES_14, '18:20');
 
-      expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-      expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
+      expect(await usadasDe(A(), alumno.matriculaId)).toBe(2);
     });
 
     it('el posterior de una recuperación agendada de ese día sigue su regla (D-33): responde lo mismo que para un alumno idéntico sin autorizada', async () => {

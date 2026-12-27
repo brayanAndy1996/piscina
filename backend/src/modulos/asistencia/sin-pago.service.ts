@@ -44,31 +44,44 @@ export class SinPagoService {
     this.registro.setContext(SinPagoService.name);
   }
 
-  /** Del alumno con el pendiente más antiguo al más nuevo, con su permiso del mes en curso si todavía vale (sin retirar y con el mes sin pagar). Una sola lectura, sin bloqueos. */
+  /**
+   * Del alumno con el pendiente más antiguo al más nuevo, con su permiso del mes en curso si todavía vale (sin retirar y con el mes sin pagar). Una sola lectura, sin bloqueos.
+   * Cada tabla se lee una vez, por la lista de ids de la anterior y en su propio paso (`MATERIALIZED`): con una academia que las estadísticas todavía no conocen, PostgreSQL cruzaba todas las filas entre sí (30 s o más con
+   * 1 200 pendientes).
+   */
   async pendientes(academiaId: string): Promise<AsistenciasSinPago> {
     const mes = anioYMesEnLima(this.reloj.ahora());
     const filas = await this.baseDatos.conAcademia(
       academiaId,
       (tx) => tx.cliente.$queryRaw<FilaDePendiente[]>`
-        WITH pendientes AS (
-          SELECT s.alumno_id, s.asistencia_id, a.fecha, a.hora_inicio, a.llegada_en
-            FROM asistencias_sin_pago s
-            JOIN asistencias a ON a.academia_id = s.academia_id AND a.id = s.asistencia_id
-           WHERE s.academia_id = ${tx.academiaId}::uuid AND s.avisado_en IS NULL AND s.descontada_en IS NULL
-        ), primeros AS (
-          SELECT alumno_id, min(llegada_en) AS desde FROM pendientes GROUP BY alumno_id ORDER BY min(llegada_en), alumno_id LIMIT ${MAXIMO_DE_ALUMNOS_SIN_PAGO + 1}::int
+        WITH pendientes AS MATERIALIZED (
+          SELECT a.alumno_id, a.id AS asistencia_id, a.fecha, a.hora_inicio, a.llegada_en, min(a.llegada_en) OVER (PARTITION BY a.alumno_id) AS desde
+            FROM asistencias a
+           WHERE a.academia_id = ${tx.academiaId}::uuid
+             AND a.id = ANY (ARRAY(SELECT s.asistencia_id FROM asistencias_sin_pago s
+                                    WHERE s.academia_id = ${tx.academiaId}::uuid AND s.avisado_en IS NULL AND s.descontada_en IS NULL))
+        ), primeros AS MATERIALIZED (
+          SELECT o.* FROM (SELECT p.*, dense_rank() OVER (ORDER BY p.desde, p.alumno_id) AS puesto FROM pendientes p) AS o
+           WHERE o.puesto <= ${MAXIMO_DE_ALUMNOS_SIN_PAGO + 1}::int
+        ), permisos AS MATERIALIZED (
+          SELECT pe.alumno_id, pe.tope, pe.usadas
+            FROM permisos_sin_pago pe
+           WHERE pe.academia_id = ${tx.academiaId}::uuid AND pe.anio = ${mes.anio}::smallint AND pe.mes = ${mes.mes}::smallint AND pe.retirado_en IS NULL
+             AND pe.alumno_id = ANY (ARRAY(SELECT f.alumno_id FROM primeros f))
+             AND NOT EXISTS (SELECT 1 FROM matriculas m
+                              WHERE m.academia_id = pe.academia_id AND m.alumno_id = pe.alumno_id AND m.anio = pe.anio AND m.mes = pe.mes
+                                AND m.estado IN ('VIGENTE'::estado_matricula, 'FINALIZADA'::estado_matricula))
+        ), personas AS MATERIALIZED (
+          SELECT al.id, al.nombres, al.apellidos, al.nivel, pe.tope, pe.usadas
+            FROM alumnos al
+            LEFT JOIN permisos pe ON pe.alumno_id = al.id
+           WHERE al.academia_id = ${tx.academiaId}::uuid AND al.id = ANY (ARRAY(SELECT f.alumno_id FROM primeros f))
         )
-        SELECT al.id::text AS alumno_id, al.nombres, al.apellidos, al.nivel::text AS nivel, p.asistencia_id::text AS asistencia_id,
-               to_char(p.fecha, 'YYYY-MM-DD') AS fecha, to_char(p.hora_inicio, 'HH24:MI') AS hora_inicio, pe.tope::int AS tope, pe.usadas::int AS usadas
+        SELECT f.alumno_id::text AS alumno_id, al.nombres, al.apellidos, al.nivel::text AS nivel, f.asistencia_id::text AS asistencia_id,
+               to_char(f.fecha, 'YYYY-MM-DD') AS fecha, to_char(f.hora_inicio, 'HH24:MI') AS hora_inicio, al.tope::int AS tope, al.usadas::int AS usadas
           FROM primeros f
-          JOIN pendientes p ON p.alumno_id = f.alumno_id
-          JOIN alumnos al ON al.academia_id = ${tx.academiaId}::uuid AND al.id = f.alumno_id
-          LEFT JOIN permisos_sin_pago pe ON pe.academia_id = al.academia_id AND pe.alumno_id = al.id AND pe.anio = ${mes.anio}::smallint
-           AND pe.mes = ${mes.mes}::smallint AND pe.retirado_en IS NULL
-           AND NOT EXISTS (SELECT 1 FROM matriculas m
-                            WHERE m.academia_id = pe.academia_id AND m.alumno_id = pe.alumno_id AND m.anio = pe.anio AND m.mes = pe.mes
-                              AND m.estado IN ('VIGENTE'::estado_matricula, 'FINALIZADA'::estado_matricula))
-         ORDER BY f.desde, f.alumno_id, p.fecha, p.llegada_en, p.asistencia_id`,
+          JOIN personas al ON al.id = f.alumno_id
+         ORDER BY f.puesto, f.fecha, f.llegada_en, f.asistencia_id`,
     );
     const porAlumno = new Map<string, AsistenciasSinPago['alumnos'][number]>();
     for (const fila of filas) {

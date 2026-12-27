@@ -535,6 +535,45 @@ export async function contarOcupacionDeLaHoraElDia(
   return lugares === undefined ? 0 : lugares.matriculas + lugares.extras + lugares.reservas;
 }
 
+/**
+ * Lo que ocupa cada (fecha, hora) de un rango de días (045a: la oferta y la asignación de clases extra miran varios días de una vez), en **una sola sentencia**: matrículas del mes de la fecha con ese día y hora,
+ * extras de ese día y, en un mes posterior a M, las reservas de prioridad. La misma cuenta que `leerOcupacionDelDia`.
+ */
+export async function leerOcupacionDeDias(
+  tx: TransaccionAcademia,
+  horas: readonly string[],
+  desde: string,
+  hasta: string,
+  ahora: Date,
+): Promise<(fecha: string, horaInicio: string) => number> {
+  const meses: Mes[] = [];
+  const primero = indiceDeMes({ anio: Number(desde.slice(0, 4)), mes: Number(desde.slice(5, 7)) });
+  const ultimo = indiceDeMes({ anio: Number(hasta.slice(0, 4)), mes: Number(hasta.slice(5, 7)) });
+  for (let indice = primero; indice <= ultimo; indice++) meses.push(mesDeIndice(indice));
+  const enCurso = indiceDeMes(anioYMesEnLima(ahora));
+  const lugares = await leerLugares(
+    tx,
+    {
+      horas,
+      meses: deLosMesesSql(meses),
+      desde,
+      hasta: sumarDias(hasta, 1),
+      mesesConReserva: meses.map(indiceDeMes).filter((indice) => indice > enCurso),
+    },
+    ahora,
+  );
+  const matriculas = new Map(
+    lugares.matriculas.map((fila) => [`${fila.mes}|${fila.clave}`, fila.pagados + fila.reservados]),
+  );
+  const extras = new Map(lugares.extras.map((fila) => [`${fila.fecha}|${fila.horaInicio}`, fila.extras]));
+  return (fecha, horaInicio) => {
+    const llave = `${fecha.slice(0, 7)}|${claveDeDiaYHora(diaIsoEnLima(fecha), horaInicio)}`;
+    return (
+      (matriculas.get(llave) ?? 0) + (extras.get(`${fecha}|${horaInicio}`) ?? 0) + (lugares.reservas.get(llave) ?? 0)
+    );
+  };
+}
+
 /** El cupo de cada día y hora del horario en cada mes pedido (en el orden de `meses`), para una inscripción nueva. */
 export type CuposPorMes = ReadonlyMap<string, readonly number[]>;
 

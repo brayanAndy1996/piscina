@@ -292,7 +292,7 @@ límite de usos.
 - RN-13 Las clases particulares solo pueden cobrarse si el administrador las generó y autorizó antes.  
 - RN-14 Cada asistencia registrada descuenta una clase del plan del mes. Una asistencia sin pago se descuenta del plan del mes si el alumno paga ese mes (D-43, punto 19 y P9).  
 - RN-15 No se puede registrar asistencia si la mensualidad está vencida o no quedan clases. Excepción (D-43, punto 19): la secretaria puede dar a un alumno un permiso para asistir sin pagar el mes en curso, con un tope de clases. Para los demás sigue el rechazo.  
-- RN-16 Solo se permite una asistencia por alumno por día (salvo clases particulares).  
+- RN-16 Solo se permite una asistencia por alumno en cada hora de clase, también con clases extra y varias por día (D-43, punto 15; reemplaza la regla de una por día). Las clases particulares no entran en esta regla.  
 - RN-17 La caja debe abrirse antes de registrar cobros y cerrarse al final del día. Una caja cerrada no admite  
 movimientos.  
 - RN-18 El entrenador solo ve y edita el rendimiento de sus propios alumnos.  
@@ -326,7 +326,7 @@ según la RN-25.
 secretaria lo apruebe o lo rechace. Al rechazarse, el cupo se libera.  
 - RN-29 Los padres o apoderados usan la misma cuenta del alumno; no hay cuentas separadas para padres.  
 - RN-30 Un alumno puede asistir a un horario distinto al suyo solo si la secretaria lo autoriza y hay cupo en esa clase.  
-La clase se descuenta de su plan del mes.  
+La clase se descuenta de su plan del mes. Desde la 045a (D-43, punto 15), autorizar otra hora suma una clase y no quita la de su horario: el alumno puede ir a las dos, y cada una descuenta una clase del plan.  
 - RN-31 El pago a los entrenadores es en efectivo y fuera del sistema. El administrador registra cada pago realizado  
 (fecha, periodo, monto y concepto) y el entrenador lo ve en su cuenta como cancelado. El sistema no calcula  
 sueldos.  
@@ -511,7 +511,7 @@ las clases restantes del mes (por ejemplo, «Le quedan 7 de 12»)
 Si hay problemas, se muestra una alerta roja (vencido o sin clases) o amarilla (fuera de su horario o  
 asistencia duplicada).  
 La asistencia queda registrada con fecha, hora, método (QR o manual) y usuario.  
-Con un permiso para asistir sin pagar, el check verde dice «Sin pago: 1 de 4. Avisa a los padres.» y la asistencia queda como sin pago (D-43, punto 19). Si la piscina ya está llena a esa hora, la alerta es roja (RN-11 y D-43, punto 9).  
+Con un permiso para asistir sin pagar, el check verde dice «Sin pago: 1 de 4. Avisa a los padres.» y la asistencia queda como sin pago (D-43, punto 19). Si la piscina ya está llena a esa hora, la alerta es roja (RN-11 y D-43, punto 9). Desde la 045a (D-43, punto 15), una asistencia repetida es la de la misma hora: si el alumno tiene otra clase enseguida, el check lo avisa, y una clase extra se marca como tal.  
 
 #### HU-15: Asistencia manual  
 Como secretaria, quiero registrar la asistencia manualmente buscando por DNI o nombre, para atender al  
@@ -528,7 +528,7 @@ Al escanear el QR fuera del horario del alumno aparece la alerta amarilla con el
 Solo se puede autorizar si hay cupo en la clase. Se recomienda que sea del mismo nivel, y el sistema  
 avisa si es de otro.  
 La asistencia queda marcada como «Autorizada fuera de horario», con el usuario que la autorizó, y se  
-descuenta del plan.  
+descuenta del plan. Desde la 045a (D-43, punto 15), una asistencia de hoy a otra hora no impide autorizar, y a la misma hora sí. Autorizar suma una clase: si el alumno tiene su clase normal más tarde, puede ir a las dos, y cada una descuenta una clase. Si ya registró su asistencia, el botón dice «Autorizar otra clase».  
 
 #### HU-16: Asistencia de entrenadores  
 Como administrador, quiero registrar la asistencia de los entrenadores, para controlar su puntualidad y  
@@ -1026,7 +1026,7 @@ es_proporcional, monto_calculado, monto_ajustado, motivo_ajuste, estado
 Entidad Atributos clave  
 CLASE_RECUPERABLE id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, autorizado_por,  
 estado  
-RECUPERACION_AGENDADA id, clase_recuperable_id, clase_id, fecha, agendado_por, asistencia_id, estado  
+RECUPERACION_AGENDADA id, clase_recuperable_id o matricula_id (desde la 045a, D-43 punto 15: una clase extra usa la matrícula del mes en lugar de una habilitación, y cada fila tiene una de las dos), clase_id, fecha, agendado_por, asistencia_id, estado  
 COMPROBANTE id, pago_id, tipo (BOLETA/FACTURA/NOTA_CREDITO), serie, numero, doc_cliente  
 (DNI/RUC), razon_social, monto, igv, pdf_url, xml_url, cdr_url, estado_sunat, intentos,  
 fecha_emision  

@@ -457,6 +457,8 @@ el mismo día. Con «una asistencia por día» (RN-16) perdía una de las dos cl
 Las recuperaciones de clases que agende la historia 018 no entran en esta decisión: su especificación lo define con el
 responsable.
 
+**Nota de la 045a (27/12/2026, D-43 punto 15).** El punto 4 cambia: la regla de «una asistencia por día» (RN-16) pasa a «una asistencia por hora de clase». Los puntos 1, 2, 3 y 5 siguen igual. La recuperación de un cierre no entra en la regla de la hora; a la misma hora, la clase de su horario gana sobre ella, y cuentan como una sola asistencia (criterio 14 de la [045](../specs/045-clases-extra/spec.md)).
+
 ## D-34. Yape o transferencia registrados por recepción para una solicitud; enlace a WhatsApp
 
 **Fecha:** 10/12/2026. Responde a las preguntas P1 a P8 de la historia 023
@@ -682,9 +684,9 @@ El sistema todavía no se ha lanzado: no hay datos reales que migrar ni que cons
 | Prioridad al renovar, solo el mes siguiente (D-06; D-40, punto 3) | Vale también para meses lejanos | 6 | 039 |
 | Contacto de emergencia opcional para todos (D-41, punto 4) | Obligatorio para menores | 4 | 037 |
 | Tipo de sangre obligatorio (005) | Opcional | 4 | 037 |
-| Una asistencia por día (**RN-16**, D-33) | Varias por día | 15 | Más adelante |
+| Una asistencia por día (**RN-16**, D-33) | Varias por día | 15 | 045 |
 | Rechazo con la mensualidad vencida (**RN-15**) | Sigue, salvo los alumnos que autorice la secretaria, con tope | 19 | 043 |
-| Clases no usadas se pierden y solo el administrador las recupera (RN-23, HU-35) | La secretaria o el administrador las pasan al mes siguiente | 15 | Más adelante |
+| Clases no usadas se pierden y solo el administrador las recupera (RN-23, HU-35) | La secretaria o el administrador las pasan al mes siguiente | 15 | 045 |
 | Solo cuadra el efectivo (HU-27; D-39, puntos 4 y 6; spec 030) | Cuadran efectivo, Yape y transferencia. Los demás puntos de D-39 siguen | 17 | 040 |
 | El entrenador ve solo a sus alumnos, con ficha médica y teléfonos de emergencia (RN-18, RN-21, 012, 013, 014) | Ve a todos con datos limitados; lo que propone lo aprueba la secretaria | 16 | 041 |
 | La secretaria no ve fotos (RN-19, matriz 2.1) | Las ve, para aprobarlas | 16 | 041 |
@@ -854,3 +856,11 @@ propuestas de sus preguntas:
 - **044 P-1.** También sale quien se inscribió por la página y mandó su voucher por WhatsApp; una columna dice quién lo envió.
 - **044 P-2.** Salen solo los datos necesarios: nombre y DNI del alumno, nombre del apoderado, un celular, plan, meses y datos del pago.
 - **044 P-3.** Se guarda quién descargó el Excel y cuándo, solo en este reporte.
+
+**Respuestas de la 045 (Bryan, 26/12/2026).** Aprobó la [especificación](../specs/045-clases-extra/spec.md) del punto 15, en dos entregas, y las propuestas de
+sus preguntas:
+
+- **045 P-1.** Las clases que se pasan al mes siguiente valen hasta el último día de ese mes (antes, un mes más; reemplaza la DR-2 de la 018).
+- **045 P-2.** Con dos clases seguidas se marca una vez en cada una.
+- **045 P-3.** Una clase extra es solo en una clase de su nivel que ya tenga entrenador.
+- **045 P-4.** El aviso de clases por programar lo ven recepción y también la familia, en su panel.

@@ -147,7 +147,7 @@ describe('el botón «Autorizar» (criterio 29)', () => {
     const api = servidor({
       'POST /api/asistencias/qr': vi
         .fn()
-        .mockReturnValueOnce(rechazo('ASISTENCIA_YA_REGISTRADA', 'AMARILLA'))
+        .mockReturnValueOnce(rechazo('CLASE_CERRADA', 'AMARILLA'))
         .mockReturnValueOnce(rechazo('MENSUALIDAD_NO_VIGENTE', 'ROJA'))
         .mockReturnValueOnce({ estado: 201, cuerpo: autorizada({ nivelDistinto: false }) }) as never,
     });
@@ -162,6 +162,15 @@ describe('el botón «Autorizar» (criterio 29)', () => {
     await screen.findByRole('article', { name: 'Resultado: Asistencia registrada' });
     expect(screen.queryByRole('button', { name: 'Autorizar' })).not.toBeInTheDocument();
     expect(llamadas(api, RUTA_CLASES)).toHaveLength(0);
+  });
+
+  it('con «Ya registró su asistencia» ofrece «Autorizar otra clase», que abre el mismo diálogo (045a, criterio 24)', async () => {
+    servidor({ 'POST /api/asistencias/qr': () => rechazo('ASISTENCIA_YA_REGISTRADA', 'AMARILLA') });
+    mostrar('/panel/asistencia');
+    await leerConLectora(CONTENIDO);
+    await screen.findByRole('article', { name: 'Resultado: Atención' });
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Autorizar otra clase' }));
+    expect(await screen.findByRole('dialog', { name: 'Autorizar asistencia fuera de horario' })).toBeInTheDocument();
   });
 
   it('un entrenador no entra a la pantalla ni ve el botón', async () => {
@@ -323,7 +332,7 @@ describe('los avisos del diálogo (criterio 31)', () => {
     expect(within(dialogo).queryByRole('status')).not.toBeInTheDocument();
   });
 
-  it('con la clase normal pendiente avisa que ya no podrá marcarla, y no bloquea el envío', async () => {
+  it('con la clase normal pendiente avisa que puede ir a las dos, y no bloquea el envío', async () => {
     servidor({
       [RUTA_CLASES]: () => ({
         estado: 200,
@@ -333,7 +342,7 @@ describe('los avisos del diálogo (criterio 31)', () => {
     });
     const dialogo = await abrirElDialogo();
     expect(await within(dialogo).findByRole('status')).toHaveTextContent(
-      'Hoy tiene su clase de 20:30 a 21:30. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.',
+      'Hoy también tiene su clase de 20:30 a 21:30: puede ir a las dos, y cada una descuenta una clase.',
     );
     expect(within(dialogo).getByRole('button', { name: 'Autorizar y registrar' })).toBeEnabled();
   });
@@ -422,7 +431,7 @@ describe('el envío (criterio 32)', () => {
 
   it.each([
     ['ALUMNO_INACTIVO', 'ROJA', 'Resultado: No puede ingresar', 'El alumno está inactivo.'],
-    ['ASISTENCIA_YA_REGISTRADA', 'AMARILLA', 'Resultado: Atención', 'Ya registró su asistencia de hoy.'],
+    ['ASISTENCIA_YA_REGISTRADA', 'AMARILLA', 'Resultado: Atención', 'Ya registró su asistencia.'],
     ['SIN_CLASES_RESTANTES', 'ROJA', 'Resultado: No puede ingresar', 'No le quedan clases en su mensualidad.'],
   ] as const)('%s cierra el diálogo y muestra su tarjeta como el escaneo', async (codigo, alerta, titulo, motivo) => {
     servidor({ [RUTA_AUTORIZAR]: () => rechazo(codigo, alerta) });

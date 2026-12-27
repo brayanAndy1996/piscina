@@ -72,6 +72,7 @@
         <li><a href="#clases-particulares">Clases particulares</a></li>
         <li><a href="#dias-cierre">Días de cierre</a></li>
         <li><a href="#recuperables">Clases recuperables</a></li>
+        <li><a href="#clases-extra">Clases extra del mes</a></li>
         <li><a href="#pagos-entrenadores">Pagos a entrenadores</a></li>
       </ul>
 
@@ -1214,6 +1215,7 @@ npm ci</code></pre>
     <tr><td>Autorizar asistencia en otro horario</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cambiar el horario de un alumno y los cambios de nivel</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Agendar una recuperación (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Asignar, cambiar o quitar clases extra (<a href="#clases-extra">Clases extra del mes</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Habilitar clases recuperables</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Días de cierre (<a href="#dias-cierre">Días de cierre</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (cualquier alumno; con datos limitados)</td><td class="no">—</td></tr>
@@ -3835,7 +3837,7 @@ npm ci</code></pre>
   <h3>Reglas que conviene conocer</h3>
   <div class="regla"><p><strong>Solo mientras dura la clase.</strong> El alumno puede marcar desde la hora de inicio hasta la hora de fin de su clase. Antes no puede (la clase aún no empieza) y después tampoco (ya terminó y, si no marcó, queda como falta).</p></div>
   <div class="regla"><p><strong>Puntual o tarde.</strong> Es «Puntual» si marca hasta 10 minutos después de la hora de inicio, y «Tarde» si marca después. Los 10 minutos los puede cambiar el administrador en <a href="#configuracion">Configuración</a>. Se cuenta por minuto: con una clase de 18:00 y 10 minutos de tolerancia, quien marca a las 18:10 es puntual y quien marca a las 18:11 es tarde.</p></div>
-  <div class="regla"><p><strong>Cada asistencia descuenta una clase</strong> de su mensualidad, y solo se puede marcar una asistencia por día.</p></div>
+  <div class="regla"><p><strong>Cada asistencia descuenta una clase</strong> de su mensualidad, y solo se puede marcar una asistencia por hora: el alumno puede tener dos clases el mismo día, si son a horas distintas.</p></div>
   <div class="regla"><p><strong>No ingresa si la mensualidad no sirve.</strong> Con la mensualidad vencida, sin clases restantes o con el pago aún en verificación, el sistema no deja marcar. Es para que nadie entre sin haber pagado.</p></div>
   <div class="regla"><p><strong>Con permiso, puede asistir sin haber pagado.</strong> Si recepción le dio un permiso para asistir sin pagar el mes en curso, la clase se marca igual y queda pendiente de avisar a sus padres. Ver <a href="#asistencia-sin-pago">Asistencia sin pago y «Ya avisé»</a>.</p></div>
 
@@ -3878,7 +3880,7 @@ npm ci</code></pre>
       <tr><td>Está fuera del horario de su clase.</td><td>Amarillo</td><td>Llegó antes de que empiece («Su clase empieza a las 18:00.»), después de que terminó («Su clase de hoy fue de 18:00 a 19:00.») o hoy no tiene clase.</td></tr>
       <tr><td>La clase de hoy no está incluida en su mensualidad.</td><td>Amarillo</td><td>Hoy es un día que no está en su plan. Se muestra su clase de hoy.</td></tr>
       <tr><td>La piscina está cerrada a esta hora.</td><td>Amarillo</td><td>Hay un día de cierre. Ver <a href="#dias-cierre">Días de cierre</a>.</td></tr>
-      <tr><td>Ya registró su asistencia de hoy.</td><td>Amarillo</td><td>Ya marcó hoy. Se muestra a qué hora y cómo («Marcó a las 18:04 (Puntual, con el QR).»).</td></tr>
+      <tr><td>Ya registró su asistencia.</td><td>Amarillo</td><td>Ya marcó esa hora. Se muestra a qué hora y cómo («Marcó a las 18:04 (Puntual, con el QR).»). Si su otra clase es a otra hora, sí puede marcarla.</td></tr>
       <tr><td>La piscina ya está llena a esta hora.</td><td>Rojo</td><td>Solo con permiso para asistir sin pagar. Quien no renovó no tiene su lugar apartado, y esa hora ya no tiene lugar ese día.</td></tr>
       <tr><td>Debajo de «No tiene una mensualidad vigente.»: «Ya usó las N clases de su permiso.» o «Se le quitó el permiso para asistir sin pago».</td><td>Rojo</td><td>El permiso para asistir sin pagar ya se usó entero, o se quitó. Para que siga viniendo, sube el tope con <kbd>Cambiar</kbd> en la ficha, o vuelve a darle el permiso con <kbd>Permitir asistir sin pago</kbd>.</td></tr>
     </table>
@@ -3994,8 +3996,8 @@ npm ci</code></pre>
     <li>Escribe el <kbd>Motivo</kbd> (de 3 a 200 caracteres). Queda en la auditoría.</li>
     <li>Haz clic en <kbd>Autorizar y registrar</kbd>. La tarjeta pasa a verde y la asistencia queda registrada.</li>
   </ol>
-  <div class="regla"><p><strong>Qué pasa al autorizar.</strong> Se descuenta una clase de la mensualidad del alumno, ocupa un lugar en la clase elegida ese día y cuenta como su asistencia del día (solo se permite una por día). En la lista de asistencia sale con la etiqueta «Autorizada fuera de horario», junto con quién la autorizó.</p></div>
-  <div class="atencion"><p>Si la clase elegida es de otro nivel, el diálogo avisa «Se recomienda que asista a una clase de su mismo nivel.»; igual puedes autorizar. Si el alumno todavía tiene su clase normal más tarde ese día, el aviso te dice que ya no podrá marcarla.</p></div>
+  <div class="regla"><p><strong>Qué pasa al autorizar.</strong> Se descuenta una clase de la mensualidad del alumno, ocupa un lugar en la clase elegida ese día y cuenta como su asistencia de esa hora (solo se permite una por hora). Si ya registró su asistencia a otra hora, el botón dice «Autorizar otra clase». En la lista de asistencia sale con la etiqueta «Autorizada fuera de horario», junto con quién la autorizó.</p></div>
+  <div class="atencion"><p>Si la clase elegida es de otro nivel, el diálogo avisa «Se recomienda que asista a una clase de su mismo nivel.»; igual puedes autorizar. Si el alumno todavía tiene su clase normal más tarde ese día, el aviso te dice que puede ir a las dos, y que cada una descuenta una clase.</p></div>
   <div class="tabla-envoltura">
     <table class="tabla">
       <tr><th>Mensaje</th><th>Qué significa</th></tr>
@@ -4010,7 +4012,7 @@ npm ci</code></pre>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El QR no corresponde a ningún alumno de esta academia.»?</summary><div><p>El QR no es de un alumno de tu academia, está mal leído o es de un carnet que fue reemplazado (el QR anterior ya no sirve). Prueba otra vez; si es un carnet viejo, regenera el QR y entrega el nuevo (ver <a href="#carnet">Carnet digital</a>), o usa <kbd>Buscar alumno</kbd>.</p></div></details>
-  <details class="faq"><summary>¿Por qué sale «Ya registró su asistencia de hoy.»?</summary><div><p>Solo se permite una asistencia por día. El alumno ya marcó; la tarjeta te dice a qué hora y cómo. No hay nada que repetir.</p></div></details>
+  <details class="faq"><summary>¿Por qué sale «Ya registró su asistencia.»?</summary><div><p>Solo se permite una asistencia por hora. El alumno ya marcó esa clase; la tarjeta te dice a qué hora y cómo. No hay nada que repetir. Si tiene otra clase a otra hora, sí se puede marcar o autorizar.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «No tiene una mensualidad vigente.»?</summary><div><p>La mensualidad del alumno venció. Pídele que renueve; mira <a href="#mensualidades">Mensualidades</a>.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «No le quedan clases en su mensualidad.»?</summary><div><p>Ya usó todas las clases que incluye su plan. Debe renovar o, si corresponde, usar clases recuperables.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «El pago de su mensualidad está en verificación.»?</summary><div><p>Pagó por Yape o transferencia y el comprobante aún no se aprueba. Revisa <a href="#pagos">Pagos</a> para verificarlo.</p></div></details>
@@ -5108,6 +5110,46 @@ npm ci</code></pre>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
+      <section class="modulo" id="clases-extra">
+  <h2><span class="icono">🔁</span> Clases extra del mes</h2>
+  <p class="resumen">Si al alumno le faltan clases de su plan para completar el mes, recepción le asigna clases extra en otros días u horas del mismo mes. Lo que no use se pierde al terminar el mes.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol alumno">Alumno o apoderado</span> (solo lo ve en su panel)</div>
+
+  <p>Todo está en la ficha del alumno: <span class="ruta">Menú → Alumnos y carnets</span>, busca al alumno, ábrelo y baja hasta la sección <strong>Clases del mes</strong>. Ver <a href="#alumnos">Alumnos</a>.</p>
+
+  <h3>Entender la sección «Clases del mes»</h3>
+  <p>Muestra cuántas clases le quedan al alumno en el mes, cuántas caen en su horario y cuántas faltan por programar. Por ejemplo: «Le quedan 12 · 5 en su horario · faltan programar 7». Si el resumen dice «no falta programar ninguna», ya tiene programadas todas las clases de su plan.</p>
+
+  <div class="regla"><p>Cada clase extra ocupa un lugar en esa hora ese día, y cuenta para el cupo de esa hora.</p></div>
+  <div class="regla"><p>Solo se eligen clases de su nivel, con entrenador, con lugar y que todavía no hayan empezado. Nunca se asignan más clases extra que las que faltan programar.</p></div>
+  <div class="regla"><p>Cada asistencia descuenta una clase. Al usar la última clase del plan, las clases extra que sobran se quitan solas y liberan su lugar.</p></div>
+
+  <h3>Asignar clases extra</h3>
+  <ol class="pasos">
+    <li>En <kbd>Clases del mes</kbd>, pulsa <kbd>Asignar clases extra</kbd>. El botón solo sale si todavía falta programar alguna clase.</li>
+    <li>Elige las clases de la lista, por semana y día. Cada una dice sus lugares libres («3 lugares» o «Sin lugar»). El contador dice cuántas llevas elegidas («2 de 7 clases elegidas»).</li>
+    <li>Pulsa <kbd>Asignar 2 clases</kbd>. Se asignan todas juntas: si una no se puede, no se asigna ninguna. Aparece «Se asignaron 2 clases extra.».</li>
+  </ol>
+
+  <h3>Cambiar o quitar una clase extra</h3>
+  <p>Cada clase extra tiene <kbd>Cambiar</kbd> y <kbd>Quitar</kbd>. <kbd>Cambiar</kbd> la mueve a otra clase: si la nueva no se puede, la anterior queda como estaba. <kbd>Quitar</kbd> pide confirmación, libera el lugar y deja «Se quitó la clase extra.». Una clase que ya empezó, o a la que el alumno ya asistió, no se puede cambiar ni quitar.</p>
+
+  <h3>Qué ve recepción al marcar</h3>
+  <p>Cuando el alumno llega, la tarjeta dice <strong>Clase extra</strong>. Si tiene otra clase enseguida, avisa «También tiene clase de 19:00 a 20:00: vuelve a marcarla a esa hora». Dos clases el mismo día se marcan una vez cada una, a sus horas. Si ya registró su asistencia, el botón de autorizar dice «Autorizar otra clase».</p>
+
+  <div class="atencion"><p>Las clases extra solo las asigna recepción: el alumno no las pide desde su panel. Tampoco hay avisos por WhatsApp ni por correo (D-08 y D-37).</p></div>
+
+  <h3>Preguntas frecuentes</h3>
+  <details class="faq"><summary>¿Por qué no sale «Asignar clases extra»?</summary><div><p>Solo sale si todavía falta programar alguna clase de su plan del mes. Si no falta, sus clases ya están programadas.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Son más clases que las que faltan programar. Quita algunas.»?</summary><div><p>Elegiste más clases que las que faltan programar. Quita algunas de las elegidas y vuelve a pulsar el botón.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El alumno ya tiene una clase de su horario…»?</summary><div><p>Ese día, a esa hora, el alumno ya tiene una clase de su horario, una recuperación por un cierre o otra clase agendada. Elige otra hora u otro día.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ya no queda lugar el… Elige otra hora.»?</summary><div><p>Esa hora ya está llena ese día. Elige otra hora.</p></div></details>
+  <details class="faq"><summary>¿Por qué no puedo cambiar una clase extra?</summary><div><p>Puede ser porque ya empezó o porque el alumno ya asistió a ella. También pasa si sus fechas ya completan las clases que le quedan: en ese caso no se puede cambiar, pero sí quitar.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El alumno no tiene una mensualidad vigente de este mes…»?</summary><div><p>El alumno no tiene la mensualidad de este mes vigente, así que no se le pueden asignar clases extra. Revisa <a href="#mensualidades">Mensualidades</a>.</p></div></details>
+
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
       <section class="modulo" id="glosario">
         <h2><span class="icono">📖</span> Glosario</h2>
         <p class="resumen">Las palabras que se repiten en el sistema, explicadas sencillo.</p>
@@ -5151,6 +5193,10 @@ npm ci</code></pre>
           <dd>El número de clases (de 1 a 31) que recepción permite a un alumno que todavía no pagó el mes en curso. Vale solo ese mes.</dd>
           <dt>Asistencia sin pago</dt>
           <dd>La clase que el alumno asiste con su permiso. Queda pendiente de avisar a sus padres hasta que pulses «Ya avisé», y se descuenta de su mensualidad si después paga ese mes.</dd>
+          <dt>Clase extra</dt>
+          <dd>
+            Una clase del mes que la secretaria o el administrador asigna a un alumno, en otro día u hora, para completar las clases de su plan. Cada asistencia descuenta una clase, y lo que no use se pierde al terminar el mes.
+          </dd>
           <dt>Inscripción en línea</dt>
           <dd>La que la persona hace sola desde la página web, sin que recepción la cargue. El reporte «Inscripciones en línea» solo cuenta las que ya tienen su Yape o transferencia aprobado.</dd>
           <dt>Parte de un archivo</dt>

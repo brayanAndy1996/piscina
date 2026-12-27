@@ -752,3 +752,8 @@ Para Bryan, en una sola tanda. Cada una con la propuesta del especificador, que 
 - **018:** si agenda recuperaciones en una sesión de recuperación de la 017 o da como recuperable una clase cerrada sin
   recuperar, lo decide su spec con Bryan.
 - **Fase 3 (reportes):** el R15 lee `cierres` y `recuperaciones_cierre`; el R13 puede sumar las recuperaciones.
+
+## Cambios de la 045a (impacto)
+
+- **Criterio 41 («una por día», D-33):** la regla pasa a «una por hora» (045a, criterio 1; `asistencias_una_por_hora_key`). La recuperación de un cierre sigue fuera de esa regla.
+- **017b y 018b:** `recuperaciones_agendadas` guarda también las clases extra, con `matricula_id` en lugar de la habilitación (045a, criterio 2). Ver la [045](../045-clases-extra/spec.md).

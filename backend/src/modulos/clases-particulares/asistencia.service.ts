@@ -56,7 +56,7 @@ interface FilaDeLaAsistencia {
  * con `bloquearFilasDeLaClase`, que también responde 404) → «ahora» y la tolerancia de la academia, leídos después de bloquear → decisiones → `INSERT` de la asistencia → `UPDATE` de la
  * clase a `REALIZADA` → auditoría, todo en la misma transacción. Las decisiones, en el orden del criterio 30: la clave (la misma, 200 con lo mismo; la de otra asistencia,
  * `CLAVE_YA_USADA`) → el estado → la ventana (criterio 31). La asistencia es de tipo `PARTICULAR`, sin matrícula ni clase grupal: no descuenta clases del plan ni cuenta para «una por
- * día» (`asistencias_un_dia_key` la excluye), y el trigger diferido `clases_particulares_asistencia_coherente` comprueba al confirmar que la clase `REALIZADA` tiene su asistencia. Un
+ * hora» (`asistencias_una_por_hora_key` la excluye), y el trigger diferido `clases_particulares_asistencia_coherente` comprueba al confirmar que la clase `REALIZADA` tiene su asistencia. Un
  * rechazo no escribe ni audita; un reintento (200) tampoco. Sin correo ni archivos.
  */
 @Injectable()

@@ -107,6 +107,20 @@ export async function leerCierresVigentesDelDia(tx: TransaccionAcademia, fecha: 
   return filas.map(aCierreVigente);
 }
 
+/** Los cierres vigentes de la academia con fecha en `[desde, hasta]` (`AAAA-MM-DD`, los dos incluidos), por fecha y hora (045a: las clases extra miran varios días de una vez). Sin bloquear. */
+export async function leerCierresVigentesDelRango(
+  tx: TransaccionAcademia,
+  desde: string,
+  hasta: string,
+): Promise<CierreVigente[]> {
+  const filas = await tx.cliente.$queryRaw<FilaDeCierreVigente[]>`
+    SELECT id::text AS id, to_char(fecha, 'YYYY-MM-DD') AS fecha, todo_el_dia, to_char(hora_inicio, 'HH24:MI') AS hora_inicio, to_char(hora_fin, 'HH24:MI') AS hora_fin
+      FROM cierres
+     WHERE academia_id = ${tx.academiaId}::uuid AND fecha >= ${desde}::date AND fecha <= ${hasta}::date AND estado = 'VIGENTE'::estado_cierre
+     ORDER BY fecha, hora_inicio NULLS FIRST, id`;
+  return filas.map(aCierreVigente);
+}
+
 /**
  * El primer cierre vigente de `fecha` que se cruza con la franja `[horaInicio, horaFin)` (horas de Lima, `HH:MM`), o `null`: el de todo el día, o el de una franja que empieza antes de que
  * termine la otra y termina después de que empiece. Lo usan las escrituras de clases particulares (criterio 17); una franja que empieza cuando termina el cierre, o termina cuando empieza, no se cruza.

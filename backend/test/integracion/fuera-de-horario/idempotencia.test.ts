@@ -1,4 +1,5 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 18 y «Pruebas protegidas existentes que cambian»: 020, criterio 10; D-43 punto 15, aprobada por Bryan el 26/12/2026): el registro posterior con clave nueva de su clase, a otra hora que la autorizada, responde 201. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -43,7 +44,7 @@ import {
 
 // Criterio 10 (crítico, CLAUDE.md «idempotentes»): la clave es por academia. Repetir el mismo intento (la clave ya registró una autorizada del mismo alumno y de la misma clase C, con `registro_posterior = false`) responde 200 con la misma asistencia y `repetida: true`, sin descontar, cubrir ni auditar otra vez; `fueraDeHorario.autorizadoPor` es el `registrado_por` de esa fila y
 // `nivelDistinto` se calcula con el nivel actual del alumno. Cualquier otro uso de la clave (otro alumno, otra clase, una asistencia `NORMAL`, `RECUPERACION` o posterior) responde 409 `CLAVE_YA_USADA` sin datos de la asistencia ajena. Dos peticiones a la vez con la misma clave: la segunda espera en la matrícula, vuelve a mirar la clave y responde 200. Dos claves distintas para el mismo alumno: una autoriza y la otra
-// responde `ASISTENCIA_YA_REGISTRADA`. Un choque con `asistencias_un_dia_key` o con la restricción de la clave se reintenta como en el marcado y termina en esas respuestas, nunca en 500.
+// responde `ASISTENCIA_YA_REGISTRADA`. Un choque con `asistencias_una_por_hora_key` (045a) o con la restricción de la clave se reintenta como en el marcado y termina en esas respuestas, nunca en 500.
 // Criterio 24 (crítico, criterio 13 de 009): en `MarcadoService.repetir`, una clave que ya registró una `FUERA_HORARIO` responde 409 `CLAVE_YA_USADA` en `/qr`, `/manual` y `/posterior`, aunque sea del mismo alumno (hoy respondería 200 con la autorizada).
 // Lecturas estrictas elegidas: (1) la repetición mira la clave antes de decidir (pasos 4 y 6 del orden de bloqueos): responde 200 aunque ahora la clase ya terminó, no quede cupo o el alumno ya no tenga clases; (2) la repetición no depende del método: la misma clave, alumno y clase por QR y después por `alumnoId` es el mismo intento; (3) el permiso se comprueba antes que la clave: un entrenador que repite la clave recibe 403;
 // (4) la repetición lleva la hora y el estado de la fila original, no los del momento de repetir; (5) «dos claves distintas a la vez» se prueba con la matrícula retenida y las dos peticiones en orden de llegada: gana la primera; (6) el choque de las restricciones se prueba con varias peticiones a la vez (no determinista en el orden, sí en el resultado: una sola autorizada, el resto 200 repetida o 409 `ASISTENCIA_YA_REGISTRADA`),
@@ -422,7 +423,7 @@ describe('la idempotencia de la autorización fuera de horario (criterios 10 y 2
       expect(resumen(respuesta), respuesta.texto.slice(0, 300)).toEqual([409, 'CLAVE_YA_USADA']);
     });
 
-    it('POST /api/asistencias/posterior con esa clave responde 409 CLAVE_YA_USADA (con una clave nueva, ASISTENCIA_YA_REGISTRADA)', async () => {
+    it('POST /api/asistencias/posterior con esa clave responde 409 CLAVE_YA_USADA (con una clave nueva, 201: su clase es de otra hora, 045a)', async () => {
       const clave = await autorizadaConClave();
       const posterior = (claveIdempotencia: string) =>
         ctx.http.post(
@@ -437,7 +438,7 @@ describe('la idempotencia de la autorización fuera de horario (criterios 10 y 2
       const conOtra = await posterior(randomUUID());
 
       expect(resumen(conLaClave), conLaClave.texto.slice(0, 300)).toEqual([409, 'CLAVE_YA_USADA']);
-      expect(resumen(conOtra), conOtra.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
+      expect(conOtra.status, conOtra.texto.slice(0, 300)).toBe(201);
     });
 
     it('la clave de una autorizada de otro alumno tampoco sirve para marcar a un tercero (ni por QR ni manual ni posterior)', async () => {

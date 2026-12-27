@@ -665,3 +665,7 @@ Bryan aprobó las doce propuestas tal como están el 08/12/2026.
   ya limita las clases del mes. **Alternativa:** un tope configurable.
 - **DR-12. ¿Una o dos entregas?** **Propuesta:** una sola. La spec tiene unas 500 líneas, dentro del tope de D-31, y la
   parte de cupo es un cambio acotado a `ocupacion.ts`. **Alternativa:** 020a (backend y cupo) y 020b (web).
+
+## Cambios de la 045a (impacto)
+
+- **DR-2 y criterios 4 b, 8, 13, 25, 26 y 31:** una asistencia de hoy a otra hora ya no impide marcar ni autorizar otra clase; a la misma hora, sí. La autorización suma una clase y no quita la de su horario (045a, criterio 18; DT-9). Ver la [045](../045-clases-extra/spec.md).

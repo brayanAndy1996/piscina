@@ -837,7 +837,8 @@ export async function sembrarCapturas(
         );
       await crear(pasadoManana, '09:00', '60', false);
       await crear(manana, '10:00', '60', true);
-      // La de hoy, ya pagada y sin asistencia (la lista «Por registrar»): la API no deja crear una clase que ya empezó, así que se siembra por SQL.
+      // La de hoy (la del sábado si hoy es domingo, que no tiene particulares), ya pagada y sin asistencia (la lista «Por registrar»): la API no deja crear una
+      // clase que ya empezó, así que se siembra por SQL.
       await sembrarClasePagada(
         {
           nombreCorto: base.nombreCorto,
@@ -848,14 +849,15 @@ export async function sembrarCapturas(
           entrenador: base.entrenador,
           persona: base.alumnoSinAviso,
         },
-        { fecha: hoyLima, horaInicio: '09:00', duracionMinutos: 60, precio: '50' },
+        { fecha: fueraDeDomingo(hoyLima, -1), horaInicio: '09:00', duracionMinutos: 60, precio: '50' },
       );
     });
 
     await intentar('día de cierre', async () => {
-      // Un día de dentro de dos semanas, que no sea hoy: un feriado de todo el día.
+      // Un día de dentro de dos semanas, que no sea hoy: un feriado de todo el día. Si cae en domingo, que no tiene clases, es el sábado anterior (el día de
+      // la clase «de hoy» cuando hoy es domingo): así el cierre siempre afecta clases.
       const futuro = new Date(hoy.getTime() + 14 * 86_400_000);
-      const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(futuro);
+      const fecha = fueraDeDomingo(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(futuro), -1);
       const creado = await llamar<{ cierre: { id: string } }>(
         api.post('/api/cierres', {
           data: {

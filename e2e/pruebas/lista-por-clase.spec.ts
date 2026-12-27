@@ -72,6 +72,13 @@ test('el administrador y la secretaria ven a quienes tienen cupo en una clase, c
     ).toContainText('Inscritos 3');
     await revisarAccesibilidad(admin, async () => {
       await admin.goto('/panel/clases');
+      // En el celular la grilla muestra un día a la vez y abre en el de hoy (en el lunes si hoy es domingo): se elige el de la clase.
+      if ((admin.viewportSize()?.width ?? 0) < 768) {
+        await admin
+          .getByRole('group', { name: 'Día de la semana' })
+          .getByRole('button', { name: datos.nombreDelDiaCapitalizado, exact: true })
+          .click();
+      }
       await expect(enlaceDeLaClase).toBeVisible();
     });
 

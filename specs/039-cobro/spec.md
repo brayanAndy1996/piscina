@@ -488,3 +488,7 @@ Bryan aprobó las seis propuestas el 23/12/2026. No quedan preguntas abiertas.
 - **P-6. Si a fin de mes ya no queda ni una clase de su horario, ¿se puede inscribir igual en ese mes?** Propuesta: no; el sistema
   pide elegir el mes siguiente, porque pagaría un mes entero sin poder venir ni una vez. Con una sola clase por delante, sí se
   puede, al precio completo. (Criterio 5.)
+
+## Cambios de la 045a (impacto)
+
+- **Riesgo «quien se inscribe a fin de mes no puede recuperar antes del día 1»:** la 045a lo cierra. La secretaria le asigna clases extra del mes en las fechas que faltan (045a, criterio 5). Ver la [045](../045-clases-extra/spec.md).

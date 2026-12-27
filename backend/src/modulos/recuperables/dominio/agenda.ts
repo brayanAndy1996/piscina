@@ -57,8 +57,8 @@ export interface EntradaDeAgendar<C extends FranjaDeCierre> {
   readonly nivelDelAlumno: NivelNatacion;
   /** Los cierres `VIGENTE` de la academia en `fecha`. */
   readonly cierres: readonly C[];
-  /** La primera sesión (por hora de inicio) que el alumno ya tiene ese día, o `null`. */
-  readonly sesionDelDia: SesionDelAlumno | null;
+  /** La sesión que el alumno ya tiene a la hora de la clase ese día (la primera por tipo), o `null` (045a: a otra hora del mismo día sí se agenda). */
+  readonly sesionAEsaHora: SesionDelAlumno | null;
   readonly ocupacion: OcupacionDelDia;
 }
 
@@ -68,7 +68,7 @@ export type RechazoDeAgendar<C extends FranjaDeCierre> =
   | { readonly codigo: 'HORARIO_NO_PERMITIDO'; readonly motivo: MotivoHorarioNoPermitido }
   | { readonly codigo: 'NIVEL_DISTINTO' }
   | { readonly codigo: 'HORARIO_CERRADO'; readonly cierre: C }
-  | { readonly codigo: 'ALUMNO_CON_SESION_ESE_DIA'; readonly sesion: SesionDelAlumno }
+  | { readonly codigo: 'ALUMNO_CON_SESION_A_ESA_HORA'; readonly sesion: SesionDelAlumno }
   | { readonly codigo: 'SIN_CUPO' };
 
 export type DecisionDeAgendar<C extends FranjaDeCierre> =
@@ -130,7 +130,7 @@ export function cierreDeLaOcurrencia<C extends FranjaDeCierre>(
 }
 
 /**
- * La decisión de agendar (criterio 25), en el orden de la spec: alumno inactivo → habilitación sin lugar → horario no permitido → nivel distinto → ocurrencia cerrada → sesión del alumno ese día → sin cupo.
+ * La decisión de agendar (criterio 25), en el orden de la spec: alumno inactivo → habilitación sin lugar → horario no permitido → nivel distinto → ocurrencia cerrada → sesión del alumno a esa hora (045a) → sin cupo.
  * No exige mensualidad vigente (DR-8) ni las reglas de días y franjas del plan (DR-6).
  */
 export function decidirAgenda<C extends FranjaDeCierre>(entrada: EntradaDeAgendar<C>): DecisionDeAgendar<C> {
@@ -143,8 +143,8 @@ export function decidirAgenda<C extends FranjaDeCierre>(entrada: EntradaDeAgenda
   if (entrada.clase.nivel !== entrada.nivelDelAlumno) return rechazo({ codigo: 'NIVEL_DISTINTO' });
   const cierre = cierreDeLaOcurrencia(entrada.fecha, entrada.clase, entrada.cierres);
   if (cierre !== null) return rechazo({ codigo: 'HORARIO_CERRADO', cierre });
-  if (entrada.sesionDelDia !== null) {
-    return rechazo({ codigo: 'ALUMNO_CON_SESION_ESE_DIA', sesion: entrada.sesionDelDia });
+  if (entrada.sesionAEsaHora !== null) {
+    return rechazo({ codigo: 'ALUMNO_CON_SESION_A_ESA_HORA', sesion: entrada.sesionAEsaHora });
   }
   if (cupoDelDia(entrada.cupo, entrada.ocupacion) < 1) return rechazo({ codigo: 'SIN_CUPO' });
   return { tipo: 'AGENDAR' };

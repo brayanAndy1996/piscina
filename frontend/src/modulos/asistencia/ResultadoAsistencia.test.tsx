@@ -455,3 +455,29 @@ describe('horario sin entrenador (038a, criterio 7)', () => {
     expect(screen.queryByText('Sin entrenador asignado')).not.toBeInTheDocument();
   });
 });
+
+describe('la clase extra y dos clases seguidas (045a, criterios 11, 13 y 24)', () => {
+  async function marcar(respuesta: Record<string, unknown>) {
+    simularApi({
+      'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }),
+      [RUTA_QR]: () => ({ estado: 201, cuerpo: respuesta }),
+    });
+    mostrar('/panel/asistencia');
+    const usuario = userEvent.setup();
+    await usuario.type(await screen.findByRole('textbox', { name: 'Lectora de QR' }), `${CONTENIDO}{Enter}`);
+    return screen.findByRole('article', { name: 'Resultado: Asistencia registrada' });
+  }
+
+  it('una clase extra lo dice en la tarjeta verde, con su horario', async () => {
+    const tarjeta = await marcar({ ...registrada(), claseExtra: true });
+    expect(within(tarjeta).getByText('Clase extra')).toBeInTheDocument();
+    expect(within(tarjeta).getByText('Clase de Jueves de 18:00 a 19:00')).toBeInTheDocument();
+    expect(tarjeta).not.toHaveTextContent('También tiene clase');
+  });
+
+  it('con otra clase justo después, avisa que se marca aparte', async () => {
+    const tarjeta = await marcar({ ...registrada(), siguienteClase: { horaInicio: '19:00', horaFin: '20:00' } });
+    expect(tarjeta).toHaveTextContent('También tiene clase de 19:00 a 20:00: vuelve a marcarla a esa hora.');
+    expect(tarjeta).not.toHaveTextContent('Clase extra');
+  });
+});

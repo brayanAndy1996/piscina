@@ -32,7 +32,7 @@ export const MOTIVO_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>
   CLASE_CERRADA: 'La piscina está cerrada a esta hora.',
   HORA_LLENA: 'La piscina ya está llena a esta hora.',
   CLASE_NO_INCLUIDA: 'La clase de hoy no está incluida en su mensualidad.',
-  ASISTENCIA_YA_REGISTRADA: 'Ya registró su asistencia de hoy.',
+  ASISTENCIA_YA_REGISTRADA: 'Ya registró su asistencia.',
   // Los tres del registro posterior (009b, criterio 28): los usa el diálogo de la sección «Asistencia» del alumno.
   FECHA_NO_PERMITIDA: 'La fecha debe ser de este mes y no puede ser posterior a hoy.',
   CLASE_NO_TERMINADA: 'La clase todavía no terminó: durante la clase se marca con el QR o de forma manual.',
@@ -106,7 +106,7 @@ export const ETIQUETA_REGISTRO = {
  * elegido; el resto son los de `MOTIVO_DE_RECHAZO`.
  */
 const MOTIVO_DE_RECHAZO_POSTERIOR: Readonly<Partial<Record<CodigoRechazoAsistencia, string>>> = {
-  ASISTENCIA_YA_REGISTRADA: 'El alumno ya tiene su asistencia registrada ese día.',
+  ASISTENCIA_YA_REGISTRADA: 'El alumno ya tiene registrada la asistencia de esa clase.',
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tenía una mensualidad vigente ese día.',
   FUERA_DE_HORARIO: 'El alumno no tiene clase ese día.',
   CLASE_NO_INCLUIDA: 'La clase de ese día no está incluida en su mensualidad.',

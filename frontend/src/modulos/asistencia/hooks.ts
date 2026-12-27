@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { formatearHora } from '../../lib/fechas';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
+import { useClavesClasesExtra } from '../recuperables/claves';
 import * as api from './api';
 import type { IntentoDeMarcado, SalidaDeMarcado } from './api';
 
@@ -57,12 +58,18 @@ export function useAsistenciaDelMes(alumnoId: string, mes: string) {
 export function useRegistrarAsistenciaPosterior() {
   const cliente = useQueryClient();
   const claves = useClavesAsistenciaDelMes();
+  const clavesExtras = useClavesClasesExtra();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async (datos: RegistrarAsistenciaPosterior) => {
       await confirmarSesion();
       return api.registrarAsistenciaPosterior(datos);
     },
-    onSettled: (_resultado, _error, { alumnoId }) => cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
+    // Una asistencia cambia cuántas faltan programar y, al completar el plan, quita las clases extra (045a, criterio 16).
+    onSettled: (_resultado, _error, { alumnoId }) =>
+      Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
+      ]),
   });
 }

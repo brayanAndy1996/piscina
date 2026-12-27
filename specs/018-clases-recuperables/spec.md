@@ -794,3 +794,9 @@ quedó descartada.
 - **Orden de bloqueos (DT-8):** `usuarios` → consultivo de cierres → `alumnos` → `solicitudes_inscripcion` → `matriculas`
   → `clases_recuperables` → `recuperaciones_agendadas` → `clases_particulares` → `pagos` → `clases` → `descuentos` → la caja.
 - **Fase 3 (reportes):** el R13 lee `clases_recuperables` y `recuperaciones_agendadas` con su auditoría.
+
+## Cambios de la 045a y la 045b (impacto)
+
+- **DR-9 (018b):** «ese día» pasa a «esa hora»: `ALUMNO_CON_SESION_ESE_DIA` pasa a `ALUMNO_CON_SESION_A_ESA_HORA` (045a, criterio 22 f).
+- **DR-2 (P-1) y DR-5 (018a):** quién pasa las clases y hasta cuándo valen. Cambian en la 045b (criterios 25 y 27).
+- **Agenda:** las clases extra de la 045a son filas de `recuperaciones_agendadas` con `matricula_id` (045a, criterio 2). Ver la [045](../045-clases-extra/spec.md).

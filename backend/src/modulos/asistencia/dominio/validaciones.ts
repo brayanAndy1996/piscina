@@ -29,6 +29,10 @@ export interface EntradaDeLaDecision {
   /** La sesión elegida es una recuperación agendada (018b, criterio 28): no se mira la mensualidad (`PAGO_EN_VERIFICACION`, `MENSUALIDAD_NO_VIGENTE`, `SIN_CLASES_RESTANTES` y `CLASE_NO_INCLUIDA` no se aplican, DR-8). Ausente: no lo es. */
   readonly sesionAgendada?: boolean;
   /**
+   * La sesión elegida es una clase extra (045a, criterio 14): valen las validaciones de hoy, con su mensualidad, menos `CLASE_NO_INCLUIDA` (su lugar ya está tomado). Ausente: no lo es.
+   */
+  readonly claseExtra?: boolean;
+  /**
    * La habilitación de la sesión agendada ya usó todas sus clases (`usadas ≥ cantidad`): defensa del criterio 43 (DT-28). Solo se mira con `sesionAgendada` y se decide al final, después de `CLASE_CERRADA`, para no
    * cambiar el orden de las demás validaciones. Con la API no ocurre (la agendada aparta su unidad); lo produce una escritura directa en la base. Ausente: no.
    */
@@ -85,6 +89,7 @@ export function decidirMarcado(entrada: EntradaDeLaDecision): DecisionDeMarcado 
   if (agendada && entrada.agendadaSinUnidades === true) return rechazo('SIN_CLASES_RESTANTES');
   if (
     !agendada &&
+    entrada.claseExtra !== true &&
     matricula !== null &&
     !ocurrenciaIncluida(ventana.inicio, matricula.creadaEn, entrada.claseDeHoy.agregadaEn)
   ) {
@@ -122,6 +127,8 @@ export interface EntradaDelPosterior {
   } | null;
   /** La ocurrencia de `fecha` de `clase` cae en un cierre vigente (017a, criterio 14). Ausente: no está cerrada. */
   readonly claseCerrada?: boolean;
+  /** La sesión elegida es una clase extra (045a): como en el marcado, sin `CLASE_NO_INCLUIDA`. Ausente: no lo es. */
+  readonly claseExtra?: boolean;
   /**
    * La sesión elegida es una recuperación agendada (018b, criterio 30): no se exige mensualidad ni se mira `CLASE_NO_INCLUIDA`, y `SIN_CLASES_RESTANTES` se decide con las unidades de la habilitación: `usadas + agendadas que
    * apartan ≥ cantidad` (DR-10). Ausente: no lo es.
@@ -169,6 +176,7 @@ export function decidirPosterior(entrada: EntradaDelPosterior): DecisionDelPoste
   if (!dentroDeLaVentana(llegadaEn, ventana)) return rechazo('HORA_FUERA_DE_LA_CLASE');
   if (
     sesionAgendada === undefined &&
+    entrada.claseExtra !== true &&
     matricula !== null &&
     !ocurrenciaIncluida(ventana.inicio, matricula.creadaEn, entrada.clase.agregadaEn)
   ) {

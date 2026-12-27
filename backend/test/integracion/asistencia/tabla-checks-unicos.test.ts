@@ -1,6 +1,7 @@
 // spec: 009-asistencia (pruebas protegidas)
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): la asistencia `RECUPERACION` sale de «una por día», así que el caso de una `NORMAL` con una `RECUPERACION` deja de exigir 23505 (queda en las pruebas del criterio 41, que exigen que se acepten). Siguen `NORMAL` y `FUERA_HORARIO`. No se quitó ni se cambió nada más.
 // Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): las filas que se escriben a mano llevan `nivel` y `hora_inicio` (la utilidad los toma de la clase; la de Asia/Tokyo los escribe aquí). No cambia ninguna comprobación.
+// Actualizada por la 045a (spec 045-clases-extra, criterio 1 y «Pruebas protegidas existentes que cambian»; D-43 punto 15, reemplaza RN-16; aprobada por Bryan el 26/12/2026): «una por día» (`asistencias_un_dia_key`) pasa a «una por hora» (`asistencias_una_por_hora_key`): el choque es del mismo alumno, fecha y hora de inicio, y a horas distintas se acepta. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -17,7 +18,7 @@ import { ejecutarTransaccion } from '../../utilidades/pagos';
 
 // Criterio 1 (crítico, RN-16, D-07, D-23), parte del comportamiento: un INSERT directo en `asistencias`, como app y como dueño de las tablas (los CHECK, los únicos y las llaves valen
 // también para el dueño), falla con:
-//   - 23505 (`asistencias_un_dia_key`) con dos filas `NORMAL` (o de cualquier tipo distinto de `PARTICULAR` y `RECUPERACION`, D-33) del mismo alumno y la misma fecha (RN-16); las `PARTICULAR` no cuentan para el índice;
+//   - 23505 (`asistencias_una_por_hora_key`) con dos filas `NORMAL` (o de cualquier tipo distinto de `PARTICULAR` y `RECUPERACION`, D-33) del mismo alumno, la misma fecha y la misma hora de inicio (045a); a horas distintas se aceptan; las `PARTICULAR` no cuentan para el índice;
 //   - 23505 (`asistencias_academia_id_clave_idempotencia_key`) con la misma clave en la misma academia; la misma clave en otra academia no choca;
 //   - 23514 (`asistencias_fecha_de_lima`) si `fecha` no es la fecha de Lima de `llegada_en` (`llegada_en` 2026-12-01 00:30 UTC con `fecha` 2026-12-01), también con la sesión de la base en otra zona;
 //   - 23514 (`asistencias_registro_despues`) si `registrado_en` es anterior a `llegada_en`;
@@ -83,21 +84,33 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de asistencias, como %
     });
   });
 
-  describe('una por día (RN-16)', () => {
-    it('criterio 1: dos filas NORMAL del mismo alumno y la misma fecha fallan con 23505 en asistencias_un_dia_key', async () => {
+  describe('una por hora (045a, criterio 1)', () => {
+    it('criterio 1: dos filas NORMAL del mismo alumno, fecha y hora fallan con 23505 en asistencias_una_por_hora_key', async () => {
       const p = await padresNuevos();
       await insertar(p, fila(p));
 
-      await rechazada(p, fila(p), '23505', 'asistencias_un_dia_key');
+      await rechazada(p, fila(p), '23505', 'asistencias_una_por_hora_key');
     });
 
     it.each(['FUERA_HORARIO', 'NORMAL'])(
-      'criterio 1: una fila NORMAL y otra %s del mismo alumno y fecha fallan con 23505 en asistencias_un_dia_key (PARTICULAR y RECUPERACION quedan fuera, D-33)',
+      'criterio 1: una fila NORMAL y otra %s del mismo alumno, fecha y hora fallan con 23505 en asistencias_una_por_hora_key (PARTICULAR y RECUPERACION quedan fuera, D-33)',
       async (tipo) => {
         const p = await padresNuevos();
         await insertar(p, fila(p));
 
-        await rechazada(p, fila(p, { tipo }), '23505', 'asistencias_un_dia_key');
+        await rechazada(p, fila(p, { tipo }), '23505', 'asistencias_una_por_hora_key');
+      },
+    );
+
+    it.each(['FUERA_HORARIO', 'NORMAL'])(
+      'criterio 1: una fila NORMAL y otra %s del mismo alumno y fecha a horas distintas se aceptan (D-43 punto 15)',
+      async (tipo) => {
+        const p = await padresNuevos();
+        await insertar(p, fila(p, { nivel: 'BASICO', hora_inicio: '18:00' }));
+
+        await insertar(p, fila(p, { tipo, nivel: 'BASICO', hora_inicio: '19:00' }));
+
+        expect((await leerAsistencias(p.academiaId)).filter((a) => a.alumno_id === p.alumnoId)).toHaveLength(2);
       },
     );
 

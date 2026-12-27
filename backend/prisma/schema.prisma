@@ -630,6 +630,7 @@ model Matricula {
   asistencias   Asistencia[]
   inasistencias Inasistencia[]
   recuperables  ClaseRecuperable[]
+  extras        RecuperacionAgendada[]
   sinPago       AsistenciaSinPago[]
 
   @@unique([academiaId, id])
@@ -879,7 +880,7 @@ model Pago {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Historia 009a · Asistencia por QR y manual (D-07, D-11, D-16, D-23; HU-14, HU-15, RN-14 a RN-16). Los tres CHECK (la fecha de Lima, el registro
-// después de la llegada, el registro posterior coherente), el único parcial `asistencias_un_dia_key`, las políticas de RLS y los privilegios van a
+// después de la llegada, el registro posterior coherente), el único parcial `asistencias_una_por_hora_key`, las políticas de RLS y los privilegios van a
 // mano en la migración `asistencias`. La API escribe con SQL (`$queryRaw` y `$executeRaw`): el modelo existe para que Prisma conozca la tabla y
 // sus llaves compuestas.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1249,7 +1250,7 @@ model RecuperacionCierre {
 
   @@unique([academiaId, id])
   @@unique([academiaId, cierreId, claseId], map: "recuperaciones_cierre_una_por_clase_key")
-  // `recuperaciones_cierre_una_por_dia_key` es un único parcial `(academia_id, clase_id, fecha) WHERE vigente` (ronda 1, criterio 42): va solo en SQL, como `asistencias_un_dia_key`.
+  // `recuperaciones_cierre_una_por_dia_key` es un único parcial `(academia_id, clase_id, fecha) WHERE vigente` (ronda 1, criterio 42): va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, fecha])
   @@map("recuperaciones_cierre")
 }
@@ -1297,7 +1298,7 @@ model ClaseRecuperable {
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
   @@unique([academiaId, claveIdempotencia], map: "clases_recuperables_academia_id_clave_idempotencia_key")
-  // `clases_recuperables_una_por_matricula_key` es un único parcial `(academia_id, matricula_origen_id) WHERE estado = 'VIGENTE'`: va solo en SQL, como `asistencias_un_dia_key`.
+  // `clases_recuperables_una_por_matricula_key` es un único parcial `(academia_id, matricula_origen_id) WHERE estado = 'VIGENTE'`: va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, alumnoId])
   @@map("clases_recuperables")
 }
@@ -1315,11 +1316,13 @@ enum EstadoRecuperacionAgendada {
   @@map("estado_recuperacion_agendada")
 }
 
-/// La clase en que un alumno recupera una de sus clases recuperables en una fecha (HU-36). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; nunca `DELETE`.
+/// La clase en que un alumno recupera una de sus clases recuperables en una fecha (HU-36) o, desde la 045a, una clase extra de su mensualidad (con `matricula_id` en lugar de la habilitación: exactamente una de las dos,
+/// `recuperaciones_agendadas_un_origen`). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; nunca `DELETE`.
 model RecuperacionAgendada {
   id                 String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId         String                     @map("academia_id") @db.Uuid
-  claseRecuperableId String                     @map("clase_recuperable_id") @db.Uuid
+  claseRecuperableId String?                    @map("clase_recuperable_id") @db.Uuid
+  matriculaId        String?                    @map("matricula_id") @db.Uuid
   alumnoId           String                     @map("alumno_id") @db.Uuid
   claseId            String                     @map("clase_id") @db.Uuid
   fecha              DateTime                   @db.Date
@@ -1334,8 +1337,9 @@ model RecuperacionAgendada {
   actualizadoEn      DateTime                   @map("actualizado_en") @db.Timestamptz(3)
 
   academia     Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_clase_recuperable_id_alumn")
-  // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` (criterio 19).
+  habilitacion ClaseRecuperable? @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_clase_recuperable_id_alumn")
+  matricula    Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_matricula_id_alumno_fkey")
+  // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` o a `matriculas` (criterio 19; 045a, criterio 2).
   clase        Clase            @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_asistencia_id_alumno_id_fk")
   agendador    Usuario          @relation("AgendadaPor", fields: [academiaId, agendadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1344,8 +1348,9 @@ model RecuperacionAgendada {
   @@unique([academiaId, id])
   @@unique([academiaId, claveIdempotencia], map: "recuperaciones_agendadas_academia_id_clave_idempotencia_key")
   @@unique([academiaId, asistenciaId], map: "recuperaciones_agendadas_una_asistencia_key")
-  // `recuperaciones_agendadas_una_por_dia_key` es un único parcial `(academia_id, alumno_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_un_dia_key`.
+  // `recuperaciones_agendadas_una_por_clase_y_fecha_key` es un único parcial `(academia_id, alumno_id, clase_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, claseId, fecha])
+  @@index([academiaId, matriculaId])
   @@map("recuperaciones_agendadas")
 }
 

@@ -251,6 +251,7 @@ function observaciones(registro: RegistroDeAsistencia | RegistroDeFalta): string
     notas.push(`Recuperación de cierre (clase del ${fechaCorta(registro.recuperacion.fechaCerrada)})`);
   if (registro.recuperacionAgendada !== undefined)
     notas.push(`Recuperación agendada (clases de ${mesEnPalabras(registro.recuperacionAgendada.mesOrigen)})`);
+  if (registro.claseExtra === true) notas.push('Clase extra');
   if (registro.tipo === 'ASISTENCIA') {
     if (registro.fueraDeHorario === true) notas.push('Otro horario');
     if (registro.sinPago === true) notas.push('Sin pago');
