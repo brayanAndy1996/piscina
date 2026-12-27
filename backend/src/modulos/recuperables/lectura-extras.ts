@@ -72,6 +72,20 @@ export async function leerClasesDelMes(
     ), recups AS MATERIALIZED (
       SELECT academia_id, cierre_id, clase_id, fecha, hora_inicio, hora_fin FROM recuperaciones_cierre
        WHERE academia_id = ${tx.academiaId}::uuid AND vigente AND fecha >= ${hoy}::date
+    ), con_clase AS MATERIALIZED (
+      -- La vista horarios_con_clase, solo de esas matrículas y solo si hay alguna recuperación: la clase activa de su nivel, día y hora, vigente en el mes de la matrícula (aquí siempre M). La vista no se usa
+      -- porque PostgreSQL la calcula entera y su unión interna no aguanta una academia desconocida.
+      SELECT h.academia_id, h.matricula_id, h.hora_inicio, h.agregada_en, h.nivel_desde, c.id AS clase_id
+        FROM horarios h
+        JOIN clases c ON c.academia_id = h.academia_id AND c.activo AND c.nivel = h.nivel AND c.dia_semana = h.dia_semana AND c.hora_inicio = h.hora_inicio
+         AND (c.vigencia_inicio IS NULL OR c.vigencia_inicio <= ${primeroDelMes}::date) AND (c.vigencia_fin IS NULL OR c.vigencia_fin >= ${primeroDelMes}::date)
+       WHERE EXISTS (SELECT 1 FROM recups)
+    ), por_clase AS MATERIALIZED (
+      -- Cada recuperación con las filas del horario de su clase, antes de mirar de quién es: si no, PostgreSQL cruzaba cada recuperación con todas las matrículas y evaluaba la condición millones de veces.
+      SELECT x.academia_id, x.matricula_id, x.hora_inicio, x.agregada_en, x.nivel_desde, r.cierre_id, r.fecha AS fecha_de_recuperacion, r.hora_inicio AS inicio_de_recuperacion,
+             r.hora_fin AS fin_de_recuperacion
+        FROM recups r
+        JOIN con_clase x ON x.academia_id = r.academia_id AND x.clase_id = r.clase_id
     ), sesiones AS (
       -- Su horario: cada día de hoy a fin de la matrícula que cae en un día del horario, con la ocurrencia incluida en la mensualidad (010c).
       SELECT h.matricula_id, h.alumno_id, ${hoy}::date + d.n AS fecha, h.hora_inicio, h.hora_inicio + INTERVAL '1 hour' AS hora_fin, false AS es_extra
@@ -85,16 +99,13 @@ export async function leerClasesDelMes(
          AND (h.agregada_en IS NULL OR ((${hoy}::date + d.n + h.hora_inicio) AT TIME ZONE 'America/Lima') > h.agregada_en)
          AND NOT ${cerrada(sql`${hoy}::date + d.n`, sql`h.hora_inicio`, sql`h.hora_inicio + INTERVAL '1 hour'`)}
       UNION ALL
-      -- Las recuperaciones de cierre que son suyas (un cierre no cruza una recuperación asignada). La clase del horario es la de la vista horarios_con_clase (la activa de su nivel, día y hora, vigente en
-      -- el mes de la matrícula, que aquí siempre es M); la vista no se usa porque su unión interna no aguanta una academia desconocida.
+      -- Las recuperaciones de cierre que son suyas (un cierre no cruza una recuperación asignada). h es la fila del horario y r, la recuperación, como los pide recuperacionEsDelAlumnoSql.
       SELECT m.id, m.alumno_id, r.fecha, r.hora_inicio, r.hora_fin, false
-        FROM recups r
-        JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
-        JOIN clases c ON c.academia_id = r.academia_id AND c.id = r.clase_id AND c.activo
-         AND (c.vigencia_inicio IS NULL OR c.vigencia_inicio <= ${primeroDelMes}::date) AND (c.vigencia_fin IS NULL OR c.vigencia_fin >= ${primeroDelMes}::date)
-        JOIN horarios h ON h.nivel = c.nivel AND h.dia_semana = c.dia_semana AND h.hora_inicio = c.hora_inicio
+        FROM por_clase h
+       CROSS JOIN LATERAL (SELECT h.fecha_de_recuperacion AS fecha, h.inicio_de_recuperacion AS hora_inicio, h.fin_de_recuperacion AS hora_fin) AS r
+        JOIN cierres z ON z.academia_id = h.academia_id AND z.id = h.cierre_id AND z.estado = 'VIGENTE'::estado_cierre
         JOIN m ON m.id = h.matricula_id AND r.fecha <= m.fecha_fin
-       WHERE ${recuperacionEsDelAlumnoSql('principal')}
+       WHERE ${recuperacionEsDelAlumnoSql('principal', sql`con_clase`)}
       UNION ALL
       -- Sus clases extra.
       SELECT m.id, m.alumno_id, a.fecha, c.hora_inicio, c.hora_fin, true

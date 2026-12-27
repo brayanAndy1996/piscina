@@ -121,6 +121,24 @@ El máximo fue 461 ms. La ficha (`GET …/clases-extra`, c=1) queda en p95 de 14
 La definición sigue siendo una, con la consulta reescrita: asistencias, cierres, horarios y recuperaciones de cierre en pasos `MATERIALIZED` por lista de ids, `NOT IN` con hash para las ya asistidas, y la clase de una
 recuperación de cierre unida con la condición de la vista `horarios_con_clase` (la vista, dentro, cruzaba toda la academia). Se comparó con la versión anterior sobre 8 505 filas de la carga: ninguna distinta.
 
+**Con un cierre recuperado seguía sin servir (F5 del ataque, 27/12).** Con una sola academia, `ANALYZE` y un cierre de día completo con sus 36 clases recuperadas, cada pedido tardaba de 5 a 10 s y con 12 a la vez todos
+respondían 500: la rama de las recuperaciones de cierre formaba recuperaciones × matrículas y evaluaba «es del alumno» 2,4 millones de veces antes de filtrar por la clase. El mismo día de la recuperación, con los
+alumnos ya marcados y la academia desconocida, 52 s: la subconsulta del ayudante calculaba la vista `horarios_con_clase` de toda la academia. Ahora cada recuperación se cruza primero con los horarios de su clase
+(`por_clase`), y `recuperacionEsDelAlumnoSql` recibe de dónde leer «la clase es de su horario» (`con_clase`, los horarios del mes con su clase; los demás lectores siguen con la vista). La consulta sola pasa de 7,3 s a
+50 ms con `ANALYZE` (290 ms con la academia desconocida). Comparada con la versión anterior y con una referencia escrita desde el criterio 4 en 31 182 filas al azar: ninguna distinta. La prueba
+`pase-de-clases/h-cuenta-de-la-academia` mira el plan, no el tiempo.
+
+| Cierre de día completo, 36 clases recuperadas; `GET /api/clases-por-completar`, p50 / p95 en ms | Con `ANALYZE` | Sin estadísticas | Academia desconocida |
+| --- | --- | --- | --- |
+| Una academia, c=1 (n = 30) | 68 / 78 | 133 / 150 | 210 / 221 |
+| Una academia, c=5 (n = 30) | 100 / 154 | 212 / 310 | 381 / 610 |
+| Una academia, c=12 (n = 36) | 239 / 363 | 519 / 757 | 1 073 / 2 065 |
+| Cinco academias, c=1 (n = 30) | 81 / 97 | 112 / 152 | 224 / 265 |
+| Cinco academias, c=5 (n = 30) | 149 / 224 | 170 / 209 | 465 / 621 |
+| Cinco academias, c=12 (n = 36) | 251 / 404 | 537 / 681 | 1 033 / 1 367 |
+
+Todas respondieron 200. La ficha pedida mientras entraban 12 listas a la vez: máximo de 247 a 957 ms (pocas muestras, de 4 a 9 por variante). La máquina (4 núcleos) se compartía con otra sesión.
+
 ## Decisiones
 
 | Decisión | Alternativa descartada | Motivo |
