@@ -112,6 +112,12 @@ La tolerancia es de 10 minutos (D-11).
     La falta de c3 aparece desde las 20:00:00.000, con el servidor en cualquier zona. La tarea programada sigue siendo la misma, `faltas`. _(crítico)_ (D-42 punto 5)
 18. **[a] La falta no se borra; se lee con lo registrado.** Con una asistencia válida del titular en esa sesión, la falta está **cubierta** y no cuenta. Con un reemplazo válido, sigue contando, **reemplazada**. Al anular esa asistencia,
     vuelve a contar sola. Cambiar después el entrenador de la clase, desactivarla o desactivar al entrenador no cambia lo ya terminado: antes de aplicar ese cambio se registra lo pendiente de esa academia. _(crítico)_
+    **Un cambio vale desde que se hace** (ronda 1). a) Cambiar el entrenador, el estado o la vigencia de una clase nunca pone una falta ni una seguida en una sesión que **ya había empezado** al hacer el cambio: ni al
+    entrenador nuevo (A-2), ni por una clase que ese día no se dictaba (A-3), ni el mismo día ni al siguiente. Si el cambio es antes de empezar, vale el nuevo, con su falta. b) Si la sesión está en curso y era una
+    **seguida** del titular, al hacer el cambio (o al desactivarlo a él) se guarda su asistencia: sigue siendo suya ese día y su bloque no se corta (A-4). c) Si está en curso y ya la cubre un reemplazo, al hacer
+    el cambio se guarda la falta del titular de antes, con las reglas del 17: quien la cubrió no recibe falta aunque pase a ser el titular (A-1). d) Con la asistencia válida de una persona, esa misma persona nunca
+    tiene falta en esa sesión, sea titular o reemplazo, y el día la muestra `REGISTRADA`, no reemplazada por sí misma. e) Los alumnos de la P-4 son los que había al empezar: una mensualidad cuyo pago se confirmó
+    después no trae una falta hacia atrás (M-2). _(crítico)_
 19. **[a] Anular (P-6).** S o AD anulan una asistencia válida con motivo: se leyó a otra persona o se fue antes. No se borra: queda quién, cuándo, IP y motivo (`ASISTENCIA_ENTRENADOR_ANULADA`). Si la clase ya terminó, la falta queda en la misma
     transacción, con las reglas del 17, y la tarea no vuelve a poner la asistencia. Si sigue en curso, puede marcar otra vez. Anular la primera del bloque antes de que terminen las demás les quita la marca; lo ya guardado
     no cambia. Anular dos veces responde 200 sin escribir. Una de B o inventada, 404. _(crítico)_ (RN-22)
@@ -163,7 +169,7 @@ La tolerancia es de 10 minutos (D-11).
 - **Clase «Sin entrenador asignado»:** no hay a quién pedirle asistencia; no sale en el día ni en R6. Si alguien la dicta, el administrador crea la clase.
 - **Recuperación de un cierre:** es una sesión más, en su fecha y hora, con su falta y su reemplazo.
 - **Cierre registrado después de marcar** (marcó a las 16:40 y a las 16:50 se cierra desde las 17:00): la sesión pasa a `CERRADA` y no cuenta como dictada ni como falta. Si se anula el cierre, vuelve a contar.
-- **Clase reasignada mientras se dicta:** si el primero ya marcó, sigue siendo suya ese día y el nuevo recibe `SIN_CLASE_AHORA`. Si nadie marcó, vale el nuevo.
+- **Clase reasignada mientras se dicta:** si el primero ya marcó, también si es una seguida, sigue siendo suya ese día y el nuevo recibe `SIN_CLASE_AHORA`. Si nadie marcó, el nuevo puede marcarla, pero ninguno de los dos tiene falta ese día (18, a).
 - **Titular inactivo con la clase activa (004, criterio 25):** sin falta; se puede registrar a quien la cubra.
 - **Clase que cruza el cambio de mes:** no existe; la última termina a las 21:00 (D-43, P3).
 - **Servidor apagado más de un día:** como con los alumnos, no se registran faltas de días anteriores a ayer. S puede registrar a quien vino.
@@ -235,7 +241,7 @@ En commits «Pruebas protegidas (035a|035b): …», antes del código. Sale de l
 - **Prestar el QR.** Alguien puede mostrar una foto del QR de otro. Lo mitiga que lee recepción, que ve el nombre grande, y que el QR se puede cambiar. No hay foto del entrenador.
 - **Marcar e irse.** Con una marca por bloque (P-2), quien se va antes figura como presente hasta que recepción lo anula o registra a quien lo cubrió.
 - **Motivos sensibles.** El motivo puede decir «enfermo»: se guarda en la auditoría y no sale en listas, reportes ni en el panel (RNF-05).
-- **Entrenador reactivado el mismo día:** si terminó una clase suya mientras estaba inactivo, puede recibir esa falta. No hay forma de borrarla; es muy raro.
+- **Entrenador reactivado el mismo día o al día siguiente:** si terminó una clase suya mientras estaba inactivo, puede recibir esa falta. No hay forma de borrarla; es muy raro.
 - **Faltas que dependen de la tarea:** aparecen hasta 5 minutos después de terminar la clase, y solo con las tareas activas, como las de los alumnos.
 
 ## Decisiones
@@ -246,6 +252,7 @@ Técnicas; la alternativa descartada está en `plan.md`.
 - **DT-3.** Las seguidas se guardan al terminar cada clase, no al leer. **DT-4.** La falta solo se inserta; «cubierta» y «reemplazada» se calculan al leer.
 - **DT-5.** Se reutilizan los permisos que existen. **DT-6.** La misma tarea programada `faltas`.
 - **DT-7.** Antes de cambiar o desactivar una clase o a un entrenador, se registra lo pendiente en una transacción aparte.
+- **DT-21.** `clases` guarda desde cuándo valen su entrenador, su estado y su vigencia; la tarea no juzga una sesión que empezó antes (18, a).
 - **DT-8.** R6 usa la base de la 034. La secretaria lo ve porque D-42 punto 2 le da los de asistencia y es ella quien registra.
 
 ## Preguntas respondidas

@@ -109,6 +109,7 @@ Las seis primeras son ambigüedades de la especificación resueltas por el orque
 | **DT-18.** Anular un reemplazo de una fecha anterior a ayer no crea la falta del titular | Crearla a quien tenga hoy la clase | No se sabe de quién era; la tarea ya la habría registrado |
 | **DT-19.** Lo pendiente se mira primero sin bloquear; si hay algo, `FOR KEY SHARE` de los usuarios afectados antes del consultivo de cierres | Insertar sin más | Las llaves foráneas tomarían `usuarios` después: interbloqueo con una marca que los tiene `FOR UPDATE` |
 | **DT-20.** `CLASE_CERRADA` si la piscina está cerrada en ese instante o si una clase suya cerrada está en su ventana | Solo lo primero | Antes de la clase cerrada diría que no tiene clase |
+| **DT-21.** `clases` suma una columna nula con el instante (`RELOJ`) del último cambio de entrenador, estado o vigencia. Una sesión que empezó antes de ese instante no recibe falta ni seguida de la tarea | Un historial de cambios de cada clase | Basta para no reescribir el pasado; el historial ya está en la auditoría |
 
 Otras diferencias con lo planeado: las lecturas son una consulta por tabla y el cruce se hace en memoria (`lectura.ts`), sin filtro por entrenador ni por clase; hay además `dominio/sesiones.ts` y `dominio/pendientes.ts`; y
 `backend/carga/verificar-aislamiento.ts` no cambia, porque ya recorre toda tabla con `academia_id`.
