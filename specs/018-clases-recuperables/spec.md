@@ -404,7 +404,7 @@ cierre, sesiones del alumno el día D). Además:
     llegaron después de agendar), son dos sesiones: las dos se marcan, cada una descuenta de lo suyo (la normal de la
     matrícula, la agendada de la habilitación) y cada una a la que no va es una falta. A la misma hora vale P-1 de la 017
     (criterio 41 de 017), con este orden: la clase normal incluida, después las recuperaciones de cierre y después las
-    agendadas (por `agendada_en` e `id`; con el plan completo, la agendada va antes que la recuperación de cierre:
+    agendadas (por `agendada_en` e `id`; con el plan completo, la agendada va antes que las otras dos:
     criterio 14 de 045); a esa hora, una sola asistencia y como mucho una falta. Prueba por la API con
     `RELOJ` fijo y `TZ=Asia/Tokyo`: el 1/12/2026 se agenda el miércoles 9/12 a las 10:00; el 2/12 un cambio de horario
     (010c) le da la clase de los miércoles de las 18:00. El 9/12 a las 10:05, 201 con `recuperacionAgendada`; a las 18:05,
