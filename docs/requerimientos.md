@@ -306,12 +306,12 @@ deben destacarse en la ficha.
 y qué.  
 - RN-23 Clases no usadas a fin de mes: por defecto no son recuperables y se pierden al cerrar el mes. El  
 administrador puede marcarlas como recuperables para un alumno concreto, indicando la cantidad de clases, la  
-fecha límite para usarlas y el motivo.  
+fecha límite para usarlas y el motivo. Desde la 045b (D-43, punto 15), también la secretaria puede pasarlas (es «pasar clases»), y la fecha límite es, como mucho, el último día del mes en curso. Una clase pasada que vence sin usarse se pierde y no se vuelve a pasar.  
 
 <!-- Página 14 -->
 CódigoRegla  
 - RN-24 Recuperación de clases perdidas: por defecto no se recuperan. El administrador puede autorizar una  
-recuperación. La secretaria la agenda en otra clase del mismo nivel que tenga cupo, y la asistencia descuenta  
+recuperación. Desde la 045b (D-43, punto 15), también la secretaria puede autorizarla, pasando las clases (RN-23). La secretaria la agenda en otra clase del mismo nivel que tenga cupo, y la asistencia descuenta  
 de las clases recuperables y no del plan del mes.  
 - RN-25 Inscripción a mitad de mes: se cobra en proporción a las clases que quedan en el mes según el plan y los  
 días elegidos. La fórmula es precio_plan ÷ clases_por_mes × clases_restantes, redondeado hacia  
@@ -541,16 +541,17 @@ Como administrador, quiero decidir si las clases no usadas de un alumno al final
 recuperables, para manejar casos excepcionales como enfermedad o viaje. Prioridad: M Criterios de  
 aceptación:  
 Por defecto, al cerrar el mes las clases no usadas se pierden.  
-El administrador elige al alumno, indica cuántas clases habilita (como máximo, las no usadas), la  
+El administrador (desde la 045b, también la secretaria) elige al alumno, indica cuántas clases habilita (como máximo, las no usadas), la  
 fecha límite y el motivo.  
 Las clases recuperables se ven en el perfil del alumno y en la pantalla del escaneo QR, por ejemplo:  
 «Recuperables: 2, vencen el 15/11».  
 Las clases recuperables que vencen sin usarse se pierden automáticamente.  
+Desde la 045b (D-43, punto 15), también la secretaria puede pasar las clases, con el mismo motivo y la misma auditoría. Como mucho, la fecha límite es el último día del mes en curso (un pase ya guardado con otra fecha más lejana la conserva), y se puede pasar aunque el alumno no haya pagado ese mes.  
 
 #### HU-36: Agendar una clase de recuperación  
 Como secretaria, quiero agendar una clase de recuperación autorizada en un horario con cupo, para que  
 el alumno pueda recuperarla. Prioridad: M Criterios de aceptación:  
-Solo se pueden agendar recuperaciones que el administrador haya autorizado.  
+Solo se pueden agendar recuperaciones que el administrador haya autorizado. Desde la 045b (D-43, punto 15), autorizar quiere decir que el administrador o la secretaria hayan pasado las clases (HU-35).  
 Solo se ofrecen clases del mismo nivel del alumno que tengan cupo disponible.  
 La recuperación cuenta para el aforo de esa clase.  
 Al escanear el QR en esa clase, se muestra el check verde con la etiqueta «Recuperación», y se  
