@@ -4,6 +4,8 @@ import {
   type MensualidadDelPanel,
   type MiPanel,
   miPanelSchema,
+  type MisClasesPorProgramar,
+  misClasesPorProgramarSchema,
   type MisCierres,
   misCierresSchema,
   type MisRecuperables,
@@ -12,15 +14,20 @@ import {
   misRecuperacionesSchema,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { hoyEnLima } from '../../comun/fechas';
+import { anioYMesEnLima, hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerAlumnoDeLaSesion } from '../alumnos';
 import { leerCierresDelAlumno } from '../cierres';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { aMiClaseRecuperable, leerHabilitacionesDelPanel, leerRecuperacionesDelPanel } from '../recuperables';
+import {
+  aMiClaseRecuperable,
+  leerClasesDelMes,
+  leerHabilitacionesDelPanel,
+  leerRecuperacionesDelPanel,
+} from '../recuperables';
 import { elegirMensualidades } from '../mensualidades/dominio/mensualidad-elegida';
-import { mesAnterior, mesDeTexto, mesSiguiente, textoDelMes } from '../mensualidades/dominio/ventana';
+import { mesAnterior, mesDeTexto, mesSiguiente, textoDelMes, ultimoDiaDelMes } from '../mensualidades/dominio/ventana';
 import {
   agruparPorMes,
   claveDelMes,
@@ -107,6 +114,31 @@ export class MiPanelService {
       { aislamiento: 'RepeatableRead' },
     );
     return misRecuperacionesSchema.parse({ hoy, recuperaciones });
+  }
+
+  /**
+   * Las clases del mes en curso que al alumno de la sesión le faltan programar (spec 045b, criterio 32; P-4, D-14): la misma cuenta de la ficha de recepción (`leerClasesDelMes`, criterio 4). Sin mensualidad
+   * vigente del mes (o con el alumno `INACTIVO`, a quien no se le asigna ninguna), 0 y el último día del mes. Solo lectura y sin ids; se valida con `misClasesPorProgramarSchema`.
+   */
+  async clasesPorProgramar(academiaId: string, usuarioId: string): Promise<MisClasesPorProgramar> {
+    const ahora = this.reloj.ahora();
+    const hoy = hoyEnLima(ahora);
+    const mes = anioYMesEnLima(ahora);
+    const delMes = await this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const alumno = await leerAlumnoDeLaSesion(tx, usuarioId);
+        if (alumno.estado === 'INACTIVO') return undefined;
+        const [propio] = await leerClasesDelMes(tx, { mes, ahora, hoy, alumnoId: alumno.id });
+        return propio;
+      },
+      { aislamiento: 'RepeatableRead' },
+    );
+    return misClasesPorProgramarSchema.parse({
+      hoy,
+      hasta: delMes?.fechaFin ?? ultimoDiaDelMes(mes),
+      porProgramar: delMes?.porAsignar ?? 0,
+    });
   }
 
   async resumen(academiaId: string, usuarioId: string): Promise<MiPanel> {
