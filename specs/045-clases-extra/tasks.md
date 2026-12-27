@@ -10,13 +10,13 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
 - [x] T4 · test-writer · Nuevas en rojo: qué escaneo cuenta, dos seguidas, reintentos, completar el plan, faltas, registro posterior y otro horario (criterios 11 a 18)
 - [x] T5 · test-writer · Nuevas en rojo: permisos, aislamiento, idempotencia, auditoría, cierres, horario y nivel (criterios 19 a 22)
 - [x] T6 · tester · Confirma que fallan por la razón esperada
-- [ ] T7 · backend · Contratos, las dos migraciones y `schema.prisma` (criterios 1 a 3)
-- [ ] T8 · backend · Dominio puro con unitarias, `leerClasesDelMes`, ocupación por rango de días, ficha, oferta y el `POST` (criterios 4 a 10, 19 a 21)
-- [ ] T9 · backend · Marcado, registro posterior, faltas, completar el plan y otro horario (criterios 11 a 18)
-- [ ] T10 · backend · Cierres, cambio de horario y de nivel, agenda de recuperables, asistencia del mes, paneles y reportes (criterios 22, 23)
+- [x] T7 · backend · Contratos, las dos migraciones y `schema.prisma` (criterios 1 a 3)
+- [x] T8 · backend · Dominio puro con unitarias, `leerClasesDelMes`, ocupación por rango de días, ficha, oferta y el `POST` (criterios 4 a 10, 19 a 21)
+- [x] T9 · backend · Marcado, registro posterior, faltas, completar el plan y otro horario (criterios 11 a 18)
+- [x] T10 · backend · Cierres, cambio de horario y de nivel, agenda de recuperables, asistencia del mes, paneles y reportes (criterios 22, 23)
 - [ ] T11 · frontend · «Clases del mes» en la ficha, escáner, «Autorizar otra clase» y panel del alumno, con pruebas de componentes (criterio 24)
 - [ ] T12 · frontend · E2E y su siembra, que no dependan del día ni de la hora en que corren (criterio 24)
-- [ ] T13 · backend · Semilla y medición del marcado y de la oferta con la carga de la 026 (criterio 24)
+- [x] T13 · backend · Semilla y medición del marcado y de la oferta con la carga de la 026 (criterio 24)
 - [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - pasar del plan o del cupo asignando, moviendo y marcando a la vez;
   - una lectura que cuenta para otra clase, o que descuenta dos: 18:59:59.999 y 19:00, reintentos y otra zona horaria;

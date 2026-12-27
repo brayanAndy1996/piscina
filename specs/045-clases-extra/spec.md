@@ -78,7 +78,9 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
 6. **[a] Reglas y orden.** 401 del actor → 404 del alumno → la clave → 409 `ALUMNO_INACTIVO` → `MENSUALIDAD_NO_VIGENTE` (sin matrícula `VIGENTE` que cubra hoy) → por cada clase, en orden de fecha y
    hora: 404 si no existe → `HORARIO_NO_PERMITIDO` (`PASADO`, `FUERA_DEL_MES`, `DIA_DE_LA_SEMANA`, `CLASE_INACTIVA`) → `NIVEL_DISTINTO` (P-3) → `HORARIO_CERRADO` →
    `ALUMNO_CON_SESION_A_ESA_HORA` (de su horario, recuperación, agendada u otra del mismo pedido) → 409 `CLASES_EXTRA_DE_MAS` con `detalles.porAsignar` → `SIN_CUPO` con todas las fechas y
-   horas sin lugar. No se miran los días ni las horas de su plan. Un rechazo no escribe ni audita. _(crítico)_ (RN-08 no aplica, como en DR-6 de 018)
+   horas sin lugar. No se miran los días ni las horas de su plan. Un rechazo no escribe ni audita.
+   Si el pedido solo quita, no se exigen `ALUMNO_INACTIVO` ni `MENSUALIDAD_NO_VIGENTE`: así se libera el lugar de un alumno inactivo. Las claves ya usadas con un `quitar` que incluye una extra aún agendada
+   son `CLAVE_YA_USADA`. _(crítico)_ (RN-08 no aplica, como en DR-6 de 018)
 7. **[a] Bordes en Lima.** La clase del miércoles 31/03 de 20:00 a 21:00 se asigna a las 19:59:59.999 y a las 20:00:00.000 responde `PASADO`. El jueves 01/04, pedido en marzo, es `FUERA_DEL_MES`.
    Una petición que espera un bloqueo decide con la hora de después: si cruza el inicio, `PASADO`; si cruza a abril, `MENSUALIDAD_NO_VIGENTE`, aunque
    abril esté pagado (la matrícula bloqueada era la de marzo), y no escribe nada. _(crítico)_ (RNF-12)
