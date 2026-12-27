@@ -302,7 +302,7 @@ export async function leerClasesDelDia(
  * las agendadas por `agendada_en` e `id`, P-1): las clases normales de la matrícula de ese día de la semana, las recuperaciones vigentes con fecha `dia` de las clases de la matrícula para las que es «alumno con la
  * recuperación» (`recuperacionEsDelAlumnoSql`: su ocurrencia cerrada está incluida en su mensualidad, la recuperación es posterior a sus cambios y no recuperó ya ese cierre) y las recuperaciones agendadas `AGENDADA` del
  * alumno con fecha `dia` de habilitaciones `VIGENTE` (asistidas o no: así «ya tiene su asistencia» se ve) y sus clases extra (045a). Sin matrícula del día, solo las agendadas y las extras. La clase normal se devuelve aunque esté cerrada: el cierre se
- * decide con `ocurrenciaCerrada`. Con el plan completo, el marcado hace pasar la agendada delante de la recuperación de cierre de su misma hora (045, criterio 14; `sinCierresSiHayRecuperable`). Las extras quitadas al completar el plan solo están si a `instante` son la única sesión de su hora (`sinExtrasQuitadas`).
+ * decide con `ocurrenciaCerrada`. Con el plan completo, el marcado hace pasar la agendada delante de la clase normal y de la recuperación de cierre de su misma hora (045, criterio 14; `soloRecuperableConPlanCompleto`). Las extras quitadas al completar el plan solo están si a `instante` son la única sesión de su hora (`sinExtrasQuitadas`).
  */
 export async function leerSesionesDelDia(
   tx: TransaccionAcademia,
