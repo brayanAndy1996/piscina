@@ -29,3 +29,16 @@ F1 y F2 corregidas y vueltas a atacar: resisten. No hace falta una tercera ronda
 Resistió: dos quitadas a la misma hora, el registro posterior en todos los bordes, el horario cambiado después y otra matrícula; una clase particular a la misma hora; dos
 procesos de la API en zonas distintas, en diez carreras, sin duplicar ni pasarse; R4, R5, R11 y el dashboard con extras asistidas, faltadas y canceladas; quitar y volver a
 asignar, cierres anulados y faltas ya registradas. Sin atacar: la web y el contenido de los Excel y PDF.
+
+## 045b · Ronda 1 (27/12/2026, servidor, sobre 49f4e5fb): sin críticas ni altas
+
+- **F5 (media, rendimiento, se corrige en esta entrega; criterio 31):** con una sola academia, `ANALYZE` hecho, unos 600 alumnos y un cierre de día completo recuperado, «Clases por completar» tardaba
+  de 5 a 10 s. Doce pedidos a la vez agotaban las 10 conexiones y la API respondía 500 durante unos 26 s, también en la ficha. Causa: en la rama de recuperaciones de cierre de `leerClasesDelMes`, el
+  plan evaluaba `recuperacionEsDelAlumnoSql` antes de filtrar por la clase.
+  - **Decisión del orquestador:** por ser media quedaría como deuda, pero se corrige ahora porque afecta a toda la API. Lleva una prueba propia del backend, no protegida; no agrega un criterio ni abre
+    otra ronda.
+
+Resistió: 46 777 filas al azar, iguales a la versión de e86b0696 y a una referencia hecha desde el criterio 4; 16 escenarios por la API sin pasar nunca del plan; 28 rondas de unas 60 operaciones
+simultáneas; reuso de clases pasadas, entradas raras y claves repetidas; el permiso nuevo de la secretaria, que solo abre pasar y anular; los accesos de las dos lecturas; la zona Asia/Tokyo y una base sin
+estadísticas. Sin comprobar: la cuenta bloqueada, el permiso sin pago a la misma hora y la otra academia en las listas (solo los cubren las protegidas); el cambio de horario con F por la API; la semilla; la
+web; dos procesos de la API y k6.
