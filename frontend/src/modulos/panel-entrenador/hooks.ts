@@ -9,6 +9,7 @@ export function useClavesPanelEntrenador() {
   const base = ['panel-entrenador', usuario.academia.nombreCorto, usuario.id] as const;
   return {
     horario: [...base, 'horario'] as const,
+    miQr: [...base, 'qr'] as const,
     asistenciaDeHoy: [...base, 'asistencia-de-hoy'] as const,
     clasesParticulares: [...base, 'clases-particulares'] as const,
     cierres: [...base, 'cierres'] as const,
@@ -27,6 +28,22 @@ export function useMiHorario() {
     queryFn: api.obtenerMiHorario,
     retry: false,
     refetchOnMount: 'always',
+  });
+}
+
+/**
+ * Su QR (spec 035a, criterio 22 c). No se guarda al salir (`gcTime: 0`): el contenido no queda en la memoria más de lo que se ve. Se vuelve a
+ * pedir al entrar y al volver a la ventana, porque recepción puede cambiarlo.
+ */
+export function useMiQr() {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.miQr,
+    queryFn: api.obtenerMiQr,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
   });
 }
 
