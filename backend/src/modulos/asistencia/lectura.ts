@@ -127,7 +127,7 @@ export async function bloquearAlumnoPorId(tx: TransaccionAcademia, id: string): 
 
 /**
  * La matrícula `VIGENTE` del alumno que cubre `hoy` (`anio`, `mes`, `fecha_inicio` ≤ hoy ≤ `fecha_fin`), con `FOR UPDATE`: es el punto de orden del
- * descuento y de «una por día» (DT-5). Hay como mucho una (índice `matriculas_alumno_mes_ocupa_cupo_key`).
+ * descuento y de «una por hora» (DT-5; 045a). Hay como mucho una (índice `matriculas_alumno_mes_ocupa_cupo_key`).
  */
 export async function bloquearMatriculaDelDia(
   tx: TransaccionAcademia,

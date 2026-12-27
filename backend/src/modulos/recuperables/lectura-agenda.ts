@@ -154,7 +154,7 @@ export async function leerAgendadasDeLaHabilitacion(
   );
 }
 
-/** Inserta la agendada `AGENDADA` y devuelve su id. Un 23505 de `recuperaciones_agendadas_una_por_dia_key` o de la clave lo trata quien llama. */
+/** Inserta la agendada `AGENDADA` y devuelve su id. Un 23505 de `recuperaciones_agendadas_una_por_clase_y_fecha_key` o de la clave lo trata quien llama. */
 export async function insertarAgendada(
   tx: TransaccionAcademia,
   datos: {

@@ -184,7 +184,7 @@ type SalidaDeLaTransaccion =
  * 1. `bloquearActorVigente` (401 antes que cualquier 404 o 409) y el consultivo compartido de los cierres (017a, DT-16): ningún cierre se registra ni se anula mientras se decide.
  * 2. El alumno con `FOR SHARE`, por token (solo `tokenDelContenidoQr` y `(academia, qr_token)`; DT-4) o por id: sin fila, 404.
  * 3. La clave de idempotencia: ya usada por el mismo alumno, 200 con la misma asistencia; por otro, 409 `CLAVE_YA_USADA`.
- * 4. La matrícula del día con `FOR UPDATE` (DT-5), el punto de orden del descuento y de «una por día». Con ella tomada se vuelve a mirar la clave:
+ * 4. La matrícula del día con `FOR UPDATE` (DT-5), el punto de orden del descuento y de «una por hora». Con ella tomada se vuelve a mirar la clave:
  *    dos peticiones con la misma clave esperaron aquí y la segunda debe responder 200, no 409 (criterio 13).
  * 5. «Ahora» (después de todos los bloqueos, DT-16), la tolerancia de la academia (`leerConfiguracion(tx)`), la asistencia de hoy, el pago en
  *    verificación y la clase del día; `decidirMarcado` (puro) elige el código del criterio 7 o «registrar».
