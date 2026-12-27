@@ -55,7 +55,7 @@ Resistió: dos procesos reales de la API en zonas distintas (44 rondas) y 25 ron
 los tiempos de un cambio de clase (p95 46 ms) y de una baja; en la web, doble envío, lecturas repetidas y respuestas en desorden. O2 de la 045 también resistió. Sin atacar: relojes distintos entre instancias, la cámara
 real y la impresión.
 
-## 035a · Ronda 3 (28/12/2026 UTC, servidor y web, sobre c59d0897): sin críticas ni altas
+## 035a · Ronda 3 (27/12/2026, servidor y web, sobre c59d0897): sin críticas ni altas
 
 Lo corregido en la ronda 2 resiste. Termina el ataque de la 035a. Quedan como deuda:
 

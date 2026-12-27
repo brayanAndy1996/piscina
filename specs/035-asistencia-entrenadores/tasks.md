@@ -24,7 +24,7 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
   - una falta a quien sí vino, dos asistencias en una clase o una falta que desaparece al reasignar o desactivar;
   - lectura, registro a mano, reemplazo, anulación, cierre y tarea a la vez; doble clic;
   - un entrenador que se marca solo o ve el QR de otro; ids de B; el motivo o el token donde no deben salir
-- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos
 - [x] T16 · documentador · Arquitectura, guías, HU-16, sección 9 y cierre (criterio 22)
 
 ## 035b · Consultar
