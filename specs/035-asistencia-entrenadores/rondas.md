@@ -23,5 +23,8 @@ Quedan como deuda:
 - **M-8:** una marca hecha antes de empezar una clase que después se desactiva queda como `REGISTRADA`.
 - **B-1:** repetir la misma clave con otra hora u otro motivo responde 200 con los datos de la primera vez.
 
+- **R-1 (baja):** cambiar una clase mientras se dicta, aunque sea solo su vigencia, deja sin falta a quien no vino ese día. Sale de la letra de 18 a) y queda auditado.
+- **R-2 (baja):** la sesión que no tendrá falta por un cambio se queda en `SIN_MARCAR` en el día; se puede registrar a mano.
+
 Resistió: 57 rondas mezcladas sin dos asistencias válidas por clase ni por hora; los bordes de hora, día y mes con el servidor en Tokio y Los Ángeles; unos 60 casos de permisos, academias y entradas raras; ninguna fuga del
 QR ni del motivo; el fallo de una academia no frena a otra. Sin atacar: dos procesos reales, la velocidad de los cambios de clase y la web.

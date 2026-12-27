@@ -302,7 +302,7 @@ describe('la pestaña «Entrenadores» (criterio 22 b)', () => {
       [RUTA_MANUAL]: () =>
         new Promise((resolver) =>
           setTimeout(
-            () => resolver(rechazo('HORA_FUERA_DE_LA_CLASE', 'Escriba la hora en que llegó: desde 30 minutos antes.')),
+            () => resolver(rechazo('HORA_FUERA_DE_LA_CLASE', 'Escribe la hora en que llegó: desde 30 minutos antes.')),
             500,
           ),
         ),

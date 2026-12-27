@@ -28,11 +28,11 @@ const MENSAJES: Readonly<Record<CodigoRechazoEntrenador, string>> = {
   FECHA_NO_PERMITIDA: 'La fecha debe ser de este mes o del anterior y no puede ser posterior a hoy.',
   SIN_CLASE_ESE_DIA: 'Esa clase no se dicta ese día.',
   CLASE_NO_INICIADA: 'Todavía es muy temprano: se registra desde 30 minutos antes de que empiece.',
-  TITULAR_DISTINTO: 'Ese no es el entrenador de la clase. Si lo está cubriendo, regístrelo como reemplazo.',
+  TITULAR_DISTINTO: 'Ese no es el entrenador de la clase. Si lo está cubriendo, regístralo como reemplazo.',
   CLASE_YA_REGISTRADA: 'Esa clase ya tiene una asistencia registrada.',
   ENTRENADOR_OCUPADO: 'El entrenador ya está en otra clase a esa hora.',
   HORA_FUERA_DE_LA_CLASE:
-    'Escriba la hora en que llegó: desde 30 minutos antes de la clase hasta antes de que termine, y no después de ahora.',
+    'Escribe la hora en que llegó: desde 30 minutos antes de la clase hasta antes de que termine, y no después de ahora.',
 };
 
 export type DetallesDelRechazo = Omit<RechazoAsistenciaEntrenador, 'alerta'>;
