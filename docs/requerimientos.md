@@ -531,10 +531,10 @@ La asistencia queda marcada como «Autorizada fuera de horario», con el usuario
 descuenta del plan. Desde la 045a (D-43, punto 15), una asistencia de hoy a otra hora no impide autorizar, y a la misma hora sí. Autorizar suma una clase: si el alumno tiene su clase normal más tarde, puede ir a las dos, y cada una descuenta una clase. Si ya registró su asistencia, el botón dice «Autorizar otra clase».  
 
 #### HU-16: Asistencia de entrenadores  
-Como administrador, quiero registrar la asistencia de los entrenadores, para controlar su puntualidad y  
-calcular sus pagos. Prioridad: S Criterios de aceptación:  
+Como administrador, quiero registrar la asistencia de los entrenadores, para controlar su puntualidad. Prioridad: S Criterios de aceptación:  
 El entrenador marca su asistencia con su propio QR o la registra la secretaria.  
 Se registran la hora de llegada y si fue tardanza respecto a su clase.  
+Desde la 035 (D-02 y D-42), el sistema no calcula sueldos ni montos: la asistencia es control de puntualidad y referencia. Recepción la registra con el QR del entrenador o a mano, con motivo. Si otro entrenador cubre la clase, el reemplazo queda anotado y sin tardanza, y el titular queda con su falta, anotada como reemplazada.  
 
 #### HU-35: Habilitar clases no usadas como recuperables  
 Como administrador, quiero decidir si las clases no usadas de un alumno al final del mes pasan a ser  
@@ -1042,8 +1042,10 @@ monto_esperado, diferencia, observacion, estado
 MOVIMIENTO_CAJA id, caja_id, tipo (INGRESO/EGRESO), concepto, metodo, monto, referencia_pago_id,  
 usuario, fecha_hora  
 ASISTENCIA id, alumno_id, clase_id, matricula_id, fecha_hora, metodo (QR/MANUAL), registrado_por  
-ASISTENCIA_ENTRENADORid, entrenador_id, clase_id, fecha_hora, tardanza  
-ENTRENADOR id, usuario_id, dni, nombres, teléfono, especialidad, qr_token  
+ASISTENCIA_ENTRENADORid, entrenador_id, clase_id, fecha_hora, tardanza (desde la 035a, D-42 puntos 4 y 5; la tabla es `asistencias_entrenador`: fecha, hora_inicio, hora_fin, tipo (TITULAR o REEMPLAZO), llegada_en, estado_llegada (PUNTUAL o TARDE; el reemplazo no lleva), metodo (QR o MANUAL), motivo, registrado_por, registrado_en, clave_idempotencia, continua_de y la anulación, que se hace una sola vez)  
+ENTRENADOR id, usuario_id, dni, nombres, teléfono, especialidad, qr_token (desde la 035a, el token vive en `qr_entrenadores`, no aquí)  
+QR_ENTRENADOR entrenador_id, token (43 caracteres base64url, al azar), generado_en, clave_idempotencia (desde la 035a, D-42 punto 4; uno por entrenador; el token no es el DNI)  
+FALTA_ENTRENADOR id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, registrada_en (desde la 035a, D-42 punto 5; tabla `faltas_entrenador`; solo se inserta: «cubierta» y «reemplazada» se calculan al leer)  
 EVALUACION id, alumno_id, entrenador_id, mes, año, tecnica_crol, tecnica_espalda, tecnica_pecho,  
 tecnica_mariposa, resistencia, respiracion, tiempo_25m, tiempo_50m, nivel_recomendado,  
 observaciones  

@@ -976,9 +976,22 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Rutas nuevas:** `GET /api/clases-por-completar` (`AGENDAR_RECUPERACION`) y `GET /api/mi-panel/clases-por-programar` (la sesión del alumno, con alcance propio).
 - **Datos de ejemplo:** Ximena Torres Campos (`delfines`, DNI `20000011`), sin cuenta de acceso, sale en las dos listas. La semilla la crea una sola vez, con las matrículas del mes en que se siembra.
 - **Sin migraciones, paquetes ni variables nuevas.** Hace falta `npm run db:preparar`, que corre la semilla.
-- **Deuda** (en `specs/backlog.md`): el último día del mes, después de la última clase, el aviso sigue diciendo «Pídelas en recepción antes del 31»; y la condición de `horarios_con_clase` está repetida en `backend/src/modulos/recuperables/lectura-extras.ts`.
+- **Deuda** (en `specs/backlog.md`): el último día del mes, después de la última clase, el aviso sigue diciendo «Pídelas en recepción antes del 31»; y la condición de `horarios_con_clase` está repetida en `backend/src/modulos/recuperables/lectura-extras.ts`; y la sección «Mensualidad» de la ficha no se vuelve a pedir sola tras registrar una asistencia posterior desde la ficha.
 - **Lo que no trae:** los avisos por WhatsApp o correo (D-08 y D-37), pasar clases antes de que cierre el mes o más de un mes adelante, y cobrar o devolver dinero por clases no usadas.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 045b» y «Probar el pase de clases y los avisos» en la guía local.
+
+**035a · Asistencia de los entrenadores: marcar** está en revisión y todavía no está en `main`. Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). El ataque adversarial sigue en curso: la ronda 1 encontró cuatro altas, corregidas en la misma entrega ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
+
+- **QR propio de cada entrenador:** se genera al crear su cuenta, con el prefijo `AQE1:` y 32 bytes al azar, sin datos de la persona. «Mi QR», en su inicio, lo muestra para imprimir.
+- **Escáner:** el mismo escáner de «Asistencia» reconoce el QR del entrenador. Muestra su nombre en grande, la clase, la hora y si llegó puntual o tarde. Con clases seguidas, dice hasta qué hora vale.
+- **A mano, reemplazo y anulación:** la secretaria o el administrador registran una llegada o un reemplazo con motivo, y anulan una asistencia con motivo. Todo queda en la auditoría, y no se borra nada.
+- **Falta:** si el titular no marca, la falta aparece al terminar la clase, y la tarea `faltas` la registra cada 5 minutos. Si otro la cubrió, queda anotado quién.
+- **Cambiar el QR:** recepción lo cambia con motivo, y el anterior deja de servir.
+- **Pestaña «Entrenadores»** en «Asistencia», con el día y las clases de cada entrenador.
+- **Una migración nueva:** `20261229120000_asistencia_entrenadores`. No convierte datos y no hace falta recrear la base. Hace falta `npm ci` y `npm run db:preparar`.
+- **Lo que no trae:** el reporte R6, Excel, PDF y «Mi asistencia» (la 035b). Tampoco hay marca de salida ni sueldos (D-02).
+- **Deuda** (en `specs/backlog.md`): M-3, M-6, M-7, M-8, B-1, R-1 y R-2 de `rondas.md`. Y dos entrenadores que dictan a la misma hora no pueden cubrirse uno al otro como reemplazo (`ENTRENADOR_OCUPADO`).
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 035a» y «Probar la asistencia de los entrenadores» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -1099,6 +1112,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Reporte de inscripciones en línea (044):** el administrador lo descarga en Excel, en partes de hasta 200 inscripciones. El archivo se arma en memoria, con las imágenes reducidas y fuera de la transacción de la lectura, y cada descarga queda en la auditoría. Las reglas están en `docs/arquitectura.md`.
 - **Clases extra y una asistencia por hora (045a):** recepción asigna, cambia y quita clases extra del mes a un alumno, varias a la vez y todo o nada. Cada asistencia descuenta una clase; al usar la última del plan, las extras que sobran se quitan solas y liberan su lugar. Las reglas están en `docs/arquitectura.md`.
 - **Pase de clases y avisos (045b):** la secretaria y el administrador pasan las clases no usadas del mes anterior de un alumno hasta el último día del mes en curso. La lista «Clases por completar» muestra a quién le faltan clases por programar y quién tiene clases sin pasar, y el panel del alumno avisa cuántas le faltan programar. El sistema no envía mensajes. Las reglas están en `docs/arquitectura.md`.
+- **Asistencia de los entrenadores (035a):** el QR de cada entrenador lo lee el escáner de recepción, pero va a su propia ruta, y el de los alumnos no cambia. La falta la registra la tarea `faltas`, después de la de los alumnos. Un cambio de clase o de entrenador guarda antes lo pendiente, y `clases.actualizado_en` dice desde cuándo vale ese cambio. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 

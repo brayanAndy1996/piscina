@@ -1335,6 +1335,26 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pase-de-clases.spec.ts`) crea su propia academia por SQL en cada corrida.
 
+## Después de traer la historia 035a
+
+La 035a trae la asistencia de los entrenadores (D-42, puntos 4 y 5). Cada entrenador tiene su QR: recepción lo lee en el mismo escáner de **Asistencia**, y la secretaria o el administrador registran a mano una llegada, un reemplazo o una anulación. Tiene **una migración nueva**, `20261229120000_asistencia_entrenadores`: crea tres tablas y da un QR a cada entrenador que ya existe. **No convierte datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 045b, sigue primero «Después de traer la historia 045b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes nuevos ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla da un QR a los entrenadores de `delfines` que no lo tengan (Mario Castro Vega y Paula Fuentes Ibarra, por ejemplo). Si la academia todavía no tiene asistencias de entrenadores, también agrega un lunes de ejemplo (ver «Probar la asistencia de los entrenadores»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la asistencia de los entrenadores».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E en esta entrega: llega con la 035b.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2792,6 +2812,26 @@ Desde la 045b, recepción pasa a un alumno las clases que no usó el mes anterio
 **Deudas que verás** (en `specs/backlog.md`):
 
 - El último día del mes, después de la última clase, el aviso del alumno sigue diciendo «Pídelas en recepción antes del 31», aunque ya no quede ninguna clase por delante.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la asistencia de los entrenadores
+
+Desde la 035a, recepción marca la llegada de los entrenadores con su QR, la registra a mano cuando hace falta, anota quién cubre una clase y anula lo que se leyó mal. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, el lunes de ejemplo (el último lunes antes de hoy que no tenga cierre) tiene esto: Mario llegó puntual a su clase de 18:00, Paula llegó tarde a la suya, Paula cubrió la clase de 19:00 de Mario y Mario quedó con su falta, anotada como reemplazada. Los entrenadores de ejemplo son Mario Castro Vega (`10000003`) y Paula Fuentes Ibarra (`10000005`), con la contraseña inicial igual a su DNI.
+
+1. **Ver el día de ejemplo.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Asistencia**, pestaña **Entrenadores**, y en **Día** elige el lunes de ejemplo. Cada clase muestra su estado, por ejemplo **Registrada**, **Con reemplazo** o **Falta**.
+2. **Mostrar el QR de un entrenador.** Entra como Mario (`10000003`) y cambia la contraseña la primera vez. En su inicio, arriba, está **«Mi QR»**, con su código y su nombre. Pulsa **Imprimir** para tenerlo en papel. Si dice «Todavía no tienes un QR. Pídelo en recepción.», la secretaria lo genera con **Cambiar su QR**, en la sección **QR de los entrenadores** de la pestaña **Entrenadores**.
+3. **Marcar con el QR.** Vuelve a entrar como la secretaria y abre **Asistencia**, luego **Escanear**. Pasa el QR impreso de Mario por la lectora USB o por la cámara (**Usar la cámara**). Si la lectora no escribe, haz clic en **Lectora de QR**. Sale en verde su nombre grande, «Entrenador», la clase, la hora y «Puntual» o «Tarde». Solo marca en la hora de la clase, desde 30 minutos antes de que empiece hasta que termine. Fuera de esa hora, la pantalla dice «No tiene una clase a esta hora.» o, si tiene otra clase más tarde, «Su clase es a las … Puede marcar desde las …».
+4. **Registrar a mano.** En la pestaña **Entrenadores**, busca una clase del día sin asistencia y pulsa **Registrar llegada** (si es su titular) o **Registrar reemplazo** (si la cubre otro). Elige la clase y, si hace falta, quién cubre. Escribe el motivo, de 3 a 200 caracteres, y la hora de llegada. Si la dejas en blanco, es la hora de ahora. Si la clase ya terminó, la hora es obligatoria y no puede ser posterior a ahora.
+5. **Anular.** Si una asistencia se leyó mal (por ejemplo, otra persona pasó el QR), pulsa **Anular** en esa clase, escribe el motivo y pulsa **Anular asistencia**. No se borra: queda en la auditoría. Si la clase ya terminó, vuelve a contar como falta.
+6. **Cambiar el QR.** En **QR de los entrenadores**, pulsa **Cambiar su QR** junto a un entrenador, escribe el motivo (por ejemplo, «Compartió una foto de su QR») y pulsa **Cambiar QR**. El QR anterior deja de servir enseguida: si lo lees, sale «El QR no corresponde a ningún entrenador de esta academia.».
+7. **Varias clases seguidas.** Mario da la clase de 18:00 y la de 19:00 los lunes, una detrás de otra. Una sola marca vale para las dos, y la respuesta dice «Vale hasta las 20:00». Para verlo en vivo hace falta un lunes entre las 17:30 y las 18:59 (hora de Lima), mientras dura su clase de 18:00. Si no es lunes o no es esa hora, usa el paso 4 con la hora de llegada.
+8. **Lo que todavía no ves.** El reporte de asistencia de entrenadores (R6), su Excel y su PDF, y «Mi asistencia» llegan con la 035b.
+
+**Deudas que verás** (en `specs/backlog.md`, con el resto de la 035a):
+
+- Anular la asistencia de un entrenador que ya está inactivo deja la clase «Sin marcar», sin falta.
+- Una marca hecha antes de que empiece una clase que después se desactiva se queda como «Registrada».
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
