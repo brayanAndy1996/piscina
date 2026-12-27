@@ -4,12 +4,12 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
 
 ## 035a · Marcar
 
-- [ ] T1 · test-writer · Protegidas que cambian: privilegios (dos listas) y sembradores, con su motivo en la cabecera. Commit propio (criterio 1)
-- [ ] T2 · test-writer · Nuevas en rojo: modelo como app y como dueño, QR, «Mi QR» y regenerar (criterios 1 a 5)
-- [ ] T3 · test-writer · Nuevas en rojo: las dos rutas del escáner, ventana y bordes, seguidas, separadas, orden, reintentos y carreras (criterios 6 a 12)
-- [ ] T4 · test-writer · Nuevas en rojo: a mano, plazo, reemplazo, falta, cambios de clase y anulación (criterios 13 a 19)
-- [ ] T5 · test-writer · Nuevas en rojo: permisos y aislamiento (criterio 20)
-- [ ] T6 · tester · Confirma que fallan por la razón esperada
+- [x] T1 · test-writer · Protegidas que cambian: privilegios (dos listas) y sembradores, con su motivo en la cabecera. Commit propio (criterio 1)
+- [x] T2 · test-writer · Nuevas en rojo: modelo como app y como dueño, QR, «Mi QR» y regenerar (criterios 1 a 5)
+- [x] T3 · test-writer · Nuevas en rojo: las dos rutas del escáner, ventana y bordes, seguidas, separadas, orden, reintentos y carreras (criterios 6 a 12)
+- [x] T4 · test-writer · Nuevas en rojo: a mano, plazo, reemplazo, falta, cambios de clase y anulación (criterios 13 a 19)
+- [x] T5 · test-writer · Nuevas en rojo: permisos y aislamiento (criterio 20)
+- [x] T6 · tester · Confirma que fallan por la razón esperada
 - [x] T7 · backend · Contratos, migración, `schema.prisma` y privilegios (criterios 1, 2)
 - [x] T8 · backend · Dominio puro con unitarias: bloque, seguidas, decisión y estado (criterios 7 a 10, 21)
 - [x] T9 · backend · QR al crear la cuenta, «Mi QR» y regenerar (criterios 3 a 5)
