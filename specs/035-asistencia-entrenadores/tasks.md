@@ -17,7 +17,7 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
 - [x] T11 · backend · Pendientes en la tarea `faltas` y antes de cambiar una clase o desactivar a un entrenador (criterios 8, 17, 18)
 - [x] T12 · backend · El día, `HEAD`, semilla y medición con la carga de la 026 (criterios 20 a 22)
 - [x] T13 · frontend · Escáner, pestaña «Entrenadores» con sus diálogos y tarjeta «Mi QR», con pruebas de componentes (criterio 22)
-- [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - QR de otra academia, regenerado, de un alumno, de un inactivo o leído mientras se regenera;
   - bordes de la ventana, de la tolerancia y del fin de clase, con otra zona horaria y a medianoche;
   - bloques: hueco, particular, cierre, reemplazo y anulación en medio; una marca que sigue valiendo cuando no debe;
@@ -25,7 +25,7 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
   - lectura, registro a mano, reemplazo, anulación, cierre y tarea a la vez; doble clic;
   - un entrenador que se marca solo o ve el QR de otro; ids de B; el motivo o el token donde no deben salir
 - [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T16 · documentador · Arquitectura, guías, HU-16, sección 9 y cierre (criterio 22)
+- [x] T16 · documentador · Arquitectura, guías, HU-16, sección 9 y cierre (criterio 22)
 
 ## 035b · Consultar
 

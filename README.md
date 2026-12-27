@@ -980,7 +980,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** los avisos por WhatsApp o correo (D-08 y D-37), pasar clases antes de que cierre el mes o más de un mes adelante, y cobrar o devolver dinero por clases no usadas.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 045b» y «Probar el pase de clases y los avisos» en la guía local.
 
-**035a · Asistencia de los entrenadores: marcar** está en revisión y todavía no está en `main`. Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). El ataque adversarial sigue en curso: la ronda 1 encontró cuatro altas, corregidas en la misma entrega ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
+**035a · Asistencia de los entrenadores: marcar** está en revisión ([PR #90](https://github.com/brayanAndy1996/piscina/pull/90)) y todavía no está en `main`. Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: tres rondas. La 1 encontró cuatro altas y la 2, una, corregidas en la misma entrega; la 3 no tuvo críticas ni altas ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
 
 - **QR propio de cada entrenador:** se genera al crear su cuenta, con el prefijo `AQE1:` y 32 bytes al azar, sin datos de la persona. «Mi QR», en su inicio, lo muestra para imprimir.
 - **Escáner:** el mismo escáner de «Asistencia» reconoce el QR del entrenador. Muestra su nombre en grande, la clase, la hora y si llegó puntual o tarde. Con clases seguidas, dice hasta qué hora vale.
@@ -990,7 +990,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Pestaña «Entrenadores»** en «Asistencia», con el día y las clases de cada entrenador.
 - **Una migración nueva:** `20261229120000_asistencia_entrenadores`. No convierte datos y no hace falta recrear la base. Hace falta `npm ci` y `npm run db:preparar`.
 - **Lo que no trae:** el reporte R6, Excel, PDF y «Mi asistencia» (la 035b). Tampoco hay marca de salida ni sueldos (D-02).
-- **Deuda** (en `specs/backlog.md`): M-3, M-6, M-7, M-8, B-1, R-1 y R-2 de `rondas.md`. Y dos entrenadores que dictan a la misma hora no pueden cubrirse uno al otro como reemplazo (`ENTRENADOR_OCUPADO`).
+- **Deuda** (en `specs/backlog.md`, con el resto): la principal, R2-5: reactivar una academia suspendida trae las faltas de hoy y de ayer de sus entrenadores. Y dos entrenadores que dictan a la misma hora no pueden cubrirse uno al otro como reemplazo (`ENTRENADOR_OCUPADO`).
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 035a» y «Probar la asistencia de los entrenadores» en la guía local.
 
 ## Cómo levantarlo en Windows

@@ -54,3 +54,15 @@ Quedan como deuda:
 Resistió: dos procesos reales de la API en zonas distintas (44 rondas) y 25 rondas mezcladas, sin 500, `40P01` ni asistencias dobles; cambios seguidos con la tarea atrasada; la baja de quien registra a mitad de la petición;
 los tiempos de un cambio de clase (p95 46 ms) y de una baja; en la web, doble envío, lecturas repetidas y respuestas en desorden. O2 de la 045 también resistió. Sin atacar: relojes distintos entre instancias, la cámara
 real y la impresión.
+
+## 035a · Ronda 3 (28/12/2026 UTC, servidor y web, sobre c59d0897): sin críticas ni altas
+
+Lo corregido en la ronda 2 resiste. Termina el ataque de la 035a. Quedan como deuda:
+
+- **R3-1 (media, muy poco probable):** anular una marca puede dejar una falta por una clase que empezó con el entrenador desactivado. Hace falta marcar, darlo de baja, reactivarlo y después anular justo esa marca.
+- **R3-2 (baja):** si se registra por error un reemplazo, se da de baja y de alta al titular al día siguiente y luego se anula el reemplazo, sus clases seguidas no vuelven solas; se registran a mano.
+- **R3-3 (baja):** la lectora también puede escribir el QR del entrenador en el motivo de una asistencia de **alumno** («en otro horario» o posterior), y queda en la auditoría.
+- **R3-4 (baja):** si el único alumno de la clase cambia de nivel y vuelve, quien no vino queda sin falta.
+
+Resistió: 18 combinaciones de bajas y altas; 37 rondas con dos procesos reales de la API y la tarea en un tercero, sin 500, `40P01` ni asistencias dobles; una academia con 300 000 registros de auditoría (el día, 22 a 38 ms;
+un cambio de clase, p95 52 ms); las faltas de los alumnos no cambian; el motivo con `AQE1:`; y O1 y O2 de la 045 con seis lecturas a la vez. Sin atacar: relojes distintos entre instancias, la cámara y la lectora reales.
