@@ -535,3 +535,7 @@ Resueltas el 21/12/2026: Bryan aprobó la propuesta de cada una (no las alternat
 - **P7. ¿R7 incluye a los alumnos inactivos o vencidos hace tiempo, y montos?** Propuesta: los mismos del listado de
   Mensualidades: no los inactivos, y como vencidos solo los que pagaron el mes anterior y no el actual; sin montos adeudados
   (el reporte dice el estado, no cuánto debe). Alternativa: todos los vencidos, o el precio del plan como monto por cobrar.
+
+## Cambios de la 045a (impacto)
+
+- **R4 y R5** muestran las clases extra: R5 con `claseExtra: true` y la etiqueta «Clase extra», y R4 las suma en `recuperando` (045a, criterio 23). **R13 no las lista**: están dentro del plan. Ver la [045](../045-clases-extra/spec.md).

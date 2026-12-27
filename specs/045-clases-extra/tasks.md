@@ -25,7 +25,7 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
   - otro horario, recuperación de cierre, recuperable y extra el mismo día, a la misma hora y a horas distintas;
   - ids de B, de otro alumno o de una agendada de la 018; claves mezcladas
 - [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T16 · documentador · Criterio 24, `CLAUDE.md`, requerimientos y cierre
+- [x] T16 · documentador · Criterio 24, `CLAUDE.md`, requerimientos y cierre (CLAUDE.md queda pendiente del permiso de Bryan)
 
 ## 045b · Pase al mes siguiente y avisos
 

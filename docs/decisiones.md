@@ -457,6 +457,8 @@ el mismo día. Con «una asistencia por día» (RN-16) perdía una de las dos cl
 Las recuperaciones de clases que agende la historia 018 no entran en esta decisión: su especificación lo define con el
 responsable.
 
+**Nota de la 045a (27/12/2026, D-43 punto 15).** El punto 4 cambia: la regla de «una asistencia por día» (RN-16) pasa a «una asistencia por hora de clase». Los puntos 1, 2, 3 y 5 siguen igual. La recuperación de un cierre no entra en la regla de la hora; a la misma hora, la clase de su horario gana sobre ella, y cuentan como una sola asistencia (criterio 14 de la [045](../specs/045-clases-extra/spec.md)).
+
 ## D-34. Yape o transferencia registrados por recepción para una solicitud; enlace a WhatsApp
 
 **Fecha:** 10/12/2026. Responde a las preguntas P1 a P8 de la historia 023

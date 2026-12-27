@@ -499,3 +499,7 @@ Ninguna. Decidido por Bryan el 22/12/2026, con la propuesta:
   todos sus alumnos (criterio 30; cambia DR-9 de 017).
 - **P-2.** Por ahora no se puede recuperar una clase ni asistir en otro horario en una hora sin clase con entrenador: se elige
   una clase, como hoy. El alumno en su horario normal sí asiste sin entrenador (P4).
+
+## Cambios de la 045a (impacto)
+
+- **Ocupación:** no cambia la regla. Una clase extra es una recuperación agendada más de esa hora y de ese día (045a, criterios 8 y 9). Una clase extra solo va a una clase de su nivel y con entrenador (045a, criterio 6); las horas sin clase con entrenador siguen fuera (fuera de alcance de la 045). Ver la [045](../045-clases-extra/spec.md).

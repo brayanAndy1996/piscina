@@ -687,3 +687,7 @@ Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 25/11
 - **Cambio de privilegio aprobado (25/11/2026).** `aquagestion_app` gana `UPDATE (clases_usadas)` en `matriculas`, con
   el ajuste a la prueba protegida de la 005 (`privilegios.test.ts`) descrito en «Impacto en especificaciones
   anteriores». _(009a; criterio 1.)_
+
+## Cambios de la 045a (impacto)
+
+- **Criterio 12, «una por día», pasa a «una por hora»** (045a, criterio 1; D-43, punto 15): la base y la API aceptan una asistencia por alumno y hora. Cambia también qué sesión se mira fuera de su ventana (045a, criterio 11). Ver «Impacto en especificaciones anteriores» de la [045](../045-clases-extra/spec.md).

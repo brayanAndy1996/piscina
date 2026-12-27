@@ -24,7 +24,7 @@ las pruebas protegidas.
 ### Ronda 1 (26/12/2026, servidor, sobre 8974a6c0): sin críticas ni altas
 
 - **F1 (baja, deuda):** `GET /api/asistencias/sin-pago` se degrada si la base no tiene estadísticas (recién cargada o restaurada): 0,4 s con 150 alumnos
-  pendientes, 5,2 s con 600 y 500 con 1 200. Con estadísticas, menos de 100 ms. El autovacuum lo corrige solo en cerca de un minuto.
+  pendientes, 5,2 s con 600 y 500 con 1 200. Con estadísticas, menos de 100 ms. El autovacuum lo corrige solo en cerca de un minuto. **Resuelta en la 045a** (commit `3901eb21`): en una academia que las estadísticas no conocen, con 1 200 pendientes, pasa de más de 30 s a 14 ms.
 - **F2 (baja, se corrige en esta entrega):** Ana asiste 6 veces sin pagar y paga un plan de 4 clases: la ficha seguía diciendo `asistenciasSinPago: 2`, que
   ningún pago descontará, y «Renovar» lo anunciaría. El criterio 37 lo precisa: solo aparece si M no está pagado.
 - **F3 (baja, deuda):** el entrenador no recibe `sinPago`, pero una asistencia del mes anterior sin matrícula le permite deducir que ese mes no se pagó.
