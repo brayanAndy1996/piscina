@@ -66,7 +66,7 @@ describe('«Clases por completar» (045b, criterios 31 y 33)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Clases por completar' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Este mes (2)' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'Del mes pasado (1)' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByText(/antes del 30 de abril/)).toBeInTheDocument();
+    expect(screen.getByText(/hasta el 30 de abril/)).toBeInTheDocument();
 
     const filas = within(screen.getByRole('list', { name: 'Alumnos con clases por programar' })).getAllByRole('link');
     expect(filas).toHaveLength(2);
