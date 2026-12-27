@@ -36,6 +36,7 @@ import {
   asistenciaDeLaSesionElegida,
   autorizadaSinSesionPorVenir,
   elegirSesion,
+  sinCierresSiHayRecuperable,
 } from './dominio/sesiones';
 import { decidirMarcado, decidirPosterior } from './dominio/validaciones';
 import { diaIsoEnLima, instanteEnLima } from './dominio/ventana';
@@ -351,7 +352,9 @@ export class MarcadoService {
       ? await conSesionesDelPermiso(tx, conSusExtras, alumno, delMes.mes, diaIsoEnLima(dia))
       : conSusExtras;
     // 017b (criterio 29, DT-17): la sesión del día cuya ventana contiene «ahora» (el marcado) o la hora de llegada (el posterior); si ninguna, la primera. Con dos a la misma hora, la clase normal (P-1).
-    const clase = elegirSesion(sesionesDelDia, dia, instanteDeLaSesion);
+    // 045 (criterio 14, O1): con el plan completo, sobre la matrícula ya bloqueada, la recuperable va antes que la recuperación de cierre de su misma hora.
+    const planCompleto = matricula !== null && matricula.clases_usadas >= matricula.clases_totales;
+    const clase = elegirSesion(sinCierresSiHayRecuperable(sesionesDelDia, planCompleto), dia, instanteDeLaSesion);
     // Criterio 41 (D-33; 045a, criterios 11 y 12): la validación `e` mira la asistencia de la hora de **esa** sesión, no cualquiera del día.
     // 038a (criterio 13 b): con una asistencia de grupo a esa hora, otra marca no descuenta, aunque sea de otra clase o de una sesión que ya no está en su horario.
     const asistenciaDelDia =

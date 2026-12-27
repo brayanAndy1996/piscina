@@ -5,7 +5,8 @@ import { dentroDeLaVentana, ventanaDeLaClase } from './ventana';
  *
  * Una **sesión** es la clase normal del día, una recuperación vigente con esa fecha, (018b) una recuperación agendada `AGENDADA` con esa fecha o (045a) una clase extra. La **asistencia de una sesión** es la
  * del alumno ese día con **la misma hora de inicio** (una por hora, D-43 punto 15): dos sesiones que empiezan a la misma hora cuentan como una sola para el marcado (P-1), así nunca se descuentan dos clases
- * por una hora en la piscina. El orden a la misma hora es la clase normal incluida, las recuperaciones de cierre, las clases extra y las agendadas de la 018.
+ * por una hora en la piscina. El orden a la misma hora es la clase normal incluida, las recuperaciones de cierre, las clases extra y las agendadas de la 018; con el plan completo, la agendada de la 018 pasa
+ * delante de la recuperación de cierre (045, criterio 14; `sinCierresSiHayRecuperable`).
  */
 
 /** Lo que estas funciones saben de una sesión. */
@@ -20,6 +21,8 @@ export interface SesionParaElegir {
   readonly incluida?: boolean;
   /** Solo de una clase extra que se quitó al completar el plan (045a, criterio 16). */
   readonly quitada?: true;
+  /** Solo de una recuperable agendada de una habilitación (018b); una extra, que también es `AGENDADA`, no lo lleva. */
+  readonly agendada?: object;
 }
 
 /** Lo que estas funciones saben de una asistencia del día (ya sin las `PARTICULAR`). */
@@ -47,9 +50,26 @@ export function sinExtrasQuitadas<S extends SesionParaElegir>(
 }
 
 /**
+ * Con el plan completo, la recuperable va antes que la recuperación de un cierre (045, criterio 14, O1): la de cierre descontaría del plan, que ya no tiene clases, y taparía la recuperable de su misma hora,
+ * que descuenta de su habilitación. Quita entonces las recuperaciones de cierre que comparten hora de inicio con una recuperable agendada. Con clases por usar, o sin recuperable a esa hora, no cambia nada.
+ * La clase normal y las extras conservan su orden.
+ */
+export function sinCierresSiHayRecuperable<S extends SesionParaElegir>(
+  sesiones: readonly S[],
+  planCompleto: boolean,
+): S[] {
+  return sesiones.filter(
+    (sesion) =>
+      !planCompleto ||
+      sesion.tipo !== 'RECUPERACION' ||
+      !sesiones.some((otra) => otra.agendada !== undefined && otra.hora_inicio === sesion.hora_inicio),
+  );
+}
+
+/**
  * La sesión del día que se mira a `instante` (DT-17; 045a, criterio 12): la que lo contiene; si ninguna, la primera que empieza después; si ya no hay, la última. `null` sin sesión ese día. `sesiones` llega de
- * la más temprana a la más tarde y, a igual hora, la clase normal primero, luego las recuperaciones por fecha cerrada y `clase_id`, las extras y las agendadas (P-1): a igual hora gana la primera. P-1 solo
- * prefiere la clase normal si su ocurrencia está incluida en la mensualidad: una normal no incluida (`incluida === false`) que comparte hora de inicio con otra cede ante ella (B-2); sola, se queda para que el
+ * la más temprana a la más tarde y, a igual hora, la clase normal primero, luego las recuperaciones por fecha cerrada y `clase_id`, las extras y las agendadas (P-1): a igual hora gana la primera. Con el plan completo, las de cierre que ceden
+ * ante una recuperable ya vienen quitadas (`sinCierresSiHayRecuperable`). P-1 solo prefiere la clase normal si su ocurrencia está incluida en la mensualidad: una normal no incluida (`incluida === false`) que comparte hora de inicio con otra cede ante ella (B-2); sola, se queda para que el
  * marcado responda `CLASE_NO_INCLUIDA`.
  */
 export function elegirSesion<S extends SesionParaElegir>(
