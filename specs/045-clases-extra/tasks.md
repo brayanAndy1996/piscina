@@ -41,7 +41,7 @@ Cada tarea indica su rol y los criterios que cubre. La 045a empieza con la 044 e
   - bordes del día 1 y del último día del mes, antes y después del cierre de mes;
   - usar una clase pasada como del plan, o al revés; con la cuenta bloqueada o con permiso sin pago;
   - datos de otro alumno o de B en las listas y en el aviso
-- [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos (la integración completa, en la CI de `99c48285`)
 - [x] T26 · documentador · Criterio 34, requerimientos y cierre
 
 ## Solo ruta crítica (en cada entrega)
