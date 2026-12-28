@@ -53,7 +53,6 @@ interface Objeto {
   anio?: number | null;
   mes?: number | null;
   meses?: number | null;
-  numero?: number | null;
   estado?: string | null;
   concepto?: string | null;
   metodo?: string | null;
@@ -140,7 +139,7 @@ export class Referencias {
       await tabla(
         'movimiento_caja',
         (ids) => tx.cliente.$queryRaw<Objeto[]>`
-          SELECT m.id::text AS id, m.numero, c.fecha::text AS fecha, p.alumno_id::text AS alumno_id
+          SELECT m.id::text AS id, c.fecha::text AS fecha, p.alumno_id::text AS alumno_id
             FROM movimientos_caja m
             JOIN cajas c ON c.academia_id = m.academia_id AND c.id = m.caja_id AND c.academia_id = ${academia}::uuid
             LEFT JOIN pagos p ON p.academia_id = m.academia_id AND p.id = m.pago_id AND p.academia_id = ${academia}::uuid
@@ -428,7 +427,7 @@ export class Referencias {
       case 'pago':
         return primerMes === null ? delDia('Pago de clase particular') : delMes('Pago');
       case 'movimiento_caja':
-        return `Movimiento ${objeto.numero} de la caja del ${fechaEnPalabras(fecha)}`;
+        return delDia('Movimiento de la caja');
       case 'cobro':
         return delMes('Cobro');
       case 'matricula':
