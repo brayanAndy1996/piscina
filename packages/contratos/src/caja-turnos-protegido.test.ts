@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 import { describe, expect, it } from 'vitest';
 import * as contratosDeCaja from './caja';
 import { MATRIZ_PERMISOS } from './permisos';
@@ -151,6 +152,7 @@ describe('la reapertura y la matriz de permisos', () => {
     expect(matriz['AJUSTAR_CAJA']).toEqual({ ADMIN: 'TODO' });
     expect(Object.keys(matriz)).not.toContain('REABRIR_CAJA');
     // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
-    expect(Object.keys(matriz)).toHaveLength(29);
+    // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
+    expect(Object.keys(matriz)).toHaveLength(30);
   });
 });
