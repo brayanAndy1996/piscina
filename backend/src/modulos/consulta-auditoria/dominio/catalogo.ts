@@ -408,7 +408,7 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
       campo('estadoLlegada', 'Puntual o tarde', llegada),
       campo('metodo', 'Cómo se identificó', palabra({ QR: 'Con su QR', MANUAL: 'A mano' })),
       campo('nivelDistinto', 'De otro nivel', siNo),
-      campo('faltasCubiertas', 'Faltas cubiertas', entero),
+      cuantos('faltasCubiertas', 'Faltas cubiertas'),
     ],
     // `motivo`: la copia del motivo del registro (criterio 13).
     ['alumnoId', 'motivo'],
