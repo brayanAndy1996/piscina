@@ -45,7 +45,7 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
   - un archivo pedido por quien deja de ser administrador mientras espera;
   - una descarga que deja sin reportes a otra academia
 - [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T26 · documentador · Arquitectura, guías, backlog y cierre (criterio 31)
+- [x] T26 · documentador · Arquitectura, guías, backlog y cierre (criterio 31)
 
 ## Solo ruta crítica, en cada entrega
 
