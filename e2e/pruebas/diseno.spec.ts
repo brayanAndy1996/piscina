@@ -3404,6 +3404,50 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     abrir: (page: Page, datos: Recepcion['datos']) => Promise<void>;
   }
 
+  /** Abre la primera operación de la lista con el detalle de una edición de alumno y sus datos anteriores respondidos en el navegador, sin llegar al servidor. */
+  async function abrirUnaEdicionSimulada(page: Page) {
+    const alumno = {
+      id: '00000000-0000-4000-8000-000000000901',
+      nombres: 'Camila',
+      apellidos: 'Huaman',
+      inactivo: false,
+    };
+    const largo = 'SinEspaciosNiGuiones'.repeat(6);
+    await page.route(/\/api\/auditoria\/[0-9a-f-]{36}$/, (ruta) =>
+      ruta.fulfill({
+        json: {
+          id: ruta.request().url().split('/').pop(),
+          fechaHora: '2027-03-08T22:20:00.000Z',
+          quien: { nombre: 'Rosa Alvarez', rol: 'Secretaria', inactivo: false },
+          tipo: 'Datos del alumno',
+          operacion: 'Editó los datos de un alumno',
+          sobre: null,
+          alumno,
+          ip: '190.1.2.3',
+          datos: [{ dato: 'Campos cambiados', despues: 'Celular del apoderado, Dirección, Alergias, Medicamentos' }],
+          motivo: null,
+          hayOtrosDatos: false,
+          tieneDatosAnteriores: true,
+        },
+      }),
+    );
+    await page.route(/\/datos-anteriores$/, (ruta) =>
+      ruta.fulfill({
+        json: {
+          alumno,
+          datos: [
+            { dato: 'Celular del apoderado', antes: '987 000 111', despues: '987 000 222' },
+            { dato: 'Dirección', antes: null, despues: largo },
+            { dato: 'Alergias', reservado: true },
+            { dato: 'Medicamentos', reservado: true },
+          ],
+        },
+      }),
+    );
+    await abrirConElBoton(/^\d{2}\/\d{2}\/\d{4}/)(page);
+    await expect(page.getByRole('dialog').getByText('Fecha y hora')).toBeVisible();
+  }
+
   const DIALOGOS_DE_LA_021E: readonly DialogoDe021e[] = [
     { nombre: 'nuevo usuario', ruta: () => '/panel/usuarios', abrir: (p) => abrirConElBoton('Nuevo usuario')(p) },
     {
@@ -3413,6 +3457,22 @@ test.describe('021e: administración, configuración, selector de archivo y tick
       abrir: async (p) => {
         await abrirConElBoton(/^\d{2}\/\d{2}\/\d{4}/)(p);
         await expect(p.getByRole('dialog').getByText('Fecha y hora')).toBeVisible();
+      },
+    },
+    // 036b, criterio 30: una edición de alumno, con el botón y con los datos anteriores a la vista (simulados en el navegador, con textos largos sin espacios).
+    {
+      nombre: 'detalle de una edición de alumno en la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: (p) => abrirUnaEdicionSimulada(p),
+    },
+    {
+      nombre: 'datos anteriores de un alumno en la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: async (p) => {
+        await abrirUnaEdicionSimulada(p);
+        const dialogo = p.getByRole('dialog');
+        await dialogo.getByRole('button', { name: 'Ver datos anteriores', exact: true }).click({ timeout: 5000 });
+        await expect(dialogo.getByRole('table', { name: 'Datos anteriores' })).toBeVisible();
       },
     },
     {

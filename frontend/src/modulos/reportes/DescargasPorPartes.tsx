@@ -12,7 +12,7 @@ export const MENSAJE_DIA_QUE_NO_CABE = `Son más de ${TOPE_DE_INSCRIPCIONES_POR_
  * Desactivado sin quitarlo del teclado: armar el archivo puede tardar y un botón `disabled` pierde el foco. El segundo clic lo ignora `useDescargarReporte`, que
  * permite una descarga a la vez.
  */
-const ESTILO_DESCARGA = `${ESTILO_BOTON.secundario} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:bg-desactivado aria-disabled:text-texto-desactivado aria-disabled:shadow-none aria-disabled:active:scale-100`;
+export const ESTILO_DESCARGA = `${ESTILO_BOTON.secundario} max-sm:w-full aria-disabled:cursor-not-allowed aria-disabled:bg-desactivado aria-disabled:text-texto-desactivado aria-disabled:shadow-none aria-disabled:active:scale-100`;
 
 /**
  * Las descargas de «Inscripciones en línea» (spec 044, criterios 12 y 16): el archivo lleva dos imágenes por fila, así que el rango va en las partes que calculó la

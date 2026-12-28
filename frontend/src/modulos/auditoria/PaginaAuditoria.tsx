@@ -12,6 +12,7 @@ import { useUsuario } from '../sesion/contexto';
 import { claveDeIdentidad, useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { camposPorOmision, consultaDeCampos, type ErroresDeAuditoria } from './consulta';
+import { DescargarExcel } from './DescargarExcel';
 import { DetalleDeOperacion } from './DetalleDeOperacion';
 import { type FiltrosAplicados, FiltrosDeAuditoria } from './FiltrosDeAuditoria';
 import {
@@ -21,7 +22,13 @@ import {
   MARCA_DE_FILTROS,
   tieneMarcaDeFiltros,
 } from './guardados';
-import { type PedidoDeAuditoria, useDetalleDeAuditoria, useListaDeAuditoria, useOpcionesDeAuditoria } from './hooks';
+import {
+  type PedidoDeAuditoria,
+  useDescargarAuditoria,
+  useDetalleDeAuditoria,
+  useListaDeAuditoria,
+  useOpcionesDeAuditoria,
+} from './hooks';
 import { ListaDeOperaciones } from './ListaDeOperaciones';
 
 /**
@@ -74,14 +81,19 @@ function ContenidoDeAuditoria() {
   const [abierta, setAbierta] = useState<FilaDeAuditoria | null>(null);
   const detalle = useDetalleDeAuditoria(abierta?.id ?? null);
   const zonaDeLaLista = useRef<HTMLDivElement>(null);
-  useAlPerderSesion(opciones.error, lista.error, detalle.error);
+  const descarga = useDescargarAuditoria();
+  const [errorDeLosAnteriores, setErrorDeLosAnteriores] = useState<unknown>(null);
+  const errores = [opciones.error, lista.error, detalle.error, descarga.error, errorDeLosAnteriores];
+  useAlPerderSesion(...errores);
 
   // Ante un 401 o un 403 no queda ningún dato a la vista (criterio 19 g).
-  const sinAcceso = esSinAcceso(opciones.error, lista.error, detalle.error);
+  const sinAcceso = esSinAcceso(...errores);
 
   const aplicar = ({ campos, alumno, consulta }: FiltrosAplicados) => {
     setPedido((anterior) => ({ numero: anterior.numero + 1, consulta }));
     guardarFiltros(cliente, identidad, { campos, alumno });
+    // El mensaje de la descarga anterior era de otros filtros.
+    descarga.reiniciar();
     void navegar({ pathname: ubicacion.pathname }, { replace: true, state: MARCA_DE_FILTROS });
     zonaDeLaLista.current?.scrollIntoView?.({ block: 'start' });
   };
@@ -110,7 +122,7 @@ function ContenidoDeAuditoria() {
             opciones={opciones.data}
             inicial={inicial}
             hoy={hoy}
-            erroresDelServidor={erroresDeLosFiltros(lista.error)}
+            erroresDelServidor={{ ...erroresDeLosFiltros(descarga.error), ...erroresDeLosFiltros(lista.error) }}
             alAplicar={aplicar}
           />
           {opciones.isError ? (
@@ -124,7 +136,11 @@ function ContenidoDeAuditoria() {
 
           <div ref={zonaDeLaLista} className="flex scroll-mt-4 flex-col gap-3">
             {primera ? (
-              <p className="text-sm text-pizarra">Del {rangoEnPalabras(primera.desde, primera.hasta)}.</p>
+              <DescargarExcel
+                consulta={{ ...pedido.consulta, desde: primera.desde, hasta: primera.hasta }}
+                descarga={descarga}
+                periodo={`Del ${rangoEnPalabras(primera.desde, primera.hasta)}.`}
+              />
             ) : null}
             {lista.isPending ? (
               <Cargando texto="Cargando las operaciones…" />
@@ -155,7 +171,14 @@ function ContenidoDeAuditoria() {
               </>
             )}
           </div>
-          {abierta ? <DetalleDeOperacion fila={abierta} detalle={detalle} alCerrar={() => setAbierta(null)} /> : null}
+          {abierta ? (
+            <DetalleDeOperacion
+              fila={abierta}
+              detalle={detalle}
+              alCerrar={() => setAbierta(null)}
+              alPerderAcceso={setErrorDeLosAnteriores}
+            />
+          ) : null}
         </>
       )}
     </div>

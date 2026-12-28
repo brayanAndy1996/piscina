@@ -37,7 +37,7 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 - [x] T20 · tester · Confirma que fallan por la razón esperada
 - [x] T21 · backend · Migración, privilegios y ruta de datos anteriores (criterios 22 a 24)
 - [x] T22 · backend · Excel con la base de la 033 y su registro; medición (criterios 25 a 29)
-- [ ] T23 · frontend · «Descargar Excel» y «Ver datos anteriores», con pruebas de componentes (criterio 30)
+- [x] T23 · frontend · «Descargar Excel» y «Ver datos anteriores», con pruebas de componentes (criterio 30)
 - [ ] T24 · adversarial · Máximo 3 rondas. Atacar:
   - una alergia que se lee por la base, la ruta, el Excel o el registro técnico;
   - un motivo reservado dentro del archivo descomprimido;

@@ -6,17 +6,21 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Modal } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaHora } from '../../lib/fechas';
+import { DatosAnteriores } from './DatosAnteriores';
 import { textoDelAlumno, textoDeQuien } from './formato';
+import { TablaDeCambios } from './TablaDeCambios';
 
 interface Propiedades {
   /** La fila que se tocó: su nombre es el título mientras llega el detalle. */
   fila: FilaDeAuditoria;
   detalle: UseQueryResult<DetalleDeAuditoria>;
   alCerrar: () => void;
+  /** Un 401 o un 403 al pedir los datos anteriores: la pantalla no debe dejar nada a la vista. */
+  alPerderAcceso: (error: unknown) => void;
 }
 
 /** El detalle de una operación (spec 036, criterios 11 a 16 y 19 c y d), en una ventana sobre la lista: al cerrarla todo sigue como estaba. */
-export function DetalleDeOperacion({ fila, detalle, alCerrar }: Propiedades) {
+export function DetalleDeOperacion({ fila, detalle, alCerrar, alPerderAcceso }: Propiedades) {
   const noExiste = esErrorDeApi(detalle.error, 404);
   return (
     <Modal titulo={fila.operacion} alCerrar={alCerrar} ancho="amplio">
@@ -28,7 +32,7 @@ export function DetalleDeOperacion({ fila, detalle, alCerrar }: Propiedades) {
           </button>
         </div>
         {detalle.data ? (
-          <Contenido detalle={detalle.data} />
+          <Contenido detalle={detalle.data} alPerderAcceso={alPerderAcceso} />
         ) : detalle.isError && !detalle.isFetching ? (
           <div className="space-y-3">
             <Alerta>
@@ -50,7 +54,13 @@ export function DetalleDeOperacion({ fila, detalle, alCerrar }: Propiedades) {
   );
 }
 
-function Contenido({ detalle }: { detalle: DetalleDeAuditoria }) {
+function Contenido({
+  detalle,
+  alPerderAcceso,
+}: {
+  detalle: DetalleDeAuditoria;
+  alPerderAcceso: (error: unknown) => void;
+}) {
   // Los que tienen un «antes» se comparan en columnas; los demás son un solo valor.
   const cambios = detalle.datos.filter((dato) => dato.antes !== undefined);
   const sueltos = detalle.datos.filter((dato) => dato.antes === undefined);
@@ -87,6 +97,9 @@ function Contenido({ detalle }: { detalle: DetalleDeAuditoria }) {
         <p className="text-pizarra">Se guardó un motivo, pero aquí no se muestra</p>
       )}
       {detalle.hayOtrosDatos ? <Aviso>Hay otros datos guardados que no se muestran</Aviso> : null}
+      {detalle.tieneDatosAnteriores ? (
+        <DatosAnteriores key={detalle.id} id={detalle.id} alPerderAcceso={alPerderAcceso} />
+      ) : null}
     </>
   );
 }
@@ -100,7 +113,6 @@ function Renglon({ nombre, children }: { nombre: string; children: ReactNode }) 
   );
 }
 
-/** «Antes» y «Después» en columnas; en el celular, uno debajo del otro, cada uno con su rótulo. */
 function Cambios({ datos }: { datos: readonly DatoDeAuditoria[] }) {
   const idTitulo = useId();
   return (
@@ -108,38 +120,7 @@ function Cambios({ datos }: { datos: readonly DatoDeAuditoria[] }) {
       <h3 id={idTitulo} className="titulo-seccion">
         Qué cambió
       </h3>
-      <table aria-labelledby={idTitulo} className="w-full table-fixed border-collapse text-left max-sm:block">
-        <thead className="max-sm:sr-only">
-          <tr className="border-b border-separador text-etiqueta text-pizarra">
-            <th scope="col" className="py-2 pr-3 font-semibold">
-              Dato
-            </th>
-            <th scope="col" className="py-2 pr-3 font-semibold">
-              Antes
-            </th>
-            <th scope="col" className="py-2 font-semibold">
-              Después
-            </th>
-          </tr>
-        </thead>
-        <tbody className="max-sm:block">
-          {datos.map((dato, indice) => (
-            <tr key={indice} className="border-b border-separador align-top last:border-b-0 max-sm:block max-sm:py-2">
-              <th scope="row" className="py-2 pr-3 font-semibold text-noche max-sm:block max-sm:py-0">
-                {dato.dato}
-              </th>
-              <td className="py-2 pr-3 text-noche max-sm:block max-sm:py-0.5">
-                <span className="text-pizarra sm:hidden">Antes: </span>
-                {dato.antes}
-              </td>
-              <td className="py-2 text-noche max-sm:block max-sm:py-0.5">
-                <span className="text-pizarra sm:hidden">Después: </span>
-                {dato.despues}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <TablaDeCambios idTitulo={idTitulo} datos={datos} />
     </section>
   );
 }
