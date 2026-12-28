@@ -1,4 +1,5 @@
 // spec: 044-reporte-inscripciones-en-linea (pruebas protegidas)
+// Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -213,8 +214,9 @@ describe('044: quién ve las inscripciones en línea (criterio 1)', () => {
       Object.assign(fila, original);
     });
 
-    it('criterio 1: la matriz sigue con 29 filas y el permiso no cambia', () => {
-      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(29);
+    it('criterio 1: la matriz tiene 30 filas y el permiso no cambia', () => {
+      // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
+      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(30);
       expect(MATRIZ_PERMISOS.VER_REPORTES_FINANCIEROS).toEqual({ ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' });
     });
 

@@ -39,6 +39,7 @@
       <ul>
         <li><a href="#configuracion">Configuración</a></li>
         <li><a href="#usuarios">Usuarios y claves</a></li>
+        <li><a href="#auditoria">Auditoría</a></li>
         <li><a href="#planes">Planes</a></li>
         <li><a href="#clases">Clases y horarios</a></li>
       </ul>
@@ -1243,6 +1244,7 @@ npm ci</code></pre>
     <tr><td>Ver fotos</td><td class="si">✔ (todas, también las pendientes)</td><td class="si">✔ (todas, también las pendientes; solo mira)</td><td class="si">✔ (las aprobadas de cualquiera y las suyas pendientes)</td><td class="si">✔ (solo las aprobadas suyas)</td></tr>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
     <tr><td>Ver clases particulares, ocupación por hora, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver la auditoría: quién hizo cada operación y qué cambió (<a href="#auditoria">Auditoría</a>)</td><td class="si">✔ (toda la academia; solo consulta)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar pagos a entrenadores (<a href="#pagos-entrenadores">Pagos a entrenadores</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver los pagos que recibió</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo los propios)</td><td class="no">—</td></tr>
     <tr><td>Emitir certificados</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1328,6 +1330,7 @@ npm ci</code></pre>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
     <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto, los pagos a entrenadores y, solo para el administrador, las inscripciones en línea. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades, la asistencia de los entrenadores y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF; las inscripciones en línea, solo en Excel.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia (también la de los entrenadores) y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
+    <tr><td>Auditoría</td><td>Ver quién hizo cada operación importante, cuándo y qué cambió, con filtros y el detalle de antes y después. Solo consulta: nadie puede cambiar ni borrar lo que aparece.</td><td><span class="rol admin">Administrador</span></td><td><a href="#auditoria">Auditoría</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
@@ -1763,6 +1766,72 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No tienes permiso para hacer esto.»?</summary><div><p>Tu rol no permite esa acción. Por ejemplo, solo el administrador crea, desactiva o reactiva usuarios.</p></div></details>
   <details class="faq"><summary>Una persona dice que no puede entrar, ¿qué reviso?</summary><div><p>Mira su tarjeta: si dice <em>Inactivo</em>, reactívala; si dice <em>Bloqueado</em>, restablece su contraseña (se desbloquea) o espera el tiempo de bloqueo que fijaste en <a href="#configuracion">Configuración</a>. Para el ingreso, mira <a href="#acceso">Acceso</a>.</p></div></details>
   <details class="faq"><summary>Veo «Todavía no hay personal registrado. Crea el primero con «Nuevo usuario».»</summary><div><p>Es normal si recién empiezas: la lista está vacía. Haz clic en <kbd>Nuevo usuario</kbd>.</p></div></details>
+  <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
+</section>
+
+<section class="modulo" id="auditoria">
+  <h2><span class="icono">🧾</span> Auditoría</h2>
+  <p class="resumen">Aquí ves quién hizo cada operación importante de la academia, cuándo y qué cambió: cobros, cajas, cambios de horario, cuentas, asistencias y más. Solo consultas: nadie puede cambiar ni borrar lo que aparece aquí.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (toda la academia; solo consulta)</div>
+
+  <h3>Abrir la auditoría</h3>
+  <ol class="pasos">
+    <li>Elige <kbd>Auditoría</kbd> (<span class="ruta">Menú → Auditoría</span>), justo después de <kbd>Usuarios</kbd>. Solo el administrador la ve.</li>
+    <li>Al entrar, la lista muestra lo que pasó desde el día 1 del mes hasta hoy.</li>
+  </ol>
+
+  <h3>Filtrar</h3>
+  <div class="tabla-envoltura"><table class="tabla">
+    <tr><th>Filtro</th><th>Qué hace</th></tr>
+    <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Las fechas que se muestran. Si las dejas vacías, va del día 1 del mes hasta hoy. Puedes pedir hasta 12 meses, y no puedes pedir fechas futuras.</td></tr>
+    <tr><td><strong>Tipo</strong></td><td>El grupo de la operación: por ejemplo, Caja, Pagos, Asistencia o Horarios y clases del alumno. «Otras» reúne las operaciones que ya no existen en el sistema.</td></tr>
+    <tr><td><strong>Quién</strong></td><td>Una persona del personal, también si ya está inactiva (sale como «(inactivo)»). Y tres opciones que no son personas: «Persona desde la web» (quien se inscribe en la página pública), «AquaGestión» (la plataforma que administra las academias) y «Sistema» (lo que hizo el sistema sin una persona).</td></tr>
+    <tr><td><strong>Alumno</strong></td><td>Busca a un alumno con el buscador de siempre y ve todo lo que se registró sobre él: sus datos, cobros, pagos, asistencias, clases particulares, evaluaciones, fotos y consentimientos. Los cambios de un plan, de una clase o de un cierre no salen aquí, aunque le afecten.</td></tr>
+  </table></div>
+  <p>Pulsa <kbd>Ver operaciones</kbd> para aplicar los filtros, y <kbd>Limpiar</kbd> para volver a los valores de siempre. La lista trae 50 operaciones; <kbd>Ver más</kbd> trae las siguientes, sin repetir ninguna. Si no hay nada con esos filtros, dice «No hay operaciones con esos filtros».</p>
+
+  <h3>Ver el detalle</h3>
+  <ol class="pasos">
+    <li>Toca una fila. Se abre el detalle, con el nombre de la operación.</li>
+    <li>Arriba salen la fecha y la hora, quién lo hizo, el tipo, sobre qué fue (por ejemplo, «Mensualidad de marzo de 2027») y el alumno, con un enlace a <kbd>Ver la ficha</kbd>. Si abres la ficha y vuelves, los filtros siguen puestos.</li>
+    <li>Si la operación cambió algo, debajo está la tabla <strong>Antes</strong> y <strong>Después</strong>, en palabras. Los montos van con «S/» y dos decimales; las fechas, como «08/03/2027»; los días y horas, como «Lunes 18:00»; y un dato vacío dice «Sin dato». Lo que solo tiene un valor sale aparte, sin columna «Antes».</li>
+    <li>Si quien lo hizo escribió un motivo, sale debajo, con «Motivo:».</li>
+    <li>Si la operación la hizo alguien del personal, aparece su dirección de internet, como «Dirección IP».</li>
+  </ol>
+  <p>Cierra la ventana con <kbd>Cerrar</kbd>: la lista sigue como estaba, con los mismos filtros.</p>
+
+  <h3>Qué no se muestra, y por qué</h3>
+  <p>La auditoría enseña lo mínimo para entender qué pasó. Por eso, aunque el sistema lo guarde, estas cosas <strong>nunca</strong> aparecen:</p>
+  <div class="tabla-envoltura"><table class="tabla">
+    <tr><th>Qué no se muestra</th><th>Por qué</th></tr>
+    <tr><td>Las contraseñas. Solo se ve que alguien la cambió o la restableció, y quién.</td><td>Son secretas.</td></tr>
+    <tr><td>El DNI, también el de una cuenta nueva.</td><td>Es un dato personal, y la contraseña inicial es el DNI.</td></tr>
+    <tr><td>El QR del carnet y su contenido; el código o el enlace de una solicitud de inscripción.</td><td>Con el QR se entra a la piscina, y con el código se sigue una solicitud ajena.</td></tr>
+    <tr><td>Los datos de salud: alergias, enfermedades, medicamentos, tipo de sangre y seguro. Si cambiaron, se ve el nombre del campo («Alergias», por ejemplo), pero no lo que decía ni lo que dice.</td><td>Son datos sensibles, y de menores de edad. La ley pide mostrar lo mínimo.</td></tr>
+    <tr><td>El texto de una evaluación o de un comentario.</td><td>Son opiniones sobre el alumno, y pueden contar algo de su salud.</td></tr>
+    <tr><td>Los números internos del sistema.</td><td>No le sirven a nadie en esta pantalla.</td></tr>
+  </table></div>
+  <p>En algunas operaciones, <strong>el motivo</strong> tampoco se muestra. Si pudiera contar algo de salud, sale «Se guardó un motivo, pero aquí no se muestra». Es el caso de rechazar evaluaciones, comentarios, fotos o cambios de nivel, de anular un comentario, y de la asistencia de un entrenador. Un dato que el sistema no conoce tampoco sale: aparece el aviso «Hay otros datos guardados que no se muestran».</p>
+  <div class="regla"><p>La razón es proteger los datos personales y de salud de los alumnos y del personal, como pide la Ley 29733. Por eso la pantalla dice quién, cuándo y qué cambió, sin el dato sensible.</p></div>
+
+  <h3>Lo que no aparece aquí</h3>
+  <p>Algunas cosas no se anotan en la auditoría, porque ya quedan registradas en otro lugar:</p>
+  <ul>
+    <li>La asistencia normal, con el QR o a mano durante la clase: queda en la propia asistencia, con quién la registró y cómo.</li>
+    <li>Lo que envía un entrenador (una evaluación, un comentario, una recomendación o una foto): queda en la propuesta. Lo que recepción aprueba o rechaza sí se anota.</li>
+    <li>Los bloqueos automáticos de una cuenta por falta de pago. Los ingresos al sistema y los intentos fallidos de contraseña solo quedan en el registro técnico.</li>
+    <li>Las descargas de los reportes, salvo la de «Inscripciones en línea».</li>
+    <li>Las altas y suspensiones de las academias: solo las ve AquaGestión.</li>
+    <li>Mirar la auditoría: consultar no deja rastro.</li>
+  </ul>
+
+  <h3>Nadie puede cambiar ni borrar la auditoría</h3>
+  <p>Ni tú, ni otro administrador, ni el Superadmin. La pantalla solo consulta: no hay botón para editar, anular ni borrar una operación, ni para cambiar su motivo. Si algo está mal, se corrige con otra operación que también queda anotada, por ejemplo un ajuste de caja o anular una asistencia.</p>
+  <div class="atencion"><p>Solo el administrador ve esta pantalla. La secretaria, el entrenador y el alumno no tienen esta opción en el menú, y si escriben la dirección a mano, sale «No tienes permiso para ver esta página». El Superadmin tampoco la ve: no ve los datos internos de una academia.</p></div>
+
+  <h3>Preguntas frecuentes</h3>
+  <details class="faq"><summary>¿Puedo borrar o corregir una operación que aparece aquí?</summary><div><p>No. La auditoría no se edita ni se borra, ni desde la pantalla ni desde el sistema. Si algo quedó mal, corrígelo con la operación que corresponde (por ejemplo, un ajuste de caja o anular una asistencia). Esa corrección también queda anotada.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo «Auditoría» en el menú?</summary><div><p>Solo la ve el administrador. Si necesitas revisar una operación, pídeselo a él.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -5343,6 +5412,14 @@ npm ci</code></pre>
           <dd>Lo que cabe en un Excel de «Inscripciones en línea»: como mucho 200 inscripciones, de fechas seguidas. Si el periodo tiene más, son varias partes, una por botón.</dd>
           <dt>QR</dt>
           <dd>El código cuadrado del carnet que se escanea para marcar asistencia. Es un código al azar, no el DNI.</dd>
+          <dt>Auditoría</dt>
+          <dd>
+            El registro de lo importante que se hizo en la academia: quién lo hizo, cuándo y qué cambió. Se consulta en la pantalla «Auditoría», solo el administrador, y nadie puede cambiarlo ni borrarlo.
+          </dd>
+          <dt>Motivo</dt>
+          <dd>
+            El texto que escribe quien hace una operación importante (de 3 a 200 caracteres), para explicar por qué la hizo. Queda en la auditoría. Algunos motivos no se muestran allí, para proteger los datos de salud.
+          </dd>
         </dl>
       </section>
 
@@ -5351,7 +5428,7 @@ npm ci</code></pre>
         <p class="resumen">Lo que el sistema todavía no hace, para que no lo busques.</p>
         <ul class="lista">
           <li>Videos de los alumnos: hoy solo se suben fotos.</li>
-          <li>La asistencia de los entrenadores (035) y la auditoría avanzada (036).</li>
+          <li>El Excel de la auditoría y «Ver datos anteriores» de una edición de alumno (036b).</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
           <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>

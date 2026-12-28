@@ -1372,6 +1372,26 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/asistencia-entrenadores.spec.ts`: siembra su propia academia por SQL y levanta su propia API con el reloj movido, así que no depende del día ni de la hora en que corre.
 
+## Después de traer la historia 036a
+
+La 036a trae la pantalla **Auditoría**, solo para el administrador: quién hizo cada operación importante, cuándo y qué cambió, con filtros y el detalle del antes y el después. Solo consulta: nadie puede cambiar ni borrar lo que aparece. Tiene **una migración nueva**, `20261230120000_auditoria_inalterable`: agrega los disparadores que impiden cambiar o borrar la auditoría, y los índices de la consulta. **No cambia ninguna fila ni convierte datos**: no hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 035b, sigue primero «Después de traer la historia 035b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma: el esquema cambió, porque hay índices nuevos en `auditoria`, `clases_particulares` y `multimedia`.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas. También corre la semilla, que no cambió en esta historia: repetirla no duplica ni modifica nada. Si prefieres solo la migración, `npm run db:migrar` (la de desarrollo) y `npm run db:migrar:pruebas` (la de pruebas) hacen lo mismo sin la semilla.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la auditoría».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/auditoria.spec.ts`: la secretaria cambia un horario y el administrador lo encuentra en «Auditoría». No depende del día ni de la hora.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2869,6 +2889,21 @@ Desde la 035b, el reporte **Asistencia de entrenadores** cuenta lo que recepció
 - Si dos entrenadores se cambian la clase a la misma hora, salen con falta. Regístralos cada uno en su propia clase (R1-2).
 - Dos entrenadores con el mismo nombre y apellidos salen iguales en la tabla. Usa el filtro **Entrenador** (R1-3).
 - «Reemplazos» puede ser mayor que «Faltas reemplazadas». No es un error: la guía de uso lo explica (R1-4).
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la auditoría
+
+Desde la 036a, el administrador ve en **Auditoría** quién hizo cada operación importante: cobros, cajas, cambios de horario, cuentas y más. La prueba de esta sección es cambiar el horario de un alumno como la secretaria, y encontrarlo como administrador. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la lista empieza vacía: la auditoría solo guarda lo que se hace con el sistema, no lo que trae la semilla.
+
+1. **Cambiar un horario.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y sigue «Probar el cambio de horario», pasos 1 a 4, con Valeria Andrea Mendoza Salas (DNI `20000001`). En el motivo escribe «Cambio de prueba para la auditoría».
+2. **Entrar como administrador.** Cierra la sesión y entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. Si te pide cambiar la contraseña la primera vez, hazlo (ver «Entrar como usuario de una academia»). Abre **Auditoría**, en el menú, después de **Usuarios**.
+3. **Buscar la operación.** En **Alumno**, busca a Valeria con el buscador de alumnos y pulsa **Ver operaciones**. Si no pones fechas, la lista va del día 1 del mes a hoy. Debe aparecer **Cambió el horario de un alumno**, con la fecha y la hora del cambio, **Quién** (la secretaria, con su rol «Secretaria»), el tipo **Horarios y clases del alumno** y, en **Sobre qué**, la mensualidad que cambió («Mensualidad de …»).
+4. **Ver el detalle.** Toca la fila. En **Antes** y **Después** están los días y horas de antes y de después, en palabras (por ejemplo, «Lunes 18:00»). Debajo sale el **Motivo** que escribió la secretaria, y en **Alumno** hay un enlace a **Ver la ficha**: al volver, los filtros siguen puestos.
+5. **Filtrar por tipo.** Pulsa **Limpiar**, elige en **Tipo** «Horarios y clases del alumno» y pulsa **Ver operaciones**. La misma operación aparece entre las de ese tipo.
+6. **Comprobar que no se cambia.** En la pantalla no hay ningún botón para editar, anular o borrar una operación. Si entras como la secretaria, el menú no tiene **Auditoría**.
+
+**Lo que no sale a propósito:** contraseñas, DNI, QR, códigos de solicitudes y datos de salud (en «Alergias», por ejemplo, solo dice que cambió). Está explicado en «Auditoría» de la guía de uso.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 

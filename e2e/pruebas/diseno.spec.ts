@@ -668,7 +668,8 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     await abrirInicio(page, 1024);
     const enlaces = page.locator('nav[aria-label="Opciones"]').getByRole('link');
     // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago» (19 → 20); 045b, criterio 33: «Clases por completar» (20 → 21).
-    await expect(enlaces).toHaveCount(21);
+    // spec 036a, criterio 19: el del administrador suma «Auditoría» (21 → 22).
+    await expect(enlaces).toHaveCount(22);
     const solicitudes = page.getByRole('link', { name: 'Solicitudes de inscripción' });
     expect((await solicitudes.boundingBox())!.width).toBeGreaterThanOrEqual(200);
     // El texto completo se ve (no solo está para el lector): ocupa más que un ícono.
@@ -686,7 +687,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     for (const ancho of [640, 1023]) {
       await abrirInicio(page, ancho);
       const opciones = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-      await expect(opciones).toHaveCount(21);
+      await expect(opciones).toHaveCount(22);
       await expect(page.getByRole('link', { name: 'Historial de caja' })).toBeVisible();
       expect(
         (await page.getByRole('link', { name: 'Solicitudes de inscripción' }).boundingBox())!.width,
@@ -3345,6 +3346,8 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   const PANTALLAS_DE_LA_021E: readonly PantallaDe021e[] = [
     { nombre: 'usuarios', roles: ['ADMIN'], ruta: () => '/panel/usuarios' },
+    // 036a, criterio 19: la lista con las operaciones que dejó la siembra por la API.
+    { nombre: 'auditoría', roles: ['ADMIN'], ruta: () => '/panel/auditoria' },
     { nombre: 'restablecer contraseña', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/restablecer' },
     {
       nombre: 'restablecer contraseña con la persona encontrada',
@@ -3403,6 +3406,15 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   const DIALOGOS_DE_LA_021E: readonly DialogoDe021e[] = [
     { nombre: 'nuevo usuario', ruta: () => '/panel/usuarios', abrir: (p) => abrirConElBoton('Nuevo usuario')(p) },
+    {
+      // Cada fila de la lista empieza por su fecha.
+      nombre: 'detalle de una operación de la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: async (p) => {
+        await abrirConElBoton(/^\d{2}\/\d{2}\/\d{4}/)(p);
+        await expect(p.getByRole('dialog').getByText('Fecha y hora')).toBeVisible();
+      },
+    },
     {
       nombre: 'restablecer contraseña (desde usuarios)',
       ruta: () => '/panel/usuarios',

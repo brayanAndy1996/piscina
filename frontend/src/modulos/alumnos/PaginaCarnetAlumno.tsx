@@ -123,10 +123,20 @@ function ContenidoCarnetAlumno() {
   const ubicacion = useLocation();
   const navegar = useNavigate();
   useIrALaSeccionDelHash(consulta.data !== undefined, ubicacion.hash);
-  const vieneDeLaLista = (ubicacion.state as { desdeLista?: unknown } | null)?.desdeLista === true;
-  // Desde la lista, «volver» retrocede en el historial: así vuelve con los filtros y la página que tenía.
-  const volverALaLista = (evento: MouseEvent<HTMLAnchorElement>) => {
-    if (!vieneDeLaLista || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey)
+  const origen = ubicacion.state as { desdeLista?: unknown; desdeAuditoria?: unknown } | null;
+  // Desde «Auditoría» se puede llegar a quien nunca pagó: no es alumno y no tiene ficha.
+  const sinFichaDesdeAuditoria = origen?.desdeAuditoria === true && esErrorDeApi(consulta.error, 404);
+  const vieneDeDondeSeVuelve = origen?.desdeLista === true || sinFichaDesdeAuditoria;
+  // Desde la lista (o la auditoría), «volver» retrocede en el historial: así vuelve con los filtros y la página que tenía.
+  const volverAtras = (evento: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !vieneDeDondeSeVuelve ||
+      evento.button !== 0 ||
+      evento.metaKey ||
+      evento.ctrlKey ||
+      evento.shiftKey ||
+      evento.altKey
+    )
       return;
     evento.preventDefault();
     void navegar(-1);
@@ -147,8 +157,12 @@ function ContenidoCarnetAlumno() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/panel/alumnos" onClick={volverALaLista} className={ESTILO_ENLACE}>
-        ← Volver a la lista de alumnos
+      <Link
+        to={sinFichaDesdeAuditoria ? '/panel/auditoria' : '/panel/alumnos'}
+        onClick={volverAtras}
+        className={ESTILO_ENLACE}
+      >
+        {sinFichaDesdeAuditoria ? '← Volver a Auditoría' : '← Volver a la lista de alumnos'}
       </Link>
       <h1 className="titulo-pagina">Carnet del alumno</h1>
 
@@ -283,7 +297,11 @@ function ContenidoCarnetAlumno() {
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
           <div className="space-y-3">
-            <Alerta>{mensajeDeCarnet(consulta.error)}</Alerta>
+            <Alerta>
+              {sinFichaDesdeAuditoria
+                ? 'Esta persona todavía no es alumno: no tiene ficha.'
+                : mensajeDeCarnet(consulta.error)}
+            </Alerta>
             {esErrorDeApi(consulta.error, 404) ? null : (
               <button type="button" onClick={() => void consulta.refetch()} className={ESTILO_BOTON.secundario}>
                 Volver a intentar

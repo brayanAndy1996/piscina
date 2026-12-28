@@ -35,6 +35,7 @@ export {
   Menu,
   Receipt,
   ScanLine,
+  ScrollText,
   Search,
   Settings,
   TrendingUp,

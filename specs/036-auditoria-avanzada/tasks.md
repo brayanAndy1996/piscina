@@ -4,21 +4,21 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 
 ## 036a · Consultar
 
-- [ ] T1 · test-writer · Protegidas que cambian: las siete que cuentan 29 permisos. Commit propio (criterio 3)
-- [ ] T2 · test-writer · Nuevas en rojo: registro inalterable como app y como dueño, y sin rutas que escriban (criterio 1)
-- [ ] T3 · test-writer · Nuevas en rojo: permisos, dos academias, transacción con la academia cambiada, AquaGestión, web y sistema (criterios 3 a 5)
-- [ ] T4 · test-writer · Nuevas en rojo: qué trae la fila, fechas de Lima en tres zonas y el filtro por alumno con un registro de cada clase (criterios 6, 7 y 10)
-- [ ] T5 · test-writer · Nuevas en rojo: una muestra de cada operación del catálogo con su texto exacto, lo que nunca sale, motivos, dato y operación desconocidos, la prueba que lee el código, nombres de hoy, borrados y mal formados
+- [x] T1 · test-writer · Protegidas que cambian: las siete que cuentan 29 permisos. Commit propio (criterio 3)
+- [x] T2 · test-writer · Nuevas en rojo: registro inalterable como app y como dueño, y sin rutas que escriban (criterio 1)
+- [x] T3 · test-writer · Nuevas en rojo: permisos, dos academias, transacción con la academia cambiada, AquaGestión, web y sistema (criterios 3 a 5)
+- [x] T4 · test-writer · Nuevas en rojo: qué trae la fila, fechas de Lima en tres zonas y el filtro por alumno con un registro de cada clase (criterios 6, 7 y 10)
+- [x] T5 · test-writer · Nuevas en rojo: una muestra de cada operación del catálogo con su texto exacto, lo que nunca sale, motivos, dato y operación desconocidos, la prueba que lee el código, nombres de hoy, borrados y mal formados
   (criterios 11 a 16)
-- [ ] T6 · tester · Confirma que fallan por la razón esperada
-- [ ] T7 · backend · Migración: disparadores e índices (criterios 1 y 2)
-- [ ] T8 · backend · Contratos, permiso y `HEAD` (criterio 3)
-- [ ] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
-- [ ] T10 · backend · Lectura por tramos, objetos del alumno y nombres por lotes; rutas de lista, detalle y opciones, con pruebas de orden, páginas, filtros y sin escrituras (criterios 4 a 10, 17 y 18)
-- [ ] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
-- [ ] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
-- [ ] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
-- [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T6 · tester · Confirma que fallan por la razón esperada
+- [x] T7 · backend · Migración: disparadores e índices (criterios 1 y 2)
+- [x] T8 · backend · Contratos, permiso y `HEAD` (criterio 3)
+- [x] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
+- [x] T10 · backend · Lectura por tramos, objetos del alumno y nombres por lotes; rutas de lista, detalle y opciones, con pruebas de orden, páginas, filtros y sin escrituras (criterios 4 a 10, 17 y 18)
+- [x] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
+- [x] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
+- [x] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
+- [x] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - un registro, alumno o persona de otra academia, por la dirección, los filtros o `despuesDe`;
   - el Superadmin, la secretaria y un administrador recién desactivado;
   - un DNI, token, código de solicitud, id o dato de salud escondido en `datos_antes`, `datos_despues` o el motivo;
@@ -26,8 +26,8 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
   - un registro de X que falta, o uno de otro alumno que se cuela;
   - 23:59:59.999, el cambio de mes, y cien registros en el mismo milisegundo entre dos páginas;
   - cambiar o borrar un registro por cualquier vía
-- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor compara el catálogo con cada servicio que registra
-- [ ] T16 · documentador · Arquitectura, guías, backlog y cierre (criterio 21)
+- [x] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor compara el catálogo con cada servicio que registra
+- [x] T16 · documentador · Arquitectura, guías, backlog y cierre (criterio 21)
 
 ## 036b · Excel y datos anteriores
 
