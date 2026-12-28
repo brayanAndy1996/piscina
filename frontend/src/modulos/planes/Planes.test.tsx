@@ -199,6 +199,8 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/cajas/dia',
       '/panel/reportes',
       '/panel/usuarios',
+      // Spec 036a, criterio 19: «Auditoría», solo del administrador.
+      '/panel/auditoria',
       '/panel/restablecer',
       '/panel/configuracion',
       '/panel/planes',

@@ -571,7 +571,8 @@ const MUESTRAS: Muestra[] = [
         metodo: 'QR',
         nivelDistinto: true,
         motivo: 'Llegó por trabajo',
-        faltasCubiertas: 1,
+        // La API guarda los ids de las faltas (020): se muestra cuántas son, nunca los ids.
+        faltasCubiertas: ['7b0a0000-0000-4000-8000-0000000000f1'],
       },
     }),
     datos: [

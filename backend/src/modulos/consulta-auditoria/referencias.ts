@@ -1,7 +1,7 @@
 import { type ActorDeAuditoria, type AlumnoDeAuditoria, periodoDeMeses, type RolUsuario } from '@aquagestion/contratos';
 import { periodoEnPalabras } from '../../comun/periodo';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { CATALOGO, NOMBRE_DE_ACTOR_SIN_PERSONA } from './dominio/catalogo';
+import { CATALOGO, NOMBRE_DE_ACTOR_SIN_PERSONA, NOMBRE_DE_ROL } from './dominio/catalogo';
 import { referenciasDeLosDatos } from './dominio/descripcion';
 import {
   esObjeto,
@@ -21,13 +21,6 @@ import type { Registro } from './lectura';
  * Los nombres de hoy de todo lo que refieren unos registros (spec 036, plan §4; criterio 16): una consulta por tabla con `= ANY`, nunca una por fila, siempre con
  * `academia_id`. De cada persona, solo nombres, apellidos, rol y estado (nunca el DNI).
  */
-
-export const NOMBRE_DE_ROL: Readonly<Record<RolUsuario, string>> = {
-  ADMIN: 'Administrador',
-  SECRETARIA: 'Secretaria',
-  ENTRENADOR: 'Entrenador',
-  ALUMNO: 'Alumno',
-};
 
 interface Persona {
   id: string;
@@ -350,7 +343,7 @@ export class Referencias {
       const caja = this.cajas.get(id);
       if (caja === undefined) return null;
       const persona = this.personas.get(caja.abierta_por);
-      const de = persona === undefined ? '' : `, de ${persona.nombres} ${persona.apellidos}`;
+      const de = persona === undefined ? '' : `, de ${persona.nombres} ${persona.apellidos}${inactivo(persona.estado)}`;
       return `Caja del ${fechaEnPalabras(caja.fecha)}${de}`;
     }
     const cierre = this.cierres.get(id);

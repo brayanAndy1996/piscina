@@ -3,6 +3,7 @@ import {
   CAMPOS_CONFIGURACION,
   CAMPOS_DATOS_DE_PAGO,
   CLAVES_CONFIGURACION,
+  type RolUsuario,
   type TipoDeAuditoria,
   TIPOS_DE_AUDITORIA,
 } from '@aquagestion/contratos';
@@ -129,7 +130,13 @@ const estadoDeAgendada = palabra({ AGENDADA: 'Agendada', CANCELADA: 'Cancelada' 
 const estadoDeRecuperable = palabra({ VIGENTE: 'Vigente', ANULADA: 'Anulada' });
 const estadoDeCierre = palabra({ VIGENTE: 'Vigente', ANULADO: 'Anulado' });
 const estadoDePagoAEntrenador = palabra({ CANCELADO: 'Cancelado', ANULADO: 'Anulado' });
-const roles = palabra({ ADMIN: 'Administrador', SECRETARIA: 'Secretaria', ENTRENADOR: 'Entrenador', ALUMNO: 'Alumno' });
+export const NOMBRE_DE_ROL: Readonly<Record<RolUsuario, string>> = {
+  ADMIN: 'Administrador',
+  SECRETARIA: 'Secretaria',
+  ENTRENADOR: 'Entrenador',
+  ALUMNO: 'Alumno',
+};
+const roles = palabra(NOMBRE_DE_ROL);
 const llegada = palabra({ PUNTUAL: 'Puntual', TARDE: 'Tarde' });
 const tipoDeEntrenador = palabra({ TITULAR: 'Titular', REEMPLAZO: 'Reemplazo' });
 const resultadoDeCierre = palabra({
@@ -343,7 +350,16 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
   ]),
 
   // --- Horarios y clases del alumno ---
-  MATRICULA_HORARIO_CAMBIADO: op('Cambió el horario de un alumno', 'HORARIOS_Y_CLASES', 'PANTALLA', [horario]),
+  MATRICULA_HORARIO_CAMBIADO: op(
+    'Cambió el horario de un alumno',
+    'HORARIOS_Y_CLASES',
+    'PANTALLA',
+    [horario],
+    [
+      // Antes de la 038b se guardaban las clases y no el horario.
+      'claseIds',
+    ],
+  ),
   CLASES_EXTRA_ASIGNADAS: op('Asignó clases extra', 'HORARIOS_Y_CLASES', '-', [clasesExtra], ['alumnoId']),
   CLASES_EXTRA_QUITADAS: op(
     'Quitó clases extra',
@@ -423,7 +439,7 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
       campo('estadoLlegada', 'Puntual o tarde', llegada),
       campo('metodo', 'Cómo se identificó', palabra({ QR: 'Con su QR', MANUAL: 'A mano' })),
       campo('nivelDistinto', 'De otro nivel', siNo),
-      campo('faltasCubiertas', 'Faltas cubiertas', entero),
+      cuantos('faltasCubiertas', 'Faltas cubiertas'),
     ],
     // `motivo`: la copia del motivo del registro (criterio 13).
     ['alumnoId', 'motivo'],

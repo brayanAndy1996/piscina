@@ -33,6 +33,8 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Cajas del día', '/panel/cajas/dia'],
     ['Reportes', '/panel/reportes'],
     ['Usuarios', '/panel/usuarios'],
+    // spec 036a, criterio 19: el menú del administrador suma «Auditoría», después de «Usuarios».
+    ['Auditoría', '/panel/auditoria'],
     ['Restablecer contraseña', '/panel/restablecer'],
     ['Configuración', '/panel/configuracion'],
     ['Planes', '/panel/planes'],
