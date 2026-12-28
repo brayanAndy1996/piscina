@@ -1,33 +1,20 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
-  type ConsultaAuditoria,
   consultaAuditoriaSchema,
-  errorDelRangoDeReporte,
   FILAS_POR_PAGINA_DE_AUDITORIA,
-  rangoDeReporte,
   respuestaAuditoriaSchema,
   type RespuestaAuditoria,
 } from '@aquagestion/contratos';
-import { ErrorNegocio } from '../../comun/errores';
-import { hoyEnLima } from '../../comun/fechas';
-import { MENSAJE_SOLICITUD_INVALIDA, ValidarCon } from '../../comun/validacion';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { instantesDelRangoEnLima } from '../reportes/dominio/instantes';
+import { consultaInvalida } from '../reportes/errores';
+import { resolverConsultaDeAuditoria } from './consulta';
 import { filaDelRegistro } from './filas';
 import { leerPagina, leerRegistro, type Posicion } from './lectura';
 import { leerObjetosDelAlumno } from './objetos-del-alumno';
 import { Referencias } from './referencias';
-
-/** El 400 de un parámetro que solo se puede comprobar con el reloj o con la base, con el formato de los esquemas. */
-const consultaInvalida = (campo: string, mensaje: string): ErrorNegocio =>
-  new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores: [{ campo, mensaje }] });
-
-export interface ConsultaResuelta extends ConsultaAuditoria {
-  readonly desde: string;
-  readonly hasta: string;
-}
 
 /**
  * `GET /api/auditoria` (spec 036, criterios 6 a 10): una sola transacción `REPEATABLE READ` de la academia de la sesión, sin bloqueos y sin escribir nada
@@ -40,17 +27,8 @@ export class ListaDeAuditoriaService {
     @Inject(RELOJ) private readonly reloj: Reloj,
   ) {}
 
-  resolver(cruda: Record<string, string | string[]>): ConsultaResuelta {
-    const consulta = new ValidarCon(consultaAuditoriaSchema).transform(cruda);
-    const hoy = hoyEnLima(this.reloj.ahora());
-    const rango = rangoDeReporte(consulta, hoy);
-    const error = errorDelRangoDeReporte(rango, hoy);
-    if (error !== null) throw consultaInvalida(error.campo, error.mensaje);
-    return { ...consulta, ...rango };
-  }
-
   async leer(sesion: SesionVerificada, cruda: Record<string, string | string[]>): Promise<RespuestaAuditoria> {
-    const consulta = this.resolver(cruda);
+    const consulta = resolverConsultaDeAuditoria(consultaAuditoriaSchema, cruda, this.reloj.ahora());
     const { filas, hayMas } = await this.baseDatos.conAcademia(
       sesion.usuario.academiaId,
       async (tx) => {

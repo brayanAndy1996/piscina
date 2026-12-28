@@ -27,6 +27,7 @@
 // Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion` y con ella sus privilegios. No cambia nada más.
 // Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta de `PRIVILEGIOS_APP` suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
@@ -418,6 +419,9 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'cambios_datos_alumno|auditoria_id|SELECT',
       'cambios_datos_alumno|alumno_id|SELECT',
       'cambios_datos_alumno|creado_en|SELECT',
+      // Historia 036b, criterio 22: las dos columnas calculadas sin datos de salud.
+      'cambios_datos_alumno|valores_antes_visibles|SELECT',
+      'cambios_datos_alumno|valores_despues_visibles|SELECT',
       // Historia 041a, criterios 10 y 11: `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven; sin DELETE).
       'propuestas_evaluacion|*|SELECT',
       'propuestas_evaluacion|*|INSERT',

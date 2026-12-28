@@ -31,25 +31,25 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 
 ## 036b · Excel y datos anteriores
 
-- [ ] T17 · test-writer · Protegidas que cambian: las dos listas de privilegios y las columnas legibles de `modelo.test.ts`. Commit propio (criterio 22)
-- [ ] T18 · test-writer · Nuevas en rojo: lo que la app puede y no puede leer, campo desconocido, datos anteriores sin salud y solo por su ruta, y su registro, también con dos pedidos a la vez (criterios 22 a 24)
-- [ ] T19 · test-writer · Nuevas en rojo: permiso y sesión con el turno, contenido dentro del `.xlsx`, cuadre con todas las páginas de la lista, 5 000 y 5 001, cola y registro de la descarga (criterios 25 a 28)
-- [ ] T20 · tester · Confirma que fallan por la razón esperada
-- [ ] T21 · backend · Migración, privilegios y ruta de datos anteriores (criterios 22 a 24)
-- [ ] T22 · backend · Excel con la base de la 033 y su registro; medición (criterios 25 a 29)
-- [ ] T23 · frontend · «Descargar Excel» y «Ver datos anteriores», con pruebas de componentes (criterio 30)
-- [ ] T24 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T17 · test-writer · Protegidas que cambian: las dos listas de privilegios y las columnas legibles de `modelo.test.ts`. Commit propio (criterio 22)
+- [x] T18 · test-writer · Nuevas en rojo: lo que la app puede y no puede leer, campo desconocido, datos anteriores sin salud y solo por su ruta, y su registro, también con dos pedidos a la vez (criterios 22 a 24)
+- [x] T19 · test-writer · Nuevas en rojo: permiso y sesión con el turno, contenido dentro del `.xlsx`, cuadre con todas las páginas de la lista, 5 000 y 5 001, cola y registro de la descarga (criterios 25 a 28)
+- [x] T20 · tester · Confirma que fallan por la razón esperada
+- [x] T21 · backend · Migración, privilegios y ruta de datos anteriores (criterios 22 a 24)
+- [x] T22 · backend · Excel con la base de la 033 y su registro; medición (criterios 25 a 29)
+- [x] T23 · frontend · «Descargar Excel» y «Ver datos anteriores», con pruebas de componentes (criterio 30)
+- [x] T24 · adversarial · Máximo 3 rondas. Atacar:
   - una alergia que se lee por la base, la ruta, el Excel o el registro técnico;
   - un motivo reservado dentro del archivo descomprimido;
   - datos entregados sin su registro, o dos registros por la misma consulta;
   - un archivo pedido por quien deja de ser administrador mientras espera;
   - una descarga que deja sin reportes a otra academia
-- [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T26 · documentador · Arquitectura, guías, backlog y cierre (criterio 31)
+- [x] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T26 · documentador · Arquitectura, guías, backlog y cierre (criterio 31)
 
 ## Solo ruta crítica, en cada entrega
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas

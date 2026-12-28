@@ -35,5 +35,7 @@ export {
   type FormatoDeArchivo,
   type OpcionesDeLaExportacion,
 } from './exportacion/exportacion.service';
+export { fechaCorta, fechaYHoraEnLima, textoDeGeneracion, textoDelPeriodo } from './exportacion/formato';
 export { generarPdfDeReporte } from './exportacion/pdf';
+export { reporteDemasiadoGrande } from './errores';
 export { ReportesModule } from './reportes.module';

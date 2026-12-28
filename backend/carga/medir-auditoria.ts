@@ -22,7 +22,7 @@ interface Cuerpo {
 const RAIZ = path.resolve(__dirname, '..');
 
 /** La API compilada sobre la base de carga, con el rol de la API, hasta que responda. */
-async function arrancarApi(urlApp: string, puerto: number): Promise<{ api: ChildProcess; origen: string }> {
+export async function arrancarApi(urlApp: string, puerto: number): Promise<{ api: ChildProcess; origen: string }> {
   const api = spawn(process.execPath, [path.join(RAIZ, 'dist', 'main.js')], {
     cwd: RAIZ,
     env: {
@@ -47,7 +47,7 @@ async function arrancarApi(urlApp: string, puerto: number): Promise<{ api: Child
   throw new Error('La API no respondió. ¿Está compilada (npm run build -w @aquagestion/backend)?');
 }
 
-const medianaDe = (tiempos: readonly number[]): number =>
+export const medianaDe = (tiempos: readonly number[]): number =>
   [...tiempos].sort((a, b) => a - b)[Math.floor(tiempos.length / 2)] ?? 0;
 
 async function principal(argv: readonly string[]): Promise<void> {

@@ -1,5 +1,15 @@
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import type { RespuestaDatosAnteriores } from '@aquagestion/contratos';
+import { useInfiniteQuery, useIsMutating, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDescargaDeArchivo } from '../reportes/hooks';
+import { esSinAcceso } from '../reportes/mensajes';
 import { useUsuario } from '../sesion/contexto';
+import {
+  CLAVE_CERRAR_SESION,
+  esErrorDeCambioDeSesion,
+  useConfirmarSesion,
+  useVigilanteDeLaSesion,
+} from '../sesion/hooks';
 import * as api from './api';
 import { type ConsultaDeAuditoria, textoDeLaConsulta } from './consulta';
 
@@ -64,4 +74,82 @@ export function useDetalleDeAuditoria(id: string | null) {
     enabled: id !== null,
     ...SIN_MEMORIA,
   });
+}
+
+const nombreDeRespaldoDelExcel = ({ desde, hasta }: ConsultaDeAuditoria) => `auditoria-${desde}-al-${hasta}.xlsx`;
+
+/** «Descargar Excel» (036b, criterio 30), con las reglas de las descargas de los reportes. */
+export function useDescargarAuditoria() {
+  return useDescargaDeArchivo(api.obtenerExcel, nombreDeRespaldoDelExcel);
+}
+
+export type EstadoDeLosAnteriores =
+  | { paso: 'sin-pedir' }
+  | { paso: 'pidiendo' }
+  | { paso: 'visto'; datos: RespuestaDatosAnteriores }
+  | { paso: 'error'; error: unknown };
+
+const SIN_PEDIR: EstadoDeLosAnteriores = { paso: 'sin-pedir' };
+
+/**
+ * «Ver datos anteriores» (036b, criterios 23, 24 y 30). No es una consulta de TanStack Query a propósito: cada pedido queda registrado, así que solo sale al
+ * pulsar el botón (nunca al pintar, al recuperar el foco ni como reintento) y lo recibido vive únicamente en el estado de quien lo muestra, sin caché,
+ * historial ni almacenamiento. Desaparece al desmontarse (cerrar el detalle), al cerrar sesión, al perder la sesión y si la sesión pasa a ser de otra persona.
+ * Un 401 o un 403 avisa a la pantalla para que no deje nada a la vista.
+ */
+export function useDatosAnteriores(id: string, alPerderAcceso: (error: unknown) => void) {
+  const cliente = useQueryClient();
+  const confirmarSesion = useConfirmarSesion();
+  const vigilarLaSesion = useVigilanteDeLaSesion();
+  const cerrandoLaSesion = useIsMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0;
+  const [estado, setEstado] = useState(SIN_PEDIR);
+  // Cada vez que se descarta lo pedido cambia el turno: una respuesta de un turno anterior no se guarda.
+  const turno = useRef(0);
+  const enCurso = useRef(false);
+  const dejarDeVigilar = useRef<(() => void) | null>(null);
+
+  const descartar = useCallback(() => {
+    turno.current += 1;
+    enCurso.current = false;
+    dejarDeVigilar.current?.();
+    dejarDeVigilar.current = null;
+  }, []);
+  const olvidar = useCallback(() => {
+    descartar();
+    setEstado(SIN_PEDIR);
+  }, [descartar]);
+  useEffect(() => descartar, [descartar]);
+
+  if (cerrandoLaSesion && estado.paso !== 'sin-pedir') setEstado(SIN_PEDIR);
+
+  const pedir = async () => {
+    const seEstaCerrando = () => cliente.isMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0;
+    // Un doble clic no puede pedirlos dos veces.
+    if (enCurso.current || seEstaCerrando()) return;
+    descartar();
+    enCurso.current = true;
+    const mio = turno.current;
+    const { sigue, vigilar } = vigilarLaSesion();
+    dejarDeVigilar.current = vigilar(olvidar);
+    setEstado({ paso: 'pidiendo' });
+    try {
+      await confirmarSesion();
+      if (mio !== turno.current || seEstaCerrando()) return;
+      const datos = await api.obtenerDatosAnteriores(id);
+      if (mio !== turno.current) return;
+      if (!sigue() || seEstaCerrando()) olvidar();
+      else setEstado({ paso: 'visto', datos });
+    } catch (error) {
+      if (mio !== turno.current) return;
+      if (esErrorDeCambioDeSesion(error)) olvidar();
+      else if (esSinAcceso(error)) {
+        olvidar();
+        alPerderAcceso(error);
+      } else setEstado({ paso: 'error', error });
+    } finally {
+      if (mio === turno.current) enCurso.current = false;
+    }
+  };
+
+  return { estado, pedir: () => void pedir() };
 }

@@ -34,6 +34,7 @@
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
+// Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -295,9 +296,16 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['dni', 'nombres', 'apellidos'].map((c) => efectivo('usuarios', c, 'UPDATE')),
   // Historia 042, criterio 2: `cambios_datos_alumno` (la app escribe los valores anteriores y nuevos y no los puede leer).
   efectivo('cambios_datos_alumno', null, 'INSERT'),
-  ...['id', 'academia_id', 'auditoria_id', 'alumno_id', 'creado_en'].map((c) =>
-    efectivo('cambios_datos_alumno', c, 'SELECT'),
-  ),
+  // Historia 036b, criterio 22: además lee las dos columnas calculadas sin datos de salud.
+  ...[
+    'id',
+    'academia_id',
+    'auditoria_id',
+    'alumno_id',
+    'creado_en',
+    'valores_antes_visibles',
+    'valores_despues_visibles',
+  ].map((c) => efectivo('cambios_datos_alumno', c, 'SELECT')),
   // Historia 041a, criterios 10 y 11: `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven: SELECT, INSERT y UPDATE solo del estado, la resolución (y la anulación del comentario) y `actualizado_en`; sin DELETE).
   efectivo('propuestas_evaluacion', null, 'SELECT'),
   efectivo('propuestas_evaluacion', null, 'INSERT'),

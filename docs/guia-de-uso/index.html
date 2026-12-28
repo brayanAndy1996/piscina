@@ -1245,6 +1245,8 @@ npm ci</code></pre>
     <tr><td>Ver reportes de asistencia (<a href="#mi-panel">Mi panel</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo sus clases)</td><td class="si">✔ (solo la propia)</td></tr>
     <tr><td>Ver clases particulares, ocupación por hora, excepciones y cierres (<a href="#reportes">Reportes</a>)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver la auditoría: quién hizo cada operación y qué cambió (<a href="#auditoria">Auditoría</a>)</td><td class="si">✔ (toda la academia; solo consulta)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Descargar la auditoría en Excel (<a href="#auditoria">Auditoría</a>)</td><td class="si">✔ (toda la academia; queda anotado)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver los datos anteriores de una edición de alumno (<a href="#auditoria">Auditoría</a>)</td><td class="si">✔ (sin los datos de salud; queda anotado)</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar pagos a entrenadores (<a href="#pagos-entrenadores">Pagos a entrenadores</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver los pagos que recibió</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo los propios)</td><td class="no">—</td></tr>
     <tr><td>Emitir certificados</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1330,7 +1332,7 @@ npm ci</code></pre>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
     <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto, los pagos a entrenadores y, solo para el administrador, las inscripciones en línea. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades, la asistencia de los entrenadores y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF; las inscripciones en línea, solo en Excel.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia (también la de los entrenadores) y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
-    <tr><td>Auditoría</td><td>Ver quién hizo cada operación importante, cuándo y qué cambió, con filtros y el detalle de antes y después. Solo consulta: nadie puede cambiar ni borrar lo que aparece.</td><td><span class="rol admin">Administrador</span></td><td><a href="#auditoria">Auditoría</a></td></tr>
+    <tr><td>Auditoría</td><td>Ver quién hizo cada operación importante, cuándo y qué cambió, con filtros y el detalle de antes y después. Solo consulta: nadie puede cambiar ni borrar lo que aparece. Se puede llevar a Excel, y ver los datos anteriores de una edición de alumno (sin los de salud).</td><td><span class="rol admin">Administrador</span></td><td><a href="#auditoria">Auditoría</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
     <tr><td>Planes</td><td>Definir los planes: precio, clases por mes, días, franjas y niveles.</td><td><span class="rol admin">Administrador</span></td><td><a href="#planes">Planes</a></td></tr>
@@ -1771,8 +1773,8 @@ npm ci</code></pre>
 
 <section class="modulo" id="auditoria">
   <h2><span class="icono">🧾</span> Auditoría</h2>
-  <p class="resumen">Aquí ves quién hizo cada operación importante de la academia, cuándo y qué cambió: cobros, cajas, cambios de horario, cuentas, asistencias y más. Solo consultas: nadie puede cambiar ni borrar lo que aparece aquí.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (toda la academia; solo consulta)</div>
+  <p class="resumen">Aquí ves quién hizo cada operación importante de la academia, cuándo y qué cambió: cobros, cajas, cambios de horario, cuentas, asistencias y más. Solo consultas: nadie puede cambiar ni borrar lo que aparece aquí. Lo que aparece se puede llevar a Excel.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> (toda la academia; solo consulta; lo que descarga o abre queda anotado)</div>
 
   <h3>Abrir la auditoría</h3>
   <ol class="pasos">
@@ -1790,6 +1792,19 @@ npm ci</code></pre>
   </table></div>
   <p>Pulsa <kbd>Ver operaciones</kbd> para aplicar los filtros, y <kbd>Limpiar</kbd> para volver a los valores de siempre. La lista trae 50 operaciones; <kbd>Ver más</kbd> trae las siguientes, sin repetir ninguna. Si no hay nada con esos filtros, dice «No hay operaciones con esos filtros».</p>
 
+  <h3>Descargar en Excel</h3>
+  <ol class="pasos">
+    <li>Con los filtros que quieras, pulsa <kbd>Descargar Excel</kbd>, arriba de la lista. Mientras se arma, el botón dice «Preparando el archivo…».</li>
+    <li>El archivo baja con lo que estás viendo: las mismas fechas, los mismos filtros y las mismas operaciones. Se llama con el nombre corto de la academia, la palabra «auditoria» y el periodo, por ejemplo <kbd>delfines-auditoria-2027-03-01-al-2027-03-08.xlsx</kbd>.</li>
+  </ol>
+  <p>El Excel tiene una hoja, <strong>Auditoría</strong>, con diez columnas: fecha y hora, quién, rol, tipo, operación, sobre qué, alumno, antes, después y motivo. Arriba dice el periodo, los filtros, quién lo bajó y el aviso <strong>Contiene datos del personal y de los alumnos. No lo compartas.</strong></p>
+  <ul>
+    <li>El <strong>motivo</strong> de las operaciones de dinero, cierres y ajustes sale completo. Si el motivo solo se ve en el sistema, el Excel dice «Ver en el sistema»; si nunca se muestra, dice «No se muestra».</li>
+    <li>No lleva el DNI, la dirección de internet de quien lo hizo, los datos anteriores de una edición ni los datos de salud.</li>
+    <li>Si el periodo tiene más de 5 000 operaciones, no sale el archivo: aparece «Son más de 5 000 operaciones. Elige menos días o un tipo.». Achica las fechas o elige un tipo.</li>
+  </ul>
+  <div class="regla"><p>Queda registrado quién lo descargó, cuándo, desde qué dirección de internet, las fechas, los filtros y cuántas operaciones trae. La descarga aparece en la lista siguiente, con el tipo «Consultas y descargas».</p></div>
+
   <h3>Ver el detalle</h3>
   <ol class="pasos">
     <li>Toca una fila. Se abre el detalle, con el nombre de la operación.</li>
@@ -1800,12 +1815,22 @@ npm ci</code></pre>
   </ol>
   <p>Cierra la ventana con <kbd>Cerrar</kbd>: la lista sigue como estaba, con los mismos filtros.</p>
 
+  <h3>Ver los datos anteriores de un alumno</h3>
+  <p>Cuando alguien cambia los datos de un alumno (sus datos personales, su contacto de emergencia o su apoderado), el sistema guarda lo que decían antes. Esa operación aparece como <strong>Editó los datos de un alumno</strong>, y su detalle dice qué campos cambiaron, por su nombre y sin valores.</p>
+  <ol class="pasos">
+    <li>Abre el detalle de esa operación y pulsa <kbd>Ver datos anteriores</kbd>. Los datos no se piden hasta que pulsas el botón; antes de pulsarlo ya ves el aviso <kbd>Queda registrado que los viste.</kbd></li>
+    <li>Sale una tabla con <strong>Antes</strong> y <strong>Después</strong> para cada dato que cambió: por ejemplo, «Celular del apoderado: antes 987 000 111; después 987 000 222». Un dato vacío dice «Sin dato».</li>
+    <li>Los datos de salud (tipo de sangre, enfermedades, alergias, medicamentos y seguro) no se muestran nunca. Si cambiaron, dice solo «Alergias: cambió. El valor no se muestra».</li>
+  </ol>
+  <p>Solo lo ve el administrador, y solo en las ediciones que guardaron lo que decían antes. Al cerrar el detalle, lo que se pidió desaparece: para verlo otra vez, vuelve a pulsar el botón.</p>
+  <div class="regla"><p>Queda anotado quién lo pidió, cuándo, desde qué dirección de internet, de qué alumno y de qué edición. Si lo pide varias veces el mismo día, queda anotado una sola vez por esa edición.</p></div>
+
   <h3>Qué no se muestra, y por qué</h3>
   <p>La auditoría enseña lo mínimo para entender qué pasó. Por eso, aunque el sistema lo guarde, estas cosas <strong>nunca</strong> aparecen:</p>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Qué no se muestra</th><th>Por qué</th></tr>
     <tr><td>Las contraseñas. Solo se ve que alguien la cambió o la restableció, y quién.</td><td>Son secretas.</td></tr>
-    <tr><td>El DNI, también el de una cuenta nueva.</td><td>Es un dato personal, y la contraseña inicial es el DNI.</td></tr>
+    <tr><td>El DNI, también el de una cuenta nueva. Solo aparece en «Ver datos anteriores», donde se ve el que tenía y el que tiene ahora.</td><td>Es un dato personal, y la contraseña inicial es el DNI.</td></tr>
     <tr><td>El QR del carnet y su contenido; el código o el enlace de una solicitud de inscripción.</td><td>Con el QR se entra a la piscina, y con el código se sigue una solicitud ajena.</td></tr>
     <tr><td>Los datos de salud: alergias, enfermedades, medicamentos, tipo de sangre y seguro. Si cambiaron, se ve el nombre del campo («Alergias», por ejemplo), pero no lo que decía ni lo que dice.</td><td>Son datos sensibles, y de menores de edad. La ley pide mostrar lo mínimo.</td></tr>
     <tr><td>El texto de una evaluación o de un comentario.</td><td>Son opiniones sobre el alumno, y pueden contar algo de su salud.</td></tr>
@@ -1822,7 +1847,7 @@ npm ci</code></pre>
     <li>Los bloqueos automáticos de una cuenta por falta de pago. Los ingresos al sistema y los intentos fallidos de contraseña solo quedan en el registro técnico.</li>
     <li>Las descargas de los reportes, salvo la de «Inscripciones en línea».</li>
     <li>Las altas y suspensiones de las academias: solo las ve AquaGestión.</li>
-    <li>Mirar la auditoría: consultar no deja rastro.</li>
+    <li>Mirar la lista o el detalle de la auditoría: consultar no deja rastro. Lo que sí queda anotado es descargar su Excel y pedir «Ver datos anteriores».</li>
   </ul>
 
   <h3>Nadie puede cambiar ni borrar la auditoría</h3>
@@ -1832,6 +1857,8 @@ npm ci</code></pre>
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Puedo borrar o corregir una operación que aparece aquí?</summary><div><p>No. La auditoría no se edita ni se borra, ni desde la pantalla ni desde el sistema. Si algo quedó mal, corrígelo con la operación que corresponde (por ejemplo, un ajuste de caja o anular una asistencia). Esa corrección también queda anotada.</p></div></details>
   <details class="faq"><summary>¿Por qué no veo «Auditoría» en el menú?</summary><div><p>Solo la ve el administrador. Si necesitas revisar una operación, pídeselo a él.</p></div></details>
+  <details class="faq"><summary>¿Por qué dice «Son más de 5 000 operaciones. Elige menos días o un tipo.»?</summary><div><p>El Excel tiene un tope de 5 000 operaciones. Pide un periodo más corto o elige un tipo, y vuelve a pulsar <kbd>Descargar Excel</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué no veo el valor de una alergia en «Ver datos anteriores»?</summary><div><p>Los datos de salud no se muestran en ninguna pantalla ni en el Excel: solo se dice que cambiaron. Son datos sensibles, y de menores de edad. La ley pide mostrar lo mínimo.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -3769,7 +3796,7 @@ npm ci</code></pre>
     </table>
   </div>
   <p>Un alumno inactivo también se puede corregir, pero sigue inactivo: corregir sus datos no lo reactiva.</p>
-  <div class="regla"><p>Esta página no cambia el nivel, el estado, la foto, el QR, las matrículas, los pagos ni la asistencia: cada cosa tiene su lugar en <a href="#evaluaciones">Evaluaciones</a>, <a href="#multimedia">Multimedia</a>, <a href="#carnet">Carnet digital</a> y <a href="#mensualidades">Mensualidades</a>. Los datos anteriores no se ven en ninguna pantalla: la auditoría dice qué campo cambió, quién y cuándo, pero no el valor.</p></div>
+  <div class="regla"><p>Esta página no cambia el nivel, el estado, la foto, el QR, las matrículas, los pagos ni la asistencia: cada cosa tiene su lugar en <a href="#evaluaciones">Evaluaciones</a>, <a href="#multimedia">Multimedia</a>, <a href="#carnet">Carnet digital</a> y <a href="#mensualidades">Mensualidades</a>. Los datos anteriores solo los ve el administrador, en «Auditoría» («Ver datos anteriores» en el detalle de la operación). Los de salud nunca se muestran, y queda anotado quién los pidió.</p></div>
 
   <h3 id="cambiar-dni">Cuando cambia el DNI</h3>
   <p>El DNI es el usuario con el que el alumno entra a la plataforma. Al cambiarlo en <kbd>Editar datos</kbd> y pulsar <kbd>Guardar cambios</kbd>, aparece la ventana <kbd>Cambiar el DNI</kbd>: «Su usuario de ingreso pasará a ser …. Se cerrarán sus sesiones y su contraseña no cambia.». Pulsa <kbd>Cambiar el DNI</kbd> para confirmar. Si el alumno todavía no tiene cuenta, esa ventana no aparece y solo cambia el DNI de su ficha. Si tiene cuenta, esto pasa después:</p>
@@ -5428,7 +5455,6 @@ npm ci</code></pre>
         <p class="resumen">Lo que el sistema todavía no hace, para que no lo busques.</p>
         <ul class="lista">
           <li>Videos de los alumnos: hoy solo se suben fotos.</li>
-          <li>El Excel de la auditoría y «Ver datos anteriores» de una edición de alumno (036b).</li>
           <li>Aplicación instalable (PWA), QR dinámico y certificados.</li>
           <li>Facturación electrónica SUNAT.</li>
           <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>

@@ -1372,6 +1372,11 @@ async function sembrar(): Promise<number> {
     const recuperableCreada =
       administradorId && plan && cantidadRecuperable > 0
         ? await enAcademia(cliente, delfinesId, async (tx) => {
+            // Ya existe aunque a la alumna le hayan cambiado el DNI (042): sin esto se crearía otra y chocaría la clave.
+            const anteriores = await tx.$queryRaw<{ id: string }[]>`
+              SELECT id::text AS id FROM clases_recuperables
+               WHERE academia_id = ${delfinesId}::uuid AND clave_idempotencia = ${RECUPERABLE_DE_EJEMPLO.claveIdempotencia}::uuid`;
+            if (anteriores.length > 0) return false;
             const alumnos = await tx.$queryRaw<{ id: string }[]>`
               INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
               VALUES (gen_random_uuid(), ${delfinesId}::uuid, ${RECUPERABLE_DE_EJEMPLO.dni}, ${RECUPERABLE_DE_EJEMPLO.nombres}, ${RECUPERABLE_DE_EJEMPLO.apellidos},

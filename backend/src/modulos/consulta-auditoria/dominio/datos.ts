@@ -280,12 +280,13 @@ export const recuperacionOExtra: Dato = {
   },
 };
 
-const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
+/** Los 21 campos que guarda una edición (042), con su nombre, en el orden en que se muestran. Los usan el detalle y «Ver datos anteriores». */
+export const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
   'alumno.dni': 'DNI',
   'alumno.nombres': 'Nombres',
   'alumno.apellidos': 'Apellidos',
   'alumno.fechaNacimiento': 'Fecha de nacimiento',
-  'alumno.telefono': 'Teléfono',
+  'alumno.telefono': 'Celular',
   'alumno.correo': 'Correo',
   'alumno.direccion': 'Dirección',
   'alumno.gradoColegio': 'Grado del colegio',
@@ -295,11 +296,11 @@ const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
   'fichaMedica.medicamentos': 'Medicamentos',
   'fichaMedica.seguro': 'Seguro',
   'fichaMedica.contactoEmergencia.nombre': 'Nombre del contacto de emergencia',
-  'fichaMedica.contactoEmergencia.telefono': 'Teléfono del contacto de emergencia',
+  'fichaMedica.contactoEmergencia.telefono': 'Celular del contacto de emergencia',
   'apoderado.nombres': 'Nombres del apoderado',
   'apoderado.apellidos': 'Apellidos del apoderado',
   'apoderado.dni': 'DNI del apoderado',
-  'apoderado.telefono': 'Teléfono del apoderado',
+  'apoderado.telefono': 'Celular del apoderado',
   'apoderado.parentesco': 'Parentesco del apoderado',
   'apoderado.correo': 'Correo del apoderado',
 };

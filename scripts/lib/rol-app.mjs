@@ -387,11 +387,17 @@ export const PRIVILEGIOS_APP = Object.freeze(
       privilegio: 'UPDATE',
     })),
     // Historia 042 (edición de los datos del alumno; criterios 1 y 2): el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta (dos triggers
-    // los limitan) y `cambios_datos_alumno` (la app agrega filas y lee solo las columnas sin valores; los valores anteriores y nuevos no los puede leer).
+    // los limitan) y `cambios_datos_alumno` (la app agrega filas y lee las columnas sin valores; los valores anteriores y nuevos completos no los puede leer).
     { tabla: 'alumnos', columna: 'dni', privilegio: 'UPDATE' },
     ...['dni', 'nombres', 'apellidos'].map((columna) => ({ tabla: 'usuarios', columna, privilegio: 'UPDATE' })),
     { tabla: 'cambios_datos_alumno', columna: null, privilegio: 'INSERT' },
     ...['id', 'academia_id', 'auditoria_id', 'alumno_id', 'creado_en'].map((columna) => ({
+      tabla: 'cambios_datos_alumno',
+      columna,
+      privilegio: 'SELECT',
+    })),
+    // Historia 036b (criterio 22): las dos columnas que calcula la base con esos valores sin los datos de salud.
+    ...['valores_antes_visibles', 'valores_despues_visibles'].map((columna) => ({
       tabla: 'cambios_datos_alumno',
       columna,
       privilegio: 'SELECT',

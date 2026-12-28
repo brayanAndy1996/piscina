@@ -94,9 +94,12 @@ export function referenciasDeLosDatos(
   return referencias;
 }
 
-/** El motivo que se ve según el catálogo (criterio 13). Una operación desconocida no trae ninguno. */
+/**
+ * El motivo que se ve según el catálogo (criterio 13). Una operación desconocida no trae ninguno, y una que no guarda motivo (`-`), tampoco, aunque hubiera uno
+ * guardado: así el detalle y el Excel dicen lo mismo (036b, criterios 26 y 27).
+ */
 export function motivoVisible(operacion: Operacion | undefined, motivo: string | null): MotivoDeAuditoria | null {
-  if (motivo === null || operacion === undefined) return null;
+  if (motivo === null || operacion === undefined || operacion.motivo === '-') return null;
   return operacion.motivo === 'SI' || operacion.motivo === 'PANTALLA'
     ? { visible: true, texto: motivo }
     : { visible: false };

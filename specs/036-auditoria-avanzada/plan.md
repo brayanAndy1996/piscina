@@ -150,7 +150,19 @@ los últimos 12 meses y un alumno con 1 000 objetos (unas 610 000 filas por acad
 
 La prueba del plan es `backend/test/integracion/consulta-auditoria/plan.test.ts` (120 000 filas de una sola academia).
 
-036b (criterio 29): pendiente.
+### 036b (criterio 29), 28/12/2026
+
+La misma base de carga (500 000 registros por academia en cinco años, más los casos pesados), sin estadísticas de `auditoria` ni de `cambios_datos_alumno`, con la API compilada y `backend/carga/medir-auditoria-excel.ts`. Las 5 000 filas
+son copias de registros al azar, de todas las clases y con sus objetos de verdad, en un mes sin otra cosa. Mientras se arma cada archivo, otra academia pide su lista sin parar. 5 peticiones por caso, en ms.
+
+| Caso | Mediana / peor | Lo que más esperó la otra academia |
+| --- | --- | --- |
+| Excel de 5 000 filas (197 KB) | 631 / 849 | 277 |
+| Dos a la vez de 5 000 filas | 998 y 1 004 | 250 |
+| Más de 5 000, sin filtros (422) | 161 / 192 | 68 |
+| Más de 5 000, un tipo (422) | 65 / 77 | 55 |
+
+**Datos anteriores** (100 000 ediciones en una academia): la primera vez, que registra, 8 / 16; otra vez el mismo día, 5 / 9; 50 pedidos a la vez de una misma edición o de 50 distintas, todos 200, el peor 303, y la otra academia, 326.
 
 ## Precisiones de las pruebas protegidas (28/12/2026)
 
@@ -168,3 +180,15 @@ La prueba del plan es `backend/test/integracion/consulta-auditoria/plan.test.ts`
 - **«Recuperación o extra»** se arma de `recuperacion`, `recuperacionAgendada` y `claseExtra`: con `claseExtra`, «Clase extra».
 - **«Sobre qué fue»** de un ingreso o egreso: «Movimiento de la caja del …», sin el número (la lista no lleva valores).
 - **`tieneDatosAnteriores`** ya es verdadero cuando la edición guardó valores; la ruta que los lee llega en la 036b.
+
+## Precisiones de la implementación (036b)
+
+- **Migración `20261231120000_datos_anteriores_visibles`.** Las columnas generadas tienen una guarda más que el plan: si la fila guardara un campo que no está entre los 21, su columna visible queda `{}` (quitar por nombre no bastaría).
+  El CHECK se crea `NOT VALID` y se valida en el mismo paso; si hubiera una fila con un campo desconocido, la migración avisa y sigue: el CHECK rige para lo nuevo y de esa fila no se entrega nada. El código de la 042 nunca escribió otro campo.
+- **`schema.prisma`** repite la expresión de las dos columnas en `dbgenerated`, tal como la devuelve `prisma db pull`: sin eso, `migrate dev` propondría quitarla.
+- **Excel.** Primero se leen solo los ids, con `LIMIT` 5 001 en cada tramo y en el total (el 422 no lee ninguna fila entera); luego, por lotes de 500, con la misma función que arma el detalle, cediendo el proceso entre lotes.
+  Un texto de más de 32 767 caracteres (lo que admite una celda) se corta con «…».
+- **Motivo de una operación sin columna de motivo («—»).** Si un registro trajera uno, el detalle devuelve `motivo: null` (antes, «no se muestra»), para que el Excel diga lo mismo (criterios 26 y 27).
+- **«Celular del apoderado»** en el detalle y en los datos anteriores, como en el formulario.
+- **Datos anteriores.** La respuesta recorre los 21 campos conocidos. Con la entrada del día ya escrita no se toma el bloqueo consultivo.
+- **Registro de la descarga:** entidad `auditoria`, «sobre qué fue» «Auditoría»; los filtros se guardan con su código o su id y el detalle los dice en palabras. El de los datos anteriores es un registro sobre el alumno.

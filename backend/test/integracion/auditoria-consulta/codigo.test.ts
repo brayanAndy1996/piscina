@@ -132,10 +132,13 @@ describe('criterio 15: cada operación que el código registra está en el catá
       'ASISTENCIA_ENTRENADOR_REGISTRADA',
       'ASISTENCIA_ENTRENADOR_ANULADA',
       'QR_ENTRENADOR_REGENERADO',
+      // Las dos de la 036b (criterios 24 y 28).
+      'AUDITORIA_DESCARGADA',
+      'DATOS_ANTERIORES_CONSULTADOS',
     ]) {
       expect(acciones).toContain(esperada);
     }
-    expect(acciones.size).toBeGreaterThanOrEqual(74);
+    expect(acciones.size).toBeGreaterThanOrEqual(76);
     expect(acciones).not.toContain('ACADEMIA_SUSPENDIDA');
   });
 

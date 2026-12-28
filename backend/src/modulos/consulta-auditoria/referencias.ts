@@ -1,7 +1,7 @@
 import { type ActorDeAuditoria, type AlumnoDeAuditoria, periodoDeMeses, type RolUsuario } from '@aquagestion/contratos';
 import { periodoEnPalabras } from '../../comun/periodo';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { CATALOGO, NOMBRE_DE_ROL } from './dominio/catalogo';
+import { CATALOGO, NOMBRE_DE_ACTOR_SIN_PERSONA, NOMBRE_DE_ROL } from './dominio/catalogo';
 import { referenciasDeLosDatos } from './dominio/descripcion';
 import {
   esObjeto,
@@ -302,9 +302,11 @@ export class Referencias {
   /** Quién hizo la operación (criterios 5 y 6). */
   quien(registro: Registro): ActorDeAuditoria {
     const sinPersona = (nombre: string): ActorDeAuditoria => ({ nombre, rol: null, inactivo: false });
-    if (registro.actorTipo === 'SUPERADMIN') return sinPersona('AquaGestión');
-    if (registro.actorTipo === 'PUBLICO') return sinPersona('Persona desde la web');
-    if (registro.actorTipo === 'SISTEMA' || registro.actorId === null) return sinPersona('Sistema');
+    if (registro.actorTipo === 'SUPERADMIN') return sinPersona(NOMBRE_DE_ACTOR_SIN_PERSONA.AQUAGESTION);
+    if (registro.actorTipo === 'PUBLICO') return sinPersona(NOMBRE_DE_ACTOR_SIN_PERSONA.WEB);
+    if (registro.actorTipo === 'SISTEMA' || registro.actorId === null) {
+      return sinPersona(NOMBRE_DE_ACTOR_SIN_PERSONA.SISTEMA);
+    }
     const persona = this.personas.get(registro.actorId);
     if (persona === undefined) return sinPersona(YA_NO_EXISTE);
     return {
@@ -460,6 +462,7 @@ const SOBRE_FIJO: ReadonlyMap<string, string> = new Map([
   ['logo_academia', 'Logo de la academia'],
   ['qr_yape_academia', 'QR de Yape'],
   ['reporte', 'Inscripciones en línea'],
+  ['auditoria', 'Auditoría'],
 ]);
 
 const ENTIDADES_CON_ID: ReadonlySet<string> = new Set([

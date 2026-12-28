@@ -805,10 +805,10 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Menores:** un menor lleva apoderado y contacto de emergencia. Si la fecha corregida lo hace menor, el apoderado confirma los
   textos y queda registrado a su nombre.
 - **Historial:** cada edición queda en auditoría con los campos que cambiaron, sin los valores. Los valores anteriores y nuevos se
-  guardan en una tabla que la aplicación escribe y no puede leer.
+  guardan en una tabla que la aplicación escribe y no puede leer. Desde la 036b, la aplicación lee solo las dos columnas sin los datos de salud, para «Ver datos anteriores».
 - **Migración:** `20261223054940_edicion_datos_alumno`. Hace falta `npm ci` (el esquema de Prisma cambió) y `npm run db:preparar`.
   Sin variables ni paquetes nuevos.
-- **Lo que todavía no trae:** editar a quien todavía no paga, ver el historial en pantalla (036), unir dos registros de la misma
+- **Lo que todavía no trae:** editar a quien todavía no paga, ver el historial en pantalla (la 036b lo trae, sin los datos de salud), unir dos registros de la misma
   persona o liberar un DNI de una inscripción que nunca se pagó.
 - **Cómo probarlo en tu PC:** sigue «Después de traer la historia 042» en la guía local.
 
@@ -1002,15 +1002,24 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): R1-2 a R1-4 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 035b» y «Probar el reporte de asistencia de entrenadores y «Mi asistencia»» en la guía local.
 
-**036a · Auditoría avanzada: consultar** está en revisión ([PR #92](https://github.com/brayanAndy1996/piscina/pull/92)). Es la primera de las dos entregas de la 036 (D-42, punto 6; criterios 1 a 21 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, corregida en la misma entrega ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
+**036a · Auditoría avanzada: consultar** ya está en `main` ([PR #92](https://github.com/brayanAndy1996/piscina/pull/92)). Es la primera de las dos entregas de la 036 (D-42, punto 6; criterios 1 a 21 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, corregida en la misma entrega ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
 
 - **Pantalla «Auditoría»** (`/panel/auditoria`), solo para el administrador, después de «Usuarios»: quién hizo cada operación importante, cuándo y qué cambió. Tiene filtros por fechas, tipo, quién y alumno; la lista de 50 en 50; y el detalle, con lo de antes y lo de después en palabras.
 - **Solo consulta:** el registro de `auditoria`, `auditoria_plataforma` y `cambios_datos_alumno` no se puede cambiar ni borrar, ni siquiera como dueño de las tablas (disparadores). La API no tiene ninguna ruta que escriba.
-- **Lo que no se muestra:** contraseñas, DNI, QR, códigos de solicitud, ids internos y datos de salud. Lo que el catálogo no conoce no sale.
+- **Lo que no se muestra:** contraseñas, DNI (la 036b lo muestra solo en «Ver datos anteriores»), QR, códigos de solicitud, ids internos y datos de salud. Lo que el catálogo no conoce no sale.
 - **Una migración nueva:** `20261230120000_auditoria_inalterable`, con los disparadores y los índices de la consulta. No cambia ninguna fila ni convierte datos.
 - **Lo que no trae:** el Excel de la auditoría y «Ver datos anteriores» de una edición de alumno (la 036b).
 - **Deuda** (en `specs/backlog.md`): F2, F3 y V1 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 036a» y «Probar la auditoría» en la guía local.
+
+**036b · Auditoría avanzada: Excel y datos anteriores** ya está en `main` ([PR #93](https://github.com/brayanAndy1996/piscina/pull/93)). Es la segunda y última entrega de la 036 (D-42, punto 6; D-43, puntos 14 y 16; criterios 22 a 31 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; la revisión la aprobó, sin bloqueantes ni importantes ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
+
+- **«Descargar Excel»** en la pantalla «Auditoría»: baja la lista con los filtros puestos, en una hoja de diez columnas. Hasta 5 000 operaciones; más, sale el aviso y no el archivo. Queda anotado quién lo descargó.
+- **«Ver datos anteriores»** en el detalle de «Editó los datos de un alumno»: el valor de antes y el de después de los datos personales, del contacto de emergencia y del apoderado, incluido el DNI. Los datos de salud no se muestran: solo dice que cambiaron. Queda anotado quién los vio.
+- **Una migración nueva:** `20261231120000_datos_anteriores_visibles`. Agrega dos columnas calculadas sin los datos de salud y un CHECK con los 21 campos de la edición; no cambia ninguna fila.
+- **Lo que no trae:** el PDF, que D-42 no pide.
+- **Deuda** (en `specs/backlog.md`): B1 a B3 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 036b» y «Probar el Excel y los datos anteriores de la auditoría» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -1134,6 +1143,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Asistencia de los entrenadores (035a):** el QR de cada entrenador lo lee el escáner de recepción, pero va a su propia ruta, y el de los alumnos no cambia. La falta la registra la tarea `faltas`, después de la de los alumnos. Un cambio de clase o de entrenador guarda antes lo pendiente, y `clases.actualizado_en` dice desde cuándo vale ese cambio. Las reglas están en `docs/arquitectura.md`.
 - **Consultar la asistencia de los entrenadores (035b):** el reporte R6 y «Mi asistencia» leen lo registrado con una sola función (`leerRegistrosDeEntrenadores`), y la pantalla «Entrenadores» usa la misma regla para decidir si un titular está cubierto. Solo cuentan las clases ya terminadas. Las reglas están en `docs/arquitectura.md`.
 - **Auditoría (036a):** la consulta lee `auditoria` por academia, con índices y tramos, y no escribe nada. Lo que se muestra sale de un catálogo cerrado de operaciones (`backend/src/modulos/consulta-auditoria/dominio/catalogo.ts`): lo que no está ahí no se ve. Las reglas están en `docs/arquitectura.md`.
+- **Auditoría: Excel y datos anteriores (036b):** el Excel usa la misma descripción que la lista y el detalle, y «Ver datos anteriores» recorre los 21 campos de la edición. La base entrega solo las columnas sin datos de salud (`valores_antes_visibles` y `valores_despues_visibles`). Cada descarga y cada consulta de datos anteriores queda anotada antes de entregar nada. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 

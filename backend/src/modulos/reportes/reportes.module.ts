@@ -27,6 +27,8 @@ import { ReportesService } from './reportes.service';
 @Module({
   imports: [AuditoriaModule, AutenticacionModule],
   controllers: [ReportesController, ReportesDeAsistenciaController, InscripcionesEnLineaController],
+  // La consulta de la auditoría (036b) descarga su Excel con la misma cola y los mismos generadores.
+  exports: [ExportacionService],
   providers: [
     ReportesService,
     OpcionesDeReportesService,

@@ -38,26 +38,44 @@ export const FILAS_POR_PAGINA_DE_AUDITORIA = 50;
 
 const idSchema = z.string('El identificador no es válido.').regex(PATRON_UUID, 'El identificador no es válido.');
 
+/** Los filtros que comparten la lista y el Excel. */
+const FILTROS = {
+  desde: fechaDeReporteSchema.optional(),
+  hasta: fechaDeReporteSchema.optional(),
+  tipo: z.enum(VALORES_DE_TIPO, 'El tipo no es válido.').optional(),
+  quien: z.union([z.enum(ACTORES_SIN_PERSONA), idSchema], 'La persona no es válida.').optional(),
+  alumnoId: idSchema.optional(),
+};
+
+/** Con los dos extremos se comprueba el rango aquí; con uno solo, el otro sale del reloj y lo comprueba la API. */
+const exigirRango = (
+  { desde, hasta }: { desde?: string | undefined; hasta?: string | undefined },
+  contexto: z.core.$RefinementCtx,
+): void => {
+  if (!fechaSchema.safeParse(desde).success || !fechaSchema.safeParse(hasta).success) return;
+  const mensaje = mensajeDelRangoDeReporte(desde as string, hasta as string);
+  if (mensaje !== null) contexto.addIssue({ code: 'custom', path: ['desde'], message: mensaje });
+};
+
 /**
  * `GET /api/auditoria` (criterios 6 a 10). Sin `desde` ni `hasta`, del día 1 del mes a hoy; como mucho 12 meses y nada futuro (criterio 10 de la 033): lo que depende
  * de hoy lo comprueba la API con su reloj. `quien` es el id de una persona del personal o `WEB`, `AQUAGESTION` o `SISTEMA`.
  */
 export const consultaAuditoriaSchema = z
-  .strictObject({
-    desde: fechaDeReporteSchema.optional(),
-    hasta: fechaDeReporteSchema.optional(),
-    tipo: z.enum(VALORES_DE_TIPO, 'El tipo no es válido.').optional(),
-    quien: z.union([z.enum(ACTORES_SIN_PERSONA), idSchema], 'La persona no es válida.').optional(),
-    alumnoId: idSchema.optional(),
-    despuesDe: idSchema.optional(),
-  })
-  .superRefine(({ desde, hasta }, contexto) => {
-    // Con los dos extremos se comprueba el rango aquí; con uno solo, el otro sale del reloj y lo comprueba la API.
-    if (!fechaSchema.safeParse(desde).success || !fechaSchema.safeParse(hasta).success) return;
-    const mensaje = mensajeDelRangoDeReporte(desde as string, hasta as string);
-    if (mensaje !== null) contexto.addIssue({ code: 'custom', path: ['desde'], message: mensaje });
-  });
+  .strictObject({ ...FILTROS, despuesDe: idSchema.optional() })
+  .superRefine(exigirRango);
 export type ConsultaAuditoria = z.infer<typeof consultaAuditoriaSchema>;
+
+/**
+ * `GET /api/auditoria/xlsx` (036b, criterio 25): los filtros de la lista. El archivo va entero, así que `despuesDe` es un 400 (con su campo).
+ */
+export const consultaExcelDeAuditoriaSchema = z
+  .strictObject({ ...FILTROS, despuesDe: z.never('La descarga no se pide por páginas.').optional() })
+  .superRefine(exigirRango);
+export type ConsultaExcelDeAuditoria = z.infer<typeof consultaExcelDeAuditoriaSchema>;
+
+/** El 422 de una descarga con más de 5 000 operaciones (criterios 28 y 30). */
+export const MENSAJE_AUDITORIA_DEMASIADO_GRANDE = 'Son más de 5 000 operaciones. Elige menos días o un tipo.';
 
 /** `GET /api/auditoria/opciones` no tiene parámetros. */
 export const consultaOpcionesDeAuditoriaSchema = z.strictObject({});
@@ -122,6 +140,22 @@ export const detalleDeAuditoriaSchema = z.strictObject({
   tieneDatosAnteriores: z.boolean(),
 });
 export type DetalleDeAuditoria = z.infer<typeof detalleDeAuditoriaSchema>;
+
+/**
+ * Un dato de una edición de alumno (036b, criterio 23). Vacío es `null`. Un dato de salud solo dice que cambió: `reservado`, sin valores.
+ */
+export const datoAnteriorSchema = z.union([
+  z.strictObject({ dato: z.string(), antes: z.string().nullable(), despues: z.string().nullable() }),
+  z.strictObject({ dato: z.string(), reservado: z.literal(true) }),
+]);
+export type DatoAnterior = z.infer<typeof datoAnteriorSchema>;
+
+/** `GET /api/auditoria/{id}/datos-anteriores`. */
+export const respuestaDatosAnterioresSchema = z.strictObject({
+  alumno: alumnoDeAuditoriaSchema,
+  datos: z.array(datoAnteriorSchema),
+});
+export type RespuestaDatosAnteriores = z.infer<typeof respuestaDatosAnterioresSchema>;
 
 export const respuestaOpcionesDeAuditoriaSchema = z.strictObject({
   tipos: z.array(z.strictObject({ valor: z.enum(VALORES_DE_TIPO), nombre: z.string() })),

@@ -1,8 +1,8 @@
 // spec: 036-auditoria-avanzada (pruebas protegidas)
 
 /**
- * La tabla «Catálogo» de la spec (036a): operación, nombre en pantalla, tipo y si se ve el motivo. Las dos operaciones nuevas de la 036b
- * (`AUDITORIA_DESCARGADA` y `DATOS_ANTERIORES_CONSULTADOS`) entran con sus pruebas en la 036b.
+ * La tabla «Catálogo» de la spec: operación, nombre en pantalla, tipo y si se ve el motivo. Actualizada por la 036b (criterios 24 y 28): suma sus dos
+ * operaciones nuevas, `AUDITORIA_DESCARGADA` y `DATOS_ANTERIORES_CONSULTADOS`.
  */
 export type MotivoDelCatalogo = 'SI' | 'PANTALLA' | 'NO' | '-';
 export interface Operacion {
@@ -113,6 +113,8 @@ export const OPERACIONES: readonly Operacion[] = [
   ...de('Consultas y descargas', [
     ['FICHA_CONSULTADA', 'Un entrenador vio la ficha de un alumno que no es de sus clases'],
     ['REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO', 'Descargó «Inscripciones en línea»'],
+    ['AUDITORIA_DESCARGADA', 'Descargó la auditoría'],
+    ['DATOS_ANTERIORES_CONSULTADOS', 'Vio los datos anteriores de un alumno'],
   ]),
 ];
 

@@ -1227,9 +1227,18 @@ const MUESTRAS: Muestra[] = [
   },
 ];
 
+/**
+ * Las dos operaciones de la 036b no tienen muestra sembrada: su detalle se comprueba con registros que escribe la propia API (`AUDITORIA_DESCARGADA` en
+ * `excel.test.ts` y `DATOS_ANTERIORES_CONSULTADOS` en `datos-anteriores.test.ts`), sin fijar aquí cómo se guardan.
+ */
+const COMPROBADAS_CON_LA_API = ['AUDITORIA_DESCARGADA', 'DATOS_ANTERIORES_CONSULTADOS'];
+
 it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en vacío)', () => {
-  expect(MUESTRAS.map((m) => m.accion).sort()).toEqual(OPERACIONES.map((o) => o.accion).sort());
+  expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
+    OPERACIONES.map((o) => o.accion).sort(),
+  );
   expect(MUESTRAS).toHaveLength(74);
+  expect(OPERACIONES).toHaveLength(76);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {
