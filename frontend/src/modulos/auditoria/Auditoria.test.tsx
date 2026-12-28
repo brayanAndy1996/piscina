@@ -2,7 +2,7 @@ import type { DetalleDeAuditoria, FilaDeAuditoria } from '@aquagestion/contratos
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, mostrar, type Respuesta, sesionDe, simularApi } from '../../pruebas-api';
 import { Rutas } from '../../rutas/Rutas';
@@ -407,22 +407,63 @@ describe('«Auditoría»: el detalle (criterios 11 a 16 y 19 c a f)', () => {
 describe('«Auditoría»: los filtros se conservan al volver (criterio 19 f)', () => {
   function Atras() {
     const navegar = useNavigate();
+    const state: unknown = useLocation().state;
     return (
-      <button type="button" onClick={() => void navegar(-1)}>
-        Atrás del navegador
-      </button>
+      <>
+        <button type="button" onClick={() => void navegar(-1)}>
+          Atrás del navegador
+        </button>
+        <p data-testid="historial">{JSON.stringify(state)}</p>
+      </>
     );
   }
 
   function mostrarConAtras() {
+    const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
-      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <QueryClientProvider client={cliente}>
         <MemoryRouter initialEntries={['/panel/auditoria']}>
           <Rutas />
           <Atras />
         </MemoryRouter>
       </QueryClientProvider>,
     );
+    return cliente;
+  }
+
+  const historial = () => screen.getByTestId('historial').textContent;
+  const atras = () => screen.getByRole('button', { name: 'Atrás del navegador' });
+  const guardados = (cliente: QueryClient) => cliente.getQueryCache().findAll({ queryKey: ['auditoria', 'filtros'] });
+
+  const buscarAlumno = {
+    'POST /api/alumnos/buscar': () => ({
+      estado: 200,
+      cuerpo: {
+        alumnos: [
+          {
+            id: ALUMNO.id,
+            nombres: ALUMNO.nombres,
+            apellidos: ALUMNO.apellidos,
+            dni: '70000001',
+            estado: 'ALUMNO_ACTIVO',
+            nivel: 'BASICO',
+            tieneFoto: false,
+          },
+        ],
+        hayMas: false,
+      },
+    }),
+  };
+
+  async function elegirAlumno(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.type(screen.getByLabelText('Buscar por DNI o nombre'), 'Camila');
+    await usuario.click(screen.getByRole('button', { name: 'Buscar' }));
+    await usuario.click(await screen.findByRole('button', { name: /Camila Huaman.*Nivel/ }));
+  }
+
+  async function irALaFicha(usuario: ReturnType<typeof userEvent.setup>) {
+    await usuario.click(filas()[0]!);
+    await usuario.click(await screen.findByRole('link', { name: 'Ver la ficha' }));
   }
 
   it('después de ir a la ficha y volver siguen puestos, también la persona elegida', async () => {
@@ -448,5 +489,89 @@ describe('«Auditoría»: los filtros se conservan al volver (criterio 19 f)', (
     expect(screen.getByLabelText('Tipo')).toHaveValue('PAGOS');
     expect(screen.getByLabelText('Quién')).toHaveValue(PERSONA);
     expect(pedidos(simulado).filter((url) => url === filtrada.slice(4))).toHaveLength(2);
+  });
+
+  it('el nombre del alumno elegido no queda en el historial: vive en la memoria de la sesión y se borra con ella', async () => {
+    const filtrada = `${BASE}&alumnoId=${ALUMNO.id}`;
+    const simulado = api({
+      ...buscarAlumno,
+      [filtrada]: () => lista([fila(1)]),
+      [`GET /api/auditoria/${id(1)}`]: () => detalle(),
+    });
+    const usuario = userEvent.setup();
+    const cliente = mostrarConAtras();
+    await operaciones();
+    await elegirAlumno(usuario);
+    await usuario.click(ver());
+    await waitFor(() => expect(pedidos(simulado)).toContain(filtrada.slice(4)));
+    await operaciones();
+    expect(historial()).not.toMatch(/Camila|Huaman/);
+    expect(historial()).not.toContain(ALUMNO.id);
+    expect(guardados(cliente)).toHaveLength(1);
+    expect(guardados(cliente)[0]!.queryKey.at(-1)).toContain('delfines');
+    // Mientras dure la sesión no caduca, aunque nadie la mire.
+    expect(guardados(cliente)[0]!.options.gcTime).toBe(Infinity);
+
+    await irALaFicha(usuario);
+    expect(historial()).not.toMatch(/Camila|Huaman/);
+    // Lo mismo que hace «Cerrar sesión»: sin la memoria, volver atrás muestra los filtros de siempre.
+    cliente.clear();
+    await usuario.click(atras());
+    await operaciones();
+    expect(screen.getByLabelText('Buscar por DNI o nombre')).toBeInTheDocument();
+    expect(pedidos(simulado).at(-1)).not.toContain('alumnoId');
+  });
+
+  it('si lo guardado deja de valer, el formulario y lo que se pide vuelven a lo de siempre', async () => {
+    // Sin «Hasta», el rango llega hasta hoy: dos días después pasa de 12 meses.
+    const antigua = `GET /api/auditoria?desde=2026-03-11&tipo=PAGOS&alumnoId=${ALUMNO.id}`;
+    const despues = 'GET /api/auditoria?desde=2027-03-01&hasta=2027-03-12';
+    const simulado = api({
+      ...buscarAlumno,
+      [antigua]: () => lista([fila(1)]),
+      [despues]: () => lista([fila(1)]),
+      [`GET /api/auditoria/${id(1)}`]: () => detalle(),
+    });
+    const usuario = userEvent.setup();
+    mostrarConAtras();
+    await operaciones();
+    await usuario.clear(screen.getByLabelText('Desde'));
+    await usuario.type(screen.getByLabelText('Desde'), '2026-03-11');
+    await usuario.clear(screen.getByLabelText('Hasta'));
+    await usuario.selectOptions(screen.getByLabelText('Tipo'), 'PAGOS');
+    await elegirAlumno(usuario);
+    await usuario.click(ver());
+    await waitFor(() => expect(pedidos(simulado)).toContain(antigua.slice(4)));
+    await operaciones();
+    await irALaFicha(usuario);
+
+    vi.setSystemTime(new Date('2027-03-12T15:00:00Z'));
+    await usuario.click(atras());
+    await operaciones();
+    expect(screen.getByLabelText('Desde')).toHaveValue('2027-03-01');
+    expect(screen.getByLabelText('Hasta')).toHaveValue('2027-03-12');
+    expect(screen.getByLabelText('Tipo')).toHaveValue('');
+    expect(screen.getByLabelText('Buscar por DNI o nombre')).toBeInTheDocument();
+    expect(pedidos(simulado).at(-1)).toBe(despues.slice(4));
+  });
+
+  it('desde la ficha de quien todavía no es alumno lo dice y deja volver a «Auditoría» con los filtros', async () => {
+    const filtrada = `${BASE}&tipo=PAGOS`;
+    // La ficha no está en las rutas simuladas: responde 404, como la de quien nunca pagó.
+    const simulado = api({ [filtrada]: () => lista([fila(1)]), [`GET /api/auditoria/${id(1)}`]: () => detalle() });
+    const usuario = userEvent.setup();
+    mostrarConAtras();
+    await operaciones();
+    await usuario.selectOptions(screen.getByLabelText('Tipo'), 'PAGOS');
+    await usuario.click(ver());
+    await waitFor(() => expect(pedidos(simulado)).toContain(filtrada.slice(4)));
+    await operaciones();
+    await irALaFicha(usuario);
+    expect(await screen.findByText('Esta persona todavía no es alumno: no tiene ficha.')).toBeInTheDocument();
+    expect(screen.queryByText(/No encontramos este carnet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Volver a intentar' })).not.toBeInTheDocument();
+    await usuario.click(screen.getByRole('link', { name: '← Volver a Auditoría' }));
+    expect(await screen.findByRole('heading', { name: 'Auditoría' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Tipo')).toHaveValue('PAGOS');
   });
 });
