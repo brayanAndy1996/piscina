@@ -1,5 +1,8 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): se suma la tabla `cupos_por_hora`. No se quitó ni se cambió nada más.
 // Actualizada por la 039b (spec 039-cobro, criterio 15, aprobada por Bryan): suma `cobros`. No se quitó ni se cambió nada más.
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   borrarBases,
@@ -92,6 +95,14 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'faltas_entrenador',
 ].sort();
 const creadas = [];
+const almacenes = [];
+
+/** Un almacén propio para la semilla: las pruebas no escriben en el de desarrollo (spec 005, criterio 63). */
+function almacenTemporal() {
+  const carpeta = mkdtempSync(path.join(os.tmpdir(), 'aqua-almacen-'));
+  almacenes.push(carpeta);
+  return carpeta;
+}
 
 function prepararEntorno() {
   const nombres = nombresTemporales();
@@ -109,6 +120,7 @@ function prepararEntorno() {
 }
 
 afterEach(async () => {
+  for (const carpeta of almacenes.splice(0)) rmSync(carpeta, { recursive: true, force: true });
   await borrarBases(servidor, creadas.splice(0));
 });
 
@@ -164,7 +176,8 @@ describe('db:migrar y db:migrar:pruebas (scripts/prisma.mjs)', () => {
 
 describe('db:preparar (scripts/preparar-bases.mjs)', () => {
   it('crea las bases, migra desarrollo y pruebas, y ejecuta la semilla, en ese orden', async () => {
-    const { nombres, variables } = prepararEntorno();
+    const { nombres, variables: basicas } = prepararEntorno();
+    const variables = { ...basicas, ALMACEN_DIRECTORIO: almacenTemporal() };
 
     const resultado = ejecutarScript(['preparar-bases.mjs'], variables);
 

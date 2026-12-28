@@ -38,6 +38,21 @@ export interface LoRegistrado {
   readonly cierres: readonly FranjaDeCierre[];
 }
 
+/**
+ * El rango de `desde` a `hasta` (los dos incluidos) partido en tramos seguidos de como mucho `dias` días, en orden. Aritmética de calendario en UTC: no depende de la zona del proceso.
+ */
+export function tramosDeFechas(desde: string, hasta: string, dias: number): { desde: string; hasta: string }[] {
+  const UN_DIA = 24 * 60 * 60 * 1000;
+  const fechaDe = (instante: number): string => new Date(instante).toISOString().slice(0, 10);
+  const fin = Date.parse(`${hasta}T00:00:00Z`);
+  const tramos = [];
+  for (let inicio = Date.parse(`${desde}T00:00:00Z`); inicio <= fin; inicio += dias * UN_DIA) {
+    tramos.push({ desde: fechaDe(inicio), hasta: fechaDe(Math.min(inicio + (dias - 1) * UN_DIA, fin)) });
+  }
+  return tramos;
+}
+
+/** Todo se decide dentro de una misma fecha: armar un periodo por tramos de fechas y juntarlos da los mismos registros que armarlo de una vez. */
 export function armarRegistros(datos: LoRegistrado): RegistroRegistrado[] {
   // Convertir de zona cuesta y aquí hay miles de sesiones: solo hace falta en las de hoy (¿ya terminó?) y en las fechas con algún cierre.
   const hoy = hoyEnLima(datos.ahora);

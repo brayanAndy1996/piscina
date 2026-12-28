@@ -4,7 +4,7 @@
 //   PendientesService.registrarDeTodas()              la vuelta de la tarea `faltas`.
 //   QrEntrenadorService.miQr(academiaId, id)          «Mi QR» del panel del entrenador.
 //   MiAsistenciaService.leer(academiaId, id, mes?)    «Mi asistencia» del panel del entrenador (035b).
-//   leerRegistrosDeEntrenadores(tx, rango, ahora, id?)  lo registrado de un periodo con sus cifras: la lectura de R6 y de «Mi asistencia» (035b).
+//   leerRegistrosDeEntrenadores(tx, rango, ahora, id?)  lo registrado de un periodo con sus cifras: la lectura de R6 y de «Mi asistencia» (035b); un reporte pasa además el error de su tope de 5 000.
 export { AsistenciaEntrenadoresModule } from './asistencia-entrenadores.module';
 export { MiAsistenciaService } from './mi-asistencia.service';
 export { PendientesService } from './pendientes.service';
