@@ -105,6 +105,7 @@ Registrar días de cierre y fechas de
 recuperación  
 ✅ ❌ ❌ ❌ ❌  
 Ver la auditoría (quién hizo cada operación y qué cambió; solo consulta) ✅ ❌ ❌ ❌ ❌  
+Descargar la auditoría en Excel y ver los datos anteriores de una edición de alumno (sin los datos de salud; queda anotado) ✅ ❌ ❌ ❌ ❌  
 Emitir certificados ✅ ❌ ❌ ❌ ❌  
 Ver fotos y videos del alumno ✅ ✅  (solo ver) ✅  (las aprobadas de cualquiera  
 y las suyas pendientes; D-43)  
