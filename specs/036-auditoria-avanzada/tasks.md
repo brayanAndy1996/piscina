@@ -44,12 +44,12 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
   - datos entregados sin su registro, o dos registros por la misma consulta;
   - un archivo pedido por quien deja de ser administrador mientras espera;
   - una descarga que deja sin reportes a otra academia
-- [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
 - [x] T26 · documentador · Arquitectura, guías, backlog y cierre (criterio 31)
 
 ## Solo ruta crítica, en cada entrega
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación
+- [x] Ataque adversarial sin fallas abiertas
