@@ -38,7 +38,13 @@ export default defineConfig({
     projects: [
       {
         root: 'packages/contratos',
-        test: { ...comun, name: 'contratos', include: ['src/**/*.test.ts'] },
+        test: {
+          ...comun,
+          name: 'contratos',
+          include: ['src/**/*.test.ts'],
+          // Como `backend-unit`: las pruebas que recorren años de instantes superan los 5 s por defecto en la CI de Windows.
+          testTimeout: 30_000,
+        },
       },
       {
         root: 'eslint',
@@ -109,6 +115,8 @@ export default defineConfig({
           ...comunBackend,
           name: 'backend-unit',
           include: ['src/**/*.test.ts', 'test/utilidades/**/*.test.ts', 'carga/**/*.test.ts'],
+          // Las pruebas de propiedades recorren dos años de instantes; en la CI de Windows superan los 5 s por defecto.
+          testTimeout: 30_000,
           globalSetup: [globalSetupAlmacen],
         },
       },
