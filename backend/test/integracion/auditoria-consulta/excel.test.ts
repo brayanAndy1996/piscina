@@ -295,8 +295,9 @@ describe('criterio 27: dice lo mismo que la pantalla', () => {
       for (const zona of ['UTC', 'Asia/Tokyo']) {
         process.env['TZ'] = zona;
         const { filas } = await hojaDe();
+        // La primera descarga queda registrada (criterio 28) y sale en la segunda: aquí solo se comparan las dos cajas.
         expect(
-          filas.map((f) => f.fechaHora),
+          filas.filter((f) => f.operacion !== 'Descargó la auditoría').map((f) => f.fechaHora),
           zona,
         ).toEqual(['08/03/2027 00:00', '07/03/2027 23:59']);
       }

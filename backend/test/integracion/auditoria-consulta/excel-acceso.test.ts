@@ -271,6 +271,8 @@ describe('criterio 28: la cola de los reportes', () => {
     await esperar429(admin(), 'la tercera');
 
     await terminar(descargas);
+    // El generador deja de retener: con el turno libre, la siguiente entra.
+    generador.liberar();
     expect((await app().http.get(rutaXlsx(MARZO), admin())).status).toBe(200);
   });
 
