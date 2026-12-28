@@ -620,6 +620,13 @@ docker compose ps</code></pre>
         <td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td>
       </tr>
       <tr>
+        <td><strong>Asistencia de los entrenadores (035a)</strong></td>
+        <td>
+          Los QR de Mario Castro Vega y Paula Fuentes Ibarra, y un lunes de ejemplo (el último antes del día en que se sembraron los datos que no tenga cierre; solo se puede ver si es del mes actual o del anterior): Mario llegó puntual a su clase de 18:00, Paula llegó tarde a la suya, Paula cubrió la de 19:00 de Mario y Mario quedó con su falta, anotada como reemplazada. Si la academia ya tiene asistencias de entrenadores, no agrega el lunes.
+        </td>
+        <td><a href="#asistencia-entrenadores">Asistencia de los entrenadores</a></td>
+      </tr>
+      <tr>
         <td><strong>Configuración</strong></td>
         <td>Teléfono de la academia: <code>+51 999 000 111</code></td>
         <td><a href="#configuracion">Configuración</a></td>
@@ -1213,6 +1220,8 @@ npm ci</code></pre>
     <tr><td>Cobrar una clase particular (<a href="#clases-particulares">Clases particulares</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Autorizar clases particulares</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar asistencia (<a href="#asistencia">Asistencia</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Registrar la asistencia de los entrenadores: con su QR, a mano, reemplazo, anular y cambiar su QR (<a href="#asistencia-entrenadores">Asistencia de los entrenadores</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver su propio QR, en su inicio (<a href="#mi-qr-entrenador">Mi QR</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Autorizar asistencia en otro horario</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cambiar el horario de un alumno y los cambios de nivel</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Agendar una recuperación (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -4013,6 +4022,21 @@ npm ci</code></pre>
   </div>
   <div class="consejo"><p>La autorización no salta las reglas del pago: un alumno con la mensualidad vencida, sin clases o en verificación sigue sin poder entrar.</p></div>
 
+  <h3 id="asistencia-entrenadores">Asistencia de los entrenadores</h3>
+  <p>
+    Cada entrenador tiene su propio QR. Recepción lo lee en el mismo escáner de <kbd>Asistencia</kbd>, o registra la llegada a mano en la pestaña <kbd>Entrenadores</kbd>. Sirve para ver si llegó a tiempo y quién lo cubrió. <strong>No calcula sueldos</strong>: es control de puntualidad.
+  </p>
+  <ol class="pasos">
+    <li>Para marcar con el QR, abre <kbd>Escanear</kbd> y acerca el QR del entrenador a la lectora o a la cámara. Sale en verde su nombre grande, «Entrenador», la clase, la hora y «Puntual» o «Tarde». Si da varias clases seguidas, sale «Vale hasta las …».</li>
+    <li>Para registrar a mano, abre la pestaña <kbd>Entrenadores</kbd>, elige el día y pulsa <kbd>Registrar llegada</kbd> en la clase. Escribe el motivo (de 3 a 200 caracteres) y, si llegó antes, la hora. Si la dejas en blanco, es ahora.</li>
+    <li>Si un entrenador cubre a otro, pulsa <kbd>Registrar reemplazo</kbd> en una clase sin asistencia, elige quién cubre y escribe el motivo. El que cubre no tiene tardanza, y el titular queda con su falta, anotada como reemplazada.</li>
+    <li>Para corregir un error, pulsa <kbd>Anular</kbd> en la asistencia, escribe el motivo (por ejemplo, «Se leyó a otra persona») y confirma. No se borra: queda en la auditoría.</li>
+    <li>Si un QR se perdió o se compartió, pulsa <kbd>Cambiar su QR</kbd> en la sección <kbd>QR de los entrenadores</kbd>, escribe el motivo y confirma. El QR anterior deja de servir de inmediato.</li>
+  </ol>
+  <div class="regla"><p><strong>Cuándo se marca.</strong> Desde 30 minutos antes de que empiece la clase hasta que termine. Hasta 10 minutos después de la hora de inicio es puntual; después, tarde. A mano, la fecha puede ser de este mes o del anterior, hasta hoy.</p></div>
+  <div class="atencion"><p>Un entrenador no se marca solo: su QR solo lo lee recepción. Si no tiene clase en ese momento, la pantalla lo dice y ofrece registrarlo como reemplazo.</p></div>
+  <div class="consejo"><p>La falta de una clase aparece al terminarla, con la tarea que corre cada 5 minutos. Si todavía no la ves, espera un poco.</p></div>
+
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El QR no corresponde a ningún alumno de esta academia.»?</summary><div><p>El QR no es de un alumno de tu academia, está mal leído o es de un carnet que fue reemplazado (el QR anterior ya no sirve). Prueba otra vez; si es un carnet viejo, regenera el QR y entrega el nuevo (ver <a href="#carnet">Carnet digital</a>), o usa <kbd>Buscar alumno</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué sale «Ya registró su asistencia.»?</summary><div><p>Solo se permite una asistencia por hora. El alumno ya marcó esa clase; la tarjeta te dice a qué hora y cómo. No hay nada que repetir. Si tiene otra clase a otra hora, sí se puede marcar o autorizar.</p></div></details>
@@ -4027,6 +4051,9 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Escribe el motivo…» o un aviso en el campo Motivo?</summary><div><p>El motivo debe tener entre 3 y 200 caracteres. Escríbelo con más detalle.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No se pudo usar la cámara…»?</summary><div><p>Pueden ser tres casos: la cámara solo funciona desde una dirección segura («La cámara solo funciona desde localhost o con HTTPS. Usa la lectora o busca al alumno.»), falta el permiso («No se pudo usar la cámara: falta el permiso. Actívalo en el navegador o usa la lectora.») o el equipo no tiene cámara («No se encontró una cámara en este equipo. Usa la lectora o busca al alumno.»). En cualquier caso puedes seguir con la lectora o con <kbd>Buscar alumno</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No tienes permiso para registrar asistencias.»?</summary><div><p>Tu rol no puede marcar asistencias. Solo el administrador y la secretaria lo hacen.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El QR no corresponde a ningún entrenador de esta academia.»?</summary><div><p>El QR es de otra academia, de un alumno, o se leyó mal. Si alguien cambió el QR de ese entrenador, el anterior ya no sirve: pídele que abra «Mi QR» otra vez.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Ese no es el entrenador de la clase. Si lo está cubriendo, regístralo como reemplazo.»?</summary><div><p>La clase tiene otro titular. Para registrar a quien la cubre, usa <kbd>Registrar reemplazo</kbd> en la pestaña <kbd>Entrenadores</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «El entrenador ya registró su llegada.»?</summary><div><p>Ya hay una marca que cubre esa clase o las clases seguidas de su bloque. Si se leyó mal, anula la asistencia con <kbd>Anular</kbd>; mientras la clase siga en curso, se puede volver a marcar.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -4322,6 +4349,15 @@ npm ci</code></pre>
     <span class="rol entrenador">Entrenador (solo sus clases y sus alumnos)</span>
   </div>
 
+  <h3 id="mi-qr-entrenador">Mostrar tu QR («Mi QR»)</h3>
+  <p>Al entrar a tu inicio, arriba de todo, está <strong>«Mi QR»</strong>: tu código grande y tu nombre. Es para mostrarlo en recepción cuando llegas, y recepción lo lee con el escáner.</p>
+  <ol class="pasos">
+    <li>Entra a tu inicio. Verás tu QR, con tu nombre y tu academia.</li>
+    <li>Pulsa <kbd>Imprimir</kbd> para tenerlo en papel. Sale solo el QR, con tu nombre y la academia.</li>
+    <li>Si dice «Todavía no tienes un QR. Pídelo en recepción.», pide a la secretaria o al administrador que te lo generen.</li>
+  </ol>
+  <div class="atencion"><p>Tu QR es tuyo: no lo compartas. Si lo perdiste o lo mostraste a otra persona, pide a recepción que lo cambie. El anterior deja de servir, y tú no puedes cambiarlo desde tu cuenta.</p></div>
+
   <h3>Ver mis clases (Mi horario)</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Mi horario</span>.</li>
@@ -4430,6 +4466,7 @@ npm ci</code></pre>
     <tr><td>Corregir datos del alumno (personales, médicos o de horario)</td><td class="no">—</td></tr>
     <tr><td>Ver las fotos pendientes que subió otra persona</td><td class="no">—</td></tr>
     <tr><td>Cobrar, abrir la caja o verificar pagos</td><td class="no">—</td></tr>
+    <tr><td>Marcar su propia llegada: la marca recepción, con su QR o a mano</td><td class="no">—</td></tr>
     <tr><td>Marcar o cambiar la asistencia de un alumno, también la de hoy</td><td class="no">—</td></tr>
     <tr><td>Aprobar, rechazar o anular lo que envían los entrenadores (cambios de nivel, evaluaciones, comentarios y fotos)</td><td class="no">—</td></tr>
   </table></div>
@@ -5227,6 +5264,10 @@ npm ci</code></pre>
           <dd>El registro de dinero del día: abrir, cobrar, anotar egresos y cerrar.</dd>
           <dt>Puntual y tarde</dt>
           <dd>Puntual es llegar dentro de la tolerancia (10 minutos por defecto, configurable); después es tarde.</dd>
+          <dt>QR del entrenador</dt>
+          <dd>El código propio de cada entrenador, distinto del de los alumnos. Recepción lo lee para anotar su llegada; el entrenador lo ve en «Mi QR».</dd>
+          <dt>Reemplazo</dt>
+          <dd>Cuando alguien da la clase de un entrenador que no vino. El que cubre no tiene tardanza, y el titular queda con su falta, anotada como reemplazada.</dd>
           <dt>Cuenta bloqueada</dt>
           <dd>La cuenta del alumno que no paga: pasan 15 días desde el último día de su último mes pagado. Solo ve el mensaje para pagar, y recepción la reactiva después del pago con <kbd>Reactivar cuenta</kbd>.</dd>
           <dt>Aviso de renovación</dt>

@@ -6,6 +6,7 @@ import {
   elegirSesion,
   esAsistenciaDeLaSesion,
   type SesionParaElegir,
+  soloRecuperableConPlanCompleto,
   sinExtrasQuitadas,
 } from './sesiones';
 
@@ -155,5 +156,34 @@ describe('sinExtrasQuitadas (045a, criterio 16)', () => {
 
   it('nunca tapa otra sesión a su misma hora', () => {
     expect(sinExtrasQuitadas([clase, quitada, extra], DIA, en('19:05'))).toEqual([clase, extra]);
+  });
+});
+
+describe('soloRecuperableConPlanCompleto (045, criterio 14, O1 y O2)', () => {
+  const cierre = recuperacion('cierre', '18:00', '19:00');
+  const extra: SesionParaElegir = { id: 'extra', tipo: 'AGENDADA', hora_inicio: '18:00', hora_fin: '19:00' };
+  const recuperable: SesionParaElegir = { ...extra, id: 'recuperable', agendada: {} };
+
+  it('con el plan completo, la recuperación de cierre cede ante la recuperable de su hora', () => {
+    const sesiones = soloRecuperableConPlanCompleto([cierre, recuperable], true);
+    expect(sesiones).toEqual([recuperable]);
+    expect(elegirSesion(sesiones, DIA, en('18:05'))).toBe(recuperable);
+  });
+
+  it('con clases por usar no cambia nada: gana la recuperación de cierre', () => {
+    expect(soloRecuperableConPlanCompleto([cierre, recuperable], false)).toEqual([cierre, recuperable]);
+  });
+
+  it('sin recuperable a esa hora se queda: ni una extra ni una recuperable de otra hora la quitan', () => {
+    const otraHora: SesionParaElegir = { ...recuperable, hora_inicio: '19:00', hora_fin: '20:00' };
+    expect(soloRecuperableConPlanCompleto([cierre, extra, otraHora], true)).toEqual([cierre, extra, otraHora]);
+  });
+
+  it('la clase normal también cede, con o sin recuperación de cierre; la extra conserva su orden', () => {
+    const clase = normal('clase', '18:00', '19:00');
+    const otraClase = normal('otra', '19:00', '20:00');
+    expect(soloRecuperableConPlanCompleto([clase, recuperable, otraClase], true)).toEqual([recuperable, otraClase]);
+    expect(soloRecuperableConPlanCompleto([clase, cierre, extra, recuperable], true)).toEqual([extra, recuperable]);
+    expect(soloRecuperableConPlanCompleto([clase, recuperable], false)).toEqual([clase, recuperable]);
   });
 });

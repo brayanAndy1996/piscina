@@ -265,7 +265,13 @@ describe('peticiones del inicio (criterio 57)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' });
     await new Promise((resolver) => setTimeout(resolver, 50));
     const pedidas = new Set(api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`));
-    expect([...pedidas].sort()).toEqual(['GET /api/mi-academia', 'GET /api/mi-horario', 'GET /api/sesion']);
+    // spec 035a, criterio 22 c: el inicio del entrenador suma «Mi QR».
+    expect([...pedidas].sort()).toEqual([
+      'GET /api/mi-academia',
+      'GET /api/mi-horario',
+      'GET /api/mi-horario/qr',
+      'GET /api/sesion',
+    ]);
     for (const ruta of [RUTA_CAJA, RUTA_PAGOS, RUTA_SOLICITUDES]) expect(pedidas.has(ruta), ruta).toBe(false);
   });
 });

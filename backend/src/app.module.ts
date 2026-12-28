@@ -14,6 +14,7 @@ import { AcademiasModule } from './modulos/academias';
 import { AlumnosModule } from './modulos/alumnos';
 import { AprobacionesModule } from './modulos/aprobaciones';
 import { AsistenciaModule, TareasAsistenciaModule } from './modulos/asistencia';
+import { AsistenciaEntrenadoresModule } from './modulos/asistencia-entrenadores';
 import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
 import { CajaModule } from './modulos/caja';
@@ -81,6 +82,7 @@ export class AppModule {
         AlumnosModule,
         CuentasModule,
         AsistenciaModule,
+        AsistenciaEntrenadoresModule,
         MensualidadesModule,
         PanelAlumnoModule,
         PanelEntrenadorModule,

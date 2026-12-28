@@ -25,6 +25,7 @@ F1 y F2 corregidas y vueltas a atacar: resisten. No hace falta una tercera ronda
   descuenta, no crea falta y no cambia el cupo. Pasa en `estadoVisibleDeLaAgendada`, que no mira si hubo otra asistencia a esa hora.
 - **O1 (baja, anterior a la 045, pregunta para el responsable):** con el plan completo, si a la hora de una clase recuperable se asigna después la recuperación de un cierre, la
   lectura responde `SIN_CLASES_RESTANTES` y no usa la recuperable. Es el orden escrito (P-1 de la 018b).
+  - **Resuelta (Bryan, 27/12/2026):** usa la recuperable y el alumno entra. Criterio 14; se entrega con la 035a.
 
 Resistió: dos quitadas a la misma hora, el registro posterior en todos los bordes, el horario cambiado después y otra matrícula; una clase particular a la misma hora; dos
 procesos de la API en zonas distintas, en diez carreras, sin duplicar ni pasarse; R4, R5, R11 y el dashboard con extras asistidas, faltadas y canceladas; quitar y volver a
@@ -42,3 +43,13 @@ Resistió: 46 777 filas al azar, iguales a la versión de e86b0696 y a una refer
 simultáneas; reuso de clases pasadas, entradas raras y claves repetidas; el permiso nuevo de la secretaria, que solo abre pasar y anular; los accesos de las dos lecturas; la zona Asia/Tokyo y una base sin
 estadísticas. Sin comprobar: la cuenta bloqueada, el permiso sin pago a la misma hora y la otra academia en las listas (solo los cubren las protegidas); el cambio de horario con F por la API; la semilla; la
 web; dos procesos de la API y k6.
+
+## O1 · Ataque corto (27/12/2026, servidor, sobre a1cf149b): sin críticas ni altas
+
+- **O2 (media, anterior al cambio, pregunta para el responsable):** con el plan completo, si un cambio de horario pone la clase normal del alumno a la hora de una recuperable ya agendada, la clase normal va primero y
+  la lectura responde `SIN_CLASES_RESTANTES`. No pierde la recuperable: puede agendarla otra vez mientras no venza.
+  - **Resuelta (Bryan, 27/12/2026):** también usa la recuperable y entra. Criterio 14.
+- **O3 (baja, deuda):** con el plan completo y las dos sesiones a la misma hora, si el alumno no va, la recuperable se ve como «Falta» en su detalle, pero la tarea no guarda la falta. La clase vuelve a quedar disponible.
+
+Resistió: ninguna entrada sin descontar ni con doble descuento; varias recuperaciones a la vez; habilitación cancelada, vencida o sin unidades; carreras entre lecturas, cancelación, registro posterior y anulación del
+cierre; bordes de hora en UTC y Asia/Tokyo; lo que muestran después la ficha y el panel. Sin atacar: la web.

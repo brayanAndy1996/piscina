@@ -118,6 +118,10 @@ son de marzo de 2027, que empieza en lunes; el 1 de abril es jueves. «LMV 18:00
 14. **[a] Validaciones.** En una extra valen, en el orden de hoy: `ALUMNO_INACTIVO`, `ASISTENCIA_YA_REGISTRADA`, `PAGO_EN_VERIFICACION` o `MENSUALIDAD_NO_VIGENTE`, `SIN_CLASES_RESTANTES`,
     `FUERA_DE_HORARIO` y `CLASE_CERRADA`. No se mira `CLASE_NO_INCLUIDA` ni el cupo: su lugar ya está tomado. A la misma hora gana la clase de su horario, después la recuperación de cierre, la extra y la
     recuperable: una sola asistencia y un solo descuento. _(crítico)_ (P-1 de 017)
+    **Con el plan completo, la recuperable va antes que la recuperación de cierre y que la clase de su horario** (O1 y O2; Bryan, 27/12/2026): si a esa hora coinciden una recuperable agendada y una recuperación de cierre, o la clase normal (un cambio de horario posterior a agendar), o las dos, y la matrícula ya
+    usó todas sus clases, el escaneo, la búsqueda y el registro posterior usan la recuperable: 201 con `recuperacionAgendada`, descuenta de su habilitación y no del plan, y el alumno entra. Vale también en el
+    borde: quien usa su última clase más temprano ese día. Le quedan clases: el orden es el de hoy. Sin recuperable a esa hora: `SIN_CLASES_RESTANTES`, como hoy. A esa hora sigue
+    habiendo una sola asistencia (la segunda lectura, `ASISTENCIA_YA_REGISTRADA`) y el registro posterior cubre la falta de esa hora, si la hay. La tarea de faltas no cambia. _(crítico)_ (RN-14, HU-36)
 15. **[a] Reintentos y carreras.** La misma clave responde 200 con la misma asistencia y `claseExtra`; en otra clase del mismo día hace falta otra clave. Dos lecturas a la vez de la misma extra: 201 y
     `ASISTENCIA_YA_REGISTRADA`, un descuento. Marcar la de las 18:00 después (criterio 17) y la extra de las 19:00 a la vez, con una clase por usar: una entra y la otra, `SIN_CLASES_RESTANTES`. Quitar
     una extra y marcarla en el borde de su inicio: gana una. Sin 500 ni `40P01`. _(crítico)_

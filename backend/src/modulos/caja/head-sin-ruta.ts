@@ -18,6 +18,8 @@ export const PREFIJOS_SIN_HEAD: readonly string[] = [
   '/mi-horario',
   '/mis-alumnos',
   '/asistencias',
+  // La asistencia de los entrenadores (035a, criterio 20): el prefijo de arriba no la cubre.
+  '/asistencias-entrenadores',
   '/mensualidades',
   '/matriculas',
   '/cambios-de-nivel',

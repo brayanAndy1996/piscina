@@ -25,6 +25,7 @@
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): se suman los sembradores de `public.propuestas_evaluacion` y `public.comentarios_alumno`, para que la misma prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suma el sembrador de `public.bloqueos_cuenta`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suman los sembradores de `public.permisos_sin_pago` y `public.asistencias_sin_pago`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): se suman los sembradores de `public.qr_entrenadores`, `public.asistencias_entrenador` y `public.faltas_entrenador`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -105,6 +106,13 @@ async function sembrarEntrenadorDeEvaluaciones(academiaId: string): Promise<stri
     { academiaId },
   );
   return id;
+}
+
+/** 035a: un entrenador y una clase nuevos (inactiva, para no chocar con los únicos del bloque) de la academia. */
+async function sembrarEntrenadorConClase(academiaId: string): Promise<{ entrenadorId: string; claseId: string }> {
+  const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+  const claseId = await insertarClase('propietario', academiaId, entrenadorId, { activo: false });
+  return { entrenadorId, claseId };
 }
 
 let contadorDeRecuperaciones = 0;
@@ -754,5 +762,41 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
         valores: [academiaId, asistenciaId, alumnoId, permisoId],
       },
     ]);
+  },
+  // Historia 035a, criterio 1: el QR de un entrenador nuevo (uno por entrenador), con un token de 43 caracteres base64url.
+  'public.qr_entrenadores': async (academiaId) => {
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.qr_entrenadores (academia_id, entrenador_id, token, generado_en)
+       VALUES ($1::uuid, $2::uuid, $3, TIMESTAMPTZ '2027-03-01 09:00:00-05')`,
+      [academiaId, entrenadorId, randomBytes(32).toString('base64url')],
+      { academiaId },
+    );
+  },
+  // Historia 035a, criterio 1: una asistencia de titular por QR, con su clave (sin motivo ni anulación).
+  'public.asistencias_entrenador': async (academiaId) => {
+    const { entrenadorId, claseId } = await sembrarEntrenadorConClase(academiaId);
+    const registradoPor = await sembrarUsuarioDeCaja(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.asistencias_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, tipo,
+                                                  llegada_en, estado_llegada, metodo, registrado_por, registrado_en, clave_idempotencia)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, '2027-03-08', '17:00', '18:00', 'TITULAR',
+               TIMESTAMPTZ '2027-03-08 16:55:00-05', 'PUNTUAL', 'QR', $5::uuid, TIMESTAMPTZ '2027-03-08 16:55:00-05', $6::uuid)`,
+      [randomUUID(), academiaId, entrenadorId, claseId, registradoPor, randomUUID()],
+      { academiaId },
+    );
+  },
+  // Historia 035a, criterio 1: la falta de una sesión de un entrenador nuevo.
+  'public.faltas_entrenador': async (academiaId) => {
+    const { entrenadorId, claseId } = await sembrarEntrenadorConClase(academiaId);
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.faltas_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, registrada_en)
+       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, '2027-03-08', '17:00', '18:00', TIMESTAMPTZ '2027-03-08 18:00:00-05')`,
+      [randomUUID(), academiaId, entrenadorId, claseId],
+      { academiaId },
+    );
   },
 };

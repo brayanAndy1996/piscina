@@ -1,4 +1,11 @@
-import { type AlumnoEncontrado, NOMBRE_NIVEL, registrarAsistenciaQrSchema } from '@aquagestion/contratos';
+import {
+  type AlumnoEncontrado,
+  type EntrenadorDeAsistencia,
+  NOMBRE_NIVEL,
+  PREFIJO_QR_ENTRENADOR,
+  registrarAsistenciaEntrenadorQrSchema,
+  registrarAsistenciaQrSchema,
+} from '@aquagestion/contratos';
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Alerta, Aviso, ESTILO_BOTON, ESTILO_ENLACE, ESTILO_SEGMENTADO, estiloSegmento } from '../../componentes/ui';
@@ -9,6 +16,12 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import type { IntentoDeMarcado } from './api';
 import { CampoLectora, type ControlDeLectora } from './CampoLectora';
+import type { SalidaDeEntrenador } from './entrenadores/api';
+import { DialogoRegistrarEntrenador } from './entrenadores/DialogoRegistrarEntrenador';
+import { useMarcarEntrenadorPorQr } from './entrenadores/hooks';
+import { PestanaEntrenadores } from './entrenadores/PestanaEntrenadores';
+import { ResultadoEntrenador } from './entrenadores/ResultadoEntrenador';
+import { MENSAJE_QR_DE_ENTRENADOR_NO_RECONOCIDO, mensajeDeEntrenador } from './entrenadores/textos';
 import { AutorizacionFueraDeHorario } from './fuera-de-horario/AutorizacionFueraDeHorario';
 import type { IdentidadDelIntento } from './fuera-de-horario/api';
 import { useMarcarAsistencia, type RespuestaDeMarcado } from './hooks';
@@ -21,7 +34,15 @@ export const VENTANA_ANTIRREBOTE_MS = 5000;
 
 const MENSAJE_QR_INVALIDO = 'El QR no corresponde a ningún alumno de esta academia.';
 
-type Modo = 'ESCANEAR' | 'BUSCAR';
+type Modo = 'ESCANEAR' | 'BUSCAR' | 'ENTRENADORES';
+/** Lo que se envía al marcar: un alumno (QR o a mano) o el QR de un entrenador (spec 035a, criterio 6). */
+type Intento = IntentoDeMarcado | { via: 'QR_ENTRENADOR'; contenido: string; claveIdempotencia: string };
+
+const MODOS: readonly { modo: Modo; texto: string }[] = [
+  { modo: 'ESCANEAR', texto: 'Escanear' },
+  { modo: 'BUSCAR', texto: 'Buscar alumno' },
+  { modo: 'ENTRENADORES', texto: 'Entrenadores' },
+];
 type OrigenDeLectura = 'LECTORA' | 'CAMARA';
 interface Falla {
   mensaje: string;
@@ -30,7 +51,8 @@ interface Falla {
 
 /**
  * `/panel/asistencia`: recepción marca la asistencia leyendo el QR del carnet (lectora USB o cámara) o buscando al alumno (HU-14, HU-15,
- * criterio 19 de 009a). Solo con `REGISTRAR_ASISTENCIA`. La API decide si puede ingresar; aquí solo se muestra el color y los textos.
+ * criterio 19 de 009a). El mismo escáner reconoce el QR de un entrenador por su prefijo (spec 035a, criterio 6), y la pestaña «Entrenadores»
+ * muestra su día. Solo con `REGISTRAR_ASISTENCIA`. La API decide si puede ingresar; aquí solo se muestra el color y los textos.
  */
 export function PaginaAsistencia() {
   return (
@@ -48,14 +70,19 @@ function ContenidoAsistencia() {
   const [identidad, setIdentidad] = useState<IdentidadDelIntento | null>(null);
   const [falla, setFalla] = useState<Falla | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  // El resultado de un entrenador: solo uno de los dos (`respuesta` o este) se ve a la vez.
+  const [deEntrenador, setDeEntrenador] = useState<SalidaDeEntrenador | null>(null);
+  // El entrenador que no tiene clase ahora y para quien se abrió «Registrar reemplazo»; mientras está abierto no se lee nada.
+  const [reemplazoDe, setReemplazoDe] = useState<EntrenadorDeAsistencia | null>(null);
   const marcar = useMarcarAsistencia();
-  useAlPerderSesion(marcar.error);
+  const marcarEntrenador = useMarcarEntrenadorPorQr();
+  useAlPerderSesion(marcar.error, marcarEntrenador.error);
 
   const lectora = useRef<ControlDeLectora>(null);
   const zonaDelResultado = useRef<HTMLDivElement>(null);
   // La última lectura aceptada, para el antirrebote; y el último intento enviado, para reintentarlo con la misma clave.
   const ultimaLectura = useRef<{ contenido: string; en: number } | null>(null);
-  const ultimoIntento = useRef<IntentoDeMarcado | null>(null);
+  const ultimoIntento = useRef<Intento | null>(null);
   const enCurso = useRef(false);
 
   // El contenido leído solo se guarda lo que dura el antirrebote: pasado ese tiempo se olvida.
@@ -74,14 +101,46 @@ function ContenidoAsistencia() {
     }, VENTANA_ANTIRREBOTE_MS);
   };
 
-  const enviar = (intento: IntentoDeMarcado) => {
+  const terminar = () => {
+    enCurso.current = false;
+  };
+
+  const alFallar = (error: unknown, mensaje: string) => {
+    const reintentable = esMarcadoReintentable(error);
+    // Solo un fallo que se puede reintentar conserva el intento (y con él el contenido leído).
+    if (!reintentable) ultimoIntento.current = null;
+    setRespuesta(null);
+    setIdentidad(null);
+    setDeEntrenador(null);
+    setFalla({ mensaje, reintentable });
+  };
+
+  const enviar = (intento: Intento) => {
     enCurso.current = true;
     ultimoIntento.current = intento;
     setAviso(null);
+    if (intento.via === 'QR_ENTRENADOR') {
+      marcarEntrenador.mutate(
+        { contenido: intento.contenido, claveIdempotencia: intento.claveIdempotencia },
+        {
+          onSuccess: (salida) => {
+            ultimoIntento.current = null;
+            setFalla(null);
+            setRespuesta(null);
+            setIdentidad(null);
+            setDeEntrenador(salida);
+          },
+          onError: (error) => alFallar(error, mensajeDeEntrenador(error)),
+          onSettled: terminar,
+        },
+      );
+      return;
+    }
     marcar.mutate(intento, {
       onSuccess: (salida) => {
         ultimoIntento.current = null;
         setFalla(null);
+        setDeEntrenador(null);
         setRespuesta(salida);
         setIdentidad(
           intento.via === 'QR'
@@ -89,22 +148,14 @@ function ContenidoAsistencia() {
             : { tipo: 'MANUAL', alumnoId: intento.alumnoId },
         );
       },
-      onError: (error) => {
-        const reintentable = esMarcadoReintentable(error);
-        // Solo un fallo que se puede reintentar conserva el intento (y con él el contenido leído).
-        if (!reintentable) ultimoIntento.current = null;
-        setRespuesta(null);
-        setIdentidad(null);
-        setFalla({ mensaje: mensajeDeMarcado(error), reintentable });
-      },
-      onSettled: () => {
-        enCurso.current = false;
-      },
+      onError: (error) => alFallar(error, mensajeDeMarcado(error)),
+      onSettled: terminar,
     });
   };
 
   /** Una lectura que llega con otra en curso o dentro de los 5 s del mismo contenido se ignora; con la lectora se avisa. */
   const leerQr = (contenido: string, origen: OrigenDeLectura) => {
+    if (reemplazoDe) return;
     const ahora = Date.now();
     const previa = ultimaLectura.current;
     if (previa && previa.contenido === contenido && ahora - previa.en < VENTANA_ANTIRREBOTE_MS) {
@@ -116,14 +167,27 @@ function ContenidoAsistencia() {
         setAviso('Todavía se está registrando otra asistencia. Vuelve a acercar el QR en un momento.');
       return;
     }
-    const intento = registrarAsistenciaQrSchema.safeParse({ contenido, claveIdempotencia: nuevaClaveUuid() });
+    // El prefijo dice a qué ruta va: la de entrenadores o la de siempre.
+    const esDeEntrenador = contenido.startsWith(PREFIJO_QR_ENTRENADOR);
+    const intento = (esDeEntrenador ? registrarAsistenciaEntrenadorQrSchema : registrarAsistenciaQrSchema).safeParse({
+      contenido,
+      claveIdempotencia: nuevaClaveUuid(),
+    });
     recordarLectura(contenido, ahora);
     if (!intento.success) {
       setRespuesta(null);
-      setFalla({ mensaje: MENSAJE_QR_INVALIDO, reintentable: false });
+      setDeEntrenador(null);
+      setFalla({
+        mensaje: esDeEntrenador ? MENSAJE_QR_DE_ENTRENADOR_NO_RECONOCIDO : MENSAJE_QR_INVALIDO,
+        reintentable: false,
+      });
       return;
     }
-    enviar({ via: 'QR', contenido: intento.data.contenido, claveIdempotencia: intento.data.claveIdempotencia });
+    enviar({
+      via: esDeEntrenador ? 'QR_ENTRENADOR' : 'QR',
+      contenido: intento.data.contenido,
+      claveIdempotencia: intento.data.claveIdempotencia,
+    });
   };
 
   const registrarManual = (alumno: AlumnoEncontrado) => {
@@ -142,16 +206,16 @@ function ContenidoAsistencia() {
   };
 
   // La lectora vuelve a tener el foco al entrar al modo y después de cada lectura, salvo que la persona esté en otro control.
-  const pendiente = marcar.isPending;
+  const pendiente = marcar.isPending || marcarEntrenador.isPending;
   useEffect(() => {
     if (modo !== 'ESCANEAR' || pendiente) return;
     const activo = document.activeElement;
     if (!activo || activo === document.body) lectora.current?.enfocar();
-  }, [modo, pendiente, respuesta, falla]);
+  }, [modo, pendiente, respuesta, deEntrenador, falla]);
 
   useEffect(() => {
-    if (respuesta || falla) zonaDelResultado.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [respuesta, falla]);
+    if (respuesta || deEntrenador || falla) zonaDelResultado.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [respuesta, deEntrenador, falla]);
 
   // El resultado va debajo de la lectora y la cámara (el campo no se mueve en cada lectura) y encima de la búsqueda (sin tener que bajar).
   const zonaResultado = (
@@ -185,6 +249,12 @@ function ContenidoAsistencia() {
           alRegistrar={(salida) => setRespuesta({ ...salida, horaLocal: formatearHora(new Date().toISOString()) })}
         />
       ) : null}
+      {deEntrenador ? (
+        <ResultadoEntrenador
+          respuesta={deEntrenador}
+          acciones={<OfrecerReemplazo respuesta={deEntrenador} alPedir={setReemplazoDe} />}
+        />
+      ) : null}
     </div>
   );
 
@@ -195,27 +265,24 @@ function ContenidoAsistencia() {
       </Link>
       <h1 className="titulo-pagina">Asistencia</h1>
       <p className="text-pizarra">
-        Escanea el QR del carnet o busca al alumno por su DNI o nombre. Cada asistencia descuenta una clase de su
-        mensualidad.
+        {modo === 'ENTRENADORES'
+          ? 'La llegada de los entrenadores: la leen con su QR en «Escanear» o se registra aquí a mano.'
+          : 'Escanea el QR del carnet o busca al alumno por su DNI o nombre. Cada asistencia descuenta una clase de su mensualidad. Los entrenadores acercan su propio QR aquí.'}
       </p>
 
-      <div role="group" aria-label="Cómo marcar" className={ESTILO_SEGMENTADO}>
-        <button
-          type="button"
-          aria-pressed={modo === 'ESCANEAR'}
-          onClick={() => cambiarModo('ESCANEAR')}
-          className={estiloSegmento(modo === 'ESCANEAR')}
-        >
-          Escanear
-        </button>
-        <button
-          type="button"
-          aria-pressed={modo === 'BUSCAR'}
-          onClick={() => cambiarModo('BUSCAR')}
-          className={estiloSegmento(modo === 'BUSCAR')}
-        >
-          Buscar alumno
-        </button>
+      {/* Los tres caben en 360 px: en el celular llenan el ancho con la letra compacta. */}
+      <div role="group" aria-label="Cómo marcar" className={`${ESTILO_SEGMENTADO} w-full sm:w-auto`}>
+        {MODOS.map(({ modo: valor, texto }) => (
+          <button
+            key={valor}
+            type="button"
+            aria-pressed={modo === valor}
+            onClick={() => cambiarModo(valor)}
+            className={`${estiloSegmento(modo === valor, true)} grow sm:grow-0 sm:px-4 sm:text-cuerpo`}
+          >
+            {texto}
+          </button>
+        ))}
       </div>
 
       {modo === 'ESCANEAR' ? (
@@ -236,7 +303,7 @@ function ContenidoAsistencia() {
           </section>
           {zonaResultado}
         </>
-      ) : (
+      ) : modo === 'BUSCAR' ? (
         <>
           {zonaResultado}
           <section aria-label="Buscar alumno" className="space-y-4">
@@ -247,8 +314,40 @@ function ContenidoAsistencia() {
             />
           </section>
         </>
+      ) : (
+        <PestanaEntrenadores />
       )}
+
+      {reemplazoDe ? (
+        <DialogoRegistrarEntrenador
+          pedido={{ tipo: 'REEMPLAZO_DE_ENTRENADOR', entrenador: reemplazoDe }}
+          alCerrar={() => setReemplazoDe(null)}
+          alRegistrar={(salida) => {
+            setReemplazoDe(null);
+            setFalla(null);
+            setDeEntrenador(salida);
+          }}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** Sin clase a esta hora, puede venir a cubrir a otro: se ofrece registrarlo como reemplazo (spec 035a, criterio 22 a). */
+function OfrecerReemplazo({
+  respuesta,
+  alPedir,
+}: {
+  respuesta: SalidaDeEntrenador;
+  alPedir: (entrenador: EntrenadorDeAsistencia) => void;
+}) {
+  if (respuesta.tipo !== 'RECHAZADA' || respuesta.codigo !== 'SIN_CLASE_AHORA') return null;
+  const { entrenador } = respuesta.rechazo;
+  if (!entrenador) return null;
+  return (
+    <button type="button" onClick={() => alPedir(entrenador)} className={`${ESTILO_BOTON.secundario} w-full sm:w-auto`}>
+      Registrar reemplazo
+    </button>
   );
 }
 

@@ -3,9 +3,11 @@ import type {
   AsistenciaDeHoy,
   CierresDelEntrenador,
   MiHorario,
+  MiQrDeEntrenador,
   MisClasesParticulares,
   RecuperacionesDelEntrenador,
 } from '@aquagestion/contratos';
+import { QrEntrenadorService } from '../asistencia-entrenadores';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
@@ -30,6 +32,7 @@ export class MiHorarioController {
     private readonly cierres: MisCierresService,
     private readonly recuperaciones: MisRecuperacionesService,
     private readonly asistenciaDeHoyDelEntrenador: AsistenciaDeHoyService,
+    private readonly qrDeEntrenador: QrEntrenadorService,
   ) {}
 
   @Get()
@@ -69,6 +72,18 @@ export class MiHorarioController {
   recuperacionesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<RecuperacionesDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.recuperaciones.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/qr` (spec 035a, criterio 4): el nombre y el QR del entrenador de la sesión, o `qr: null`. El mismo permiso y alcance que la asistencia de hoy (`VER_REPORTES_ASISTENCIA`, `SUS_CLASES`): el
+   * administrador, la secretaria y el alumno reciben 403. Ningún parámetro lo cambia por el de otro. No escribe.
+   */
+  @Get('qr')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  miQr(@SesionActual() sesion: SesionVerificada): Promise<MiQrDeEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
+    return this.qrDeEntrenador.miQr(sesion.usuario.academiaId, sesion.usuario.id);
   }
 
   /**
