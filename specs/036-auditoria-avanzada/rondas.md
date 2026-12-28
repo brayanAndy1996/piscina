@@ -15,3 +15,14 @@ procesos de la API.
 
 Comparó las 74 operaciones con lo que guarda de verdad cada servicio. Corregidos: «(inactivo)» en el nombre de la caja, los horarios guardados antes de la 038b y un mapa repetido. Deuda, baja: **V1**, editar solo el precio de un
 plan que después se eliminó sale como «Ya no existe» (el nombre está en su registro de eliminación).
+
+## 036b · Ronda 1 (28/12/2026, servidor, sobre d8784159): sin críticas ni altas
+
+- **B4 (baja, anterior a la 036b, corregida en esta entrega):** la semilla fallaba si antes se había cambiado el DNI de la alumna de ejemplo de la clase recuperable. Con su prueba.
+- **B1 (baja, deuda):** si la descarga se corta justo mientras espera un bloqueo del usuario, queda anotada aunque no salió ningún dato.
+- **B2 (baja, deuda):** escribiendo a mano en la dirección la cuenta de un alumno como «quién», el encabezado del Excel dice «Ya no existe», pero trae sus filas. La pantalla no lo ofrece.
+- **B3 (baja, deuda, de todos los reportes):** un texto con la forma `_x0041_` se lee distinto en el Excel, por un escape propio del formato.
+
+Resistió: como app, ninguna forma de leer los datos de salud en la base; unas 230 ediciones reales de los 21 campos, iguales a lo que había y a lo que quedó; 160 pedidos a la vez sin registros dobles y la medianoche de Lima;
+la descarga con la sesión, el rol, la cuenta o la academia cambiando durante la espera; unas 7 500 filas del Excel comparadas con la lista y el detalle; la migración con ediciones anteriores, también deformes. Sin atacar: la
+pantalla, dos procesos y el archivo abierto en Excel real.
