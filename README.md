@@ -1002,7 +1002,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): R1-2 a R1-4 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 035b» y «Probar el reporte de asistencia de entrenadores y «Mi asistencia»» en la guía local.
 
-**036a · Auditoría avanzada: consultar** está en revisión ([PR #92](https://github.com/brayanAndy1996/piscina/pull/92)). Es la primera de las dos entregas de la 036 (D-42, punto 6; criterios 1 a 21 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, corregida en la misma entrega ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
+**036a · Auditoría avanzada: consultar** ya está en `main` ([PR #92](https://github.com/brayanAndy1996/piscina/pull/92)). Es la primera de las dos entregas de la 036 (D-42, punto 6; criterios 1 a 21 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, corregida en la misma entrega ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
 
 - **Pantalla «Auditoría»** (`/panel/auditoria`), solo para el administrador, después de «Usuarios»: quién hizo cada operación importante, cuándo y qué cambió. Tiene filtros por fechas, tipo, quién y alumno; la lista de 50 en 50; y el detalle, con lo de antes y lo de después en palabras.
 - **Solo consulta:** el registro de `auditoria`, `auditoria_plataforma` y `cambios_datos_alumno` no se puede cambiar ni borrar, ni siquiera como dueño de las tablas (disparadores). La API no tiene ninguna ruta que escriba.
@@ -1012,7 +1012,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): F2, F3 y V1 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 036a» y «Probar la auditoría» en la guía local.
 
-**036b · Auditoría avanzada: Excel y datos anteriores** está en revisión. Es la segunda y última entrega de la 036 (D-42, punto 6; D-43, puntos 14 y 16; criterios 22 a 31 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; la revisión la aprobó, sin bloqueantes ni importantes ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
+**036b · Auditoría avanzada: Excel y datos anteriores** ya está en `main` ([PR #93](https://github.com/brayanAndy1996/piscina/pull/93)). Es la segunda y última entrega de la 036 (D-42, punto 6; D-43, puntos 14 y 16; criterios 22 a 31 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; la revisión la aprobó, sin bloqueantes ni importantes ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
 
 - **«Descargar Excel»** en la pantalla «Auditoría»: baja la lista con los filtros puestos, en una hoja de diez columnas. Hasta 5 000 operaciones; más, sale el aviso y no el archivo. Queda anotado quién lo descargó.
 - **«Ver datos anteriores»** en el detalle de «Editó los datos de un alumno»: el valor de antes y el de después de los datos personales, del contacto de emergencia y del apoderado, incluido el DNI. Los datos de salud no se muestran: solo dice que cambiaron. Queda anotado quién los vio.
