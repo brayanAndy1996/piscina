@@ -23,7 +23,7 @@ const ordenDelResultado = (registro: RegistroRegistrado): number =>
   RESULTADOS_DE_SESION_DE_ENTRENADOR.indexOf(registro.resultado);
 
 export interface RegistrosDeEntrenadores {
-  /** Por fecha, hora, nivel y clase; la falta antes del reemplazo que la cubrió. */
+  /** Por fecha, hora, nivel y clase; el reemplazo antes de la falta que cubrió. */
   readonly registros: RegistroDeAsistenciaDeEntrenador[];
   /** Quien tiene registros o particulares, por apellidos y nombres. */
   readonly porEntrenador: AsistenciaPorEntrenador[];

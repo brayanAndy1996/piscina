@@ -36,12 +36,12 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
 - [x] T21 · frontend · R6 en «Reportes» y «Mi asistencia», con pruebas de componentes (criterio 29)
 - [x] T22 · frontend · E2E y su siembra (criterio 30)
 - [x] T23 · backend · Medición de R6 de 12 meses con la carga de la 026 (criterio 27)
-- [ ] T24 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T24 · adversarial · Máximo 3 rondas. Atacar:
   - R6 o sus archivos con el rol equivocado, con un cambio de rol o una desactivación durante la espera, o con ids de B;
   - cifras que no cuadran con el día o con «Mi asistencia»: anuladas, cubiertas, reemplazadas, cerradas, en curso y clases reasignadas;
   - datos de otro entrenador, motivos o DNI en la respuesta, el archivo o su nombre
-- [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T26 · documentador · Criterio 31 y cierre
+- [x] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T26 · documentador · Criterio 31 y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
