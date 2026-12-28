@@ -854,6 +854,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'mi-carnet', rol: 'ALUMNO', ruta: () => '/panel/mi-carnet' },
   // «Mi asistencia» del alumno en el mes de la asistencia autorizada fuera de horario (021c).
   { nombre: 'mi-asistencia-autorizada', rol: 'ALUMNO', ruta: () => '/panel', preparar: verLaAutorizada },
+  { nombre: 'entrenador-mi-asistencia', rol: 'ENTRENADOR', ruta: () => '/panel/mi-asistencia' },
   { nombre: 'mi-horario', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario' },
   { nombre: 'mi-horario-semana', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario', preparar: irALaSemana },
   {

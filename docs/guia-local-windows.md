@@ -1355,6 +1355,23 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E en esta entrega: llega con la 035b.
 
+## Después de traer la historia 035b
+
+La 035b trae el reporte **Asistencia de entrenadores** (R6), con su Excel y su PDF, y **«Mi asistencia»**, que el entrenador abre desde «Mi QR». **No tiene migraciones, paquetes ni variables nuevas** respecto de la 035a: no hace falta `npm ci` ni `npm run db:preparar`, no hace falta `docker compose down -v`, y no se pierde nada. La semilla no cambia: el lunes de ejemplo de la 035a sirve también para este reporte. Si todavía no tienes la 035a, sigue primero «Después de traer la historia 035a».
+
+Si ya tenías el proyecto con la 035a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- `npm run dev` vuelve a compilar el paquete de contratos antes de arrancar, así que el reporte nuevo ya está disponible. Si algo no aparece, cierra `npm run dev` con Ctrl+C y vuelve a ejecutarlo.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el reporte de asistencia de entrenadores y «Mi asistencia»».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/asistencia-entrenadores.spec.ts`: siembra su propia academia por SQL y levanta su propia API con el reloj movido, así que no depende del día ni de la hora en que corre.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2826,12 +2843,32 @@ Desde la 035a, recepción marca la llegada de los entrenadores con su QR, la reg
 5. **Anular.** Si una asistencia se leyó mal (por ejemplo, otra persona pasó el QR), pulsa **Anular** en esa clase, escribe el motivo y pulsa **Anular asistencia**. No se borra: queda en la auditoría. Si la clase ya terminó, vuelve a contar como falta.
 6. **Cambiar el QR.** En **QR de los entrenadores**, pulsa **Cambiar su QR** junto a un entrenador, escribe el motivo (por ejemplo, «Compartió una foto de su QR») y pulsa **Cambiar QR**. El QR anterior deja de servir enseguida: si lo lees, sale «El QR no corresponde a ningún entrenador de esta academia.».
 7. **Varias clases seguidas.** Mario da la clase de 18:00 y la de 19:00 los lunes, una detrás de otra. Una sola marca vale para las dos, y la respuesta dice «Vale hasta las 20:00». Para verlo en vivo hace falta un lunes entre las 17:30 y las 18:59 (hora de Lima), mientras dura su clase de 18:00. Si no es lunes o no es esa hora, usa el paso 4 con la hora de llegada.
-8. **Lo que todavía no ves.** El reporte de asistencia de entrenadores (R6), su Excel y su PDF, y «Mi asistencia» llegan con la 035b.
+8. **El reporte y «Mi asistencia».** Llegan con la 035b: sigue «Probar el reporte de asistencia de entrenadores y «Mi asistencia»».
 
 **Deudas que verás** (en `specs/backlog.md`, con el resto de la 035a):
 
 - Anular la asistencia de un entrenador que ya está inactivo deja la clase «Sin marcar», sin falta.
 - Una marca hecha antes de que empiece una clase que después se desactiva se queda como «Registrada».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el reporte de asistencia de entrenadores y «Mi asistencia»
+
+Desde la 035b, el reporte **Asistencia de entrenadores** cuenta lo que recepción registró, y cada entrenador ve la suya en **«Mi asistencia»**. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, el lunes de ejemplo de la 035a (el último lunes antes del día en que se sembraron los datos que no tenga cierre) tiene esto: Mario Castro Vega (`10000003`) llegó puntual a su clase de 18:00; Paula Fuentes Ibarra (`10000005`) llegó tarde a la suya, también de 18:00; Paula cubrió la clase de 19:00 de Mario, y Mario quedó con su falta, anotada como reemplazada.
+
+1. **Ver el reporte.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Reportes**, elige **Asistencia de entrenadores** en el grupo **Asistencia y operación** y pulsa **Ver reporte**. Si no pones fechas, el periodo es del día 1 del mes de hoy a hoy: si el lunes de ejemplo es del mes pasado, pon en **Desde** el día 1 de ese mes.
+2. **Leer «Por entrenador».** Si no hay más clases sin marcar en esas fechas, Mario sale con 1 dictada, 1 falta y 1 falta reemplazada, y Paula, con 1 dictada, 1 tardanza y 1 reemplazo. Si ves faltas de otros días, son de la tarea de faltas: una clase de ayer o de hoy que terminó sin marca, y que tenía alumnos, sale con falta.
+3. **Leer «Registros».** El lunes de ejemplo tiene cuatro filas: la de Mario a las 18:00, **Dictada**, con llegada 17:50, **Puntual** y método **Código QR**; la de Paula a las 18:00, **Dictada**, con llegada 18:17 y **Tarde**; la de Paula a las 19:00, **Reemplazo**, con llegada 19:05 y método **Manual**; y la de Mario a las 19:00, **Falta**, con **Reemplazado por** Paula.
+4. **Descargar.** Pulsa **Descargar Excel**. El archivo tiene las hojas **Por entrenador**, con una fila **Total**, y **Registros**. El encabezado dice «Control de puntualidad. No calcula pagos.». El nombre del archivo lleva la academia, el reporte y las fechas, pero no el nombre de nadie.
+5. **«Mi asistencia» de Mario.** Entra como Mario (`10000003`) y cambia la contraseña la primera vez. En su inicio, pulsa **Ver mi asistencia**, debajo de **Mi QR**. Ve su clase de 18:00 con «Llegaste a las 17:50» y **Puntual**, y la de 19:00 como **Falta**, con «Otra persona te reemplazó.».
+6. **«Mi asistencia» de Paula.** Entra como Paula (`10000005`). Ve su clase de 18:00 con «Llegaste a las 18:17» y **Tarde**, y la de 19:00 como **Reemplazo**, con «Llegaste a las 19:05» y sin tardanza.
+7. **Lo mismo que el día.** Entra como la secretaria, abre **Asistencia**, la pestaña **Entrenadores** y elige el lunes de ejemplo en **Día**. Las dos clases de las 18:00 salen **Registrada** y la de las 19:00 sale **Con reemplazo**: el día, el reporte y «Mi asistencia» cuentan lo mismo.
+
+**Deudas que verás** (en `specs/backlog.md`, en la nota de la 035b):
+
+- Si dos entrenadores se cambian la clase a la misma hora, salen con falta. Regístralos cada uno en su propia clase (R1-2).
+- Dos entrenadores con el mismo nombre y apellidos salen iguales en la tabla. Usa el filtro **Entrenador** (R1-3).
+- «Reemplazos» puede ser mayor que «Faltas reemplazadas». No es un error: la guía de uso lo explica (R1-4).
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 

@@ -43,7 +43,12 @@ export function correspondeFalta(
 }
 
 /** Criterio 18, h: ¿tiene el titular, a esa misma hora, una asistencia válida en otra sesión (la suya de una recuperación, o un reemplazo)? */
-export function asistioALaMismaHora(sesion: SesionDeEntrenador, sesiones: readonly SesionDeEntrenador[]): boolean {
+export function asistioALaMismaHora(
+  sesion: Pick<SesionDeEntrenador, 'claseId' | 'fecha' | 'horaInicio' | 'horaFin' | 'titularId'>,
+  sesiones: readonly (Pick<SesionDeEntrenador, 'claseId' | 'fecha' | 'horaInicio' | 'horaFin'> & {
+    readonly marca: Pick<MarcaDeSesion, 'entrenadorId'> | null;
+  })[],
+): boolean {
   return sesiones.some(
     (otra) =>
       otra.fecha === sesion.fecha &&

@@ -152,6 +152,61 @@ El máximo del marcado fue 194 ms (el primer pedido del proceso). Antes de cambi
 87/91 ms; día c=5 con 5, 36/47, 39/45 y 112/148 ms; un día del mes anterior (todos los pagos confirmados desde entonces), 17/21, 21/25 y 108/111 ms; tarea llena con 5, 262 a 297, 276 a 291 y 396 a 439 ms, y con 1, 61 a 76, 65 a 72 y 200 a 208 ms;
 tarea sin nada nuevo, 77, 86 y 146 ms (1 academia: 19, 22 y 94). Nada empeora respecto de la tabla.
 
+### Precisiones de la implementación (035b)
+
+- R6 y «Mi asistencia» son la misma lectura (`asistencia-entrenadores/registros.ts` y `dominio/registros.ts`); «Mi asistencia» es R6 filtrado por el entrenador de la sesión, del 1 del mes a hoy (o el mes anterior entero).
+- «Cubierta» es la regla del día (`cubreAlTitular`, ahora compartida con `dominio/estado.ts`) y 18, h usa `asistioALaMismaHora`. También vale para una falta ya reemplazada: quien asistió a esa hora en otra sesión no la tiene, aunque el día muestre la sesión `REEMPLAZADA`.
+- R6 dice `Dictada` o `Reemplazo` según el tipo **guardado** (DT-8). Un reemplazo de quien después pasó a ser el titular de una sesión sin falta se ve `REGISTRADA` en el día y `Reemplazo` en R6.
+- Entre el fin de una clase y la siguiente vuelta de la tarea, el día ya dice `SEGUIDA` y R6 todavía no la cuenta: no está registrada.
+- Las particulares salen de `leerClasesDelRango` con el tope de R10: con más de 5 000 realizadas en el periodo, R6 responde 422.
+- La web elige al entrenador en `opciones-asistencia`, que ya trae a todos, también a los inactivos (el rol de una cuenta no cambia).
+- En la pantalla, la hora de llegada y «Puntual» o «Tarde» van en una sola columna «Llegada» (el Excel y el PDF las llevan separadas): así la tabla entra entera a 1280 px.
+- «Mi asistencia» es `/panel/mi-asistencia`. El enlace de «Mi QR» dice «Ver mi asistencia»: el nombre exacto «Mi asistencia» es el acceso del alumno (021c, criterio 94).
+- La E2E del criterio 30 levanta una segunda API (la compilada en `backend/dist`) con el reloj movido a un lunes futuro (`e2e/utilidades/api-con-reloj.ts` y `reloj-desplazado.mjs`), y el navegador le manda sus `/api`. La API no
+  gana ninguna opción para fijar la hora.
+
+### Medición de R6 y «Mi asistencia» (035b, T23, 27/12/2026, en la nube)
+
+Método de la medición de la 035a (arriba), con la base de carga de la 026 recién preparada, un año de asistencia de entrenadores y, además, un año de clases particulares realizadas con su pago (la carga no las trae): la
+academia medida tiene 10 079 asistencias, 1 045 faltas y 3 042 particulares. Reloj fijo el 28/12/2026. p50 / p95 en ms, c=1 salvo donde dice.
+
+| p50 / p95 en ms | 5, con `ANALYZE` | 5, sin estadísticas | 5, desconocida | 1, con `ANALYZE` | 1, sin estadísticas | 1, desconocida |
+| --- | --- | --- | --- | --- | --- | --- |
+| R6 12 meses sin filtro (422: unos 11 000 registros) | 191 / 230 | 190 / 231 | 479 / 518 | 188 / 208 | 272 / 344 | 486 / 511 |
+| El mismo, c=5 | 781 / 861 | 611 / 834 | 1083 / 1262 | 624 / 821 | 784 / 927 | 1155 / 1336 |
+| R6 12 meses de un entrenador (927 registros) | 77 / 97 | 72 / 87 | 105 / 110 | 73 / 80 | 85 / 95 | 118 / 130 |
+| R6 5 meses sin filtro (4 572 registros) | 91 / 97 | 92 / 105 | 199 / 210 | 90 / 109 | 119 / 140 | 208 / 223 |
+| R6 del mes (828 registros) | 24 / 27 | 24 / 25 | 47 / 49 | 23 / 24 | 31 / 35 | 47 / 51 |
+| «Mi asistencia», mes en curso | 11 / 14 | 11 / 15 | 14 / 18 | 12 / 16 | 11 / 14 | 13 / 18 |
+| «Mi asistencia», mes anterior | 11 / 15 | 11 / 15 | 14 / 17 | 12 / 16 | 11 / 14 | 15 / 19 |
+| «Mi asistencia», c=5 | 37 / 41 | 35 / 41 | 41 / 67 | 50 / 58 | 38 / 45 | 41 / 74 |
+
+Aparte de la lectura, con los 4 572 registros de 5 meses, el Excel se arma en unos 200 ms (138 KB) y el PDF en unos 550 ms (292 KB). La primera versión tardaba 530 ms en los 12 meses y 40 ms en «Mi asistencia»: convertía
+la zona horaria dos veces por registro; ahora solo en las sesiones de hoy y en las fechas con cierre. Ninguna variante mostró un plan lento, así que no hubo que cambiar consultas.
+
+### R6 pasado el tope (035b, ronda 1, R1-1; 28/12/2026, en la nube)
+
+**DT-32.** Para el 422, primero se cuenta en la base un piso de los registros (asistencias válidas de días pasados sin cierre, hasta 5 001, sin traer filas) y, si no basta, se lee por tramos de 31 días y se corta al pasar de 5 000. Cada tramo
+pasa por el mismo dominio (todo se decide dentro de una fecha), así que un resultado válido es el de antes y lo descartado no cuenta. No se llevó el descarte a SQL: cruzaría dos tablas de toda la academia (ver `lectura.ts`) y repetiría
+las reglas del dominio. «Mi asistencia» no tiene tope. Prueba propia, no protegida: `r6-tope.test.ts`.
+
+Base de carga de la 026 (450 427 filas) más un año de asistencia de entrenadores y particulares: la academia medida tiene 10 080 asistencias, 1 152 faltas y 3 029 particulares. API compilada en un proceso, por HTTP local, reloj fijo; los 4
+núcleos se compartían con otras sesiones. R6 de 12 meses sin filtro (422), antes → después:
+
+| A la vez | Hasta la última respuesta | Las demás peticiones, p95 más alto (salud, día y R4 de otra academia, «Mi asistencia») |
+| --- | --- | --- |
+| 1 | 0,3 → 0,1 s | 0,2 → 0,1 s |
+| 10 | 2,4 → 0,2 s | 2,0 → 0,2 s |
+| 30 | 6,8 → 0,3 s | 5,1 → 0,2 s |
+| 60 | 11,3 s (51 de 422 y 9 de 500) → 0,5 s (60 de 422) | 9,5 → 0,4 s |
+
+De a una (n = 20), p50 / p95: 239 / 272 → 9 / 18 ms. R4 de 12 meses, de referencia y sin cambios: 100 / 129 y 83 / 95 ms; con 60 a la vez, 2,6 y 2,7 s.
+
+El peor caso, una academia donde nadie marca (0 asistencias y 11 232 faltas: el piso no sirve y lee por tramos): de a una, 90 / 100 → 44 / 62 ms; 10, 30 y 60 a la vez, 0,8 / 3,0 / 4,3 → 0,3 / 0,9 / 1,6 s.
+
+Las respuestas válidas, p50 / p95 en ms: 4,5 meses (4 140 registros) 140 / 171 → 119 / 150; el mes 31 / 56 → 33 / 53; «Mi asistencia» 17 / 24 → 19 / 25; 12 meses de un entrenador 90 / 130 → 101 / 141 (13 tramos: 26 consultas en lugar de 2).
+La API anterior y la nueva respondieron igual a 130 peticiones contra cada una de tres bases (la de carga; con cierres, anuladas, cubiertas y reemplazos; y solo faltas), incluidos los dos lados del borde de 5 000.
+
 ## Migraciones
 
 1. `<marca>_asistencia_entrenadores` (035a), con fecha posterior a la última de `main` (`20261228120100_clases_extra`):

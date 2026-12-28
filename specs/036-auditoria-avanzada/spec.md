@@ -304,8 +304,8 @@ Opciones { tipos: [{ valor, nombre }], personas: [{ id, nombres, apellidos, rol,
 
 - **036a.** Ninguna tabla ni columna nueva.
   - Un disparador por tabla en `auditoria`, `auditoria_plataforma` y `cambios_datos_alumno` que rechaza `UPDATE` y `DELETE` para cualquier rol.
-  - Índices de `auditoria`, todos por academia y terminados en `fecha_hora DESC, id DESC`: solo; por quién (`actor_tipo`, `actor_id`); por `accion`; por `entidad`, `entidad_id`. El primero reemplaza al de hoy, que no lleva el id.
-  - Un índice de `clases_particulares` por alumno, que falta para el criterio 10.
+  - Índices de `auditoria`, todos por academia y terminados en `fecha_hora DESC, id DESC`: solo; por quién (`actor_id`; el tipo no puede ser condición de índice con RLS); por `accion`; por `entidad`, `entidad_id`. El primero reemplaza al de hoy, que no lleva el id.
+  - Un índice de `clases_particulares` y otro de `multimedia` por alumno, que faltan para el criterio 10 (el de `multimedia` solo cubría las no borradas).
 - **036b.** Dos columnas calculadas en `cambios_datos_alumno`, un CHECK con los 21 campos conocidos, y su `SELECT` en `PRIVILEGIOS_APP` y `scripts/lib/rol-app.mjs`.
 - **RLS y políticas:** sin cambios. **Datos existentes:** no se convierte nada ni hay que recrear las bases.
 

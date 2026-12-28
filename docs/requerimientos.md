@@ -1075,7 +1075,7 @@ R5 Asistencia por alumnoAlumno, mes Fechas asistidas, clases usadas y restantes,
 (QR o manual)  
 R6 Asistencia de  
 profesores  
-Entrenador, fechas Clases dictadas, tardanzas y faltas  
+Entrenador, fechas Clases dictadas, tardanzas y faltas. Desde la 035b (D-02 y D-42, punto 2): también los reemplazos, las faltas reemplazadas (quién las cubrió) y las clases particulares realizadas, por entrenador y por clase. Control de puntualidad: sin horas pagadas ni montos. Lo ven el administrador y la secretaria  
 R7 Mensualidades Estado, plan, nivel, horario, mesAlumnos al día, por vencer, vencidos y pendientes  
 de verificación  
 R8 Pagos pendientes y  

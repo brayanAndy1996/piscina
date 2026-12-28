@@ -980,7 +980,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** los avisos por WhatsApp o correo (D-08 y D-37), pasar clases antes de que cierre el mes o más de un mes adelante, y cobrar o devolver dinero por clases no usadas.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 045b» y «Probar el pase de clases y los avisos» en la guía local.
 
-**035a · Asistencia de los entrenadores: marcar** está en revisión ([PR #90](https://github.com/brayanAndy1996/piscina/pull/90)) y todavía no está en `main`. Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: tres rondas. La 1 encontró cuatro altas y la 2, una, corregidas en la misma entrega; la 3 no tuvo críticas ni altas ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
+**035a · Asistencia de los entrenadores: marcar** ya está en `main` ([PR #90](https://github.com/brayanAndy1996/piscina/pull/90)). Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: tres rondas. La 1 encontró cuatro altas y la 2, una, corregidas en la misma entrega; la 3 no tuvo críticas ni altas ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
 
 - **QR propio de cada entrenador:** se genera al crear su cuenta, con el prefijo `AQE1:` y 32 bytes al azar, sin datos de la persona. «Mi QR», en su inicio, lo muestra para imprimir.
 - **Escáner:** el mismo escáner de «Asistencia» reconoce el QR del entrenador. Muestra su nombre en grande, la clase, la hora y si llegó puntual o tarde. Con clases seguidas, dice hasta qué hora vale.
@@ -992,6 +992,15 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** el reporte R6, Excel, PDF y «Mi asistencia» (la 035b). Tampoco hay marca de salida ni sueldos (D-02).
 - **Deuda** (en `specs/backlog.md`, con el resto): la principal, R2-5: reactivar una academia suspendida trae las faltas de hoy y de ayer de sus entrenadores. Y dos entrenadores que dictan a la misma hora no pueden cubrirse uno al otro como reemplazo (`ENTRENADOR_OCUPADO`).
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 035a» y «Probar la asistencia de los entrenadores» en la guía local.
+
+**035b · Asistencia de los entrenadores: consultar** ya está en `main` ([PR #91](https://github.com/brayanAndy1996/piscina/pull/91)). Es la segunda y última entrega de la 035 (D-42, puntos 2, 4 y 5; criterios 23 a 31 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, R1-1, sobre el periodo de 12 meses de R6, corregida en la misma entrega ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)); su estado está en la nota de la 035b en `specs/backlog.md`. Trae:
+
+- **Reporte R6 «Asistencia de entrenadores»** en «Reportes», grupo «Asistencia y operación»: por entrenador, las clases dictadas, los reemplazos, las tardanzas, las faltas, las faltas reemplazadas y las clases particulares; y una fila por cada clase terminada. Con Excel y PDF. Lo ven el administrador y la secretaria.
+- **«Mi asistencia»** del entrenador, desde «Mi QR»: sus clases y sus totales de este mes y del anterior. No dice quién lo reemplazó ni trae motivos.
+- **Un solo cálculo:** la pantalla «Entrenadores», R6 y «Mi asistencia» salen de la misma lectura y de la misma regla, así que cuadran.
+- **Lo que no trae:** sueldos, horas pagadas ni montos (D-02). Tampoco hay marca de salida.
+- **Deuda** (en `specs/backlog.md`): R1-2 a R1-4 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 035b» y «Probar el reporte de asistencia de entrenadores y «Mi asistencia»» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -1113,6 +1122,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Clases extra y una asistencia por hora (045a):** recepción asigna, cambia y quita clases extra del mes a un alumno, varias a la vez y todo o nada. Cada asistencia descuenta una clase; al usar la última del plan, las extras que sobran se quitan solas y liberan su lugar. Las reglas están en `docs/arquitectura.md`.
 - **Pase de clases y avisos (045b):** la secretaria y el administrador pasan las clases no usadas del mes anterior de un alumno hasta el último día del mes en curso. La lista «Clases por completar» muestra a quién le faltan clases por programar y quién tiene clases sin pasar, y el panel del alumno avisa cuántas le faltan programar. El sistema no envía mensajes. Las reglas están en `docs/arquitectura.md`.
 - **Asistencia de los entrenadores (035a):** el QR de cada entrenador lo lee el escáner de recepción, pero va a su propia ruta, y el de los alumnos no cambia. La falta la registra la tarea `faltas`, después de la de los alumnos. Un cambio de clase o de entrenador guarda antes lo pendiente, y `clases.actualizado_en` dice desde cuándo vale ese cambio. Las reglas están en `docs/arquitectura.md`.
+- **Consultar la asistencia de los entrenadores (035b):** el reporte R6 y «Mi asistencia» leen lo registrado con una sola función (`leerRegistrosDeEntrenadores`), y la pantalla «Entrenadores» usa la misma regla para decidir si un titular está cubierto. Solo cuentan las clases ya terminadas. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 

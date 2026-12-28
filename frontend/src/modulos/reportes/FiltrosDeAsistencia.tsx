@@ -61,7 +61,7 @@ interface PropiedadesFiltros {
 }
 
 /**
- * El formulario de filtros de R4, R5, R7, R10, R11, R13 y R15 (spec 034, criterios 35, 37 y 38): las fechas, los meses o el mes con sus valores por omisión (criterio 11), los
+ * El formulario de filtros de R4, R5, R6 (035b), R7, R10, R11, R13 y R15 (spec 034, criterios 35, 37 y 38): las fechas, los meses o el mes con sus valores por omisión (criterio 11), los
  * filtros de cada reporte con las opciones que dio la API y «Ver reporte». En R5 el alumno se busca con la búsqueda de alumnos que ya existe. Lo escrito se
  * valida con los esquemas del contrato antes de pedir nada.
  */

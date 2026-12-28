@@ -29,19 +29,19 @@ Cada tarea indica su rol y los criterios que cubre. La 035a empieza con la 045b 
 
 ## 035b · Consultar
 
-- [ ] T17 · test-writer · Protegida que cambia: la lista de reportes de cada rol. Commit propio (criterio 23)
-- [ ] T18 · test-writer · Nuevas en rojo: acceso, aislamiento y datos de R6, cuadre y «Mi asistencia» (criterios 23, 24, 26, 28)
-- [ ] T19 · tester · Confirma el rojo
-- [ ] T20 · backend · R6 en JSON, Excel y PDF, con sus pruebas, y «Mi asistencia» (criterios 23 a 28)
-- [ ] T21 · frontend · R6 en «Reportes» y «Mi asistencia», con pruebas de componentes (criterio 29)
-- [ ] T22 · frontend · E2E y su siembra (criterio 30)
-- [ ] T23 · backend · Medición de R6 de 12 meses con la carga de la 026 (criterio 27)
-- [ ] T24 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T17 · test-writer · Protegida que cambia: la lista de reportes de cada rol. Commit propio (criterio 23)
+- [x] T18 · test-writer · Nuevas en rojo: acceso, aislamiento y datos de R6, cuadre y «Mi asistencia» (criterios 23, 24, 26, 28)
+- [x] T19 · tester · Confirma el rojo
+- [x] T20 · backend · R6 en JSON, Excel y PDF, con sus pruebas, y «Mi asistencia» (criterios 23 a 28)
+- [x] T21 · frontend · R6 en «Reportes» y «Mi asistencia», con pruebas de componentes (criterio 29)
+- [x] T22 · frontend · E2E y su siembra (criterio 30)
+- [x] T23 · backend · Medición de R6 de 12 meses con la carga de la 026 (criterio 27)
+- [x] T24 · adversarial · Máximo 3 rondas. Atacar:
   - R6 o sus archivos con el rol equivocado, con un cambio de rol o una desactivación durante la espera, o con ids de B;
   - cifras que no cuadran con el día o con «Mi asistencia»: anuladas, cubiertas, reemplazadas, cerradas, en curso y clases reasignadas;
   - datos de otro entrenador, motivos o DNI en la respuesta, el archivo o su nombre
-- [ ] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
-- [ ] T26 · documentador · Criterio 31 y cierre
+- [x] T25 · revisor y tester a la vez, con la suite completa, el lint y los tipos
+- [x] T26 · documentador · Criterio 31 y cierre
 
 ## Solo ruta crítica (en cada entrega)
 

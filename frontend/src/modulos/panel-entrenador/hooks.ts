@@ -10,6 +10,7 @@ export function useClavesPanelEntrenador() {
   return {
     horario: [...base, 'horario'] as const,
     miQr: [...base, 'qr'] as const,
+    miAsistencia: (mes: string | null) => [...base, 'mi-asistencia', mes ?? 'este'] as const,
     asistenciaDeHoy: [...base, 'asistencia-de-hoy'] as const,
     clasesParticulares: [...base, 'clases-particulares'] as const,
     cierres: [...base, 'cierres'] as const,
@@ -42,6 +43,22 @@ export function useMiQr() {
     queryFn: api.obtenerMiQr,
     retry: false,
     gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: true,
+  });
+}
+
+/**
+ * Su propia asistencia (035b, criterio 28): `mes` `null` es el mes en curso según la API. Se vuelve a pedir al entrar y al volver a la ventana (una clase
+ * recién terminada o una corrección de recepción cambian lo que se ve). Con `activa` en `false` no se pide.
+ */
+export function useMiAsistencia(mes: string | null, { activa = true }: { activa?: boolean } = {}) {
+  const claves = useClavesPanelEntrenador();
+  return useQuery({
+    queryKey: claves.miAsistencia(mes),
+    queryFn: () => api.obtenerMiAsistencia(mes),
+    enabled: activa,
+    retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: true,
   });

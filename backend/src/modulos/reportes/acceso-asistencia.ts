@@ -1,6 +1,7 @@
 import {
   type AlcanceDeReporteDeAsistencia,
   consultaAsistenciaAlumnoSchema,
+  consultaAsistenciaEntrenadoresSchema,
   consultaAsistenciaGeneralSchema,
   consultaCierresYRecuperacionesSchema,
   consultaClasesParticularesDeReporteSchema,
@@ -9,6 +10,7 @@ import {
   consultaOcupacionDeAforoSchema,
   consultaOpcionesDeAsistenciaSchema,
   errorDelRangoConFuturo,
+  type FiltrosDeAsistenciaEntrenadores,
   type FiltrosDeAsistenciaGeneral,
   type FiltrosDeOcupacion,
   type FiltrosDeClasesParticulares,
@@ -40,7 +42,7 @@ import { consultaInvalida } from './errores';
  * Una función pura: la usan igual la lectura en JSON y las descargas (que la repiten con la sesión vigente cuando les toca el turno, criterio 33).
  */
 
-/** Los siete reportes de asistencia y operación: R4, R5 y R7 (034a) y R10, R11, R13 y R15 (034b). */
+/** Los ocho reportes de asistencia y operación: R4, R5 y R7 (034a), R10, R11, R13 y R15 (034b) y R6 (035b). */
 export type ReporteDeAsistencia = NombreDeReporteDeAsistencia;
 
 /** Lo que cada reporte exige además del permiso `VER_REPORTES_ASISTENCIA` (criterio 1). */
@@ -51,7 +53,7 @@ interface Requisitos {
   readonly permisoDelDato: Permiso | null;
 }
 
-/** El catálogo de los siete, en el orden de la tabla del criterio 1 (también el de `opciones-asistencia`). */
+/** El catálogo de los ocho, en el orden de la tabla del criterio 1 (también el de `opciones-asistencia`). */
 export const REQUISITOS_DE_REPORTE: Readonly<Record<NombreDeReporteDeAsistencia, Requisitos>> = {
   ASISTENCIA_GENERAL: { soloConTodo: false, permisoDelDato: null },
   ASISTENCIA_ALUMNO: { soloConTodo: true, permisoDelDato: null },
@@ -60,6 +62,8 @@ export const REQUISITOS_DE_REPORTE: Readonly<Record<NombreDeReporteDeAsistencia,
   OCUPACION_AFORO: { soloConTodo: true, permisoDelDato: 'CONFIGURAR_PLANES_HORARIOS_AFORO' },
   EXCEPCIONES: { soloConTodo: true, permisoDelDato: 'EXCEPCIONES_ADMINISTRADOR' },
   CIERRES_RECUPERACIONES: { soloConTodo: true, permisoDelDato: 'REGISTRAR_DIAS_CIERRE' },
+  // Lo registra recepción: sin permiso del dato (035b, criterio 23; D-42 punto 2).
+  ASISTENCIA_ENTRENADORES: { soloConTodo: true, permisoDelDato: null },
 };
 
 /** Quién lee y con qué alcance; el rol y el id deciden «sus clases». */
@@ -112,7 +116,14 @@ export interface ConsultaResueltaDeCierresYRecuperaciones extends ConsultaBase {
   readonly reporte: 'CIERRES_RECUPERACIONES';
 }
 
+/** R6: el rango de días hasta hoy y el entrenador. */
+export interface ConsultaResueltaDeAsistenciaEntrenadores extends ConsultaBase {
+  readonly reporte: 'ASISTENCIA_ENTRENADORES';
+  readonly filtros: FiltrosDeAsistenciaEntrenadores;
+}
+
 export type ConsultaResueltaDeAsistencia =
+  | ConsultaResueltaDeAsistenciaEntrenadores
   | ConsultaResueltaDeAsistenciaGeneral
   | ConsultaResueltaDeAsistenciaAlumno
   | ConsultaResueltaDeMensualidades
@@ -239,6 +250,17 @@ export function resolverConsultaDeAsistencia(
       usuarioId,
       ...rangoResuelto(consulta, ahora, false),
       filtros: sinAusentes({ tipo: consulta.tipo }),
+    };
+  }
+  if (reporte === 'ASISTENCIA_ENTRENADORES') {
+    const consulta = new ValidarCon(consultaAsistenciaEntrenadoresSchema).transform(cruda);
+    return {
+      reporte,
+      alcance,
+      rol,
+      usuarioId,
+      ...rangoResuelto(consulta, ahora, false),
+      filtros: sinAusentes({ entrenadorId: enMinusculas(consulta.entrenadorId) }),
     };
   }
   if (reporte === 'CIERRES_RECUPERACIONES') {

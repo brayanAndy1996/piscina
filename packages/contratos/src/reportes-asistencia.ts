@@ -1,5 +1,15 @@
 import { z } from 'zod';
-import { asistenciaDelMesSchema, mesDeAsistenciaSchema } from './asistencia';
+import {
+  asistenciaDelMesSchema,
+  estadoLlegadaSchema,
+  mesDeAsistenciaSchema,
+  metodoAsistenciaSchema,
+} from './asistencia';
+import {
+  cifrasDeEntrenadorSchema,
+  claseDeRegistroDeEntrenadorSchema,
+  resultadoDeSesionDeEntrenadorSchema,
+} from './asistencia-entrenadores';
 import { diaDeCalendario, fechaDeDiaDeCalendario, metodoPagoSchema } from './caja';
 import { estadoCierreSchema, motivoCierreSchema } from './cierres';
 import { estadoClaseParticularSchema } from './clases-particulares';
@@ -20,7 +30,7 @@ import {
 
 /**
  * Reportes de asistencia y operación (spec 034, entrega 034a: R4 «Asistencia general», R5 «Asistencia por alumno», R7 «Mensualidades» y las opciones de filtro; entrega 034b: R10 «Clases
- * particulares», R11 «Ocupación por hora», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»). Los
+ * particulares», R11 «Ocupación por hora», R13 «Excepciones del administrador» y R15 «Cierres y recuperaciones»; y R6 «Asistencia de entrenadores», spec 035b). Los
  * esquemas son estrictos en todos los niveles: una consulta con un parámetro de más (también `academiaId`), repetido o con forma inválida es un 400 (criterio 4), y una
  * respuesta solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado.
  * Los porcentajes y los promedios viajan como texto con un decimal (`"45.0"`): se calculan con `Decimal` en la API, nunca con coma flotante.
@@ -30,7 +40,9 @@ import {
 // Comunes
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Los siete reportes de asistencia y operación, en el orden de la tabla del criterio 1 (la 034a trae los tres primeros; la 034b, los cuatro últimos). */
+/**
+ * Los ocho reportes de asistencia y operación, en el orden de la tabla del criterio 1 (la 034a trae los tres primeros; la 034b, los cuatro siguientes; la 035b, R6 «Asistencia de entrenadores», al final).
+ */
 export const NOMBRES_DE_REPORTE_DE_ASISTENCIA = [
   'ASISTENCIA_GENERAL',
   'ASISTENCIA_ALUMNO',
@@ -39,6 +51,7 @@ export const NOMBRES_DE_REPORTE_DE_ASISTENCIA = [
   'OCUPACION_AFORO',
   'EXCEPCIONES',
   'CIERRES_RECUPERACIONES',
+  'ASISTENCIA_ENTRENADORES',
 ] as const;
 export const nombreDeReporteDeAsistenciaSchema = z.enum(NOMBRES_DE_REPORTE_DE_ASISTENCIA);
 export type NombreDeReporteDeAsistencia = z.infer<typeof nombreDeReporteDeAsistenciaSchema>;
@@ -635,3 +648,50 @@ export const respuestaCierresYRecuperacionesSchema = z.strictObject({
   }),
 });
 export type RespuestaCierresYRecuperaciones = z.infer<typeof respuestaCierresYRecuperacionesSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 035b · R6 · Asistencia de entrenadores
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** `GET /api/reportes/asistencia-entrenadores` (R6, criterios 23 a 25): el rango de días (como R4: hasta hoy y 12 meses; por omisión, el mes) y el entrenador. */
+export const consultaAsistenciaEntrenadoresSchema = z
+  .strictObject({
+    desde: fechaDeReporteSchema.optional(),
+    hasta: fechaDeReporteSchema.optional(),
+    entrenadorId: z.uuid('El entrenador no es válido.').optional(),
+  })
+  .superRefine(comprobarElRangoDeDias);
+export type ConsultaAsistenciaEntrenadores = z.infer<typeof consultaAsistenciaEntrenadoresSchema>;
+
+const filtrosDeAsistenciaEntrenadoresSchema = z.strictObject({ entrenadorId: z.uuid().optional() });
+export type FiltrosDeAsistenciaEntrenadores = z.infer<typeof filtrosDeAsistenciaEntrenadoresSchema>;
+
+/** Las cifras de un entrenador en el periodo; de la persona, solo nombres y apellidos (criterio 24). */
+export const asistenciaPorEntrenadorSchema = cifrasDeEntrenadorSchema.extend({ entrenador: personaDeReporteSchema });
+export type AsistenciaPorEntrenador = z.infer<typeof asistenciaPorEntrenadorSchema>;
+
+/**
+ * Un registro de R6: una sesión ya terminada y no cerrada de un entrenador. En una `FALTA`, la llegada, la puntualidad y el método son `null`, y `reemplazadoPor` dice quién la cubrió (o `null`); en un
+ * `REEMPLAZO`, la puntualidad es `null` (P-5). Sin motivos, DNI, QR, alumnos ni montos.
+ */
+export const registroDeAsistenciaDeEntrenadorSchema = z.strictObject({
+  fecha: fechaSchema,
+  clase: claseDeRegistroDeEntrenadorSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  entrenador: personaDeReporteSchema,
+  resultado: resultadoDeSesionDeEntrenadorSchema,
+  horaLlegada: horaSchema.nullable(),
+  estadoLlegada: estadoLlegadaSchema.nullable(),
+  metodo: metodoAsistenciaSchema.nullable(),
+  reemplazadoPor: personaDeReporteSchema.nullable(),
+});
+export type RegistroDeAsistenciaDeEntrenador = z.infer<typeof registroDeAsistenciaDeEntrenadorSchema>;
+
+export const respuestaAsistenciaEntrenadoresSchema = z.strictObject({
+  ...cabeceraDe('ASISTENCIA_ENTRENADORES', filtrosDeAsistenciaEntrenadoresSchema),
+  porEntrenador: z.array(asistenciaPorEntrenadorSchema),
+  registros: z.array(registroDeAsistenciaDeEntrenadorSchema),
+  totales: cifrasDeEntrenadorSchema,
+});
+export type RespuestaAsistenciaEntrenadores = z.infer<typeof respuestaAsistenciaEntrenadoresSchema>;

@@ -69,7 +69,7 @@ export interface DocumentoDeReporte {
   /** El instante de la lectura (ISO 8601): la fecha de creación del archivo. */
   readonly instante: string;
   readonly hojas: readonly HojaDeReporte[];
-  /** Una línea de advertencia bajo el encabezado (044: el archivo lleva datos personales y fotos). */
+  /** Una línea de advertencia bajo el encabezado (044: el archivo lleva datos personales y fotos; R6, 035b: no calcula pagos). */
   readonly aviso?: string;
   /** Las imágenes de las columnas de tipo `imagen` (044). */
   readonly imagenes?: readonly ImagenDeReporte[];

@@ -18,6 +18,13 @@ export interface MarcaDeSesion {
   readonly continuaDe: string | null;
 }
 
+/**
+ * Criterio 18 (y d): la asistencia válida cubre al titular de la sesión si es de titular o si es suya (quien cubrió y ahora es el titular no está reemplazado por sí mismo). Una sola regla para el día y para lo que
+ * leen R6 y «Mi asistencia».
+ */
+export const cubreAlTitular = (marca: Pick<MarcaDeSesion, 'tipo' | 'entrenadorId'>, titularId: string): boolean =>
+  marca.tipo === 'TITULAR' || marca.entrenadorId === titularId;
+
 /** Una sesión: una clase con entrenador en una fecha (o su recuperación de cierre, con sus horas). Como mucho una por clase y fecha. */
 export interface SesionDeEntrenador {
   readonly claseId: string;

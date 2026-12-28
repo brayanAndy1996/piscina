@@ -2,7 +2,7 @@ import type { NombreDeReporte, NombreDeReporteDeAsistencia } from '@aquagestion/
 
 /**
  * Los reportes que la pantalla `/panel/reportes` sabe mostrar (spec 033, DT-18). La 033a trae R1, R2 y R3; la 033b suma R8, R9 y R14; la 034a suma R4, R5 y R7 en el
- * grupo «Asistencia y operación» y la 034b, R10, R11, R13 y R15; la 044, «Inscripciones en línea» (R17): cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en
+ * grupo «Asistencia y operación» y la 034b, R10, R11, R13 y R15; la 035b, R6; la 044, «Inscripciones en línea» (R17): cada reporte es una entrada de `CATALOGO` (con su filtro en `consulta.ts` y su resultado en
  * `visor.tsx`). Lo que llega de `opciones.reportes` y no está en el catálogo no se ofrece.
  */
 export type ReporteDeDinero = Extract<
@@ -24,6 +24,7 @@ export type ReporteDeAsistencia = Extract<
   | 'OCUPACION_AFORO'
   | 'EXCEPCIONES'
   | 'CIERRES_RECUPERACIONES'
+  | 'ASISTENCIA_ENTRENADORES'
 >;
 export type ReporteDeLaPantalla = ReporteDeDinero | ReporteDeAsistencia;
 
@@ -182,6 +183,15 @@ export const CATALOGO: Readonly<Record<ReporteDeLaPantalla, DefinicionDeReporte>
     ruta: 'cierres-recuperaciones',
     unSoloDia: false,
     conFuturo: true,
+    grupo: 'ASISTENCIA',
+  },
+  ASISTENCIA_ENTRENADORES: {
+    nombre: 'ASISTENCIA_ENTRENADORES',
+    titulo: 'Asistencia de entrenadores',
+    descripcion:
+      'Qué clases dictó cada entrenador, cuándo llegó tarde o faltó y quién lo reemplazó. Control de puntualidad: no calcula pagos.',
+    ruta: 'asistencia-entrenadores',
+    unSoloDia: false,
     grupo: 'ASISTENCIA',
   },
 };

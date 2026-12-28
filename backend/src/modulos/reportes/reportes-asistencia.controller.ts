@@ -17,9 +17,9 @@ import { ExportacionService, type FormatoDeArchivo } from './exportacion/exporta
 /**
  * Los reportes de asistencia y operación (spec 034; HU-30, HU-31, RNF-11, D-42): R4 «Asistencia general» (`asistencia-general`), R5 «Asistencia por alumno»
  * (`asistencia-alumno`), R7 «Mensualidades» (`mensualidades`) y las `opciones-asistencia` (034a), y R10 `clases-particulares`, R11 `ocupacion-aforo`, R13 `excepciones` y R15
- * `cierres-recuperaciones` (034b), cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden
+ * `cierres-recuperaciones` (034b), y R6 `asistencia-entrenadores` (035b), cada uno en JSON y, salvo las opciones, en Excel (`/xlsx`) y PDF (`/pdf`). Todas piden
  * `VER_REPORTES_ASISTENCIA`; el alcance sale de la celda del rol en la matriz y no de su nombre: `TODO` (administrador y secretaria) ve todo, `SUS_CLASES` (el entrenador) solo R4
- * de sus clases y las opciones, y `PROPIO` (el alumno) y el Superadmin, nada. R7, R10, R11, R13 y R15 piden además el permiso de su pantalla de origen (cobro, clases particulares, planes y aforo, ajuste de monto y días de cierre): la secretaria solo lee R4, R5 y R7. La academia sale
+ * de sus clases y las opciones, y `PROPIO` (el alumno) y el Superadmin, nada. R6 solo lo atiende `TODO`. R7, R10, R11, R13 y R15 piden además el permiso de su pantalla de origen (cobro, clases particulares, planes y aforo, ajuste de monto y días de cierre): la secretaria solo lee R4, R5, R6 y R7. La academia sale
  * siempre de la sesión: ninguna ruta la recibe y los esquemas son estrictos.
  *
  * Orden de las comprobaciones: sesión → academia activa → cambio obligatorio → permiso (middleware y guard) → alcance → permiso del dato → parámetros → entrenador propio →
@@ -109,6 +109,37 @@ export class ReportesDeAsistenciaController {
     @Res() respuesta: Response,
   ): Promise<void> {
     return this.archivo('ASISTENCIA_ALUMNO', 'pdf', sesion, solicitud, respuesta);
+  }
+
+  /** R6 · Asistencia de entrenadores: las cifras por entrenador y los registros de las sesiones terminadas; solo con el alcance `TODO` (035b). */
+  @Get('asistencia-entrenadores')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  asistenciaEntrenadores(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+  ): Promise<LecturaDeAsistencia['respuesta']> {
+    return this.json('ASISTENCIA_ENTRENADORES', sesion, solicitud);
+  }
+
+  @Get('asistencia-entrenadores/xlsx')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  asistenciaEntrenadoresXlsx(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('ASISTENCIA_ENTRENADORES', 'xlsx', sesion, solicitud, respuesta);
+  }
+
+  @Get('asistencia-entrenadores/pdf')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  asistenciaEntrenadoresPdf(
+    @SesionActual() sesion: SesionVerificada,
+    @Req() solicitud: Request,
+    @Res() respuesta: Response,
+  ): Promise<void> {
+    return this.archivo('ASISTENCIA_ENTRENADORES', 'pdf', sesion, solicitud, respuesta);
   }
 
   /** R7 · Mensualidades: los alumnos del listado de la 010b con su estado, sin el corte de 500; solo con `TODO` y el permiso de cobro. */
