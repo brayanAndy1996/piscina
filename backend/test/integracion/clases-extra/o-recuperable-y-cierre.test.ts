@@ -224,12 +224,13 @@ describe('con el plan completo, la recuperable va antes que la recuperación de 
         enOrden: true,
         liberar: 'COMMIT',
       });
-      const [primera, segunda] = resultados as [RespuestaApi, RespuestaApi];
+      // Gana cualquiera de las dos: PostgreSQL no garantiza que se despierten en el orden en que llegaron (018b, criterio 32).
+      const [ganadora, otra] = [...resultados].sort((x, y) => x.status - y.status) as [RespuestaApi, RespuestaApi];
 
       expect(todasEsperaron, resultados.map((r) => r.texto.slice(0, 200)).join(' / ')).toBe(true);
       comprobarSinErrores(resultados);
-      await comprobarDeLaRecuperable(primera, caso);
-      rechazoDe(segunda, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
+      await comprobarDeLaRecuperable(ganadora, caso);
+      rechazoDe(otra, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
       expect(await asistenciasDe(A(), caso.a.alumnoId)).toHaveLength(1);
     });
   });
