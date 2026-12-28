@@ -1005,7 +1005,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 034a | Reportes de asistencia: R4, R5, R7 y la vista del entrenador | En parte | ✅ (PR #72) |
 | 034b | Reportes de asistencia: clases particulares, aforo, excepciones y cierres (R10, R11, R13 y R15) | En parte | ✅ (PR #73) |
 | 035a | Asistencia de los entrenadores: marcar | Sí | ✅ (PR #90) |
-| 035b | Asistencia de los entrenadores: reporte R6 y «Mi asistencia» | En parte | 🟨 |
+| 035b | Asistencia de los entrenadores: reporte R6 y «Mi asistencia» | En parte | 🟨 (PR #91) |
 | 036a | Auditoría avanzada: consultar | Sí | ⬜ (especificada) |
 | 036b | Auditoría avanzada: Excel y datos anteriores | Sí | ⬜ (especificada) |
 
