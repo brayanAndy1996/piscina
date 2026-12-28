@@ -1125,6 +1125,7 @@ model Multimedia {
   @@unique([academiaId, archivoClave], map: "multimedia_archivo_clave_key")
   @@unique([academiaId, miniaturaClave], map: "multimedia_miniatura_clave_key")
   @@index([academiaId, subidoPor])
+  @@index([academiaId, alumnoId], map: "multimedia_academia_id_alumno_id_todas_idx")
   @@map("multimedia")
 }
 

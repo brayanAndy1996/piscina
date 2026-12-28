@@ -52,6 +52,12 @@ describe('criterio 2: los índices de la auditoría', () => {
     ]);
   });
 
+  it('las fotos de un alumno, también las borradas, tienen índice', async () => {
+    const indices = await indicesDe('multimedia');
+    expect(indices.get('multimedia_academia_id_alumno_id_todas_idx')).toBe('(academia_id, alumno_id)');
+    expect(indices.has('multimedia_academia_id_alumno_id_idx')).toBe(true);
+  });
+
   it('la migración no escribe, cambia ni borra filas', () => {
     const sentencias = fs
       .readFileSync(MIGRACION, 'utf8')

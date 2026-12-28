@@ -1,6 +1,6 @@
 -- Historia 036a · Auditoría avanzada: consultar (RN-22, RNF-05, RNF-06, D-42 punto 6; criterios 1 y 2):
 --   - el registro no se cambia ni se borra, tampoco como dueño de las tablas: un disparador por fila en `auditoria`, `auditoria_plataforma` y `cambios_datos_alumno`;
---   - los índices con los que se consulta la auditoría, y el que faltaba en `clases_particulares` para encontrar las de un alumno.
+--   - los índices con los que se consulta la auditoría, y los que faltaban en `clases_particulares` y `multimedia` para encontrar las de un alumno.
 -- No toca ninguna fila ni cambia privilegios del rol de la API (ya solo tiene `SELECT` e `INSERT`). Vaciar una base de pruebas (`TRUNCATE`) sigue funcionando.
 -- Prisma no conoce la función ni los disparadores: van a mano aquí.
 
@@ -31,4 +31,6 @@ CREATE INDEX "auditoria_academia_id_entidad_entidad_id_fecha_hora_id_idx" ON "au
 -- El nuevo por fecha reemplaza al que no llevaba el id.
 DROP INDEX "auditoria_academia_id_fecha_hora_idx";
 
+-- 3. Lo que se registró sobre un alumno (criterio 10): sus clases particulares y sus fotos, también las borradas (el índice que había solo cubre las que no lo están).
 CREATE INDEX "clases_particulares_academia_id_alumno_id_idx" ON "clases_particulares"("academia_id", "alumno_id");
+CREATE INDEX "multimedia_academia_id_alumno_id_todas_idx" ON "multimedia"("academia_id", "alumno_id");
