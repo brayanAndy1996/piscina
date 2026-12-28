@@ -1392,6 +1392,26 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/auditoria.spec.ts`: la secretaria cambia un horario y el administrador lo encuentra en «Auditoría». No depende del día ni de la hora.
 
+## Después de traer la historia 036b
+
+La 036b trae la descarga de **Auditoría** a Excel, y **Ver datos anteriores** en el detalle de «Editó los datos de un alumno»: los valores de antes y de después de una edición de alumno, sin los datos de salud. Solo lo ve el administrador, y quedan anotadas las descargas y las consultas de datos anteriores (estas, una por persona, edición y día). Tiene **una migración nueva**, `20261231120000_datos_anteriores_visibles`: agrega dos columnas calculadas a `cambios_datos_alumno` (sin los datos de salud), un CHECK con los 21 campos que conoce la edición de datos y los permisos de lectura de esas dos columnas para la aplicación. **No cambia ni borra ninguna fila**: las ediciones ya guardadas quedan con sus columnas. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 036a, sigue primero «Después de traer la historia 036a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma: `schema.prisma` cambió, porque las dos columnas calculadas están en el esquema.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas. También corre la semilla: sus datos de ejemplo no cambian en esta historia, y repetirla no duplica ni modifica nada. Si cambiaste el DNI de la alumna de ejemplo de la clase recuperable (lo permite la 042), repetirla ya no falla por eso. Si prefieres solo la migración, `npm run db:migrar` (la de desarrollo) y `npm run db:migrar:pruebas` (la de pruebas) hacen lo mismo sin la semilla.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la auditoría» y después «Probar el Excel y los datos anteriores de la auditoría».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/diseno.spec.ts`, que revisa el detalle de una edición y «Ver datos anteriores» con respuestas simuladas en el navegador.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1515,7 +1535,7 @@ Quién restablece a quién: el administrador, a cualquier usuario de su academia
 alumnos; el superadmin, a los administradores de cada academia. Restablecer deja la contraseña igual al DNI, y la persona
 la cambia al entrar. Si olvidas tu contraseña, pide en recepción que la restablezcan.
 
-Todavía no hay la pantalla de auditoría.
+Lo que se hace aquí queda en la auditoría: el administrador lo ve en **Auditoría** (ver «Probar la auditoría»).
 
 ## Probar la configuración de la academia
 
@@ -1856,7 +1876,7 @@ Un ejemplo para probar un faltante: abre la caja con **S/ 100.00**, registra un 
 transferencia. El esperado en efectivo es S/ 84.50, así que faltan **S/ 4.50**. Escribe quién recibe el efectivo y una
 observación, y confirma: el resultado del cierre queda como **Faltante**, con la diferencia de **S/ 4.50** en efectivo.
 
-Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia. La pantalla de auditoría llega en la Fase 3.
+Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia, que el administrador ve en **Auditoría** (ver «Probar la auditoría»).
 
 La caja de ejemplo de `delfines` (2 de noviembre de 2026) es de la secretaria: no aparece en **Caja**, que solo muestra tu
 caja de hoy o la que tengas abierta. Su historial y su PDF están en «Probar el historial y el PDF del cierre». La semilla
@@ -2051,7 +2071,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 **Regenerar el QR**
 
 7. En el carnet, pulsa **Regenerar QR**. En el diálogo **Regenerar el QR**, escribe un motivo de 3 a 200 caracteres (por ejemplo, «Perdió el carnet») y pulsa **Regenerar el QR**. El carnet muestra un QR nuevo, y la web dice: «Se generó un QR nuevo. El anterior ya no sirve: imprime el carnet nuevo y entrégaselo al alumno.»
-8. Un doble clic en **Regenerar el QR** no genera dos QR nuevos. El motivo queda en la auditoría de la academia; la pantalla de auditoría llega más adelante.
+8. Un doble clic en **Regenerar el QR** no genera dos QR nuevos. El motivo queda en la auditoría de la academia, que el administrador ve en **Auditoría** (ver «Probar la auditoría»).
 
 **Entrar como alumno a Mi carnet**
 
@@ -2261,7 +2281,7 @@ Desde la 044, el administrador ve **Inscripciones en línea** en **Reportes** y 
 
 Con una sola inscripción sale un solo botón, **Descargar Excel**. Las partes (cuando el periodo tiene más de 200 inscripciones) no se pueden probar con los datos de ejemplo.
 
-- **La descarga queda registrada.** Cada Excel entregado escribe en la tabla `auditoria` de la base de desarrollo la acción `REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO`, con quién, cuándo, desde qué IP, las fechas y la cantidad, sin nombres ni DNI. Ver el reporte en pantalla no se registra. La pantalla para consultar la auditoría es de la 036.
+- **La descarga queda registrada.** Cada Excel entregado escribe en la tabla `auditoria` de la base de desarrollo la acción `REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO`, con quién, cuándo, desde qué IP, las fechas y la cantidad, sin nombres ni DNI. Ver el reporte en pantalla no se registra. Esa descarga se ve en **Auditoría**, con el tipo «Consultas y descargas» (ver «Probar la auditoría»).
 - **La secretaria no lo ve.** Entra como la secretaria (`10000002`): en **Reportes** no aparece **Inscripciones en línea**, y la API responde 403 si la pide directamente.
 - **Repetir la prueba.** Si ya aprobaste el Yape, repetir `npm run db:preparar` no lo vuelve a dejar pendiente. Para empezar de nuevo, recrea la base de desarrollo (ver «Borrar la base de desarrollo y empezar de cero»).
 
@@ -2826,7 +2846,7 @@ Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de e
 5. **Marcar las clases.** La asistencia solo se marca durante la clase, en hora de Lima. Si una clase extra es de hoy y su hora está en curso, entra a **Asistencia**, busca `20000006` y pulsa **Registrar asistencia**. La tarjeta dice **Clase extra**. Si tiene otra clase enseguida, dice «También tiene clase de 19:00 a 20:00: vuelve a marcarla a esa hora». Si ya registró su asistencia a esa hora, aparece «Ya registró su asistencia.» y el botón **Autorizar otra clase**, que no registra dos veces la misma hora. Si no hay ninguna clase en curso hoy, este paso no se puede ver en vivo: lo cubren las pruebas automáticas.
 6. **Verla en la ficha y en los reportes.** En la ficha de Lucía, la sección **Asistencia** del mes marca cada clase extra con la etiqueta **Clase extra**. En **Reportes**, **Asistencia por alumno** (R5) también la marca, en pantalla, en el Excel y en el PDF. R13 no las lista: están dentro de su plan.
 7. **El panel del alumno.** Muestra las clases extra con la etiqueta **Clase extra**, también dos o más en un mismo día. Con la semilla tal como viene, Lucía no tiene cuenta de alumno, así que ese panel no se puede ver con ella; lo cubren las pruebas automáticas.
-8. **Completar el plan.** Cuando una asistencia usa la última clase del plan, las clases extra que todavía no empiezan se quitan solas. Queda registrado en la auditoría (`CLASES_EXTRA_QUITADAS`), que todavía no tiene pantalla.
+8. **Completar el plan.** Cuando una asistencia usa la última clase del plan, las clases extra que todavía no empiezan se quitan solas. Queda registrado en la auditoría (`CLASES_EXTRA_QUITADAS`), que se ve en **Auditoría** (ver «Probar la auditoría»).
 
 **Deudas que verás** (en `specs/backlog.md`):
 
@@ -2903,7 +2923,23 @@ Desde la 036a, el administrador ve en **Auditoría** quién hizo cada operación
 5. **Filtrar por tipo.** Pulsa **Limpiar**, elige en **Tipo** «Horarios y clases del alumno» y pulsa **Ver operaciones**. La misma operación aparece entre las de ese tipo.
 6. **Comprobar que no se cambia.** En la pantalla no hay ningún botón para editar, anular o borrar una operación. Si entras como la secretaria, el menú no tiene **Auditoría**.
 
-**Lo que no sale a propósito:** contraseñas, DNI, QR, códigos de solicitudes y datos de salud (en «Alergias», por ejemplo, solo dice que cambió). Está explicado en «Auditoría» de la guía de uso.
+**Lo que no sale a propósito:** contraseñas, DNI (en la lista y el detalle; solo «Ver datos anteriores», de la 036b, lo muestra), QR, códigos de solicitudes y datos de salud (en «Alergias», por ejemplo, solo dice que cambió). Está explicado en «Auditoría» de la guía de uso.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el Excel y los datos anteriores de la auditoría
+
+Desde la 036b, el administrador baja la auditoría a Excel y ve los datos anteriores de una edición de alumno. Esta prueba hace una edición como la secretaria, la encuentra como administrador y baja el Excel. Con `npm run dev` encendido:
+
+1. **Editar a Valeria.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre **Alumnos y carnets**, busca `20000001` y abre a Valeria. Pulsa **Editar datos**, cambia **Celular** a `987000222`, escribe `Polvo` en **Alergias (opcional)** y pulsa **Guardar cambios**. Si todavía no es alumna, cobra antes en efectivo a `AQ-SM0001` (ver «Después de traer la historia 042»).
+2. **Verla como administrador.** Cierra la sesión y entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Auditoría**. En **Alumno**, busca a Valeria; en **Tipo**, elige «Datos del alumno», y pulsa **Ver operaciones**. Debe aparecer **Editó los datos de un alumno**, con la fecha y la hora, y quién la hizo (la secretaria).
+3. **Ver los datos anteriores.** Toca la fila. En el detalle, **Campos que cambiaron** nombra lo que cambió, por ejemplo «Alergias» y «Celular», sin valores. Pulsa **Ver datos anteriores**: aparece la tabla con **Antes** y **Después** de **Celular** (lo que tenía y `987000222`; si ya era ese número, no sale), y debajo, «Alergias: cambió. El valor no se muestra». Sobre el botón está el aviso **Queda registrado que los viste.**
+4. **Ver que quedó anotado.** Pulsa **Ver datos anteriores** otra vez: no se anota una segunda vez el mismo día. Después, con **Alumno** a Valeria, elige en **Tipo** «Consultas y descargas» y pulsa **Ver operaciones**: aparece **Vio los datos anteriores de un alumno**, con quién lo vio (el administrador) y la fecha de la edición.
+5. **Bajar el Excel.** Pulsa **Limpiar** para quitar los filtros (el periodo va del día 1 del mes a hoy) y pulsa **Descargar Excel**, arriba de la lista. Se baja un archivo como `delfines-auditoria-2027-03-01-al-2027-03-08.xlsx`. Ábrelo: tiene una hoja, **Auditoría**, con diez columnas. La fila de la edición dice «Campos que cambiaron: …» en **Después**, con los nombres y sin valores. Arriba están el periodo, los filtros, quién lo bajó y el aviso «Contiene datos del personal y de los alumnos. No lo compartas.».
+6. **Quién la bajó.** En **Auditoría**, con **Tipo** «Consultas y descargas», pulsa **Ver operaciones**: aparece **Descargó la auditoría**, con las fechas, los filtros y cuántas operaciones trae. Esa descarga no sale en el archivo que la generó, pero sí en esta lista.
+7. **El tope.** Con los datos de ejemplo no se llega a 5 000 operaciones, así que el aviso «Son más de 5 000 operaciones. Elige menos días o un tipo.» no se ve a mano. Lo cubren las pruebas automáticas (`npm test`).
+
+**Lo que no sale a propósito:** ni el Excel ni la lista llevan datos de salud (en «Alergias», solo dice que cambió). El Excel tampoco lleva la dirección de internet de quien lo hizo ni los valores de las ediciones.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
