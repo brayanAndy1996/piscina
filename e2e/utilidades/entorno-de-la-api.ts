@@ -1,7 +1,11 @@
 // El entorno con el que las E2E arrancan la API: lo usan `playwright.config.ts` y las pruebas que levantan su propia API (035b).
 
-export const JWT_SECRETO_E2E = () =>
-  process.env['JWT_SECRETO'] ?? 'secreto-solo-para-pruebas-e2e-de-aquagestion-0123456789';
+/** El secreto que fijó `playwright.config.ts` en el entorno. */
+export function jwtSecretoE2E(): string {
+  const secreto = process.env['JWT_SECRETO'];
+  if (!secreto) throw new Error('Falta JWT_SECRETO: lo fija e2e/playwright.config.ts.');
+  return secreto;
+}
 
 /**
  * La API se conecta como el rol aquagestion_app (DATABASE_URL_APP): su usuario y contraseña, sobre la base de pruebas.

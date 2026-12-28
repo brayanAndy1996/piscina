@@ -3,7 +3,7 @@ import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { BrowserContext } from '@playwright/test';
-import { JWT_SECRETO_E2E, urlAppSobrePruebas } from './entorno-de-la-api';
+import { jwtSecretoE2E, urlAppSobrePruebas } from './entorno-de-la-api';
 
 // Una segunda API, solo para una E2E que necesita una hora concreta (035b, criterio 30): es la misma API ya compilada (`backend/dist`, la que arranca
 // Playwright) contra la misma base de pruebas, pero con el reloj movido (`reloj-desplazado.mjs`). La web es la de siempre: el contexto del navegador
@@ -44,7 +44,7 @@ export async function arrancarApiConReloj(instante: Date): Promise<ApiConReloj> 
       PUERTO_API: String(puerto),
       DATABASE_URL: baseDatosPruebas,
       DATABASE_URL_APP: urlAppSobrePruebas(baseDatosPruebas),
-      JWT_SECRETO: JWT_SECRETO_E2E(),
+      JWT_SECRETO: jwtSecretoE2E(),
       ALMACEN_DIRECTORIO: almacen,
       TAREAS_PROGRAMADAS: 'inactivas',
       CORREO_PROVEEDOR: 'ninguno',
