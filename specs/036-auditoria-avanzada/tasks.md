@@ -18,7 +18,7 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 - [x] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
 - [x] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
 - [x] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
-- [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - un registro, alumno o persona de otra academia, por la dirección, los filtros o `despuesDe`;
   - el Superadmin, la secretaria y un administrador recién desactivado;
   - un DNI, token, código de solicitud, id o dato de salud escondido en `datos_antes`, `datos_despues` o el motivo;
@@ -26,8 +26,8 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
   - un registro de X que falta, o uno de otro alumno que se cuela;
   - 23:59:59.999, el cambio de mes, y cien registros en el mismo milisegundo entre dos páginas;
   - cambiar o borrar un registro por cualquier vía
-- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor compara el catálogo con cada servicio que registra
-- [ ] T16 · documentador · Arquitectura, guías, backlog y cierre (criterio 21)
+- [x] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor compara el catálogo con cada servicio que registra
+- [x] T16 · documentador · Arquitectura, guías, backlog y cierre (criterio 21)
 
 ## 036b · Excel y datos anteriores
 
