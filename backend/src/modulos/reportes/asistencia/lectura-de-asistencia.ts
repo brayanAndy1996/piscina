@@ -1,5 +1,6 @@
 import type {
   RespuestaAsistenciaAlumno,
+  RespuestaAsistenciaEntrenadores,
   RespuestaAsistenciaGeneral,
   RespuestaCierresYRecuperaciones,
   RespuestaClasesParticularesDeReporte,
@@ -11,6 +12,11 @@ import type { EtiquetasDeAsistencia } from './etiquetas-asistencia';
 
 /** Lo que lee un reporte de asistencia y operación: su respuesta ya validada y los nombres de sus filtros (para decirlos en palabras en los archivos). */
 export type LecturaDeAsistencia =
+  | {
+      readonly reporte: 'ASISTENCIA_ENTRENADORES';
+      readonly respuesta: RespuestaAsistenciaEntrenadores;
+      readonly etiquetas: EtiquetasDeAsistencia;
+    }
   | {
       readonly reporte: 'ASISTENCIA_GENERAL';
       readonly respuesta: RespuestaAsistenciaGeneral;

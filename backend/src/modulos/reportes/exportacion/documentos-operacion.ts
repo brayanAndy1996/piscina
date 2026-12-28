@@ -22,6 +22,7 @@ import {
   nombreDelDia,
   tabla,
 } from './documentos-asistencia';
+import { documentoDeAsistenciaDeEntrenadores } from './documentos-entrenadores';
 import {
   fechaCorta,
   fechaYHoraEnLima,
@@ -404,6 +405,8 @@ export function documentoDeLecturaDeAsistencia(
 ): DocumentoDeReporte {
   const completo = { ...contexto, etiquetas: lectura.etiquetas };
   switch (lectura.reporte) {
+    case 'ASISTENCIA_ENTRENADORES':
+      return documentoDeAsistenciaDeEntrenadores(lectura.respuesta, completo);
     case 'ASISTENCIA_GENERAL':
       return documentoDeAsistenciaGeneral(lectura.respuesta, completo);
     case 'ASISTENCIA_ALUMNO':

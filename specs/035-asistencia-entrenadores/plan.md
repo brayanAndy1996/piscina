@@ -152,6 +152,34 @@ El máximo del marcado fue 194 ms (el primer pedido del proceso). Antes de cambi
 87/91 ms; día c=5 con 5, 36/47, 39/45 y 112/148 ms; un día del mes anterior (todos los pagos confirmados desde entonces), 17/21, 21/25 y 108/111 ms; tarea llena con 5, 262 a 297, 276 a 291 y 396 a 439 ms, y con 1, 61 a 76, 65 a 72 y 200 a 208 ms;
 tarea sin nada nuevo, 77, 86 y 146 ms (1 academia: 19, 22 y 94). Nada empeora respecto de la tabla.
 
+### Precisiones de la implementación (035b)
+
+- R6 y «Mi asistencia» son la misma lectura (`asistencia-entrenadores/registros.ts` y `dominio/registros.ts`); «Mi asistencia» es R6 filtrado por el entrenador de la sesión, del 1 del mes a hoy (o el mes anterior entero).
+- «Cubierta» es la regla del día (`cubreAlTitular`, ahora compartida con `dominio/estado.ts`) y 18, h usa `asistioALaMismaHora`. También vale para una falta ya reemplazada: quien asistió a esa hora en otra sesión no la tiene, aunque el día muestre la sesión `REEMPLAZADA`.
+- R6 dice `Dictada` o `Reemplazo` según el tipo **guardado** (DT-8). Un reemplazo de quien después pasó a ser el titular de una sesión sin falta se ve `REGISTRADA` en el día y `Reemplazo` en R6.
+- Entre el fin de una clase y la siguiente vuelta de la tarea, el día ya dice `SEGUIDA` y R6 todavía no la cuenta: no está registrada.
+- Las particulares salen de `leerClasesDelRango` con el tope de R10: con más de 5 000 realizadas en el periodo, R6 responde 422.
+- La web elige al entrenador en `opciones-asistencia`, que ya trae a todos, también a los inactivos (el rol de una cuenta no cambia).
+
+### Medición de R6 y «Mi asistencia» (035b, T23, 27/12/2026, en la nube)
+
+Método de la medición de la 035a (arriba), con la base de carga de la 026 recién preparada, un año de asistencia de entrenadores y, además, un año de clases particulares realizadas con su pago (la carga no las trae): la
+academia medida tiene 10 079 asistencias, 1 045 faltas y 3 042 particulares. Reloj fijo el 28/12/2026. p50 / p95 en ms, c=1 salvo donde dice.
+
+| p50 / p95 en ms | 5, con `ANALYZE` | 5, sin estadísticas | 5, desconocida | 1, con `ANALYZE` | 1, sin estadísticas | 1, desconocida |
+| --- | --- | --- | --- | --- | --- | --- |
+| R6 12 meses sin filtro (422: unos 11 000 registros) | 191 / 230 | 190 / 231 | 479 / 518 | 188 / 208 | 272 / 344 | 486 / 511 |
+| El mismo, c=5 | 781 / 861 | 611 / 834 | 1083 / 1262 | 624 / 821 | 784 / 927 | 1155 / 1336 |
+| R6 12 meses de un entrenador (927 registros) | 77 / 97 | 72 / 87 | 105 / 110 | 73 / 80 | 85 / 95 | 118 / 130 |
+| R6 5 meses sin filtro (4 572 registros) | 91 / 97 | 92 / 105 | 199 / 210 | 90 / 109 | 119 / 140 | 208 / 223 |
+| R6 del mes (828 registros) | 24 / 27 | 24 / 25 | 47 / 49 | 23 / 24 | 31 / 35 | 47 / 51 |
+| «Mi asistencia», mes en curso | 11 / 14 | 11 / 15 | 14 / 18 | 12 / 16 | 11 / 14 | 13 / 18 |
+| «Mi asistencia», mes anterior | 11 / 15 | 11 / 15 | 14 / 17 | 12 / 16 | 11 / 14 | 15 / 19 |
+| «Mi asistencia», c=5 | 37 / 41 | 35 / 41 | 41 / 67 | 50 / 58 | 38 / 45 | 41 / 74 |
+
+Aparte de la lectura, con los 4 572 registros de 5 meses, el Excel se arma en unos 200 ms (138 KB) y el PDF en unos 550 ms (292 KB). La primera versión tardaba 530 ms en los 12 meses y 40 ms en «Mi asistencia»: convertía
+la zona horaria dos veces por registro; ahora solo en las sesiones de hoy y en las fechas con cierre. Ninguna variante mostró un plan lento, así que no hubo que cambiar consultas.
+
 ## Migraciones
 
 1. `<marca>_asistencia_entrenadores` (035a), con fecha posterior a la última de `main` (`20261228120100_clases_extra`):

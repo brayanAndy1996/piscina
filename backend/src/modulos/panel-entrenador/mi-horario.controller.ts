@@ -1,13 +1,18 @@
-import { Controller, Get, Header } from '@nestjs/common';
-import type {
-  AsistenciaDeHoy,
-  CierresDelEntrenador,
-  MiHorario,
-  MiQrDeEntrenador,
-  MisClasesParticulares,
-  RecuperacionesDelEntrenador,
+import { Controller, Get, Header, Req } from '@nestjs/common';
+import {
+  type AsistenciaDeHoy,
+  type CierresDelEntrenador,
+  consultaMiAsistenciaSchema,
+  type MiAsistenciaDeEntrenador,
+  type MiHorario,
+  type MiQrDeEntrenador,
+  type MisClasesParticulares,
+  type RecuperacionesDelEntrenador,
 } from '@aquagestion/contratos';
-import { QrEntrenadorService } from '../asistencia-entrenadores';
+import type { Request } from 'express';
+import { consultaCruda } from '../../comun/http/parametro-crudo';
+import { ValidarCon } from '../../comun/validacion';
+import { MiAsistenciaService, QrEntrenadorService } from '../asistencia-entrenadores';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
@@ -33,6 +38,7 @@ export class MiHorarioController {
     private readonly recuperaciones: MisRecuperacionesService,
     private readonly asistenciaDeHoyDelEntrenador: AsistenciaDeHoyService,
     private readonly qrDeEntrenador: QrEntrenadorService,
+    private readonly miAsistenciaDelEntrenador: MiAsistenciaService,
   ) {}
 
   @Get()
@@ -84,6 +90,19 @@ export class MiHorarioController {
   miQr(@SesionActual() sesion: SesionVerificada): Promise<MiQrDeEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
     return this.qrDeEntrenador.miQr(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/mi-asistencia?mes=` (spec 035b, criterio 28; P-7): los registros y totales del entrenador de la sesión en el mes en curso o el anterior (otro, 400). Mismo permiso y alcance que «Mi QR»; los
+   * parámetros se validan después del alcance (el 403 va antes que el 400) y uno de más, como `?entrenadorId=`, se ignora. Solo lectura.
+   */
+  @Get('mi-asistencia')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  miAsistencia(@SesionActual() sesion: SesionVerificada, @Req() solicitud: Request): Promise<MiAsistenciaDeEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
+    const { mes } = new ValidarCon(consultaMiAsistenciaSchema).transform(consultaCruda(solicitud));
+    return this.miAsistenciaDelEntrenador.leer(sesion.usuario.academiaId, sesion.usuario.id, mes);
   }
 
   /**

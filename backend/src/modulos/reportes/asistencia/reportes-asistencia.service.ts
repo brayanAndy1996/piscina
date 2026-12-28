@@ -1,6 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   respuestaAsistenciaAlumnoSchema,
+  respuestaAsistenciaEntrenadoresSchema,
   respuestaAsistenciaGeneralSchema,
   respuestaMensualidadesSchema,
   TOPE_DE_FILAS_DE_REPORTE,
@@ -11,6 +12,7 @@ import { PATRON_UUID } from '../../../comun/validacion/patron-uuid';
 import { BaseDatos } from '../../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../../infraestructura/reloj';
 import { alumnoNoEncontrado } from '../../alumnos';
+import { leerRegistrosDeEntrenadores } from '../../asistencia-entrenadores';
 import { leerAlumnoParaReporte, leerAsistenciaDelMes, leerSesionesPorRango } from '../../asistencia';
 import { leerCuposPorHora } from '../../clases';
 import type { SesionVerificada } from '../../autenticacion/tipos';
@@ -19,6 +21,7 @@ import { armarListado, leerMensualidadesParaEstado, mesAnterior, mesDeTexto, mes
 import {
   type ConsultaResueltaDeAsistencia,
   type ConsultaResueltaDeAsistenciaAlumno,
+  type ConsultaResueltaDeAsistenciaEntrenadores,
   type ConsultaResueltaDeAsistenciaGeneral,
   type ConsultaResueltaDeMensualidades,
   type ReporteDeAsistencia,
@@ -43,10 +46,11 @@ const NOMBRE_EN_EL_ARCHIVO: Readonly<Record<ReporteDeAsistencia, string>> = {
   OCUPACION_AFORO: 'ocupacion-aforo',
   EXCEPCIONES: 'excepciones',
   CIERRES_RECUPERACIONES: 'cierres-recuperaciones',
+  ASISTENCIA_ENTRENADORES: 'asistencia-entrenadores',
 };
 
 /**
- * Los reportes de asistencia y mensualidades R4, R5 y R7 (spec 034a); los de operación R10, R11, R13 y R15 (034b) los lee `ReportesDeOperacionService`, con la misma definición y el mismo despacho. Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base,
+ * Los reportes de asistencia y mensualidades R4, R5 y R7 (spec 034a) y R6 de los entrenadores (035b); los de operación R10, R11, R13 y R15 (034b) los lee `ReportesDeOperacionService`, con la misma definición y el mismo despacho. Cada uno corre en una sola transacción `REPEATABLE READ` de la academia de la sesión (una sola foto de la base,
  * criterio 13), sin `bloquearActorVigente`, sin `FOR UPDATE` y sin auditoría, con el «ahora» de la lectura tomado dentro de la transacción. Las cifras salen de las lecturas de cada
  * módulo (asistencia y mensualidades) y se arman con `Decimal` en el dominio; cada respuesta se valida con su esquema estricto antes de salir. Antes de responder se cuentan las
  * filas de detalle y, pasadas 5 000, responde 422 (criterio 13). La respuesta del JSON y la de los archivos son la misma lectura.
@@ -98,6 +102,8 @@ export class ReportesDeAsistenciaService {
         return this.leerAsistenciaGeneral(academiaId, consulta);
       case 'ASISTENCIA_ALUMNO':
         return this.leerAsistenciaAlumno(academiaId, consulta);
+      case 'ASISTENCIA_ENTRENADORES':
+        return this.leerAsistenciaDeEntrenadores(academiaId, consulta);
       case 'MENSUALIDADES':
         return this.leerMensualidades(academiaId, consulta);
       case 'CLASES_PARTICULARES':
@@ -200,6 +206,46 @@ export class ReportesDeAsistenciaService {
           totales: totalesDelPeriodo(meses),
         });
         return { reporte: 'ASISTENCIA_ALUMNO' as const, respuesta, etiquetas: {} };
+      },
+      OPCIONES_DE_LECTURA,
+    );
+  }
+
+  /**
+   * R6 (spec 035b, criterios 23 a 27): lo registrado del periodo (asistencias y faltas de los entrenadores, con las particulares realizadas de R10), la misma lectura de «Mi asistencia». El tope de 5 000 es de
+   * los registros (y el de R10 para sus particulares).
+   */
+  private leerAsistenciaDeEntrenadores(
+    academiaId: string,
+    consulta: ConsultaResueltaDeAsistenciaEntrenadores,
+  ): Promise<LecturaDeAsistencia> {
+    const { filtros } = consulta;
+    return this.baseDatos.conAcademia(
+      academiaId,
+      async (tx) => {
+        const ahora = this.reloj.ahora();
+        const leido = await leerRegistrosDeEntrenadores(
+          tx,
+          { desde: consulta.desde, hasta: consulta.hasta },
+          ahora,
+          filtros.entrenadorId,
+        );
+        if (leido.registros.length > TOPE_DE_FILAS_DE_REPORTE || leido.demasiadasParticulares) {
+          throw reporteDemasiadoGrande();
+        }
+        const etiquetas = await leerEtiquetasDeAsistencia(tx, filtros);
+        const respuesta = respuestaAsistenciaEntrenadoresSchema.parse({
+          reporte: 'ASISTENCIA_ENTRENADORES',
+          desde: consulta.desde,
+          hasta: consulta.hasta,
+          generadoEn: ahora.toISOString(),
+          alcance: consulta.alcance,
+          filtros: filtrosDeAsistenciaParaLaRespuesta(filtros, etiquetas),
+          porEntrenador: leido.porEntrenador,
+          registros: leido.registros,
+          totales: leido.totales,
+        });
+        return { reporte: 'ASISTENCIA_ENTRENADORES' as const, respuesta, etiquetas };
       },
       OPCIONES_DE_LECTURA,
     );

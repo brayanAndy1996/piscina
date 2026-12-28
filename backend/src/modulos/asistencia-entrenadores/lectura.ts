@@ -140,7 +140,7 @@ async function leerRecuperaciones(tx: TransaccionAcademia, desde: string, hasta:
 }
 
 /** Todas las asistencias del rango, también las anuladas. */
-async function leerAsistenciasDelRango(
+export async function leerAsistenciasDelRango(
   tx: TransaccionAcademia,
   desde: string,
   hasta: string,
@@ -156,7 +156,7 @@ async function leerAsistenciasDelRango(
   return filas.map(aAsistencia);
 }
 
-async function leerFaltas(tx: TransaccionAcademia, desde: string, hasta: string): Promise<FaltaGuardada[]> {
+export async function leerFaltas(tx: TransaccionAcademia, desde: string, hasta: string): Promise<FaltaGuardada[]> {
   const filas = await tx.cliente.$queryRaw<
     { entrenador_id: string; clase_id: string; fecha: string; hora_inicio: string; hora_fin: string }[]
   >`

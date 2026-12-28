@@ -197,6 +197,7 @@ async function dibujar(doc: Documento, datos: DocumentoDeReporte, tramos: Tramos
   for (const filtro of datos.filtros) linea(doc, `${filtro.etiqueta}: ${filtro.valor}`, FUENTE, 10);
   if (datos.alcance !== null) linea(doc, datos.alcance, FUENTE, 10);
   linea(doc, datos.generado, FUENTE_CURSIVA, 9);
+  if (datos.aviso !== undefined) linea(doc, datos.aviso, FUENTE_NEGRITA, 9);
   doc.moveDown(0.8);
   let primera = true;
   for (const hoja of datos.hojas) {
