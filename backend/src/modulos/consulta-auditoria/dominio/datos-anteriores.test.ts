@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compararDatos } from '../../alumnos/dominio/datos-editables';
 import { CAMPOS_EDITABLES_EN_PALABRAS } from './datos';
 import { describirDatosAnteriores } from './datos-anteriores';
 
@@ -49,5 +50,25 @@ describe('describirDatosAnteriores', () => {
 
   it.each([null, 'texto', 7, [1]])('unas columnas que no son un objeto (%o) no rompen nada', (mal) => {
     expect(describirDatosAnteriores({ campos: mal, antes: mal, despues: mal })).toEqual([]);
+  });
+});
+
+describe('los 21 campos son los que guarda la edición (042)', () => {
+  it('un campo nuevo en la 042 tiene que sumarse aquí y en el CHECK de `cambios_datos_alumno`', () => {
+    type Datos = Parameters<typeof compararDatos>[0];
+    // Todo cambia: cada valor de un lado difiere del otro.
+    const con = (v: string): Datos =>
+      ({
+        alumno: new Proxy({}, { get: () => v }),
+        fichaMedica: new Proxy(
+          {},
+          { get: (_, campo) => (campo === 'contactoEmergencia' ? { nombre: v, telefono: v } : v) },
+        ),
+        apoderado: new Proxy({}, { get: () => v }),
+      }) as unknown as Datos;
+
+    expect(compararDatos(con('antes'), con('después')).campos.sort()).toEqual(
+      Object.keys(CAMPOS_EDITABLES_EN_PALABRAS).sort(),
+    );
   });
 });

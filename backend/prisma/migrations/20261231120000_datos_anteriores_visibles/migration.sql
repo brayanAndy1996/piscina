@@ -5,8 +5,8 @@
 -- No cambia ni borra ninguna fila (la tabla se reescribe para calcular las columnas, sin disparar el disparador que la hace inalterable): las ediciones ya
 -- guardadas quedan con sus columnas. Prisma no conoce las expresiones: van a mano aquí.
 --
--- La lista de abajo quita los de salud por su nombre, así que una fila con un campo que no se conoce podría llevar salud: de esa fila no se entrega nada
--- (`{}`). El código nunca guardó otro campo que estos 21.
+-- La lista de abajo quita los de salud por su nombre, así que un campo que no se conoce podría llevar salud: del lado (antes o después) que lo tenga no
+-- se entrega nada (`{}`). El código nunca guardó otro campo que estos 21.
 
 ALTER TABLE "cambios_datos_alumno"
   ADD COLUMN "valores_antes_visibles" jsonb GENERATED ALWAYS AS (
@@ -59,12 +59,12 @@ ALTER TABLE "cambios_datos_alumno" ADD CONSTRAINT "cambios_datos_alumno_campos_c
 ) NOT VALID;
 
 -- Se valida también lo ya guardado. Si alguna base tuviera una edición con un campo desconocido (el código nunca escribió uno; solo a mano), la migración no
--- falla: el CHECK queda sin validar, rige para lo nuevo y de esa fila no se entrega nada.
+-- falla: el CHECK queda sin validar, rige para lo nuevo y del lado que lo tiene no se entrega nada.
 DO $$
 BEGIN
   ALTER TABLE "cambios_datos_alumno" VALIDATE CONSTRAINT "cambios_datos_alumno_campos_conocidos";
 EXCEPTION WHEN check_violation THEN
-  RAISE WARNING 'Hay ediciones de datos con campos desconocidos: el CHECK queda sin validar y sus valores no se entregan';
+  RAISE WARNING 'Hay ediciones de datos con campos desconocidos: el CHECK queda sin validar y el lado que los tiene no se entrega';
 END
 $$;
 
