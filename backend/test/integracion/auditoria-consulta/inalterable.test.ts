@@ -107,8 +107,16 @@ beforeEach(async () => {
   await sembrarFilas(e);
 });
 
+/**
+ * El código con el que falla la sentencia, en una transacción que se revierte. `cambios_datos_alumno` no tiene política de `UPDATE` ni `DELETE`: un dueño
+ * que no es superusuario no ve las filas y la sentencia no toca ninguna. Para probar el disparador en cualquier entorno, como dueño se abre una política
+ * provisional dentro de la misma transacción (que se revierte).
+ */
 async function codigoDelError(rol: RolPruebas, tabla: Tabla, sentencia: string): Promise<string> {
   return conTransaccionRevertida(rol, contexto(tabla), async (cliente) => {
+    if (rol === 'propietario' && tabla === 'cambios_datos_alumno') {
+      await cliente.query(`CREATE POLICY zz_solo_de_la_prueba ON ${tabla} FOR ALL USING (true) WITH CHECK (true)`);
+    }
     try {
       const resultado = await cliente.query(sentencia);
       return `sin error (${resultado.rowCount ?? 0} filas)`;
@@ -128,9 +136,13 @@ describe('criterio 1: nadie cambia ni borra el registro', () => {
   it.each(TABLAS)('%s: como dueño de las tablas, cambiar o borrar falla con 23514 y nada cambia', async (tabla) => {
     const antes = await foto(tabla);
     for (const sentencia of SENTENCIAS[tabla]) {
-      await expect(ejecutarComo('propietario', sentencia, [], contexto(tabla)), sentencia).rejects.toMatchObject({
-        code: '23514',
-      });
+      expect(await codigoDelError('propietario', tabla, sentencia), sentencia).toBe('23514');
+      // Y confirmada de verdad, sin la política provisional: o falla igual o no alcanza ninguna fila.
+      const hecho = await ejecutarComo('propietario', sentencia, [], contexto(tabla)).then(
+        (resultado) => String(resultado.rowCount ?? 0),
+        (error: unknown) => (error as { code?: string }).code,
+      );
+      expect(['0', '23514'], sentencia).toContain(hecho);
     }
     expect(await foto(tabla)).toBe(antes);
   });
