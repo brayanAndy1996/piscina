@@ -4,6 +4,7 @@ import { PaginaCarnetAlumno } from '../modulos/alumnos/PaginaCarnetAlumno';
 import { PaginaEditarDatos } from '../modulos/alumnos/PaginaEditarDatos';
 import { PaginaAlumnos } from '../modulos/alumnos/PaginaAlumnos';
 import { PaginaAsistencia } from '../modulos/asistencia/PaginaAsistencia';
+import { PaginaAuditoria } from '../modulos/auditoria/PaginaAuditoria';
 import { PaginaAsistenciasSinPago } from '../modulos/asistencia/sin-pago/PaginaAsistenciasSinPago';
 import { PaginaClasesPorCompletar } from '../modulos/recuperables/por-completar/PaginaClasesPorCompletar';
 import { PaginaCaja } from '../modulos/caja/PaginaCaja';
@@ -59,6 +60,7 @@ export function Rutas() {
         <Route path="/cambiar-clave" element={<PaginaCambiarClave />} />
         <Route path="/panel" element={<PaginaPanel />} />
         <Route path="/panel/usuarios" element={<PaginaUsuarios />} />
+        <Route path="/panel/auditoria" element={<PaginaAuditoria />} />
         <Route path="/panel/restablecer" element={<PaginaRestablecer />} />
         <Route path="/panel/configuracion" element={<PaginaConfiguracion />} />
         <Route path="/panel/planes" element={<PaginaPlanes />} />

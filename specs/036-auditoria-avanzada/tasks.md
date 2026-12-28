@@ -16,8 +16,8 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 - [x] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
 - [x] T10 · backend · Lectura por tramos, objetos del alumno y nombres por lotes; rutas de lista, detalle y opciones, con pruebas de orden, páginas, filtros y sin escrituras (criterios 4 a 10, 17 y 18)
 - [x] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
-- [ ] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
-- [ ] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
+- [x] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
+- [x] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
 - [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - un registro, alumno o persona de otra academia, por la dirección, los filtros o `despuesDe`;
   - el Superadmin, la secretaria y un administrador recién desactivado;

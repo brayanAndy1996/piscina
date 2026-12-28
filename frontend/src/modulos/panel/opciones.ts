@@ -21,6 +21,7 @@ import {
   Medal,
   Receipt,
   ScanLine,
+  ScrollText,
   Search,
   Settings,
   UserPlus,
@@ -248,6 +249,14 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Usuarios',
     icono: UsersRound,
     ruta: () => '/panel/usuarios',
+  },
+  {
+    // Solo el administrador: quién hizo cada operación y qué cambió (036, criterio 19).
+    permiso: 'VER_AUDITORIA',
+    texto: 'Auditoría',
+    etiquetaCorta: 'Auditoría',
+    icono: ScrollText,
+    ruta: () => '/panel/auditoria',
   },
   {
     permiso: 'RESTABLECER_CLAVE',
