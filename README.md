@@ -980,7 +980,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** los avisos por WhatsApp o correo (D-08 y D-37), pasar clases antes de que cierre el mes o más de un mes adelante, y cobrar o devolver dinero por clases no usadas.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 045b» y «Probar el pase de clases y los avisos» en la guía local.
 
-**035a · Asistencia de los entrenadores: marcar** está en revisión ([PR #90](https://github.com/brayanAndy1996/piscina/pull/90)) y todavía no está en `main`. Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: tres rondas. La 1 encontró cuatro altas y la 2, una, corregidas en la misma entrega; la 3 no tuvo críticas ni altas ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
+**035a · Asistencia de los entrenadores: marcar** ya está en `main` ([PR #90](https://github.com/brayanAndy1996/piscina/pull/90)). Es la primera de las dos entregas de la 035 (D-42, puntos 4 y 5; HU-16 y HU-17; criterios 1 a 22 en [`spec.md`](specs/035-asistencia-entrenadores/spec.md)). Ataque adversarial: tres rondas. La 1 encontró cuatro altas y la 2, una, corregidas en la misma entrega; la 3 no tuvo críticas ni altas ([`rondas.md`](specs/035-asistencia-entrenadores/rondas.md)). Trae:
 
 - **QR propio de cada entrenador:** se genera al crear su cuenta, con el prefijo `AQE1:` y 32 bytes al azar, sin datos de la persona. «Mi QR», en su inicio, lo muestra para imprimir.
 - **Escáner:** el mismo escáner de «Asistencia» reconoce el QR del entrenador. Muestra su nombre en grande, la clase, la hora y si llegó puntual o tarde. Con clases seguidas, dice hasta qué hora vale.

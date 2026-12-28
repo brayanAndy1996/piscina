@@ -19,3 +19,6 @@ process.on('message', (mensaje) => {
   desfase = mensaje.desfaseMs;
   process.send?.('reloj-cambiado');
 });
+
+// Si Playwright se corta sin detener esta API, se cierra el canal: sin esto quedaría viva escuchando.
+process.on('disconnect', () => process.exit(0));
