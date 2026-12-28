@@ -340,7 +340,8 @@ En commits «Pruebas protegidas (036a|036b): …», antes del código. Sale de l
 | `backend/test/integracion/planes-clases/permisos.test.ts` | a | Igual |
 | `backend/test/integracion/reportes-inscripciones-en-linea/acceso.test.ts` | a | Igual |
 | `backend/src/infraestructura/prisma/privilegios-app.test.ts` y `scripts/test/rol-app-ronda3.test.mjs` | b | La lista exacta suma dos `SELECT` por columna |
-| `backend/test/integracion/datos-alumno/modelo.test.ts` | b | La lista de columnas que lee la app pasa de cinco a siete; lo demás, igual |
+| `backend/test/integracion/datos-alumno/modelo.test.ts` | b | La lista de columnas que lee la app pasa de cinco a siete, y «columnas y tipos» suma las dos nuevas |
+| `auditoria-consulta/catalogo-de-la-spec.ts`, `catalogo.test.ts` y `codigo.test.ts` | b | El catálogo pasa de 74 a 76 operaciones |
 
 **No cambian:** `rls-todas-las-tablas` (ya prevé tablas cuyo dueño no puede borrar: criterio 138 de 001), `rls`, `privilegios-de-mas`, `datos-alumno/privacidad` (recorre las rutas `GET` con los ids del alumno: ninguna lista, detalle o ruta
 nueva lleva valores), los inventarios de escrituras de 011 y 012 (solo hay `GET`) y las de auditoría de cada historia.

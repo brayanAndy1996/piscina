@@ -1007,7 +1007,7 @@ Estados: ⬜ pendiente · 🟨 en curso · ✅ unida a `main`.
 | 035a | Asistencia de los entrenadores: marcar | Sí | ✅ (PR #90) |
 | 035b | Asistencia de los entrenadores: reporte R6 y «Mi asistencia» | En parte | ✅ (PR #91) |
 | 036a | Auditoría avanzada: consultar | Sí | 🟨 |
-| 036b | Auditoría avanzada: Excel y datos anteriores | Sí | ⬜ (especificada) |
+| 036b | Auditoría avanzada: Excel y datos anteriores | Sí | 🟨 |
 
 ### Notas
 
