@@ -128,3 +128,9 @@ Ninguna cambia filas a mano ni exige recrear las bases. No hay paquetes ni varia
 ## Medición (criterios 20 y 29)
 
 Pendiente: la anota backend al terminar cada entrega.
+
+## Precisiones de las pruebas protegidas (28/12/2026)
+
+- **Operaciones que solo guardan el «antes»** (permiso retirado, llegada anulada, plan eliminado): el detalle muestra el dato una sola vez, como valor, sin `antes`.
+- **`cambios_datos_alumno` y el dueño:** sin política de `UPDATE` ni `DELETE`, un dueño que no es superusuario toca 0 filas y el disparador no llega a dispararse; nada cambia. Con superusuario, 23514. Las dos cumplen el criterio 1.
+- **Cada operación nueva** se suma al catálogo de la spec y a `catalogo-de-la-spec.ts`, que es protegido. La 036b suma dos.

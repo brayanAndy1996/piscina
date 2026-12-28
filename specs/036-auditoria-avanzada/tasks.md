@@ -4,13 +4,13 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 
 ## 036a · Consultar
 
-- [ ] T1 · test-writer · Protegidas que cambian: las siete que cuentan 29 permisos. Commit propio (criterio 3)
-- [ ] T2 · test-writer · Nuevas en rojo: registro inalterable como app y como dueño, y sin rutas que escriban (criterio 1)
-- [ ] T3 · test-writer · Nuevas en rojo: permisos, dos academias, transacción con la academia cambiada, AquaGestión, web y sistema (criterios 3 a 5)
-- [ ] T4 · test-writer · Nuevas en rojo: qué trae la fila, fechas de Lima en tres zonas y el filtro por alumno con un registro de cada clase (criterios 6, 7 y 10)
-- [ ] T5 · test-writer · Nuevas en rojo: una muestra de cada operación del catálogo con su texto exacto, lo que nunca sale, motivos, dato y operación desconocidos, la prueba que lee el código, nombres de hoy, borrados y mal formados
+- [x] T1 · test-writer · Protegidas que cambian: las siete que cuentan 29 permisos. Commit propio (criterio 3)
+- [x] T2 · test-writer · Nuevas en rojo: registro inalterable como app y como dueño, y sin rutas que escriban (criterio 1)
+- [x] T3 · test-writer · Nuevas en rojo: permisos, dos academias, transacción con la academia cambiada, AquaGestión, web y sistema (criterios 3 a 5)
+- [x] T4 · test-writer · Nuevas en rojo: qué trae la fila, fechas de Lima en tres zonas y el filtro por alumno con un registro de cada clase (criterios 6, 7 y 10)
+- [x] T5 · test-writer · Nuevas en rojo: una muestra de cada operación del catálogo con su texto exacto, lo que nunca sale, motivos, dato y operación desconocidos, la prueba que lee el código, nombres de hoy, borrados y mal formados
   (criterios 11 a 16)
-- [ ] T6 · tester · Confirma que fallan por la razón esperada
+- [x] T6 · tester · Confirma que fallan por la razón esperada
 - [ ] T7 · backend · Migración: disparadores e índices (criterios 1 y 2)
 - [ ] T8 · backend · Contratos, permiso y `HEAD` (criterio 3)
 - [ ] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
