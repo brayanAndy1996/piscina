@@ -9,7 +9,7 @@ import {
 import { ValidarCon } from '../../comun/validacion';
 import { BaseDatos } from '../../infraestructura/prisma';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { NOMBRE_DE_ROL } from './referencias';
+import { NOMBRE_DE_ROL } from './dominio/catalogo';
 
 const colador = new Intl.Collator('es');
 
