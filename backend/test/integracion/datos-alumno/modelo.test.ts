@@ -1,4 +1,6 @@
 // spec: 042-edicion-datos-alumno (pruebas protegidas)
+// Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): `cambios_datos_alumno` suma las columnas
+// calculadas `valores_antes_visibles` y `valores_despues_visibles` (jsonb, opcionales) y la app pasa de leer cinco columnas a siete. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -210,7 +212,9 @@ describe('criterio 2: la forma de cambios_datos_alumno', () => {
       ['creado_en', expect.stringMatching(/^timestamp(\(\d\))? with time zone$/) as unknown, true],
       ['id', 'uuid', true],
       ['valores_antes', 'jsonb', true],
+      ['valores_antes_visibles', 'jsonb', false],
       ['valores_despues', 'jsonb', true],
+      ['valores_despues_visibles', 'jsonb', false],
     ]);
   });
 
@@ -247,7 +251,7 @@ describe('criterio 2: la forma de cambios_datos_alumno', () => {
     });
   });
 
-  it('criterio 2: la app tiene SELECT solo de id, academia_id, auditoria_id, alumno_id y creado_en, y ningún UPDATE ni REFERENCES de columna', async () => {
+  it('criterio 2: la app tiene SELECT solo de id, academia_id, auditoria_id, alumno_id, creado_en y las dos columnas sin salud (036b), y ningún UPDATE ni REFERENCES de columna', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT a.attname::text AS columna,
@@ -266,6 +270,8 @@ describe('criterio 2: la forma de cambios_datos_alumno', () => {
       'auditoria_id',
       'creado_en',
       'id',
+      'valores_antes_visibles',
+      'valores_despues_visibles',
     ]);
     expect(filas.filter((f) => f.cambia || f.referencia)).toEqual([]);
   });
