@@ -19,7 +19,7 @@ const campos = (resultado: { success: boolean; error?: { issues: { path: Propert
 const UUID = '3f2b8c1e-5d4a-4e6f-9a7b-1c2d3e4f5a6b';
 
 describe('los nombres de los reportes de asistencia (DT-1)', () => {
-  it('son siete, en el orden de la tabla del criterio 1, y los de dinero son aparte (seis de la 033 y uno de la 044)', () => {
+  it('son ocho (la 035b suma R6 al final), en el orden de la tabla del criterio 1, y los de dinero son aparte (seis de la 033 y uno de la 044)', () => {
     expect(NOMBRES_DE_REPORTE_DE_ASISTENCIA).toEqual([
       'ASISTENCIA_GENERAL',
       'ASISTENCIA_ALUMNO',
@@ -28,6 +28,7 @@ describe('los nombres de los reportes de asistencia (DT-1)', () => {
       'OCUPACION_AFORO',
       'EXCEPCIONES',
       'CIERRES_RECUPERACIONES',
+      'ASISTENCIA_ENTRENADORES',
     ]);
     expect(NOMBRES_DE_REPORTE).toHaveLength(7);
   });

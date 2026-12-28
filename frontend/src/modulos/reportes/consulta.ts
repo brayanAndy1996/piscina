@@ -1,5 +1,6 @@
 import {
   consultaAsistenciaAlumnoSchema,
+  consultaAsistenciaEntrenadoresSchema,
   consultaAsistenciaGeneralSchema,
   consultaCierresYRecuperacionesSchema,
   consultaClasesParticularesDeReporteSchema,
@@ -42,7 +43,7 @@ export interface CamposDeFiltros {
   estado: string;
   /** R13: el tipo de excepción; vacío, los cuatro. */
   tipo: string;
-  /** R14, R4, R10 y R11: el entrenador; vacío, todos. */
+  /** R14, R4, R6, R10 y R11: el entrenador; vacío, todos. */
   entrenadorId: string;
   /** R4, R7 y R11: una clase (en R7, el «horario»); vacío, todas. */
   claseId: string;
@@ -96,6 +97,7 @@ export const CAMPOS_POR_REPORTE: Readonly<Record<ReporteDeLaPantalla, readonly (
   OCUPACION_AFORO: ['diaSemana', 'horaInicio'],
   EXCEPCIONES: ['desde', 'hasta', 'tipo'],
   CIERRES_RECUPERACIONES: ['desde', 'hasta'],
+  ASISTENCIA_ENTRENADORES: ['desde', 'hasta', 'entrenadorId'],
 };
 
 const ESQUEMA_POR_REPORTE = {
@@ -113,6 +115,7 @@ const ESQUEMA_POR_REPORTE = {
   OCUPACION_AFORO: consultaOcupacionDeAforoSchema,
   EXCEPCIONES: consultaExcepcionesSchema,
   CIERRES_RECUPERACIONES: consultaCierresYRecuperacionesSchema,
+  ASISTENCIA_ENTRENADORES: consultaAsistenciaEntrenadoresSchema,
 } as const;
 
 export const MENSAJE_ELEGIR_ALUMNO = 'Elige al alumno.';

@@ -208,3 +208,64 @@ export const diaDeEntrenadoresSchema = z.strictObject({
   entrenadores: z.array(entrenadorDeAsistenciaSchema),
 });
 export type DiaDeEntrenadores = z.infer<typeof diaDeEntrenadoresSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// 035b · Consultar: lo que R6 y «Mi asistencia» leen de lo registrado (criterios 25 y 28)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** El resultado de un registro: `DICTADA` (como titular), `REEMPLAZO` (cubrió a otro) o `FALTA`. */
+export const RESULTADOS_DE_SESION_DE_ENTRENADOR = ['DICTADA', 'REEMPLAZO', 'FALTA'] as const;
+export const resultadoDeSesionDeEntrenadorSchema = z.enum(RESULTADOS_DE_SESION_DE_ENTRENADOR);
+export type ResultadoDeSesionDeEntrenador = z.infer<typeof resultadoDeSesionDeEntrenadorSchema>;
+
+const cantidadSchema = z.number('Debe ser un número.').int().nonnegative();
+
+/**
+ * Las cifras de un entrenador (criterio 25). `tardanzas`: las dictadas como titular a las que llegó tarde. `faltasReemplazadas`: cuántas de sus faltas cubrió otro. `particulares`: sus clases particulares
+ * realizadas (P-3), que no son registros. Sin montos (D-02).
+ */
+export const cifrasDeEntrenadorSchema = z.strictObject({
+  dictadas: cantidadSchema,
+  reemplazos: cantidadSchema,
+  tardanzas: cantidadSchema,
+  faltas: cantidadSchema,
+  faltasReemplazadas: cantidadSchema,
+  particulares: cantidadSchema,
+});
+export type CifrasDeEntrenador = z.infer<typeof cifrasDeEntrenadorSchema>;
+
+/** La clase de un registro: su id y su nivel. Las horas van en el registro (son las de esa fecha). */
+export const claseDeRegistroDeEntrenadorSchema = z.strictObject({ id: z.uuid(), nivel: nivelNatacionSchema });
+export type ClaseDeRegistroDeEntrenador = z.infer<typeof claseDeRegistroDeEntrenadorSchema>;
+
+/**
+ * `GET /api/mi-horario/mi-asistencia?mes=AAAA-MM` (criterio 28): el mes en curso de Lima (sin `mes`) o el anterior. Un parámetro de más (también `entrenadorId`) se ignora: el entrenador sale de la sesión.
+ */
+export const consultaMiAsistenciaSchema = z.object({
+  mes: z
+    .string('El mes debe ser un texto AAAA-MM.')
+    .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.')
+    .optional(),
+});
+export type ConsultaMiAsistencia = z.infer<typeof consultaMiAsistenciaSchema>;
+
+/** Un registro propio: sin quién lo reemplazó (solo si alguien lo hizo), sin motivos ni método. En una falta, la llegada y la puntualidad son `null`; en un reemplazo, la puntualidad (P-5). */
+export const registroDeMiAsistenciaSchema = z.strictObject({
+  fecha: fechaSchema,
+  clase: claseDeRegistroDeEntrenadorSchema,
+  horaInicio: horaSchema,
+  horaFin: horaSchema,
+  resultado: resultadoDeSesionDeEntrenadorSchema,
+  horaLlegada: horaSchema.nullable(),
+  estadoLlegada: estadoLlegadaSchema.nullable(),
+  reemplazada: z.boolean(),
+});
+export type RegistroDeMiAsistencia = z.infer<typeof registroDeMiAsistenciaSchema>;
+
+/** «Mi asistencia»: los registros propios del mes y sus totales, las mismas cifras de R6 (con las particulares). */
+export const miAsistenciaDeEntrenadorSchema = z.strictObject({
+  mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+  registros: z.array(registroDeMiAsistenciaSchema),
+  totales: cifrasDeEntrenadorSchema,
+});
+export type MiAsistenciaDeEntrenador = z.infer<typeof miAsistenciaDeEntrenadorSchema>;

@@ -1,4 +1,5 @@
 // spec: 034-reportes-asistencia (pruebas protegidas)
+// Actualizada por la 035b (spec 035-asistencia-entrenadores, criterio 23; D-42 punto 2, aprobada por Bryan el 27/12/2026): el catálogo suma R6 «Asistencia de entrenadores» al final: el administrador ve ocho reportes y la secretaria, cuatro. El entrenador ve el mismo de antes.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -761,7 +762,7 @@ describe('R4, R5, R7 y opciones: permisos, orden de las comprobaciones y paráme
       return (respuesta.body as { reportes: unknown[] }).reportes.map(nombreDeOpcion);
     };
 
-    it('criterio 34: al administrador le salen los siete reportes, en el orden de la tabla del criterio 1', async () => {
+    it('criterio 34 (y 035, criterio 23): al administrador le salen los ocho reportes, en el orden de la tabla del criterio 1, con el de entrenadores al final', async () => {
       expect(await reportesDe(cookies.admin)).toEqual([
         'ASISTENCIA_GENERAL',
         'ASISTENCIA_ALUMNO',
@@ -770,14 +771,16 @@ describe('R4, R5, R7 y opciones: permisos, orden de las comprobaciones y paráme
         'OCUPACION_AFORO',
         'EXCEPCIONES',
         'CIERRES_RECUPERACIONES',
+        'ASISTENCIA_ENTRENADORES',
       ]);
     });
 
-    it('criterio 34: a la secretaria le salen R4, R5 y R7, en ese orden, y nunca los de solo administrador', async () => {
+    it('criterio 34 (y 035, criterio 23): a la secretaria le salen R4, R5, R7 y el de entrenadores, en ese orden, y nunca los de solo administrador', async () => {
       expect(await reportesDe(cookies.secretaria)).toEqual([
         'ASISTENCIA_GENERAL',
         'ASISTENCIA_ALUMNO',
         'MENSUALIDADES',
+        'ASISTENCIA_ENTRENADORES',
       ]);
     });
 

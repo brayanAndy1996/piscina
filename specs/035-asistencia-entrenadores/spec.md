@@ -157,7 +157,7 @@ La tolerancia es de 10 minutos (D-11).
 ### 035b · Lo que ve el entrenador, web y cierre
 
 28. **[b] «Mi asistencia» (P-7).** `GET /api/mi-horario/mi-asistencia?mes=` da al entrenador de la sesión sus propios registros y totales de M o M−1: fecha, clase, llegada, puntual o tarde, falta y si alguien lo reemplazó, sin decir
-    quién ni el motivo. Otro mes, 400. Un `?entrenadorId=` no cambia nada. Solo lectura; los demás roles, 403. _(crítico)_ (RNF-05)
+    quién ni el motivo. Sin `mes`, M; otro mes, 400. Los totales son las cifras de R6 del criterio 25, con sus particulares. Un `?entrenadorId=` no cambia nada. Solo lectura; los demás roles, 403. _(crítico)_ (RNF-05)
 29. **[b] Web.** «Asistencia de entrenadores» en «Reportes», grupo «Asistencia y operación», con sus filtros, «Por entrenador» y «Registros», y las dos descargas. «Mi asistencia» se abre desde «Mi QR»; el menú del entrenador sigue con sus
     cuatro opciones. En 360 px las tablas se desplazan dentro de su recuadro. _(prueba obligatoria)_
 30. **[b] E2E.** Recepción escribe el QR de un entrenador en el campo de la lectora, lo ve en verde, registra un reemplazo en otra clase y los dos salen en R6 y en «Mi asistencia». No depende del día ni de la hora en que corre.
@@ -234,6 +234,7 @@ En commits «Pruebas protegidas (035a|035b): …», antes del código. Sale de l
 | `backend/test/utilidades/sembradores.ts` | a | Un sembrador por tabla, para la prueba de RLS de todas las tablas |
 | `backend/test/integracion/aprobaciones/lo-que-no-lleva.test.ts` | a | El inventario de rutas del entrenador (041a) suma `GET /api/mi-horario/qr`, que tampoco puede traer datos de alumnos |
 | `backend/test/integracion/reportes-asistencia/permisos.test.ts` | b | Los reportes del administrador pasan de siete a ocho y los de la secretaria, de tres a cuatro |
+| `backend/test/integracion/aprobaciones/lo-que-no-lleva.test.ts` | b | El mismo inventario suma `GET /api/mi-horario/mi-asistencia` |
 
 **No cambian:** `qr-no-reconocido` (009), los inventarios de escrituras del alumno y del entrenador, `tarea-programada` (siguen tres tareas) y las que cuentan 29 filas de permisos.
 

@@ -4,6 +4,7 @@ import {
   type BuscarMisAlumnos,
   cierresDelEntrenadorSchema,
   fichaDelEntrenadorSchema,
+  miAsistenciaDeEntrenadorSchema,
   miHorarioSchema,
   miQrDeEntrenadorSchema,
   misClasesParticularesSchema,
@@ -23,6 +24,12 @@ export async function obtenerMiHorario() {
 /** `GET /api/mi-horario/qr`: su nombre y su QR, o `qr: null` si todavía no tiene (spec 035a, criterio 4). */
 export async function obtenerMiQr() {
   return (await pedirJson('/api/mi-horario/qr', miQrDeEntrenadorSchema)).datos;
+}
+
+/** `GET /api/mi-horario/mi-asistencia?mes=AAAA-MM` (035b, criterio 28): sus registros y totales; sin `mes`, el mes en curso según la API. */
+export async function obtenerMiAsistencia(mes: string | null) {
+  const consulta = mes === null ? '' : `?mes=${encodeURIComponent(mes)}`;
+  return (await pedirJson(`/api/mi-horario/mi-asistencia${consulta}`, miAsistenciaDeEntrenadorSchema)).datos;
 }
 
 /** `POST /api/mis-alumnos/buscar`: alumnos visibles de la academia por nombre (041a, criterio 6). Va por `POST` para que el texto no quede en la dirección. */

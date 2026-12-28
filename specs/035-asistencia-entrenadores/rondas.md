@@ -66,3 +66,14 @@ Lo corregido en la ronda 2 resiste. Termina el ataque de la 035a. Quedan como de
 
 Resistió: 18 combinaciones de bajas y altas; 37 rondas con dos procesos reales de la API y la tarea en un tercero, sin 500, `40P01` ni asistencias dobles; una academia con 300 000 registros de auditoría (el día, 22 a 38 ms;
 un cambio de clase, p95 52 ms); las faltas de los alumnos no cambian; el motivo con `AQE1:`; y O1 y O2 de la 045 con seis lecturas a la vez. Sin atacar: relojes distintos entre instancias, la cámara y la lectora reales.
+
+## 035b · Ronda 1 (28/12/2026, servidor, sobre eb39f5cd): sin críticas ni altas
+
+- **R1-1 (media, rendimiento, se corrige en esta entrega):** 12 meses de R6 leían y ordenaban unas 11 000 filas antes de responder 422. Con 30 pedidos a la vez, las demás academias esperaban hasta 6 s, y con 60 había algún 500. Se corta
+  en la consulta al pasar de 5 000, como R4. Lleva una prueba propia, no protegida.
+- **R1-2 (baja, ya conocida):** dos entrenadores que se intercambian la clase de una misma hora no se pueden registrar como reemplazo, y los dos salen con falta en R6. Salida: registrar a cada uno en su propia clase.
+- **R1-3 (baja):** dos entrenadores con el mismo nombre y apellidos salen iguales; el filtro por entrenador los separa.
+- **R1-4 (baja):** «Reemplazos» puede ser mayor que «Faltas reemplazadas»: si la clase no tenía alumnos o el titular estaba de baja, no hay falta que reemplazar. Se explica en la guía.
+
+Resistió: 15 corridas al azar en tres zonas horarias, con unos 11 400 registros de R6 iguales al día, a «Mi asistencia» y a R10; bordes de hora, mes y año; ninguna fuga de motivos, DNI, QR ni ids; permisos y cambios durante
+la espera de la cola; el Excel, igual al JSON. Sin atacar: la web, dos procesos y archivos abiertos en Excel real.

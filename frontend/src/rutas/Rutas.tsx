@@ -22,6 +22,7 @@ import { PaginaMensualidades } from '../modulos/mensualidades/PaginaMensualidade
 import { PaginaInscripcion } from '../modulos/inscripcion/PaginaInscripcion';
 import { PaginaPanel } from '../modulos/panel/PaginaPanel';
 import { PaginaFichaDelEntrenador } from '../modulos/panel-entrenador/PaginaFichaDelEntrenador';
+import { PaginaMiAsistencia } from '../modulos/panel-entrenador/PaginaMiAsistencia';
 import { PaginaMiHorario } from '../modulos/panel-entrenador/PaginaMiHorario';
 import { PaginaMisAlumnos } from '../modulos/panel-entrenador/PaginaMisAlumnos';
 import { PaginaMisPagos } from '../modulos/pagos-entrenadores/PaginaMisPagos';
@@ -84,6 +85,7 @@ export function Rutas() {
         <Route path="/panel/clases-por-completar" element={<PaginaClasesPorCompletar />} />
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />
         <Route path="/panel/mi-horario" element={<PaginaMiHorario />} />
+        <Route path="/panel/mi-asistencia" element={<PaginaMiAsistencia />} />
         <Route path="/panel/asistencia-de-mis-clases" element={<PaginaAsistenciaDeMisClases />} />
         <Route path="/panel/mis-alumnos" element={<PaginaMisAlumnos />} />
         <Route path="/panel/mis-alumnos/:id" element={<PaginaFichaDelEntrenador />} />

@@ -12,6 +12,7 @@ import { useDescargarReporte, useReporte } from './hooks';
 import { mensajeDeDescarga, mensajeDelReporte } from './mensajes';
 import { ResultadoAjustesDeMonto } from './ResultadoAjustesDeMonto';
 import { ResultadoAsistenciaAlumno } from './ResultadoAsistenciaAlumno';
+import { ResultadoAsistenciaEntrenadores } from './ResultadoAsistenciaEntrenadores';
 import { ResultadoAsistenciaGeneral } from './ResultadoAsistenciaGeneral';
 import { ResultadoCierres } from './ResultadoCierres';
 import { ResultadoCierresYRecuperaciones } from './ResultadoCierresYRecuperaciones';
@@ -235,5 +236,7 @@ function CuerpoDelReporte({
       return <ResultadoExcepciones key={datos.generadoEn} datos={datos} />;
     case 'CIERRES_RECUPERACIONES':
       return <ResultadoCierresYRecuperaciones key={datos.generadoEn} datos={datos} />;
+    case 'ASISTENCIA_ENTRENADORES':
+      return <ResultadoAsistenciaEntrenadores key={datos.generadoEn} datos={datos} />;
   }
 }
