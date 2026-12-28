@@ -1,4 +1,5 @@
 import type { FilaDeAuditoria } from '@aquagestion/contratos';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE } from '../../componentes/ui';
@@ -13,7 +14,13 @@ import { RequierePermiso } from '../sesion/RequierePermiso';
 import { camposPorOmision, consultaDeCampos, type ErroresDeAuditoria } from './consulta';
 import { DetalleDeOperacion } from './DetalleDeOperacion';
 import { type FiltrosAplicados, FiltrosDeAuditoria } from './FiltrosDeAuditoria';
-import { leerFiltrosGuardados } from './guardados';
+import {
+  type FiltrosGuardados,
+  guardarFiltros,
+  leerFiltrosGuardados,
+  MARCA_DE_FILTROS,
+  tieneMarcaDeFiltros,
+} from './guardados';
 import { type PedidoDeAuditoria, useDetalleDeAuditoria, useListaDeAuditoria, useOpcionesDeAuditoria } from './hooks';
 import { ListaDeOperaciones } from './ListaDeOperaciones';
 
@@ -36,20 +43,32 @@ function erroresDeLosFiltros(error: unknown): ErroresDeAuditoria {
   return salida;
 }
 
+/**
+ * Con lo que se abre la pantalla: lo aplicado antes, si se vuelve a ella y sigue valiendo (pasan los días y un rango puede superar los 12 meses); si no, lo de
+ * siempre, tanto en el formulario como en lo que se pide.
+ */
+function filtrosIniciales(guardados: FiltrosGuardados | null, hoy: string): FiltrosAplicados {
+  if (guardados) {
+    const resultado = consultaDeCampos(guardados.campos, guardados.alumno?.id, hoy);
+    if (resultado.ok) return { ...guardados, consulta: resultado.consulta };
+  }
+  const campos = camposPorOmision(hoy);
+  const resultado = consultaDeCampos(campos, undefined, hoy);
+  return { campos, alumno: null, consulta: resultado.ok ? resultado.consulta : {} };
+}
+
 function ContenidoDeAuditoria() {
   useAnchoDePagina('amplio');
   const identidad = claveDeIdentidad(useUsuario());
   const hoy = useHoyEnLima();
   const navegar = useNavigate();
   const ubicacion = useLocation();
-  // Lo aplicado queda en el historial de la pestaña: al volver desde la ficha de un alumno, los filtros siguen puestos (criterio 19 f).
-  const [inicial] = useState(
-    () => leerFiltrosGuardados(ubicacion.state, identidad) ?? { campos: camposPorOmision(hoy), alumno: null },
+  const cliente = useQueryClient();
+  // Al volver desde la ficha de un alumno, los filtros siguen puestos (criterio 19 f).
+  const [inicial] = useState(() =>
+    filtrosIniciales(tieneMarcaDeFiltros(ubicacion.state) ? leerFiltrosGuardados(cliente, identidad) : null, hoy),
   );
-  const [pedido, setPedido] = useState<PedidoDeAuditoria>(() => {
-    const resultado = consultaDeCampos(inicial.campos, inicial.alumno?.id, hoy);
-    return { numero: 0, consulta: resultado.ok ? resultado.consulta : {} };
-  });
+  const [pedido, setPedido] = useState<PedidoDeAuditoria>({ numero: 0, consulta: inicial.consulta });
   const opciones = useOpcionesDeAuditoria();
   const lista = useListaDeAuditoria(pedido);
   const [abierta, setAbierta] = useState<FilaDeAuditoria | null>(null);
@@ -62,10 +81,8 @@ function ContenidoDeAuditoria() {
 
   const aplicar = ({ campos, alumno, consulta }: FiltrosAplicados) => {
     setPedido((anterior) => ({ numero: anterior.numero + 1, consulta }));
-    void navegar(
-      { pathname: ubicacion.pathname },
-      { replace: true, state: { auditoria: { identidad, campos, alumno } } },
-    );
+    guardarFiltros(cliente, identidad, { campos, alumno });
+    void navegar({ pathname: ubicacion.pathname }, { replace: true, state: MARCA_DE_FILTROS });
     zonaDeLaLista.current?.scrollIntoView?.({ block: 'start' });
   };
 

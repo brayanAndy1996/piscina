@@ -67,7 +67,9 @@ test('el administrador encuentra en «Auditoría» el cambio de horario que hizo
   await ingresarYCambiarClave(admin, datos.nombreCorto, datos.administrador.dni, clave());
   await admin.getByRole('link', { name: 'Auditoría', exact: true }).click();
   await expect(admin.getByRole('heading', { level: 1, name: 'Auditoría' })).toBeVisible();
-  await admin.getByLabel('Desde', { exact: true }).fill(ayer(hoyEnLima()));
+  // Se calcula una sola vez: si el día cambia a mitad de la prueba, lo comprobado sigue siendo lo escrito.
+  const desde = ayer(hoyEnLima());
+  await admin.getByLabel('Desde', { exact: true }).fill(desde);
   await admin.getByLabel('Buscar por DNI o nombre').fill(alumno.dni);
   await admin.getByRole('button', { name: 'Buscar', exact: true }).click();
   // Entre los resultados de la búsqueda: las filas de la lista también dicen su nombre.
@@ -103,7 +105,7 @@ test('el administrador encuentra en «Auditoría» el cambio de horario que hizo
 
   // Al cerrar el detalle, los filtros siguen puestos.
   await detalle.getByRole('button', { name: 'Cerrar' }).click();
-  await expect(admin.getByLabel('Desde', { exact: true })).toHaveValue(ayer(hoyEnLima()));
+  await expect(admin.getByLabel('Desde', { exact: true })).toHaveValue(desde);
   await expect(operaciones.getByRole('button')).toHaveCount(1);
   await sinDesplazamientoHorizontal(admin);
 

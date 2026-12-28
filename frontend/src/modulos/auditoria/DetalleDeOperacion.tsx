@@ -21,10 +21,12 @@ export function DetalleDeOperacion({ fila, detalle, alCerrar }: Propiedades) {
   return (
     <Modal titulo={fila.operacion} alCerrar={alCerrar} ancho="amplio">
       <div className="mt-3 flex flex-col gap-4 [overflow-wrap:anywhere]">
-        {/* Primero y arriba: el foco entra aquí y sigue a la vista aunque el detalle sea largo. */}
-        <button type="button" onClick={alCerrar} className={`${ESTILO_BOTON.secundario} self-end`}>
-          Cerrar
-        </button>
+        {/* Primero y arriba: el foco entra aquí. La franja se queda pegada arriba de la ventana, así sigue a la vista aunque el detalle sea largo. */}
+        <div className="sticky -top-5 z-10 -mx-5 -my-2 flex justify-end bg-superficie px-5 py-2 sm:-top-6 sm:-mx-6 sm:px-6">
+          <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
+            Cerrar
+          </button>
+        </div>
         {detalle.data ? (
           <Contenido detalle={detalle.data} />
         ) : detalle.isError && !detalle.isFetching ? (
@@ -62,7 +64,12 @@ function Contenido({ detalle }: { detalle: DetalleDeAuditoria }) {
         {detalle.alumno === null ? null : (
           <Renglon nombre="Alumno">
             <span className="block">{textoDelAlumno(detalle.alumno)}</span>
-            <Link to={`/panel/alumnos/${encodeURIComponent(detalle.alumno.id)}`} className={ESTILO_ENLACE}>
+            {/* Quien no llegó a ser alumno no tiene ficha: la marca hace que esa página lo diga y ofrezca volver aquí. */}
+            <Link
+              to={`/panel/alumnos/${encodeURIComponent(detalle.alumno.id)}`}
+              state={{ desdeAuditoria: true }}
+              className={ESTILO_ENLACE}
+            >
               Ver la ficha
             </Link>
           </Renglon>
