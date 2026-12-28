@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, devices } from '@playwright/test';
 import { config as cargarEnv } from 'dotenv';
+import { JWT_SECRETO_E2E, urlAppSobrePruebas } from './utilidades/entorno-de-la-api';
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -19,20 +20,6 @@ const baseDatosPruebas = process.env['DATABASE_URL_PRUEBAS'];
 if (!baseDatosPruebas) {
   throw new Error('Falta DATABASE_URL_PRUEBAS en el .env: las pruebas E2E usan solo la base de pruebas.');
 }
-
-// La API se conecta como el rol aquagestion_app (DATABASE_URL_APP): su usuario y contraseña, sobre la base de pruebas.
-// Sin DATABASE_URL_APP en el .env se usa la credencial de desarrollo inventada de .env.example.
-function urlAppSobrePruebas(): string {
-  const url = new URL(baseDatosPruebas as string);
-  const app = new URL(
-    process.env['DATABASE_URL_APP'] ?? 'postgresql://aquagestion_app:aquagestion_app@127.0.0.1:5432/aquagestion',
-  );
-  url.username = app.username;
-  url.password = app.password;
-  return url.toString();
-}
-
-const JWT_SECRETO_E2E = process.env['JWT_SECRETO'] ?? 'secreto-solo-para-pruebas-e2e-de-aquagestion-0123456789';
 
 // El almacén de archivos de la API de las E2E es un directorio temporal fuera del repositorio (spec 005, criterio 63): una prueba o una sesión
 // del navegador nunca escribe en `backend/almacenamiento`, el almacén de quien desarrolla. El proceso principal fija el nombre en el entorno
@@ -90,8 +77,8 @@ export default defineConfig({
       env: {
         ...entornoComun,
         DATABASE_URL: baseDatosPruebas,
-        DATABASE_URL_APP: urlAppSobrePruebas(),
-        JWT_SECRETO: JWT_SECRETO_E2E,
+        DATABASE_URL_APP: urlAppSobrePruebas(baseDatosPruebas),
+        JWT_SECRETO: JWT_SECRETO_E2E(),
         ALMACEN_DIRECTORIO: ALMACEN_E2E,
         // La tarea de faltas no corre en las pruebas (DT-9 de 009): escribiría `inasistencias` en momentos no deterministas.
         TAREAS_PROGRAMADAS: 'inactivas',

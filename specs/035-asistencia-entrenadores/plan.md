@@ -160,6 +160,10 @@ tarea sin nada nuevo, 77, 86 y 146 ms (1 academia: 19, 22 y 94). Nada empeora re
 - Entre el fin de una clase y la siguiente vuelta de la tarea, el día ya dice `SEGUIDA` y R6 todavía no la cuenta: no está registrada.
 - Las particulares salen de `leerClasesDelRango` con el tope de R10: con más de 5 000 realizadas en el periodo, R6 responde 422.
 - La web elige al entrenador en `opciones-asistencia`, que ya trae a todos, también a los inactivos (el rol de una cuenta no cambia).
+- En la pantalla, la hora de llegada y «Puntual» o «Tarde» van en una sola columna «Llegada» (el Excel y el PDF las llevan separadas): así la tabla entra entera a 1280 px.
+- «Mi asistencia» es `/panel/mi-asistencia`. El enlace de «Mi QR» dice «Ver mi asistencia»: el nombre exacto «Mi asistencia» es el acceso del alumno (021c, criterio 94).
+- La E2E del criterio 30 levanta una segunda API (la compilada en `backend/dist`) con el reloj movido a un lunes futuro (`e2e/utilidades/api-con-reloj.ts` y `reloj-desplazado.mjs`), y el navegador le manda sus `/api`. La API no
+  gana ninguna opción para fijar la hora.
 
 ### Medición de R6 y «Mi asistencia» (035b, T23, 27/12/2026, en la nube)
 

@@ -2051,6 +2051,8 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion`,
   },
   { nombre: 'entrenador: mis pagos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-pagos' },
+  // Spec 035b, criterio 29: «Mi asistencia», que se abre desde «Mi QR».
+  { nombre: 'entrenador: mi asistencia', roles: ['ENTRENADOR'], ruta: () => '/panel/mi-asistencia' },
   // Spec 041a, criterio 32: el buscador y «Mis propuestas».
   { nombre: 'entrenador: alumnos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-alumnos' },
   {
