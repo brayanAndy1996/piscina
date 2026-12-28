@@ -622,7 +622,7 @@ docker compose ps</code></pre>
       <tr>
         <td><strong>Asistencia de los entrenadores (035a)</strong></td>
         <td>
-          Los QR de Mario Castro Vega y Paula Fuentes Ibarra, y un lunes de ejemplo (el último antes del día en que se sembraron los datos que no tenga cierre; solo se puede ver si es del mes actual o del anterior): Mario llegó puntual a su clase de 18:00, Paula llegó tarde a la suya, Paula cubrió la de 19:00 de Mario y Mario quedó con su falta, anotada como reemplazada. Si la academia ya tiene asistencias de entrenadores, no agrega el lunes.
+          Los QR de Mario Castro Vega y Paula Fuentes Ibarra, y un lunes de ejemplo (el último antes del día en que se sembraron los datos que no tenga cierre; solo se puede ver si es del mes actual o del anterior): Mario llegó puntual a su clase de 18:00, Paula llegó tarde a la suya, Paula cubrió la de 19:00 de Mario y Mario quedó con su falta, anotada como reemplazada. Si la academia ya tiene asistencias de entrenadores, no agrega el lunes. El reporte «Asistencia de entrenadores» y «Mi asistencia» muestran ese lunes.
         </td>
         <td><a href="#asistencia-entrenadores">Asistencia de los entrenadores</a></td>
       </tr>
@@ -1222,6 +1222,8 @@ npm ci</code></pre>
     <tr><td>Registrar asistencia (<a href="#asistencia">Asistencia</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Registrar la asistencia de los entrenadores: con su QR, a mano, reemplazo, anular y cambiar su QR (<a href="#asistencia-entrenadores">Asistencia de los entrenadores</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver su propio QR, en su inicio (<a href="#mi-qr-entrenador">Mi QR</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔</td><td class="no">—</td></tr>
+    <tr><td>Ver la asistencia de los entrenadores en Reportes (<a href="#reportes-entrenadores">Asistencia de entrenadores</a>)</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Ver su propia asistencia, con sus totales del mes (<a href="#mi-asistencia-entrenador">Mi asistencia</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo la suya)</td><td class="no">—</td></tr>
     <tr><td>Autorizar asistencia en otro horario</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Cambiar el horario de un alumno y los cambios de nivel</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Agendar una recuperación (<a href="#recuperables">Clases recuperables</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1324,7 +1326,7 @@ npm ci</code></pre>
     <tr><td>Mis pagos</td><td>Ver lo que la academia te pagó: periodo, fecha, concepto y monto.</td><td><span class="rol entrenador">Entrenador</span></td><td><a href="#pagos-entrenadores">Pagos a entrenadores</a></td></tr>
     <tr><td>Historial de caja</td><td>Consultar cajas de días anteriores, sus cierres y descargar el PDF de cada cierre.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo su caja)</td><td><a href="#historial-cajas">Historial de caja</a></td></tr>
     <tr><td>Cajas del día</td><td>Ver las cajas de un día, una por fila, con sus totales y el detalle de cada una.</td><td><span class="rol admin">Administrador</span> (todas) <span class="rol secretaria">Secretaria</span> (solo las suyas)</td><td><a href="#cajas-del-dia">Cajas del día</a></td></tr>
-    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto, los pagos a entrenadores y, solo para el administrador, las inscripciones en línea. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF; las inscripciones en línea, solo en Excel.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
+    <tr><td>Reportes</td><td>Ver el dinero por periodos: ingresos y egresos por día, semana y mes, cada cobro y cada cierre de caja, los pagos por Yape o transferencia sin confirmar, los ajustes de monto, los pagos a entrenadores y, solo para el administrador, las inscripciones en línea. Y, en «Asistencia y operación», la asistencia por clase y por alumno, las mensualidades, la asistencia de los entrenadores y, solo para el administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres con sus recuperaciones. Se filtran y se descargan en Excel o PDF; las inscripciones en línea, solo en Excel.</td><td><span class="rol admin">Administrador</span> (toda la academia) <span class="rol secretaria">Secretaria</span> (solo su caja en el dinero; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados; en asistencia (también la de los entrenadores) y mensualidades, toda la academia)</td><td><a href="#reportes">Reportes</a></td></tr>
     <tr><td>Usuarios</td><td>Crear, desactivar o reactivar al personal de la academia.</td><td><span class="rol admin">Administrador</span></td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Restablecer contraseña</td><td>Buscar a una persona por DNI y devolverle la contraseña inicial.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> (solo alumnos)</td><td><a href="#usuarios">Usuarios</a></td></tr>
     <tr><td>Configuración</td><td>Ajustar la tolerancia de tardanza, los días por vencer, el bloqueo del ingreso, el teléfono, los datos de pago (Yape, transferencia y WhatsApp para comprobantes), el QR de Yape y el logo.</td><td><span class="rol admin">Administrador</span></td><td><a href="#configuracion">Configuración</a></td></tr>
@@ -3008,8 +3010,8 @@ npm ci</code></pre>
 
 <section class="modulo" id="reportes">
   <h2><span class="icono">📊</span> Reportes</h2>
-  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se rebajó o recargó en los cobros con monto ajustado y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y, si eres administrador, las clases particulares, la ocupación por hora, las excepciones y los cierres. Casi todos los reportes los puedes llevar a Excel o a PDF; «Inscripciones en línea», solo a Excel.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones, los cierres y recuperaciones y las inscripciones en línea, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
+  <p class="resumen">Aquí ves el dinero de la academia por periodos: cuánto entró por día, por semana y por mes, cada cobro, cómo cerró cada caja, qué pagos por Yape o transferencia siguen sin confirmar, cuánto se rebajó o recargó en los cobros con monto ajustado y cuánto se pagó a los entrenadores. Además, en el grupo «Asistencia y operación», ves la asistencia de los alumnos, sus mensualidades y la asistencia de los entrenadores; si eres administrador, también las clases particulares, la ocupación por hora, las excepciones y los cierres. Casi todos los reportes los puedes llevar a Excel o a PDF; «Inscripciones en línea», solo a Excel.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador: toda la academia; las clases particulares, la ocupación por hora, las excepciones, los cierres y recuperaciones y las inscripciones en línea, solo él</span> <span class="rol secretaria">Secretaria: solo su caja (y, en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados). En asistencia (también la de los entrenadores) y mensualidades, toda la academia</span> <span class="rol entrenador">Entrenador: solo sus clases, en «Asistencia de mis clases»</span></div>
 
   <div class="regla"><p>La secretaria no ve el dinero de toda la academia. Ve solo las cajas que abrió o cerró ella, igual que en el <a href="#historial-cajas">Historial de caja</a>. La excepción es «Pagos por Yape y transferencia»: ve todos los pagos pendientes de verificar, porque ella también los verifica, y solo los rechazados que rechazó ella. Los reportes no muestran el DNI ni los datos de contacto de nadie: de cada alumno salen solo los nombres y los apellidos. Solo «Inscripciones en línea», que ve el administrador, muestra el DNI y un celular de cada alumno, y su Excel lleva el voucher y la foto. En la asistencia y las mensualidades salen también su nivel y su estado, y en mensualidades, su plan y su horario. Las clases particulares, la ocupación por hora, las excepciones, los cierres y recuperaciones y las inscripciones en línea son solo del administrador: la secretaria no los ve.</p></div>
 
@@ -3031,12 +3033,13 @@ npm ci</code></pre>
     <tr><td><strong>Ocupación por hora</strong></td><td>Cuántos lugares están ocupados y cuántos libres en cada hora del mes de hoy, frente a su cupo. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Excepciones del administrador</strong></td><td>Las clases recuperables otorgadas, las recuperaciones agendadas, las asistencias en otro horario y los ajustes de monto, con la fecha, quién lo hizo y el motivo, cuando lo tiene. Solo lo ve el administrador.</td></tr>
     <tr><td><strong>Cierres y recuperaciones</strong></td><td>Los días de cierre del periodo, las clases que afectaron, cuántos alumnos quedaron afectados y cuáles ya tienen su recuperación. Solo lo ve el administrador.</td></tr>
+    <tr><td><strong>Asistencia de entrenadores</strong></td><td>Por entrenador, cuántas clases dictó, cuántos reemplazos hizo, cuántas tardanzas y faltas tuvo, y cuántas de sus faltas cubrió otro. Debajo, cada clase terminada, con su resultado y, si fue falta, quién la cubrió. Es control de puntualidad: no calcula sueldos ni pagos. La ven el administrador y la secretaria.</td></tr>
   </table></div>
 
   <h3>Ver un reporte</h3>
   <ol class="pasos">
     <li>Entra a <span class="ruta">Menú → Reportes</span>.</li>
-    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto», «Pagos a entrenadores» o «Inscripciones en línea») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno» o «Mensualidades»). Solo el administrador ve «Ajustes de monto», «Pagos a entrenadores», «Inscripciones en línea», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
+    <li>En el selector <strong>Reporte</strong>, elige uno. Está en el grupo <strong>Dinero</strong> («Ingresos y finanzas», «Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto», «Pagos a entrenadores» o «Inscripciones en línea») o en el grupo <strong>Asistencia y operación</strong> («Asistencia general», «Asistencia por alumno», «Mensualidades» o «Asistencia de entrenadores»). Solo el administrador ve «Ajustes de monto», «Pagos a entrenadores», «Inscripciones en línea», «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones».</li>
     <li>Escribe las fechas <strong>Desde</strong> y <strong>Hasta</strong>. Si las dejas vacías, «Ingresos diarios» muestra el día de hoy, y los demás reportes, desde el día 1 del mes hasta hoy. «Pagos a entrenadores» y «Asistencia por alumno» usan meses (<strong>Desde el mes</strong> y <strong>Hasta el mes</strong>): si los dejas vacíos, muestra el mes de hoy. «Asistencia por alumno» necesita un alumno, y «Mensualidades» usa un solo mes (<strong>Mes</strong>): si lo dejas vacío, es el mes de hoy. «Clases particulares» y «Cierres y recuperaciones» admiten un <strong>Hasta</strong> futuro, de hasta 12 meses menos un día desde hoy; si los dejas vacíos, van del día 1 del mes hasta el último día del mes de hoy. «Ocupación por hora» no tiene fechas: siempre es el mes de hoy.</li>
     <li>Elige los filtros que quieras (mira la tabla de <a href="#reportes-filtros">Los filtros</a>).</li>
     <li>Haz clic en <kbd>Ver reporte</kbd>. Arriba salen los totales y, debajo, las tablas.</li>
@@ -3167,6 +3170,29 @@ npm ci</code></pre>
     <li>«Hasta» puede ser una fecha futura, de hasta 12 meses menos un día desde hoy, porque los cierres se programan con anticipación.</li>
   </ul>
 
+  <h3 id="reportes-entrenadores">Asistencia de entrenadores</h3>
+  <p>Muestra cómo llegó cada entrenador a sus clases: cuántas dictó, cuántas llegó tarde, cuántas faltas tuvo y quién cubrió las que no dio. Sale de lo que recepción registró con el QR del entrenador o a mano. Es <strong>control de puntualidad</strong>: no calcula sueldos, horas pagadas ni montos.</p>
+  <ul>
+    <li>Arriba están los totales del periodo: dictadas, reemplazos, tardanzas, faltas, faltas reemplazadas y clases particulares.</li>
+    <li><kbd>Por entrenador</kbd> da una fila por entrenador. Lo que cuenta cada columna:
+      <ul>
+        <li><strong>Dictadas</strong>: las clases que dio como titular, con su llegada registrada.</li>
+        <li><strong>Reemplazos</strong>: las clases que cubrió por otro entrenador.</li>
+        <li><strong>Tardanzas</strong>: de las dictadas, las que llegó después de la tolerancia de la academia (10 minutos por defecto).</li>
+        <li><strong>Faltas</strong>: las clases terminadas en las que el titular no marcó, aunque otro las haya cubierto.</li>
+        <li><strong>Faltas reemplazadas</strong>: de sus faltas, las que cubrió otro entrenador.</li>
+        <li><strong>Clases particulares</strong>: las que realizó. No son clases de horario: no tienen tardanza ni falta.</li>
+      </ul>
+    </li>
+    <li><kbd>Registros</kbd> da una fila por cada clase terminada, con su fecha, su horario y su nivel, el entrenador, su resultado (<strong>Dictada</strong>, <strong>Reemplazo</strong> o <strong>Falta</strong>), la hora de llegada, si llegó puntual o tarde, el método (código QR o manual) y, en una falta, quién la cubrió.</li>
+    <li>Solo cuentan las clases ya terminadas y no cerradas por un día de cierre. Una asistencia anulada no cuenta. Una clase que acaba de terminar puede tardar hasta 5 minutos en aparecer con su falta, porque la tarea de faltas corre cada 5 minutos.</li>
+    <li>El reporte no trae DNI, códigos QR, motivos ni nombres de alumnos: de cada persona salen solo los nombres y los apellidos.</li>
+    <li>Si cambias el entrenador de una clase, los periodos pasados no cambian: cada clase sigue con quien la dictó entonces.</li>
+  </ul>
+  <div class="consejo"><p><strong>«Reemplazos» puede ser mayor que «Faltas reemplazadas».</strong> Un reemplazo se cuenta cada vez que alguien da una clase. Pero una falta solo se registra si la clase tenía alumnos ese día y el titular estaba activo. Si la clase no tenía alumnos, o el titular estaba dado de baja, puede haber un reemplazo sin falta que reemplazar.</p></div>
+  <div class="atencion"><p><strong>Dos entrenadores que se cambian la clase a la misma hora.</strong> Como reemplazo, el sistema no deja que uno cubra la clase del otro, porque cada uno ya tiene su propia clase a esa hora. Por eso salen con falta. Regístralos cada uno en su propia clase: así cada uno queda con su llegada y el reporte no los marca con falta.</p></div>
+  <div class="consejo"><p>Dos entrenadores con el mismo nombre y apellidos salen iguales en la tabla. Para verlos por separado, usa el filtro <strong>Entrenador</strong>.</p></div>
+
   <h3 id="reportes-filtros">Los filtros</h3>
   <div class="tabla-envoltura"><table class="tabla">
     <tr><th>Filtro</th><th>En qué reportes</th><th>Qué hace</th></tr>
@@ -3178,7 +3204,7 @@ npm ci</code></pre>
     <tr><td><strong>Quién ajustó</strong></td><td>Ajustes de monto</td><td>Solo los ajustes que hizo esa persona. Por omisión, todas.</td></tr>
     <tr><td><strong>Desde el mes</strong> y <strong>Hasta el mes</strong></td><td>Pagos a entrenadores y Asistencia por alumno</td><td>Los meses que incluye, los dos. Son como mucho 12 meses, contando el primero y el último. «Hasta el mes» no puede ser posterior al mes de hoy.</td></tr>
     <tr><td><strong>Estado del pago</strong></td><td>Pagos por Yape y transferencia</td><td>Pendientes y rechazados (por omisión), solo los pendientes de verificar o solo los rechazados.</td></tr>
-    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general y Clases particulares</td><td>En pagos, solo los de ese entrenador. En asistencia y en clases particulares, solo sus clases. Por omisión, todos.</td></tr>
+    <tr><td><strong>Entrenador</strong></td><td>Pagos a entrenadores, Asistencia general, Clases particulares y Asistencia de entrenadores</td><td>En pagos y en asistencia de entrenadores, solo los de ese entrenador. En asistencia general y en clases particulares, solo sus clases. Por omisión, todos.</td></tr>
     <tr><td><strong>Clase</strong> (en Mensualidades, <strong>Horario</strong>)</td><td>Asistencia general y Mensualidades</td><td>En asistencia, solo las sesiones de esa clase. En Mensualidades, solo los alumnos de esa clase. Por omisión, todas.</td></tr>
     <tr><td><strong>Nivel</strong></td><td>Asistencia general y Mensualidades</td><td>Solo las clases o los alumnos de ese nivel: Básico, Intermedio o Avanzado. Por omisión, todos.</td></tr>
     <tr><td><strong>Hora de inicio</strong></td><td>Asistencia general y Ocupación por hora</td><td>En asistencia general, las clases y sesiones que empiezan a esa hora, de cualquier día. En ocupación por hora, esa hora de cada día. Por omisión, todas las horas.</td></tr>
@@ -3192,7 +3218,7 @@ npm ci</code></pre>
 
   <h3 id="reportes-periodo">El periodo: como mucho 12 meses</h3>
   <p>Un reporte cubre como máximo <strong>12 meses</strong>. Si pides más, la pantalla dice «El periodo no puede pasar de 12 meses. Consulta o exporta en partes.». Para un año completo, haz dos consultas: de enero a junio y de julio a diciembre. En «Pagos a entrenadores» y en «Asistencia por alumno», el periodo se cuenta en meses y el límite es el mismo. «Mensualidades» es siempre de un solo mes, y «Ocupación por hora», siempre el mes de hoy.</p>
-  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.». «Inscripciones en línea» tiene el mismo límite en pantalla, pero su Excel lleva como mucho 200 inscripciones por archivo: si hay más, se divide en partes (ver <a href="#reportes-inscripciones-en-linea">Inscripciones en línea</a>).</p>
+  <p>«Ingresos diarios», «Cierres de caja», «Pagos por Yape y transferencia», «Ajustes de monto» y «Pagos a entrenadores» admiten como máximo 5 000 filas por consulta, y «Asistencia general», «Asistencia por alumno» y «Mensualidades» tienen el mismo límite, y también «Clases particulares», «Ocupación por hora», «Excepciones del administrador», «Cierres y recuperaciones» y «Asistencia de entrenadores». Si el periodo tiene más, dice «El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.». «Inscripciones en línea» tiene el mismo límite en pantalla, pero su Excel lleva como mucho 200 inscripciones por archivo: si hay más, se divide en partes (ver <a href="#reportes-inscripciones-en-linea">Inscripciones en línea</a>).</p>
 
   <h3 id="reportes-descargar">Descargar en Excel o en PDF</h3>
   <ol class="pasos">
@@ -3216,6 +3242,7 @@ npm ci</code></pre>
     <li><strong>Ocupación por hora</strong>: la hoja «Horas».</li>
     <li><strong>Excepciones del administrador</strong>: las hojas «Excepciones» y «Totales».</li>
     <li><strong>Cierres y recuperaciones</strong>: las hojas «Cierres» y «Clases afectadas».</li>
+    <li><strong>Asistencia de entrenadores</strong>: las hojas «Por entrenador», con una fila «Total», y «Registros», sin total.</li>
     <li>En Excel, los montos son números con formato de soles y las fechas son fechas. En el PDF, cada página dice «Página N de M» y los títulos de columna se repiten.</li>
   </ul>
   <div class="consejo"><p>El archivo no se guarda en el sistema: cada descarga se arma con los datos de ese momento. Si alguien cobra entre «Ver reporte» y «Descargar», el archivo trae ese cobro y dice a qué hora se generó.</p></div>
@@ -3238,6 +3265,7 @@ npm ci</code></pre>
     <tr><td>Ver «Pagos por Yape y transferencia»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (todos los pendientes y solo sus rechazados)</td></tr>
     <tr><td>Ver «Ajustes de monto» y «Pagos a entrenadores»</td><td class="si">✔</td><td class="no">—</td></tr>
     <tr><td>Ver «Asistencia general», «Asistencia por alumno» y «Mensualidades»</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
+    <tr><td>Ver «Asistencia de entrenadores» y descargarla</td><td class="si">✔ (toda la academia)</td><td class="si">✔ (toda la academia)</td></tr>
     <tr><td>Ver «Clases particulares», «Ocupación por hora», «Excepciones del administrador» y «Cierres y recuperaciones»</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Ver «Inscripciones en línea» y descargar su Excel</td><td class="si">✔ (toda la academia)</td><td class="no">—</td></tr>
     <tr><td>Filtrar por «Persona de la caja»</td><td class="si">✔</td><td class="no">—</td></tr>
@@ -3261,6 +3289,9 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué dice «Son más de 200 en un día: no caben en un archivo.»?</summary><div><p>Ese día se aprobaron más de 200 inscripciones en línea, y un archivo no puede llevar más de 200. La pantalla sí las muestra. Es un caso raro: avísale a quien administra el sistema.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «No disponible» en el voucher o en la foto?</summary><div><p>La imagen no está en el almacén, no se pudo leer o tardó más de 15 segundos. Vuelve a descargar el Excel. Si sigue igual, avísalo.</p></div></details>
   <details class="faq"><summary>¿Por qué dice «Sin foto»?</summary><div><p>El alumno no tiene foto cargada. La foto es opcional, y el Excel toma la que tiene hoy.</p></div></details>
+
+  <details class="faq"><summary>¿Por qué hay más «Reemplazos» que «Faltas reemplazadas»?</summary><div><p>Porque no toda clase cubierta tiene una falta detrás: si la clase no tenía alumnos ese día, o el titular estaba dado de baja, no se registra falta. Mira la nota de <a href="#reportes-entrenadores">Asistencia de entrenadores</a>.</p></div></details>
+  <details class="faq"><summary>¿Por qué salen con falta dos entrenadores que se cambiaron la clase?</summary><div><p>El sistema no deja registrar a uno como reemplazo del otro a la misma hora, porque cada uno ya tiene su propia clase. Regístralos cada uno en su propia clase, como dice la nota de <a href="#reportes-entrenadores">Asistencia de entrenadores</a>.</p></div></details>
 
   <p>Para las cajas de un día, mira <a href="#cajas-del-dia">Cajas del día</a>; para las de días anteriores, <a href="#historial-cajas">Historial de caja</a>. Para aprobar o rechazar un pago, mira <a href="#pagos">Verificación de pagos</a>.</p>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
@@ -4036,6 +4067,7 @@ npm ci</code></pre>
   <div class="regla"><p><strong>Cuándo se marca.</strong> Desde 30 minutos antes de que empiece la clase hasta que termine. Hasta 10 minutos después de la hora de inicio es puntual; después, tarde. A mano, la fecha puede ser de este mes o del anterior, hasta hoy.</p></div>
   <div class="atencion"><p>Un entrenador no se marca solo: su QR solo lo lee recepción. Si no tiene clase en ese momento, la pantalla lo dice y ofrece registrarlo como reemplazo.</p></div>
   <div class="consejo"><p>La falta de una clase aparece al terminarla, con la tarea que corre cada 5 minutos. Si todavía no la ves, espera un poco.</p></div>
+  <p>Para ver cómo llegaron los entrenadores en un periodo, mira <a href="#reportes-entrenadores">Asistencia de entrenadores</a> en <a href="#reportes">Reportes</a>.</p>
 
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «El QR no corresponde a ningún alumno de esta academia.»?</summary><div><p>El QR no es de un alumno de tu academia, está mal leído o es de un carnet que fue reemplazado (el QR anterior ya no sirve). Prueba otra vez; si es un carnet viejo, regenera el QR y entrega el nuevo (ver <a href="#carnet">Carnet digital</a>), o usa <kbd>Buscar alumno</kbd>.</p></div></details>
@@ -4354,9 +4386,20 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Entra a tu inicio. Verás tu QR, con tu nombre y tu academia.</li>
     <li>Pulsa <kbd>Imprimir</kbd> para tenerlo en papel. Sale solo el QR, con tu nombre y la academia.</li>
+    <li>Debajo del QR está el botón <kbd>Ver mi asistencia</kbd>, que abre tus clases del mes (ver <a href="#mi-asistencia-entrenador">Ver tu asistencia</a>).</li>
     <li>Si dice «Todavía no tienes un QR. Pídelo en recepción.», pide a la secretaria o al administrador que te lo generen.</li>
   </ol>
   <div class="atencion"><p>Tu QR es tuyo: no lo compartas. Si lo perdiste o lo mostraste a otra persona, pide a recepción que lo cambie. El anterior deja de servir, y tú no puedes cambiarlo desde tu cuenta.</p></div>
+
+  <h3 id="mi-asistencia-entrenador">Ver tu asistencia («Mi asistencia»)</h3>
+  <p>Es tu registro de clases: si llegaste a tiempo, si faltaste y si alguien te cubrió. Lo abres desde <strong>«Mi QR»</strong>, con el botón <kbd>Ver mi asistencia</kbd>. No está en el menú, que sigue con sus cuatro opciones. No es la asistencia de los alumnos: esa está en su propio panel.</p>
+  <ol class="pasos">
+    <li>Entra a tu inicio y pulsa <kbd>Ver mi asistencia</kbd>.</li>
+    <li>Elige el mes en <kbd>Mes</kbd>: este mes o el anterior.</li>
+    <li>Arriba ves tus totales del mes: dictadas, tardanzas, faltas, faltas reemplazadas, los reemplazos que hiciste y tus clases particulares.</li>
+    <li>Debajo, cada clase terminada, con su fecha, su horario, tu hora de llegada y si llegaste puntual o tarde. Si otra persona te cubrió, dice «Otra persona te reemplazó.».</li>
+  </ol>
+  <div class="atencion"><p>Solo puedes verla. No ves quién te reemplazó, los motivos que anotó recepción ni la asistencia de los demás. Si ves un error, avisa en recepción: ahí se corrige.</p></div>
 
   <h3>Ver mis clases (Mi horario)</h3>
   <ol class="pasos">
@@ -5268,6 +5311,8 @@ npm ci</code></pre>
           <dd>El código propio de cada entrenador, distinto del de los alumnos. Recepción lo lee para anotar su llegada; el entrenador lo ve en «Mi QR».</dd>
           <dt>Reemplazo</dt>
           <dd>Cuando alguien da la clase de un entrenador que no vino. El que cubre no tiene tardanza, y el titular queda con su falta, anotada como reemplazada.</dd>
+          <dt>Falta reemplazada</dt>
+          <dd>La falta de un entrenador cuya clase cubrió otro. Queda anotada, con quién la cubrió, en «Asistencia de entrenadores».</dd>
           <dt>Cuenta bloqueada</dt>
           <dd>La cuenta del alumno que no paga: pasan 15 días desde el último día de su último mes pagado. Solo ve el mensaje para pagar, y recepción la reactiva después del pago con <kbd>Reactivar cuenta</kbd>.</dd>
           <dt>Aviso de renovación</dt>
