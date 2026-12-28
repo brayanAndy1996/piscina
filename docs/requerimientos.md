@@ -104,6 +104,7 @@ Ver sus pagos recibidos ❌ ❌ ✅ ❌ ❌
 Registrar días de cierre y fechas de  
 recuperación  
 ✅ ❌ ❌ ❌ ❌  
+Ver la auditoría (quién hizo cada operación y qué cambió; solo consulta) ✅ ❌ ❌ ❌ ❌  
 Emitir certificados ✅ ❌ ❌ ❌ ❌  
 Ver fotos y videos del alumno ✅ ✅  (solo ver) ✅  (las aprobadas de cualquiera  
 y las suyas pendientes; D-43)  
@@ -1052,7 +1053,7 @@ observaciones
 MULTIMEDIA id, tipo (FOTO/VIDEO), url, mes, año, alumno_id, subido_por, fecha  
 CLASE_PARTICULAR id, alumno_id, entrenador_id, fecha, hora, duracion, precio, estado, creado_por,  
 autorizado_por  
-AUDITORIA id, usuario_id, accion, entidad, entidad_id, datos_antes, datos_despues, fecha_hora, ip  
+AUDITORIA id, usuario_id, accion, entidad, entidad_id, datos_antes, datos_despues, fecha_hora, ip (desde la 036a, D-42 punto 6: nadie la cambia ni la borra, ni como dueño de las tablas; un disparador en esta tabla, en `auditoria_plataforma` y en `cambios_datos_alumno`; los índices de la consulta van por academia y terminan en `fecha_hora DESC, id DESC`)  
 
 <!-- Página 32 -->
 

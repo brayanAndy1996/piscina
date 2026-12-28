@@ -1002,6 +1002,16 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): R1-2 a R1-4 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 035b» y «Probar el reporte de asistencia de entrenadores y «Mi asistencia»» en la guía local.
 
+**036a · Auditoría avanzada: consultar** está en revisión. Es la primera de las dos entregas de la 036 (D-42, punto 6; criterios 1 a 21 en [`spec.md`](specs/036-auditoria-avanzada/spec.md)). Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas; una media, corregida en la misma entrega ([`rondas.md`](specs/036-auditoria-avanzada/rondas.md)). Trae:
+
+- **Pantalla «Auditoría»** (`/panel/auditoria`), solo para el administrador, después de «Usuarios»: quién hizo cada operación importante, cuándo y qué cambió. Tiene filtros por fechas, tipo, quién y alumno; la lista de 50 en 50; y el detalle, con lo de antes y lo de después en palabras.
+- **Solo consulta:** el registro de `auditoria`, `auditoria_plataforma` y `cambios_datos_alumno` no se puede cambiar ni borrar, ni siquiera como dueño de las tablas (disparadores). La API no tiene ninguna ruta que escriba.
+- **Lo que no se muestra:** contraseñas, DNI, QR, códigos de solicitud, ids internos y datos de salud. Lo que el catálogo no conoce no sale.
+- **Una migración nueva:** `20261230120000_auditoria_inalterable`, con los disparadores y los índices de la consulta. No cambia ninguna fila ni convierte datos.
+- **Lo que no trae:** el Excel de la auditoría y «Ver datos anteriores» de una edición de alumno (la 036b).
+- **Deuda** (en `specs/backlog.md`): F2, F3 y V1 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 036a» y «Probar la auditoría» en la guía local.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -1123,6 +1133,7 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Pase de clases y avisos (045b):** la secretaria y el administrador pasan las clases no usadas del mes anterior de un alumno hasta el último día del mes en curso. La lista «Clases por completar» muestra a quién le faltan clases por programar y quién tiene clases sin pasar, y el panel del alumno avisa cuántas le faltan programar. El sistema no envía mensajes. Las reglas están en `docs/arquitectura.md`.
 - **Asistencia de los entrenadores (035a):** el QR de cada entrenador lo lee el escáner de recepción, pero va a su propia ruta, y el de los alumnos no cambia. La falta la registra la tarea `faltas`, después de la de los alumnos. Un cambio de clase o de entrenador guarda antes lo pendiente, y `clases.actualizado_en` dice desde cuándo vale ese cambio. Las reglas están en `docs/arquitectura.md`.
 - **Consultar la asistencia de los entrenadores (035b):** el reporte R6 y «Mi asistencia» leen lo registrado con una sola función (`leerRegistrosDeEntrenadores`), y la pantalla «Entrenadores» usa la misma regla para decidir si un titular está cubierto. Solo cuentan las clases ya terminadas. Las reglas están en `docs/arquitectura.md`.
+- **Auditoría (036a):** la consulta lee `auditoria` por academia, con índices y tramos, y no escribe nada. Lo que se muestra sale de un catálogo cerrado de operaciones (`backend/src/modulos/consulta-auditoria/dominio/catalogo.ts`): lo que no está ahí no se ve. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
