@@ -164,7 +164,7 @@ describe('criterio 13: el motivo', () => {
     ['CIERRE_ANULADO', { visible: true, texto: 'Motivo' }],
     ['MATRICULA_HORARIO_CAMBIADO', { visible: true, texto: 'Motivo' }],
     ['COMENTARIO_RECHAZADO', { visible: false }],
-    ['CAJA_ABIERTA', { visible: false }],
+    ['CAJA_ABIERTA', null],
   ])('%s', (accion, esperado) => {
     expect(motivoVisible(CATALOGO.get(accion), 'Motivo')).toEqual(esperado);
   });

@@ -280,7 +280,8 @@ export const recuperacionOExtra: Dato = {
   },
 };
 
-const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
+/** Los 21 campos que guarda una edición (042), con su nombre, en el orden en que se muestran. Los usan el detalle y «Ver datos anteriores». */
+export const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
   'alumno.dni': 'DNI',
   'alumno.nombres': 'Nombres',
   'alumno.apellidos': 'Apellidos',
@@ -299,7 +300,7 @@ const CAMPOS_EDITABLES_EN_PALABRAS: Readonly<Record<string, string>> = {
   'apoderado.nombres': 'Nombres del apoderado',
   'apoderado.apellidos': 'Apellidos del apoderado',
   'apoderado.dni': 'DNI del apoderado',
-  'apoderado.telefono': 'Teléfono del apoderado',
+  'apoderado.telefono': 'Celular del apoderado',
   'apoderado.parentesco': 'Parentesco del apoderado',
   'apoderado.correo': 'Correo del apoderado',
 };

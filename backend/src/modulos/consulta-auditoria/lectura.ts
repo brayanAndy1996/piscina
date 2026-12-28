@@ -34,6 +34,8 @@ export interface FiltrosDeLectura {
   readonly objetos?: readonly ObjetoDelAlumno[] | undefined;
   /** El último registro de la página anterior. */
   readonly despuesDe?: Posicion | undefined;
+  /** Como mucho cuántas filas (por omisión, las de una página y una más). */
+  readonly limite?: number | undefined;
 }
 
 export interface Registro {
@@ -124,7 +126,8 @@ function idsDeLaPagina(tx: TransaccionAcademia, filtros: FiltrosDeLectura): Frag
   const comun = sql`${deLaAcademia} ${rangoYPosicion(filtros)}`;
   const filtroDeQuien = quien === undefined ? vacio : soloFiltro(condicionDeQuien(quien));
   const filtroDeTipo = tipo === undefined ? vacio : soloFiltro(condicionDeTipo(tipo));
-  const orden = sql`ORDER BY a.fecha_hora DESC, a.id DESC LIMIT ${FILAS_PEDIDAS}`;
+  const limite = filtros.limite ?? FILAS_PEDIDAS;
+  const orden = sql`ORDER BY a.fecha_hora DESC, a.id DESC LIMIT ${limite}`;
 
   if (objetos !== undefined) {
     const entidades = objetos.map((objeto) => objeto.entidad);
@@ -137,7 +140,7 @@ function idsDeLaPagina(tx: TransaccionAcademia, filtros: FiltrosDeLectura): Frag
           ${filtroDeQuien} ${filtroDeTipo}
         ${orden}
      ) x
-     ORDER BY x.fecha_hora DESC, x.id DESC LIMIT ${FILAS_PEDIDAS}`;
+     ORDER BY x.fecha_hora DESC, x.id DESC LIMIT ${limite}`;
   }
   if (esPersona(quien)) {
     return sql`SELECT a.id, a.fecha_hora FROM auditoria a
@@ -152,7 +155,7 @@ function idsDeLaPagina(tx: TransaccionAcademia, filtros: FiltrosDeLectura): Frag
         WHERE ${comun} AND a.accion = t.accion ${filtroDeQuien}
         ${orden}
      ) x
-     ORDER BY x.fecha_hora DESC, x.id DESC LIMIT ${FILAS_PEDIDAS}`;
+     ORDER BY x.fecha_hora DESC, x.id DESC LIMIT ${limite}`;
   }
   // Sin filtro, «Otras», la web, AquaGestión o el sistema: el índice por fecha, con el resto como filtro (el rango llega como mucho a 12 meses).
   return sql`SELECT a.id, a.fecha_hora FROM auditoria a WHERE ${comun} ${filtroDeQuien} ${filtroDeTipo} ${orden}`;
@@ -167,6 +170,30 @@ export async function leerPagina(tx: TransaccionAcademia, filtros: FiltrosDeLect
      WHERE a.academia_id = ${tx.academiaId}::uuid AND a.id = ANY (ARRAY(SELECT p.id FROM pagina p))
      ORDER BY a.fecha_hora DESC, a.id DESC`;
   return filas.map(registroDe);
+}
+
+/** Solo los ids de los registros que cumplen los filtros, en orden y sin pasar de `limite`: para contar y leer luego por lotes (036b). */
+export async function leerIds(tx: TransaccionAcademia, filtros: FiltrosDeLectura): Promise<string[]> {
+  if (filtros.objetos?.length === 0) return [];
+  const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
+    SELECT p.id::text AS id FROM (${idsDeLaPagina(tx, filtros)}) p ORDER BY p.fecha_hora DESC, p.id DESC`;
+  return filas.map((fila) => fila.id);
+}
+
+/**
+ * Los registros de esos ids, en el orden en que llegan. Sin `ORDER BY`: así la única forma barata de buscarlos es por su id, y sin estadísticas la base no puede
+ * preferir recorrer el índice por fecha de toda la academia en cada lote.
+ */
+export async function leerRegistros(tx: TransaccionAcademia, ids: readonly string[]): Promise<Registro[]> {
+  if (ids.length === 0) return [];
+  const filas = await tx.cliente.$queryRaw<FilaDeRegistro[]>`
+    SELECT ${columnas} FROM auditoria a
+     WHERE a.academia_id = ${tx.academiaId}::uuid AND a.id = ANY(${[...ids]}::uuid[])`;
+  const porId = new Map(filas.map((fila) => [fila.id, fila]));
+  return ids.flatMap((id) => {
+    const fila = porId.get(id);
+    return fila === undefined ? [] : [registroDe(fila)];
+  });
 }
 
 /** Un registro de la academia, o `null` si no existe (o es de otra). `id` ya es un UUID. */

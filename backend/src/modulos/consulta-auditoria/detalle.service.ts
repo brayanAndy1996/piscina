@@ -3,9 +3,7 @@ import { detalleDeAuditoriaSchema, type DetalleDeAuditoria } from '@aquagestion/
 import { PinoLogger } from 'nestjs-pino';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { CATALOGO } from './dominio/catalogo';
-import { describirDatos, motivoVisible } from './dominio/descripcion';
-import { filaDelRegistro } from './filas';
+import { contenidoDelRegistro, filaDelRegistro } from './filas';
 import { leerRegistro, type Registro } from './lectura';
 import { Referencias } from './referencias';
 
@@ -44,23 +42,12 @@ export class DetalleDeAuditoriaService {
 
   private async armar(tx: TransaccionAcademia, registro: Registro) {
     const referencias = await Referencias.leer(tx, [registro], true);
-    const operacion = CATALOGO.get(registro.accion);
-    const { datos, desconocidos } =
-      operacion === undefined
-        ? { datos: [], desconocidos: [] }
-        : describirDatos(operacion, registro, {
-            nombre: referencias.nombre,
-            pago: () => referencias.pago(registro),
-            desconocido: () => undefined,
-          });
-    // De una operación que no está en el catálogo no se sabe qué guarda: no se muestra nada y se dice que hay algo.
-    const hayOtrosDatos =
-      operacion === undefined ? registro.antes !== null || registro.despues !== null : desconocidos.length > 0;
+    const { datos, motivo, hayOtrosDatos, desconocidos } = contenidoDelRegistro(registro, referencias);
     const detalle: DetalleDeAuditoria = {
       ...filaDelRegistro(registro, referencias),
       ip: referencias.ip(registro),
       datos,
-      motivo: motivoVisible(operacion, registro.motivo),
+      motivo,
       hayOtrosDatos,
       tieneDatosAnteriores: await this.tieneDatosAnteriores(tx, registro),
     };

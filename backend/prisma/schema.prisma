@@ -1486,15 +1486,18 @@ model CupoPorHora {
 
 /// Historial de la edición de los datos del alumno (042, criterio 2): el valor anterior y el nuevo de cada campo que cambió, unido a su entrada de auditoría.
 /// El rol de la API la escribe y NO puede leer `valores_antes` ni `valores_despues` (datos de salud y de menores, Ley 29733): nunca se usa este delegado
-/// (`findMany` o `create` sin `select` leerían los valores y fallan con 42501), sino un `INSERT` sin `RETURNING`.
+/// (`findMany` o `create` sin `select` leerían los valores y fallan con 42501), sino un `INSERT` sin `RETURNING` y, para leer, las columnas `…_visibles`.
 model CambioDatosAlumno {
-  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId     String   @map("academia_id") @db.Uuid
-  auditoriaId    String   @map("auditoria_id") @db.Uuid
-  alumnoId       String   @map("alumno_id") @db.Uuid
-  valoresAntes   Json     @map("valores_antes")
-  valoresDespues Json     @map("valores_despues")
-  creadoEn       DateTime @map("creado_en") @db.Timestamptz(3)
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId             String   @map("academia_id") @db.Uuid
+  auditoriaId            String   @map("auditoria_id") @db.Uuid
+  alumnoId               String   @map("alumno_id") @db.Uuid
+  valoresAntes           Json     @map("valores_antes")
+  valoresDespues         Json     @map("valores_despues")
+  creadoEn               DateTime @map("creado_en") @db.Timestamptz(3)
+  /// 036b: las calcula la base (columnas generadas, sin datos de salud; ver su migración). Las únicas de los valores que la API puede leer.
+  valoresAntesVisibles   Json?    @default(dbgenerated("\nCASE\n    WHEN (jsonb_typeof(valores_antes) = 'object'::text) THEN\n    CASE\n        WHEN ((valores_antes - ARRAY['alumno.dni'::text, 'alumno.nombres'::text, 'alumno.apellidos'::text, 'alumno.fechaNacimiento'::text, 'alumno.telefono'::text, 'alumno.correo'::text, 'alumno.direccion'::text, 'alumno.gradoColegio'::text, 'fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text, 'fichaMedica.contactoEmergencia.nombre'::text, 'fichaMedica.contactoEmergencia.telefono'::text, 'apoderado.nombres'::text, 'apoderado.apellidos'::text, 'apoderado.dni'::text, 'apoderado.telefono'::text, 'apoderado.parentesco'::text, 'apoderado.correo'::text]) = '{}'::jsonb) THEN (valores_antes - ARRAY['fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text])\n        ELSE '{}'::jsonb\n    END\n    ELSE NULL::jsonb\nEND")) @map("valores_antes_visibles")
+  valoresDespuesVisibles Json?    @default(dbgenerated("\nCASE\n    WHEN (jsonb_typeof(valores_despues) = 'object'::text) THEN\n    CASE\n        WHEN ((valores_despues - ARRAY['alumno.dni'::text, 'alumno.nombres'::text, 'alumno.apellidos'::text, 'alumno.fechaNacimiento'::text, 'alumno.telefono'::text, 'alumno.correo'::text, 'alumno.direccion'::text, 'alumno.gradoColegio'::text, 'fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text, 'fichaMedica.contactoEmergencia.nombre'::text, 'fichaMedica.contactoEmergencia.telefono'::text, 'apoderado.nombres'::text, 'apoderado.apellidos'::text, 'apoderado.dni'::text, 'apoderado.telefono'::text, 'apoderado.parentesco'::text, 'apoderado.correo'::text]) = '{}'::jsonb) THEN (valores_despues - ARRAY['fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text])\n        ELSE '{}'::jsonb\n    END\n    ELSE NULL::jsonb\nEND")) @map("valores_despues_visibles")
 
   academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno    Alumno    @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)

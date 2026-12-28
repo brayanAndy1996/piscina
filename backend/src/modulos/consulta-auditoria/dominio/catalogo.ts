@@ -1,8 +1,10 @@
 import {
+  type ActorSinPersona,
   CAMPOS_CONFIGURACION,
   CAMPOS_DATOS_DE_PAGO,
   CLAVES_CONFIGURACION,
   type TipoDeAuditoria,
+  TIPOS_DE_AUDITORIA,
 } from '@aquagestion/contratos';
 import {
   campo,
@@ -45,6 +47,13 @@ import {
  * El catálogo de la auditoría (spec 036, tabla «Catálogo»): la lista cerrada de operaciones con su nombre, su tipo, qué datos se ven y si se ve el motivo. **Lo que no
  * está aquí no se ve** (DT-2). Toda historia que registre una operación nueva la agrega aquí y en la tabla de la spec (una prueba lee el código y lo exige).
  */
+
+/** Cómo se llama quien no es una persona del personal (criterio 5): en la columna «Quién» y en el filtro. */
+export const NOMBRE_DE_ACTOR_SIN_PERSONA: Readonly<Record<ActorSinPersona, string>> = {
+  WEB: 'Persona desde la web',
+  AQUAGESTION: 'AquaGestión',
+  SISTEMA: 'Sistema',
+};
 
 /** Columna «Motivo»: `SI`, detalle y Excel; `PANTALLA`, solo el detalle; `NO`, nunca; `-`, la operación no guarda motivo. */
 export type MotivoDelCatalogo = 'SI' | 'PANTALLA' | 'NO' | '-';
@@ -130,6 +139,12 @@ const resultadoDeCierre = palabra({
   MIXTO: 'Sobra y falta',
 });
 const causaDeCierre = palabra({ FERIADO: 'Feriado', MANTENIMIENTO: 'Mantenimiento', OTRO: 'Otro' });
+
+/** El «quién» de los filtros de una descarga: un actor sin persona con su nombre, o la persona por el suyo. */
+const quienDelFiltro: Formato = (valor, contexto) =>
+  typeof valor === 'string' && Object.hasOwn(NOMBRE_DE_ACTOR_SIN_PERSONA, valor)
+    ? NOMBRE_DE_ACTOR_SIN_PERSONA[valor as ActorSinPersona]
+    : referido('persona')(valor, contexto);
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Datos que comparten varias operaciones
@@ -633,6 +648,23 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
     campo('hasta', 'Hasta', fecha),
     campo('cantidad', 'Cantidad', entero),
   ]),
+  AUDITORIA_DESCARGADA: op('Descargó la auditoría', 'CONSULTAS_Y_DESCARGAS', '-', [
+    campo('desde', 'Desde', fecha),
+    campo('hasta', 'Hasta', fecha),
+    campo('tipo', 'Tipo', palabra(Object.fromEntries(TIPOS_DE_AUDITORIA.map((t) => [t.valor, t.nombre]))), {
+      opcional: true,
+    }),
+    referencia('quien', 'Quién', 'persona', quienDelFiltro, { opcional: true }),
+    referencia('alumnoId', 'Alumno', 'alumno', referido('alumno'), { opcional: true }),
+    campo('cantidad', 'Operaciones', entero),
+  ]),
+  DATOS_ANTERIORES_CONSULTADOS: op(
+    'Vio los datos anteriores de un alumno',
+    'CONSULTAS_Y_DESCARGAS',
+    '-',
+    [campo('editadoEn', 'Fecha de la edición', instante)],
+    ['auditoriaId'],
+  ),
 };
 
 /** Un `Map`: `__proto__` o `constructor` guardados como operación no son del catálogo. */
