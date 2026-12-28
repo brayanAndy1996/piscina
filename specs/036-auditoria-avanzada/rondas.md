@@ -26,3 +26,7 @@ plan que después se eliminó sale como «Ya no existe» (el nombre está en su 
 Resistió: como app, ninguna forma de leer los datos de salud en la base; unas 230 ediciones reales de los 21 campos, iguales a lo que había y a lo que quedó; 160 pedidos a la vez sin registros dobles y la medianoche de Lima;
 la descarga con la sesión, el rol, la cuenta o la academia cambiando durante la espera; unas 7 500 filas del Excel comparadas con la lista y el detalle; la migración con ediciones anteriores, también deformes. Sin atacar: la
 pantalla, dos procesos y el archivo abierto en Excel real.
+
+## 036b · Revisión (28/12/2026, servidor): aprobada, sin bloqueantes ni importantes
+
+Corregidos: el texto de la migración (lo que no se entrega es el lado con el campo desconocido) y una prueba que ata los 21 campos con los que guarda la 042.
