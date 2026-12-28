@@ -223,4 +223,26 @@ describe('semilla: la cuenta por reactivar con la secretaria de ejemplo cobrando
     },
     TIMEOUT,
   );
+
+  it(
+    'repetirla después de cambiar el DNI de la alumna de la clase recuperable (042) no falla ni la crea otra vez',
+    async () => {
+      await ejecutar("UPDATE alumnos SET dni = '29999994' WHERE academia_id = $1::uuid AND dni = $2", [
+        delfinesId,
+        CON_PERMISO,
+      ]);
+
+      const resultado = ejecutarComando('db:semilla', {});
+
+      expect(resultado.estado, resultado.salida).toBe(0);
+      expect(resultado.salida).toContain('La clase recuperable de ejemplo de delfines ya existía');
+      expect(
+        await ejecutar('SELECT dni FROM alumnos WHERE academia_id = $1::uuid AND dni = ANY($2)', [
+          delfinesId,
+          ['29999994', CON_PERMISO],
+        ]),
+      ).toEqual([{ dni: '29999994' }]);
+    },
+    TIMEOUT,
+  );
 });
