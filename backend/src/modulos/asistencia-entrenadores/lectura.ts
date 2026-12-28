@@ -156,6 +156,33 @@ export async function leerAsistenciasDelRango(
   return filas.map(aAsistencia);
 }
 
+/**
+ * Un piso de cuántos registros tiene el periodo, sin traer las filas y contando como mucho `hasta`: las asistencias válidas de una fecha anterior a `antesDe` y sin ningún cierre (`salvo`) son todas un registro
+ * (`dominio/registros.ts`). No cuenta las faltas, ni lo de `antesDe`, ni los días con cierre.
+ */
+export async function contarRegistrosSeguros(
+  tx: TransaccionAcademia,
+  filtro: {
+    readonly desde: string;
+    readonly hasta: string;
+    readonly antesDe: string;
+    readonly salvo: readonly string[];
+    readonly entrenadorId?: string | undefined;
+  },
+  hasta: number,
+): Promise<number> {
+  const entrenadorId = filtro.entrenadorId ?? null;
+  const filas = await tx.cliente.$queryRaw<{ cuantos: number }[]>`
+    SELECT count(*)::int AS cuantos
+      FROM (SELECT 1
+              FROM asistencias_entrenador
+             WHERE academia_id = ${tx.academiaId}::uuid AND fecha BETWEEN ${filtro.desde}::date AND ${filtro.hasta}::date AND fecha < ${filtro.antesDe}::date
+               AND fecha <> ALL(${[...filtro.salvo]}::date[]) AND anulada_en IS NULL
+               AND (${entrenadorId}::uuid IS NULL OR entrenador_id = ${entrenadorId}::uuid)
+             LIMIT ${hasta}) AS primeras`;
+  return filas[0]?.cuantos ?? 0;
+}
+
 export async function leerFaltas(tx: TransaccionAcademia, desde: string, hasta: string): Promise<FaltaGuardada[]> {
   const filas = await tx.cliente.$queryRaw<
     { entrenador_id: string; clase_id: string; fecha: string; hora_inicio: string; hora_fin: string }[]

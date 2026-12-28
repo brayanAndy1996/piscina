@@ -6,15 +6,18 @@ import {
   type RegistroDeAsistenciaDeEntrenador,
   TOPE_DE_FILAS_DE_REPORTE,
 } from '@aquagestion/contratos';
-import { horaEnLima } from '../../comun/fechas';
+import { horaEnLima, hoyEnLima } from '../../comun/fechas';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import { leerCierresVigentesDelRango } from '../cierres/lectura';
 // Desde la lectura y no desde el `index` del módulo: este importa `usuarios`, que ya importa la asistencia de los entrenadores.
 import { leerClasesDelRango } from '../clases-particulares/lectura';
-import { armarRegistros, cifrasDeRegistros, type RegistroRegistrado } from './dominio/registros';
-import { leerAsistenciasDelRango, leerClases, leerEntrenadores, leerFaltas } from './lectura';
+import { armarRegistros, cifrasDeRegistros, type RegistroRegistrado, tramosDeFechas } from './dominio/registros';
+import { contarRegistrosSeguros, leerAsistenciasDelRango, leerClases, leerEntrenadores, leerFaltas } from './lectura';
 
 const ORDEN = new Intl.Collator('es');
+
+/** El periodo se lee en tramos de estos días: pasado el tope, no se leen los que faltan. */
+const DIAS_POR_TRAMO = 31;
 
 const ordenDelResultado = (registro: RegistroRegistrado): number =>
   RESULTADOS_DE_SESION_DE_ENTRENADOR.indexOf(registro.resultado);
@@ -25,33 +28,48 @@ export interface RegistrosDeEntrenadores {
   /** Quien tiene registros o particulares, por apellidos y nombres. */
   readonly porEntrenador: AsistenciaPorEntrenador[];
   readonly totales: CifrasDeEntrenador;
-  /** Había más particulares realizadas que el tope de un reporte: las cifras de particulares no están completas. */
-  readonly demasiadasParticulares: boolean;
 }
 
 /**
  * Lo registrado de un periodo, con sus cifras (spec 035b; plan §5): la única lectura de R6 y de «Mi asistencia», para que cuadren. Lee las asistencias y las faltas (no la definición de sesión, DT-8), los cierres
  * vigentes y, para las particulares, `leerClasesDelRango` (016), la de R10. Todo de la academia de `tx` y, se entiende, en una transacción `REPEATABLE READ`. Sin bloquear ni escribir.
  * Con `entrenadorId`, solo lo suyo (las asistencias de los demás se leen para saber quién lo reemplazó).
+ *
+ * Con `alPasarDelTope` (un reporte), si el periodo tiene más de 5 000 registros o más de 5 000 particulares realizadas lanza ese error, sin leer de más: nunca devuelve cifras recortadas. Primero cuenta en la
+ * base un piso de los registros, sin traerlos, y después lee por tramos de fechas y se detiene al pasar del tope (lo descartado —cubiertos, a la misma hora, cerrados, sin terminar, anulados— no cuenta).
  */
 export async function leerRegistrosDeEntrenadores(
   tx: TransaccionAcademia,
   rango: { readonly desde: string; readonly hasta: string },
   ahora: Date,
   entrenadorId?: string,
+  alPasarDelTope?: () => Error,
 ): Promise<RegistrosDeEntrenadores> {
   const { desde, hasta } = rango;
+  const exigirQueQuepa = (cuantos: number): void => {
+    if (alPasarDelTope && cuantos > TOPE_DE_FILAS_DE_REPORTE) throw alPasarDelTope();
+  };
   const cierres = await leerCierresVigentesDelRango(tx, desde, hasta);
-  const asistencias = await leerAsistenciasDelRango(tx, desde, hasta);
-  const faltas = await leerFaltas(tx, desde, hasta);
+  if (alPasarDelTope) {
+    const salvo = cierres.map((cierre) => cierre.fecha);
+    const filtro = { desde, hasta, antesDe: hoyEnLima(ahora), salvo, entrenadorId };
+    exigirQueQuepa(await contarRegistrosSeguros(tx, filtro, TOPE_DE_FILAS_DE_REPORTE + 1));
+  }
+  const registrados: RegistroRegistrado[] = [];
+  for (const tramo of tramosDeFechas(desde, hasta, DIAS_POR_TRAMO)) {
+    const asistencias = await leerAsistenciasDelRango(tx, tramo.desde, tramo.hasta);
+    const faltas = await leerFaltas(tx, tramo.desde, tramo.hasta);
+    for (const registro of armarRegistros({ ahora, asistencias, faltas, cierres })) {
+      if (entrenadorId === undefined || registro.entrenadorId === entrenadorId) registrados.push(registro);
+    }
+    exigirQueQuepa(registrados.length);
+  }
   const particulares = await leerClasesDelRango(
     tx,
     { desde, hasta, estado: 'REALIZADA', ...(entrenadorId === undefined ? {} : { entrenadorId }) },
     TOPE_DE_FILAS_DE_REPORTE,
   );
-  const todos = armarRegistros({ ahora, asistencias, faltas, cierres });
-  const registrados =
-    entrenadorId === undefined ? todos : todos.filter((registro) => registro.entrenadorId === entrenadorId);
+  if (alPasarDelTope && particulares.hayMas) throw alPasarDelTope();
 
   const porPersona = new Map<string, { registros: RegistroRegistrado[]; particulares: number }>();
   const deLaPersona = (id: string) => {
@@ -113,6 +131,5 @@ export async function leerRegistrosDeEntrenadores(
       )
       .map(({ entrenador, cifras }) => ({ entrenador, ...cifras })),
     totales: cifrasDeRegistros(registrados, particulares.clases.length),
-    demasiadasParticulares: particulares.hayMas,
   };
 }

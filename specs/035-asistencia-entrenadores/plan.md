@@ -180,6 +180,29 @@ academia medida tiene 10 079 asistencias, 1 045 faltas y 3 042 particulares. Rel
 Aparte de la lectura, con los 4 572 registros de 5 meses, el Excel se arma en unos 200 ms (138 KB) y el PDF en unos 550 ms (292 KB). La primera versión tardaba 530 ms en los 12 meses y 40 ms en «Mi asistencia»: convertía
 la zona horaria dos veces por registro; ahora solo en las sesiones de hoy y en las fechas con cierre. Ninguna variante mostró un plan lento, así que no hubo que cambiar consultas.
 
+### R6 pasado el tope (035b, ronda 1, R1-1; 28/12/2026, en la nube)
+
+**DT-32.** Para el 422, primero se cuenta en la base un piso de los registros (asistencias válidas de días pasados sin cierre, hasta 5 001, sin traer filas) y, si no basta, se lee por tramos de 31 días y se corta al pasar de 5 000. Cada tramo
+pasa por el mismo dominio (todo se decide dentro de una fecha), así que un resultado válido es el de antes y lo descartado no cuenta. No se llevó el descarte a SQL: cruzaría dos tablas de toda la academia (ver `lectura.ts`) y repetiría
+las reglas del dominio. «Mi asistencia» no tiene tope. Prueba propia, no protegida: `r6-tope.test.ts`.
+
+Base de carga de la 026 (450 427 filas) más un año de asistencia de entrenadores y particulares: la academia medida tiene 10 080 asistencias, 1 152 faltas y 3 029 particulares. API compilada en un proceso, por HTTP local, reloj fijo; los 4
+núcleos se compartían con otras sesiones. R6 de 12 meses sin filtro (422), antes → después:
+
+| A la vez | Hasta la última respuesta | Las demás peticiones, p95 más alto (salud, día y R4 de otra academia, «Mi asistencia») |
+| --- | --- | --- |
+| 1 | 0,3 → 0,1 s | 0,2 → 0,1 s |
+| 10 | 2,4 → 0,2 s | 2,0 → 0,2 s |
+| 30 | 6,8 → 0,3 s | 5,1 → 0,2 s |
+| 60 | 11,3 s (51 de 422 y 9 de 500) → 0,5 s (60 de 422) | 9,5 → 0,4 s |
+
+De a una (n = 20), p50 / p95: 239 / 272 → 9 / 18 ms. R4 de 12 meses, de referencia y sin cambios: 100 / 129 y 83 / 95 ms; con 60 a la vez, 2,6 y 2,7 s.
+
+El peor caso, una academia donde nadie marca (0 asistencias y 11 232 faltas: el piso no sirve y lee por tramos): de a una, 90 / 100 → 44 / 62 ms; 10, 30 y 60 a la vez, 0,8 / 3,0 / 4,3 → 0,3 / 0,9 / 1,6 s.
+
+Las respuestas válidas, p50 / p95 en ms: 4,5 meses (4 140 registros) 140 / 171 → 119 / 150; el mes 31 / 56 → 33 / 53; «Mi asistencia» 17 / 24 → 19 / 25; 12 meses de un entrenador 90 / 130 → 101 / 141 (13 tramos: 26 consultas en lugar de 2).
+La API anterior y la nueva respondieron igual a 130 peticiones contra cada una de tres bases (la de carga; con cierres, anuladas, cubiertas y reemplazos; y solo faltas), incluidos los dos lados del borde de 5 000.
+
 ## Migraciones
 
 1. `<marca>_asistencia_entrenadores` (035a), con fecha posterior a la última de `main` (`20261228120100_clases_extra`):

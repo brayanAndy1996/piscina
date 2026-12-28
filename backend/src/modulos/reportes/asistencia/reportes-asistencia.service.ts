@@ -213,7 +213,7 @@ export class ReportesDeAsistenciaService {
 
   /**
    * R6 (spec 035b, criterios 23 a 27): lo registrado del periodo (asistencias y faltas de los entrenadores, con las particulares realizadas de R10), la misma lectura de «Mi asistencia». El tope de 5 000 es de
-   * los registros (y el de R10 para sus particulares).
+   * los registros (y el de R10 para sus particulares): la lectura responde el 422 al pasarlo, sin leer el periodo entero.
    */
   private leerAsistenciaDeEntrenadores(
     academiaId: string,
@@ -229,10 +229,8 @@ export class ReportesDeAsistenciaService {
           { desde: consulta.desde, hasta: consulta.hasta },
           ahora,
           filtros.entrenadorId,
+          reporteDemasiadoGrande,
         );
-        if (leido.registros.length > TOPE_DE_FILAS_DE_REPORTE || leido.demasiadasParticulares) {
-          throw reporteDemasiadoGrande();
-        }
         const etiquetas = await leerEtiquetasDeAsistencia(tx, filtros);
         const respuesta = respuestaAsistenciaEntrenadoresSchema.parse({
           reporte: 'ASISTENCIA_ENTRENADORES',
