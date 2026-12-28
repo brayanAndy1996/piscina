@@ -98,6 +98,8 @@ export default defineConfig({
           env: { TZ: 'UTC' },
           include: ['src/**/*.test.{ts,tsx}'],
           setupFiles: ['./src/pruebas-preparacion.ts'],
+          // Más que `asyncUtilTimeout`: así una espera agotada dice qué faltaba en pantalla.
+          testTimeout: 20_000,
         },
       },
       {
