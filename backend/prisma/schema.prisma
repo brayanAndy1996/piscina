@@ -147,7 +147,11 @@ model Auditoria {
   cambios  CambioDatosAlumno[]
 
   @@unique([academiaId, id])
-  @@index([academiaId, fechaHora(sort: Desc)])
+  /// 036a: los de la consulta de la auditoría, todos terminados en el orden de la lista (`fecha_hora DESC, id DESC`). El de «quién» va sin `actor_tipo` (ver su migración).
+  @@index([academiaId, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, actorId, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, accion, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, entidad, entidadId, fechaHora(sort: Desc), id(sort: Desc)])
   @@map("auditoria")
 }
 
@@ -1177,6 +1181,7 @@ model ClaseParticular {
   @@unique([academiaId, claveIdempotencia], map: "clases_particulares_academia_id_clave_idempotencia_key")
   @@index([academiaId, fecha, horaInicio])
   @@index([academiaId, entrenadorId, fecha])
+  @@index([academiaId, alumnoId])
   @@map("clases_particulares")
 }
 
