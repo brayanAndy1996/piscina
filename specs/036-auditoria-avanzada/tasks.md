@@ -11,11 +11,11 @@ Cada tarea indica su rol y los criterios que cubre. Dos entregas, cada una con s
 - [x] T5 · test-writer · Nuevas en rojo: una muestra de cada operación del catálogo con su texto exacto, lo que nunca sale, motivos, dato y operación desconocidos, la prueba que lee el código, nombres de hoy, borrados y mal formados
   (criterios 11 a 16)
 - [x] T6 · tester · Confirma que fallan por la razón esperada
-- [ ] T7 · backend · Migración: disparadores e índices (criterios 1 y 2)
-- [ ] T8 · backend · Contratos, permiso y `HEAD` (criterio 3)
-- [ ] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
-- [ ] T10 · backend · Lectura por tramos, objetos del alumno y nombres por lotes; rutas de lista, detalle y opciones, con pruebas de orden, páginas, filtros y sin escrituras (criterios 4 a 10, 17 y 18)
-- [ ] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
+- [x] T7 · backend · Migración: disparadores e índices (criterios 1 y 2)
+- [x] T8 · backend · Contratos, permiso y `HEAD` (criterio 3)
+- [x] T9 · backend · Catálogo, formatos y descripción, puros, con unitarias (criterios 11 a 16)
+- [x] T10 · backend · Lectura por tramos, objetos del alumno y nombres por lotes; rutas de lista, detalle y opciones, con pruebas de orden, páginas, filtros y sin escrituras (criterios 4 a 10, 17 y 18)
+- [x] T11 · backend · Generador de registros, prueba del plan de cada consulta y medición con y sin estadísticas; el resultado va a `plan.md` (criterio 20)
 - [ ] T12 · frontend · Menú, filtros, lista con «Ver más» y detalle, con pruebas de componentes (criterio 19)
 - [ ] T13 · frontend · E2E: cambiar un horario y encontrarlo en «Auditoría» (criterio 21)
 - [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:

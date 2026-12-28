@@ -127,10 +127,44 @@ Ninguna cambia filas a mano ni exige recrear las bases. No hay paquetes ni varia
 
 ## Medición (criterios 20 y 29)
 
-Pendiente: la anota backend al terminar cada entrega.
+### 036a (criterio 20), 28/12/2026
+
+Carga de la 026 (5 academias, 12 meses) y, encima, `backend/carga/registros-auditoria.ts`: 500 000 registros al azar en cinco años en cada una de las dos primeras academias, más 100 000 de una sola persona en
+los últimos 12 meses y un alumno con 1 000 objetos (unas 610 000 filas por academia). PostgreSQL 16 en el contenedor de la nube (4 núcleos), API compilada, `backend/carga/medir-auditoria.ts`: lista de 12 meses,
+7 peticiones por caso, «mediana / peor» en ms. «Sin estadísticas»: autovacuum apagado en `auditoria`, sus estadísticas borradas y `reltuples = -1`.
+
+| Caso (primera página; la lejana no es más lenta) | Sin estadísticas | Con `ANALYZE` |
+| --- | --- | --- |
+| Sin filtros | 104 / 158 | 18 / 39 |
+| Tipo frecuente / poco frecuente | 11 / 15 · 7 / 9 | 11 / 15 · 8 / 10 |
+| «Otras», sin resultados (el peor de tipo) | 89 / 90 | 90 / 105 |
+| Persona con 100 000 en el año | 9 / 11 | 11 / 13 |
+| Web / AquaGestión / Sistema | 88 / 90 · 86 / 89 · 77 / 84 | 15 / 16 · 66 / 77 · 23 / 25 |
+| Persona que no existe | 6 / 7 | 6 / 8 |
+| Alumno con 1 000 objetos / inexistente | 16 / 20 · 7 / 10 | 18 / 21 · 7 / 10 |
+| Persona + tipo poco frecuente / + «Otras» sin resultados | 23 / 26 · 60 / 64 | 23 / 26 · 34 / 37 |
+| Los tres filtros, con y sin resultados | 15 / 22 · 14 / 15 | 16 / 17 · 15 / 17 |
+| Detalle / opciones | 5 / 8 · 5 / 6 | 6 / 9 · 5 / 8 |
+
+**Registrar una operación** (2 000 inserciones seguidas, ms cada una): con el índice de antes, 0,23 a 0,27; con los nuevos, 0,22 a 0,24. La diferencia es ruido, muy lejos de los 5 ms.
+
+La prueba del plan es `backend/test/integracion/consulta-auditoria/plan.test.ts` (120 000 filas de una sola academia).
+
+036b (criterio 29): pendiente.
 
 ## Precisiones de las pruebas protegidas (28/12/2026)
 
 - **Operaciones que solo guardan el «antes»** (permiso retirado, llegada anulada, plan eliminado): el detalle muestra el dato una sola vez, como valor, sin `antes`.
 - **`cambios_datos_alumno` y el dueño:** sin política de `UPDATE` ni `DELETE`, un dueño que no es superusuario toca 0 filas y el disparador no llega a dispararse; nada cambia. Con superusuario, 23514. Las dos cumplen el criterio 1.
 - **Cada operación nueva** se suma al catálogo de la spec y a `catalogo-de-la-spec.ts`, que es protegido. La 036b suma dos.
+
+## Precisiones de la implementación (036a)
+
+- **Índice de «quién» sin `actor_tipo`:** `(academia_id, actor_id, fecha_hora, id)`. Con la seguridad por fila, la igualdad de un tipo enumerado no es «a prueba de fugas» y PostgreSQL no puede usarla como
+  condición de índice: el de `(actor_tipo, actor_id)` no habría servido. La web, AquaGestión y el sistema van por el índice por fecha, con el actor como filtro (acotado a 12 meses: tabla de arriba).
+- **Un índice más, `multimedia (academia_id, alumno_id)`:** el que había solo cubre las fotos no borradas, y el filtro por alumno también trae las borradas.
+- **Tramos de un alumno:** el rango y la posición van como filtro, no como condición del índice. Un objeto tiene pocos registros y así, sin estadísticas, el índice por fecha no puede ganar al suyo.
+- **Sin estadísticas y con pocas filas** (menos de unas 40 000), el planificador puede elegir el índice por fecha para los filtros de persona y tipo: sigue siendo un índice acotado por el rango.
+- **«Recuperación o extra»** se arma de `recuperacion`, `recuperacionAgendada` y `claseExtra`: con `claseExtra`, «Clase extra».
+- **«Sobre qué fue»** de un ingreso o egreso: «Movimiento de la caja del …», sin el número (la lista no lleva valores).
+- **`tieneDatosAnteriores`** ya es verdadero cuando la edición guardó valores; la ruta que los lee llega en la 036b.
