@@ -33,7 +33,7 @@ export function PaginaIngresar() {
 
   return (
     <TarjetaCentrada>
-      <h1 className="titulo-pagina text-center">AquaGestión</h1>
+      <h1 className="titulo-pagina text-center">Mybra Tech</h1>
       <p className="mt-1 text-center text-pizarra">Ingreso a la plataforma</p>
       <form onSubmit={(evento) => void enviar(evento)} noValidate className="mt-6 space-y-4">
         <CampoTexto

@@ -281,7 +281,7 @@ describe('nombre y teléfono en el panel (criterio 24)', () => {
     });
     mostrar('/panel');
     expect(await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText(/Teléfono:/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/Contáctanos:/)).not.toBeInTheDocument());
   });
 
   it('si la petición falla, el panel funciona igual, con el nombre de la sesión y sin teléfono', async () => {
@@ -290,7 +290,7 @@ describe('nombre y teléfono en el panel (criterio 24)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' })).toBeInTheDocument();
     const encabezado = screen.getByRole('banner');
     expect(within(encabezado).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
-    expect(screen.queryByText(/Teléfono:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Contáctanos:/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cerrar sesión' })).toBeEnabled();
   });
 
@@ -563,7 +563,7 @@ describe('la cabecera nunca muestra datos de otra academia (criterio 28)', () =>
     expect(cabecera).not.toHaveTextContent(NOMBRE_A);
     expect(cabecera).not.toHaveTextContent(TELEFONO_A);
     expect(cabecera).toHaveTextContent(NOMBRE_B);
-    expect(cabecera).not.toHaveTextContent(/Teléfono:/);
+    expect(cabecera).not.toHaveTextContent(/Contáctanos:/);
   }
 
   it('con el cambio de contraseña pendiente en B, muestra el nombre de B y ningún teléfono', async () => {

@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { periodoDeMeses } from '@aquagestion/contratos';
 import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, llamadas, sesionDe, simularApi } from '../../pruebas-api';
 import { ConfirmacionInscripcion, type EstadoDeLaFoto } from './ConfirmacionInscripcion';
 
@@ -235,5 +236,67 @@ describe('Confirmación: datos de pago de la academia (criterio 29)', () => {
     expect(screen.queryByRole('region', { name: 'Cómo pagar' })).not.toBeInTheDocument();
     expect(screen.queryByText(/todavía no publicó/)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+});
+
+describe('Datos de pago en grande (lote 046, criterio 4)', () => {
+  const DATOS = {
+    yapeNumero: '987654321',
+    yapeTitular: 'Delfines SAC',
+    transferenciaCuenta: '19412345678901',
+    transferenciaCci: '00219400123456789012',
+  };
+
+  it('los números van a 24 px, cada uno con un «Copiar» que copia solo el número', async () => {
+    servidor(DATOS);
+    const usuario = userEvent.setup();
+    const escribirTexto = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribirTexto }, configurable: true });
+    mostrarConfirmacion();
+    const bloque = within(await screen.findByRole('region', { name: 'Cómo pagar' }));
+    for (const [boton, numero] of [
+      ['Copiar número de Yape', DATOS.yapeNumero],
+      ['Copiar número de cuenta', DATOS.transferenciaCuenta],
+      ['Copiar CCI', DATOS.transferenciaCci],
+    ] as const) {
+      expect(bloque.getByText(numero)).toHaveClass('text-2xl', 'font-bold');
+      await usuario.click(bloque.getByRole('button', { name: boton }));
+      expect(escribirTexto).toHaveBeenLastCalledWith(numero);
+    }
+    expect(bloque.getByText('Delfines SAC')).toHaveClass('text-xl', 'font-bold');
+    expect(bloque.getByText('A nombre de')).toHaveClass('text-lg');
+  });
+
+  it('si no se puede copiar, avisa', async () => {
+    servidor(DATOS);
+    const usuario = userEvent.setup();
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: () => Promise.reject(new Error('no')) },
+      configurable: true,
+    });
+    mostrarConfirmacion();
+    await usuario.click(await screen.findByRole('button', { name: 'Copiar CCI' }));
+    expect(await screen.findByText('No se pudo copiar. Selecciona el texto y cópialo.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+  });
+
+  it('en recepción se ven como antes: sin «Copiar» por dato y con el tamaño de siempre', async () => {
+    simularApi({
+      'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }),
+      [POST_CONSULTA]: () => ({
+        estado: 200,
+        cuerpo: {
+          solicitud: VISTA,
+          academia: { nombre: 'Academia de Natación Los Delfines', telefono: null, datosDePago: DATOS },
+        },
+      }),
+    });
+    mostrarConfirmacion();
+    await screen.findByRole('region', { name: 'Recepción' });
+    const bloque = within(await screen.findByRole('region', { name: 'Cómo pagar' }));
+    expect(bloque.getByText(DATOS.yapeNumero)).toHaveClass('text-lg');
+    expect(bloque.queryByRole('button', { name: /Copiar/ })).not.toBeInTheDocument();
   });
 });

@@ -49,7 +49,7 @@ export function PaginaCuentaBloqueada() {
         <ul className="hundido space-y-1 p-3 text-noche">
           {telefono ? (
             <li>
-              Teléfono:{' '}
+              Contáctanos:{' '}
               <a href={enlaceTelefono(telefono)} className={ESTILO_ENLACE}>
                 {telefono}
               </a>

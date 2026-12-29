@@ -133,14 +133,14 @@ describe('versión en memoria (criterio 28)', () => {
 });
 
 describe('el nombre se sigue viendo (criterio 25)', () => {
-  it('`MarcaAcademia` con el logo cargado dice lo mismo: el nombre y «AquaGestión»', () => {
+  it('`MarcaAcademia` con el logo cargado dice lo mismo: el nombre y «Mybra Tech»', () => {
     const imagenes = simularImagenes();
     const { container } = render(<MarcaAcademia nombre="Delfines Dorados" nombreCorto="delfines" />);
     act(() => imagenes.ultima()?.onload?.());
     expect(container.querySelector('img')).not.toBeNull();
-    expect(container.textContent).toBe('Delfines DoradosAquaGestión');
+    expect(container.textContent).toBe('Delfines DoradosMybra Tech');
     expect(screen.getByText('Delfines Dorados')).toBeInTheDocument();
-    expect(screen.getAllByText('AquaGestión')).toHaveLength(1);
+    expect(screen.getAllByText('Mybra Tech')).toHaveLength(1);
   });
 
   it('`MarcaAcademia` con nombre corto, mientras el logo no carga, es la misma de la 021', () => {
@@ -182,7 +182,7 @@ describe('dónde se ve el logo (criterio 26)', () => {
       const cabecera = screen.getByRole('banner');
       expect(cabecera.querySelector('span.size-11 img')).toHaveAttribute('src', LOGO);
       expect(within(cabecera).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
-      expect(within(cabecera).getByText('AquaGestión')).toBeInTheDocument();
+      expect(within(cabecera).getByText('Mybra Tech')).toBeInTheDocument();
       // El logo no agrega peticiones de `fetch` (criterio 27).
       expect(direccionesDeFetch(api).filter((url) => url.includes('/logo'))).toEqual([]);
     },

@@ -9,6 +9,13 @@ async function ingresar(page: Page, clave: string = SUPERADMIN_E2E.clave) {
   await pulsarIngresar(page);
 }
 
+/** Al crear una academia se abren sus enlaces (lote 046, criterio 3.1): se cierran para seguir con la lista. */
+async function cerrarLosEnlaces(page: Page, nombre: string) {
+  const enlaces = page.getByRole('dialog', { name: `Enlaces de ${nombre}` });
+  await enlaces.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 test('el superadmin ingresa, crea una academia, la suspende, la reactiva y cierra sesión', async ({
   page,
   request,
@@ -35,6 +42,7 @@ test('el superadmin ingresa, crea una academia, la suspende, la reactiva y cierr
   await page.getByLabel('Nombre', { exact: true }).fill(nombre);
   await page.getByLabel('Nombre corto').fill(nombreCorto);
   await page.getByRole('button', { name: 'Crear academia' }).click();
+  await cerrarLosEnlaces(page, nombre);
   const fila = page.getByRole('listitem').filter({ hasText: nombreCorto });
   await expect(fila).toContainText(nombre);
   await expect(fila.getByText('Activa', { exact: true })).toBeVisible();

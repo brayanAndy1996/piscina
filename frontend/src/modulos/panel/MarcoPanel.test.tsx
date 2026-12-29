@@ -330,22 +330,22 @@ describe('estructura del marco (criterio 19)', () => {
 });
 
 describe('cabecera (criterio 20)', () => {
-  it('muestra el nombre de la academia una sola vez y su teléfono con «Teléfono:» y el enlace tel:', async () => {
+  it('muestra el nombre de la academia una sola vez y su teléfono con «Contáctanos:» y el enlace tel:', async () => {
     await abrir('ADMIN');
     const cabecera = within(screen.getByRole('banner'));
     expect(cabecera.getAllByText(NOMBRE_ACADEMIA)).toHaveLength(1);
-    expect(cabecera.getByText(/Teléfono:/)).toBeInTheDocument();
+    expect(cabecera.getByText(/Contáctanos:/)).toBeInTheDocument();
     expect(cabecera.getByRole('link', { name: '912345678' })).toHaveAttribute('href', 'tel:912345678');
   });
 
-  it('sin teléfono, no muestra «Teléfono:» ni enlace tel:', async () => {
+  it('sin teléfono, no muestra «Contáctanos:» ni enlace tel:', async () => {
     const api = await abrir('SECRETARIA', '/panel', null);
     // Sin teléfono no hay nada que esperar: se espera a que la consulta de la academia termine.
     await waitFor(() => expect(llamadas(api, 'GET /api/mi-academia')).toHaveLength(1));
     await new Promise((resolver) => setTimeout(resolver, 30));
     const cabecera = within(screen.getByRole('banner'));
     expect(cabecera.getAllByText(NOMBRE_ACADEMIA)).toHaveLength(1);
-    expect(cabecera.queryByText(/Teléfono:/)).not.toBeInTheDocument();
+    expect(cabecera.queryByText(/Contáctanos:/)).not.toBeInTheDocument();
     expect(cabecera.queryAllByRole('link')).toEqual([]);
   });
 

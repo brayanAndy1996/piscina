@@ -14,7 +14,7 @@ import { SeccionFoto } from './SeccionFoto';
 import { VistaSeguimiento } from './VistaSeguimiento';
 
 /** El título de la pestaña nunca lleva el token (criterio 44 de 005): es el mismo para toda solicitud. */
-export const TITULO_SEGUIMIENTO = 'Seguimiento de tu solicitud · AquaGestión';
+export const TITULO_SEGUIMIENTO = 'Seguimiento de tu solicitud · Mybra Tech';
 
 /** Pone un título de pestaña mientras la página está a la vista y devuelve el anterior al salir. */
 function useTituloDePagina(titulo: string) {

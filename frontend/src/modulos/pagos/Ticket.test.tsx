@@ -56,7 +56,7 @@ describe('/panel/pagos/{id}/ticket (criterios 26 y 27)', () => {
 
     const impreso = await screen.findByRole('article', { name: 'Ticket de pago' });
     expect(within(impreso).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
-    expect(within(impreso).getByText('Teléfono: 987654321')).toBeInTheDocument();
+    expect(within(impreso).getByText('Contáctanos: 987654321')).toBeInTheDocument();
     expect(within(impreso).getByText('Ticket N.º 5')).toBeInTheDocument();
     expect(within(impreso).getByText('24/11/2026 10:00 (hora de Lima)')).toBeInTheDocument();
     expect(within(impreso).getByText('Lucía Fernanda Prado Quispe')).toBeInTheDocument();

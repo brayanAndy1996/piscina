@@ -19,7 +19,7 @@ import {
 
 const NOMBRE_SIN_PERSONA: Readonly<Record<ActorSinPersona, string>> = {
   WEB: 'Persona desde la web',
-  AQUAGESTION: 'AquaGestión',
+  AQUAGESTION: 'Mybra Tech',
   SISTEMA: 'Sistema',
 };
 

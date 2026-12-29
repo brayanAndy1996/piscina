@@ -44,19 +44,19 @@ describe('Distintivo (criterio 121)', () => {
     expect(grande.textContent).toBe('');
   });
 
-  it('`MarcaAcademia` lo usa con el tamaño normal y sigue diciendo solo el nombre y «AquaGestión»', () => {
+  it('`MarcaAcademia` lo usa con el tamaño normal y sigue diciendo solo el nombre y «Mybra Tech»', () => {
     const { container } = render(<MarcaAcademia nombre="Delfines Dorados" />);
     const distintivo = container.querySelector('span[aria-hidden="true"]') as HTMLElement;
     expect(distintivo).toHaveClass('size-11', 'rounded-marca', 'bg-aqua-profundo');
     expect(distintivo.textContent).toBe('');
-    expect(container.textContent).toBe('Delfines DoradosAquaGestión');
-    expect(screen.getAllByText('AquaGestión')).toHaveLength(1);
+    expect(container.textContent).toBe('Delfines DoradosMybra Tech');
+    expect(screen.getAllByText('Mybra Tech')).toHaveLength(1);
   });
 
-  it('`MarcaAcademia` sin nombre dice solo «AquaGestión», una vez', () => {
+  it('`MarcaAcademia` sin nombre dice solo «Mybra Tech», una vez', () => {
     const { container } = render(<MarcaAcademia />);
-    expect(container.textContent).toBe('AquaGestión');
-    expect(screen.getAllByText('AquaGestión')).toHaveLength(1);
+    expect(container.textContent).toBe('Mybra Tech');
+    expect(screen.getAllByText('Mybra Tech')).toHaveLength(1);
   });
 });
 
@@ -99,9 +99,9 @@ describe('TarjetaCentrada (criterio 122)', () => {
   });
 
   it.each([
-    ['/', 'AquaGestión'],
+    ['/', 'Mybra Tech'],
     ['/una-direccion-que-no-existe', 'Página no encontrada'],
-    ['/plataforma/ingresar', 'AquaGestión'],
+    ['/plataforma/ingresar', 'Mybra Tech'],
   ])('%s: un solo `main`, un solo `h1` («%s») y un solo distintivo grande', (ruta, titulo) => {
     simularApi({});
     const { container } = mostrar(ruta);
@@ -128,13 +128,13 @@ describe('TarjetaCentrada (criterio 122)', () => {
     expect(screen.getAllByText(ACADEMIA.nombre)).toHaveLength(1);
   });
 
-  it('el ingreso de una academia que no existe y el de una suspendida: `h1` «AquaGestión», un solo `alert` y sin campos', async () => {
+  it('el ingreso de una academia que no existe y el de una suspendida: `h1` «Mybra Tech», un solo `alert` y sin campos', async () => {
     simularApi({
       'GET /api/a/delfines': () => ({ estado: 403, cuerpo: { codigo: 'ACADEMIA_SUSPENDIDA', mensaje: 'x' } }),
     });
     const { container } = mostrar('/a/delfines/ingresar');
     expect(await screen.findByRole('alert')).toHaveTextContent('Academia no disponible por el momento.');
-    expect(screen.getByRole('heading', { level: 1, name: 'AquaGestión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mybra Tech' })).toBeInTheDocument();
     expect(container.querySelectorAll('main')).toHaveLength(1);
     expect(screen.queryByLabelText('DNI')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Contraseña')).not.toBeInTheDocument();

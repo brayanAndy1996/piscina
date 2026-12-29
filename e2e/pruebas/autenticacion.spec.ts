@@ -21,6 +21,13 @@ async function ingresarComoSuperadmin(page: Page) {
   await expect(page.getByRole('heading', { level: 1, name: 'Academias' })).toBeVisible();
 }
 
+/** Al crear una academia se abren sus enlaces (lote 046, criterio 3.1): se cierran para seguir con la lista. */
+async function cerrarLosEnlaces(page: Page, nombre: string) {
+  const enlaces = page.getByRole('dialog', { name: `Enlaces de ${nombre}` });
+  await enlaces.getByRole('button', { name: 'Cerrar', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
 async function ingresarEnLaAcademia(page: Page, nombreCorto: string, dni: string, clave: string) {
   await page.goto(`/a/${nombreCorto}/ingresar`);
   await page.getByLabel('DNI').fill(dni);
@@ -43,6 +50,7 @@ test('el superadmin crea la academia y su administrador, que cambia su contrase√
   await page.getByLabel('Nombre', { exact: true }).fill(nombreAcademia);
   await page.getByLabel('Nombre corto').fill(nombreCorto);
   await page.getByRole('button', { name: 'Crear academia' }).click();
+  await cerrarLosEnlaces(page, nombreAcademia);
   await expect(page.getByRole('listitem').filter({ hasText: nombreCorto })).toContainText(nombreAcademia);
 
   await page.getByRole('button', { name: `Administradores de ${nombreAcademia}`, exact: true }).click();

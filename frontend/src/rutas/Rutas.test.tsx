@@ -30,6 +30,6 @@ describe('Rutas de la web', () => {
     const enlace = screen.getByRole('link', { name: 'Volver al inicio' });
     expect(enlace).toHaveAttribute('href', '/');
     await userEvent.click(enlace);
-    expect(screen.getByRole('heading', { level: 1, name: 'AquaGestión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mybra Tech' })).toBeInTheDocument();
   });
 });

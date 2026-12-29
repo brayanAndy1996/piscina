@@ -21,9 +21,9 @@ function mostrarInicio(fetchSimulado: () => Promise<Response>) {
 }
 
 describe('Página de inicio: estado del sistema', () => {
-  it('muestra el título AquaGestión', () => {
+  it('muestra el título Mybra Tech', () => {
     mostrarInicio(() => new Promise(() => undefined));
-    expect(screen.getByRole('heading', { level: 1, name: 'AquaGestión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mybra Tech' })).toBeInTheDocument();
   });
 
   it('muestra "Comprobando el sistema…" mientras consulta', () => {

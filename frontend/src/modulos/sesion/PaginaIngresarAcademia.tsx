@@ -55,7 +55,7 @@ export function PaginaIngresarAcademia() {
     const inexistente = esErrorDeApi(academia.error, 404);
     return (
       <TarjetaCentrada>
-        <h1 className="titulo-pagina text-center">AquaGestión</h1>
+        <h1 className="titulo-pagina text-center">Mybra Tech</h1>
         {suspendida || inexistente ? (
           <p role="alert" className="mt-4 text-noche">
             {suspendida ? MENSAJE_ACADEMIA_SUSPENDIDA : 'No encontramos esa academia. Revisa el enlace que te dieron.'}

@@ -112,7 +112,7 @@ function TicketImpreso({ ticket }: { ticket: Ticket }) {
         {/* El logo encima del nombre (spec 022b, criterio 33; cambia DR-8 de 021): también al imprimir. Sin logo no hay nada. */}
         <LogoDeAcademia nombreCorto={nombreCorto} className="print:shadow-none" />
         <p className="break-words text-lg font-semibold">{ticket.academia.nombre}</p>
-        {ticket.academia.telefono ? <p className="text-sm">Teléfono: {ticket.academia.telefono}</p> : null}
+        {ticket.academia.telefono ? <p className="text-sm">Contáctanos: {ticket.academia.telefono}</p> : null}
         <p className="text-base font-semibold">Ticket N.º {ticket.numero}</p>
         <p className="text-sm">{formatearFechaHora(ticket.fechaHora)} (hora de Lima)</p>
       </header>
