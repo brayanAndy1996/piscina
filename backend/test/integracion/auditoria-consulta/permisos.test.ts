@@ -29,7 +29,7 @@ import {
 
 // Criterio 3 (crítico, sección 2.1, D-42 punto 6, D-29): solo el administrador, con `VER_AUDITORIA` (`ADMIN: TODO`). Orden: sesión → academia → cambio de
 // clave → permiso → parámetros → registro. Un rechazo no lee registros ni escribe. `Cache-Control: no-store` siempre; `HEAD`, 404.
-// Criterio 5 (crítico, D-29, DR-11 de 002): AquaGestión sin nombre, correo ni IP; la web, «Persona desde la web»; sin persona, «Sistema».
+// Criterio 5 (crítico, D-29, DR-11 de 002): Mybra Tech sin nombre, correo ni IP; la web, «Persona desde la web»; sin persona, «Sistema».
 
 let ctx: AppReportes | undefined;
 let e: Escenario036;
@@ -206,7 +206,7 @@ describe('criterio 3: quién entra', () => {
   });
 });
 
-describe('criterio 5: AquaGestión, la web y el sistema', () => {
+describe('criterio 5: Mybra Tech, la web y el sistema', () => {
   const textoDeTodo = async (ids: string[]): Promise<string> => {
     const admin = cookieDe(e.adminA);
     const partes = [(await pedirAuditoria(app(), admin, MARZO)).texto];
@@ -214,7 +214,7 @@ describe('criterio 5: AquaGestión, la web y el sistema', () => {
     return partes.join('\n');
   };
 
-  it('lo que hizo el Superadmin sale como «AquaGestión», sin nombre, correo ni IP (creando y restableciendo de verdad)', async () => {
+  it('lo que hizo el Superadmin sale como «Mybra Tech», sin nombre, correo ni IP (creando y restableciendo de verdad)', async () => {
     exigirRutas036(app().app);
     const superadmin = cookieDeSesion(e.superadmin, AHORA_036);
     const creado = await app().http.enviar('POST', `/api/plataforma/academias/${e.A.id}/administradores`, superadmin, {
@@ -238,7 +238,7 @@ describe('criterio 5: AquaGestión, la web y el sistema', () => {
     );
     expect(filas.map((f) => f.operacion).sort()).toEqual(['Creó una cuenta', 'Restableció una contraseña']);
     for (const fila of filas) {
-      expect(fila.quien).toEqual({ nombre: 'AquaGestión', rol: null, inactivo: false });
+      expect(fila.quien).toEqual({ nombre: 'Mybra Tech', rol: null, inactivo: false });
       expect((await detalle(app(), admin, fila.id)).ip).toBeNull();
     }
     const texto = await textoDeTodo(filas.map((f) => f.id));
