@@ -299,6 +299,9 @@ de la hora.
 
 ### Medianoche y fin de mes
 
+Cuando después de hoy quedan menos de 7 días del mes, las renovaciones de la prueba piden el mes siguiente: con menos días,
+parte de los horarios elegidos al azar ya no tiene clases y la API responde 409 `SIN_CLASES_EN_EL_MES`.
+
 Los escenarios que abren la caja (`cobros`, `inscripciones`, `subidas`, `mixto-pico`, `resistencia` y `estres`) no arrancan,
 con código 2, si:
 

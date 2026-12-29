@@ -7,6 +7,7 @@ import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
 import { comprobarPersona } from './aislamiento.js';
 import { alAzar, cuerpoDe, llamar, uuid } from './comun.js';
+import { mesARenovar } from './mes.js';
 
 export const pagosEfectivo = new Counter('pagos_efectivo');
 export const cobradoEfectivo = new Counter('cobrado_efectivo');
@@ -118,7 +119,7 @@ export function elegirPlanYHorario(oferta) {
 export function renovar(contexto) {
   const { cookie, academia, alumno, hoy } = contexto;
   const etiquetas = { academia };
-  const mesPedido = contexto.mes || hoy.slice(0, 7);
+  const mesPedido = contexto.mes || mesARenovar(hoy);
   // La oferta más cara: la de 12 meses (039, criterio 53); lo que se cobra es un mes.
   const ofertaRespuesta = llamar('GET', `/api/alumnos/${alumno.id}/renovacion?mes=${mesPedido}&meses=12`, {
     cookie,

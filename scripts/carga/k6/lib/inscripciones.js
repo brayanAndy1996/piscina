@@ -5,6 +5,7 @@ import exec from 'k6/execution';
 import { Counter } from 'k6/metrics';
 import { alAzar, cuerpoDe, llamar, uuid } from './comun.js';
 import { elegirPlanYHorario, numeroDeOperacion, pagosComprobante } from './cobros.js';
+import { mesSiguiente } from './mes.js';
 
 export const inscripcionesCreadas = new Counter('inscripciones_creadas');
 export const inscripcionesSinCupo = new Counter('inscripciones_sin_cupo');
@@ -31,13 +32,6 @@ const NIVELES = ['BASICO', 'INTERMEDIO', 'AVANZADO'];
 export function dniNuevo() {
   const corrida = Math.floor(exec.scenario.startTime / 1000) % 1000;
   return `0${String(corrida).padStart(3, '0')}${String(exec.scenario.iterationInTest % 10_000).padStart(4, '0')}`;
-}
-
-/** El mes `AAAA-MM` que sigue a `mes`. */
-function mesSiguiente(mes) {
-  const anio = Number(mes.slice(0, 4));
-  const numero = Number(mes.slice(5, 7));
-  return numero === 12 ? `${anio + 1}-01` : `${anio}-${String(numero + 1).padStart(2, '0')}`;
 }
 
 /**
