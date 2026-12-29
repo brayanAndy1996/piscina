@@ -459,7 +459,7 @@ npm run dev
 
 - La 010d no tiene migraciones, así que `npm run db:preparar` no hace falta. La semilla no cambia.
 - No hay paquetes ni variables nuevas: `npm ci` y `npm run env:completar` no hacen falta.
-- Lo que cambia en la pantalla es el formulario de inscripción: ver "Probar la inscripción al mes siguiente".
+- Lo que cambia en la pantalla es el formulario de inscripción: ver "Probar la inscripción de uno o varios meses" (desde la 039c; antes, «Probar la inscripción al mes siguiente»).
 
 ## Después de traer la historia 011
 
@@ -505,7 +505,7 @@ npm run dev
 
 - La 013 tiene una migración nueva, `20261129120000_evaluaciones_nivel`, que crea las tablas `evaluaciones` y `solicitudes_cambio_nivel`. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y corre la semilla, que no cambia.
 - Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar (el `postinstall` del backend corre `prisma generate`). `package-lock.json` no cambió. No hay variables nuevas, así que `npm run env:completar` no hace falta.
-- Lo que cambia en la pantalla: el entrenador ve la sección **Progreso** en la ficha de cada alumno, con **Evaluar {mes}** y **Recomendar cambio de nivel**; la secretaria y el administrador ven **Cambios de nivel** en **/panel**, y el alumno ve **Mi progreso** en su panel. Ver "Probar las evaluaciones".
+- Lo que cambia en la pantalla: el entrenador ve la sección **Progreso** en la ficha de cada alumno, con **Evaluar {mes}** y **Recomendar cambio de nivel**; la secretaria y el administrador ven **Aprobaciones** en **/panel** (hasta la 041a se llamaba **Cambios de nivel**), y el alumno ve **Mi progreso** en su panel. Ver "Probar las evaluaciones".
 
 ## Después de traer la historia 014a
 
@@ -521,7 +521,7 @@ npm run dev
 
 - La 014a tiene una migración nueva, `20261130120000_multimedia`, que crea la tabla `multimedia` (las fotos) con sus tipos, y cambia `consentimientos` para que recepción pueda registrar la autorización de uso de imagen sin solicitud de inscripción. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas, y corre la semilla, que no cambia: los alumnos de ejemplo no tienen autorización de uso de imagen (ver "Probar las fotos").
 - Hace falta `npm ci` porque el paquete `e2e/` suma `sharp`, que genera la imagen de prueba de la E2E, y porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas, así que `npm run env:completar` no hace falta.
-- Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cada alumno suyo; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. Ver "Probar las fotos".
+- Lo que cambió en la pantalla con la 014a: el entrenador ve **Fotos** en la ficha de sus alumnos; el alumno ve **Mis fotos** en **/panel**; la secretaria y el administrador ven **Uso de imagen** en la ficha de recepción, y el administrador ve además **Fotos**. La 041b cambia lo que ve cada uno: ver «Después de traer la historia 041b» y "Probar las fotos".
 
 ## Después de traer la historia 023b
 
@@ -554,8 +554,8 @@ npm run dev
 Para probarlo, con `npm run dev` encendido:
 
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y pulsa **Clases y horarios**.
-2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
-3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25`. Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
+2. Pulsa **Nueva clase**. Elige **Nivel** Intermedio y marca en **Días** **Martes**, **Jueves** y **Sábado**. En **Bloque**, 09:00 a 10:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25` (hasta la 038b; desde ella, el formulario ya no pide aforo). El botón dice **Crear 3 clases**: púlsalo. Aparece «Se crearon 3 clases: Intermedio, martes, jueves y sábado de 09:00 a 10:00.» y la grilla muestra las tres a las 09:00, cada una en su día.
+3. Prueba el todo o nada. Pulsa **Nueva clase** y elige **Nivel** Básico, marca **Martes** y después **Lunes**. En **Bloque**, 18:00 a 19:00; en **Entrenador**, «Fuentes Ibarra, Paula», y en **Aforo (alumnos)**, `25` (hasta la 038b). Pulsa **Crear 2 clases**: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se creó ninguna clase: quita ese día o cambia el nivel o la hora.». El martes también choca, pero se nombra el lunes, que es el primer día de la semana que choca. La grilla no muestra ninguna clase nueva, y el formulario conserva lo que escribiste.
 4. Pulsa **Marcar todo** en **Días**: se marcan los siete días y el botón dice **Crear 7 clases**. Pulsa **Quitar todo** y después **Cancelar**: no se crea nada.
 5. Pulsa en la grilla la clase Intermedio del **jueves** a las 09:00 y después **Editar clase**. Verás «Intermedio · Jueves de 09:00 a 10:00» y no hay casillas de **Días**. Quita la marca de **Clase activa** y pulsa **Guardar cambios**: esa clase aparece con la insignia **Inactiva**, y las del martes y del sábado siguen activas.
 
@@ -582,7 +582,7 @@ Para probarlo, con `npm run dev` encendido:
 2. Busca sin tilde y en minúsculas: escribe `huaman` en **Buscar por DNI o nombre** y pulsa **Buscar**. Sale **Huamán Torres, Camila Sofía**, con «Nivel Básico» y la insignia **Vencido**. Escribe `camila huaman` y sale la misma alumna. Escribe `a` y pulsa **Buscar**: el campo dice «Escribe al menos 2 letras o los 8 dígitos del DNI.».
 3. Busca por DNI: escribe `20000004` y pulsa **Buscar**. Sale solo Camila. Con `2000000` (sin el último dígito) no busca por DNI, así que no sale nadie. Pulsa **Quitar búsqueda** para volver a la lista completa.
 4. Los clientes no salen. Escribe `20000001` (Valeria Andrea Mendoza Salas, que todavía es cliente) y pulsa **Buscar**: la lista dice «No hay alumnos que coincidan con la búsqueda y los filtros.». Confirma su pago de `AQ-SM0001` como en «Probar el carnet y el QR» (pasos 1 y 2), vuelve a pulsar **Buscar** y ya sale, con **Activo** y **Foto pendiente**.
-5. Filtros: en **Estado**, elige **Vencido**: sale Camila. En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
+5. Filtros: en **Estado**, elige **Vencido**: salen Camila, Andrea Flores Díaz y Bruno García León (las dos últimas son cuentas de ejemplo de la 043a; ver «Probar los avisos y el bloqueo de la cuenta»). En **Nivel**, elige **Básico**: Camila sigue. En **Mensualidad**, prueba los cinco valores (**Al día**, **Por vencer**, **Vencido**, **Pendiente de verificación** y **Sin mensualidad**) y mira quién queda en cada uno; sus significados están en «Los estados de la mensualidad», en la guía de uso. En **Foto**, elige **Con foto** o **Sin foto**. Con dos filtros a la vez, solo sale quien cumple los dos. **Quitar filtros** vuelve a **Todos** y deja la búsqueda.
 6. Menú **Acciones**: en la fila de Camila, pulsa **Acciones**. Como administrador ves **Ver carnet**, **Agregar foto** o **Cambiar foto**, **Renovar** (no sale para un alumno inactivo), **Cambiar horario** y **Regenerar QR**, y debajo los enlaces a **Ficha**, **Progreso**, **Mensualidad**, **Uso de imagen**, **Fotos**, **Clases recuperables** y **Asistencia**. Como secretaria, no ves **Fotos**.
 7. Elige **Ver carnet**: se abre el carnet con su QR, como en «Probar el carnet y el QR». Ciérralo.
 8. Elige **Ficha** en el menú: se abre la página de Camila en su sección **Ficha**. Pulsa **← Volver a la lista de alumnos**: vuelves con los filtros, la búsqueda y la página que tenías.
@@ -669,7 +669,7 @@ Para probarlo, con `npm run dev` encendido:
 1. El grado nuevo, el contacto opcional y el borrador de la inscripción: sigue «Probar la inscripción pública», pasos 2 y 8 a 11.
 2. El cambio de nivel desde la ficha y desde la lista: sigue «Probar el cambio de nivel».
 3. La recomendación que ya no se puede aprobar: sigue «Probar las evaluaciones», en «Otros casos».
-4. «No registrado»: inscribe a un alumno sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
+4. «No registrado»: inscribe a una persona mayor de edad sin llenar el contacto de emergencia (paso 2 de «Probar la inscripción pública»), cóbrale la inscripción en efectivo (ver «Probar el cobro en efectivo, el ajuste y el ticket») y abre su ficha desde **Alumnos y carnets**. En **Datos médicos**, el contacto de emergencia dice «No registrado».
 
 ## Después de traer la historia 030a
 
@@ -732,7 +732,685 @@ npm run dev
 - No hay variables ni paquetes nuevos: el `.env` sigue igual. La semilla no cambia, y las academias de ejemplo empiezan sin
   apertura: todo se ve como antes hasta que abras un mes.
 
-Para probarlo, sigue «Probar la inscripción anticipada».
+Para probarlo, sigue «Probar la inscripción anticipada», que la 039c quita: desde la 039c no hay apertura que probar (ver «Después de traer la historia 039c»).
+
+## Después de traer la historia 037a
+
+La 037a es la primera entrega del lote de ajustes del 21 y 22/12/2026 (037, D-43). Cambia el botón de inscripción del ingreso,
+la ficha médica (opcional, salvo el contacto de un menor), la eliminación de planes y la descarga de «Mis fotos». Tiene dos
+migraciones nuevas: `20261222120000_ficha_medica_opcional` (el tipo de sangre puede quedar vacío) y
+`20261222120100_eliminar_planes` (la API puede borrar planes de su academia).
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:migrar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y porque `frontend/` suma un paquete nuevo, `fflate`, que arma el ZIP de
+  las fotos en el navegador.
+- `npm run db:migrar` aplica las dos migraciones a la base de desarrollo. Las pruebas de integración aplican las migraciones a
+  su propia base al correrse, así que no hace falta más.
+- No hay variables nuevas en el `.env`, y la semilla no cambia.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. **Botón de inscripción.** Abre **http://localhost:5173/a/delfines/ingresar**. Debajo de los dos textos de ayuda hay una
+   línea, «¿Todavía no eres alumno?» y el botón **Inscripción**, que lleva a **http://localhost:5173/a/delfines/inscripcion**.
+   En la dirección de una academia que no existe, la página no muestra el botón.
+2. **Título del paso.** El primer paso de la inscripción se llama **Datos personales del alumno**, en el título y en el
+   indicador de pasos de arriba.
+3. **Comentario de hermanos.** En **Resumen y confirmación**, debajo de **Monto a pagar**, dice «¿Inscribes a hermanos? Para el
+   descuento por hermanos, comunícate con la academia al …» con el teléfono de la academia, o «… acércate a la academia.» si no
+   tiene teléfono. El sistema no calcula ese descuento.
+4. **Ficha médica opcional.** En **Ficha médica**, **Tipo de sangre (opcional)** empieza en **Sin indicar**, y puedes avanzar sin
+   elegirlo; **No sé** es otra respuesta. Para una persona mayor de edad, el contacto de emergencia es opcional. Para un menor
+   (una fecha de nacimiento de menos de 18 años y un DNI que no esté en `delfines`, por ejemplo `30000003`), el orden es
+   **Datos personales del alumno**, **Apoderado** y **Ficha médica**, y el contacto es obligatorio: marca **Es el apoderado**
+   para usar los datos del apoderado, o escribe otro contacto. Sin contacto no avanza, y dice «Para un menor de edad, el contacto
+   de emergencia es obligatorio. Puedes usar los datos del apoderado.». Prueba también **Saltar este paso**, junto a
+   **Siguiente**: si escribiste algo en la ficha, pide confirmar con «Se borrará lo que escribiste en la ficha médica.», y
+   después pasa al paso siguiente con la ficha vacía (a un menor le marca **Es el apoderado**). Con la inscripción cobrada (ver
+   «Probar el cobro en efectivo, el ajuste y el ticket»), su ficha en **Alumnos y carnets** dice «No registrado» en
+   **Tipo de sangre** si no lo indicó, y «No sé» si eligió esa opción.
+5. **Eliminar un plan.** En **Planes**, el plan que creaste en «Probar planes y clases» (**Plan de prueba**, sin alumnos) tiene el
+   botón **Eliminar**. Pide confirmar con «¿Eliminar el plan Plan de prueba? Solo se elimina un plan que nunca tuvo alumnos. No se
+   puede deshacer.», y al confirmar la página dice «Plan «Plan de prueba» eliminado.». Un plan que ya tuvo alumnos responde
+   «Este plan tiene o tuvo alumnos: no se puede eliminar. Desactívalo para que no se ofrezca más.», y ofrece **Desactivar** si
+   está activo.
+6. **Descargar mis fotos.** Entra como Valeria (DNI `20000001`) y abre **Mis fotos**, después de «Probar las fotos». Abre una foto
+   y pulsa **Descargar**: el navegador la guarda como `foto-AAAA-MM-DD-HHMM.jpg`, con la fecha y la hora de Lima. Con al menos una
+   foto, **Descargar todas (n)** arma `mis-fotos.zip` en el navegador: muestra «Preparando 1 de n…», puedes pulsar **Cancelar**, y
+   el ZIP tiene una carpeta por mes (`AAAA-MM`). Si una foto se borró después de cargar la lista, el ZIP la deja fuera y avisa
+   «No se pudo incluir 1 foto(s): puede que las hayan borrado.». Sin fotos no hay botón.
+
+## Después de traer la historia 037b
+
+La 037b es la segunda entrega del lote de ajustes del 21 y 22/12/2026 (037, D-43). Cambia el orden de la confirmación y del
+seguimiento (el WhatsApp va arriba), el WhatsApp de respaldo (si la academia no tiene uno para comprobantes, el botón usa su
+teléfono cuando es un celular) y agrega el QR de Yape: la academia lo sube en **Configuración**, y lo ven quien paga y recepción.
+Tiene una migración nueva, `20261222120200_qr_yape` (la tabla del QR). Con la 037a, el lote suma tres migraciones.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla, que agrega el
+  QR de ejemplo de `delfines`. Úsalo en lugar de `npm run db:migrar`, que no corre la semilla.
+- Si no hiciste los pasos de la 037a, haz también `npm ci`. La 037b no trae paquetes ni variables nuevas.
+- El QR de ejemplo se agrega solo si la academia nunca tuvo una fila de QR: si lo quitaste o lo cambiaste, repetir el comando no
+  lo vuelve a poner.
+
+Para probarlo, con `npm run dev` encendido:
+
+1. **QR de ejemplo.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar**, con el DNI
+   `10000001`, y abre **Configuración**. Debajo del formulario, la sección **QR de Yape** dice «QR actual: 600 × 600 píxeles.» y
+   muestra el código de ejemplo, que dice que no es un QR de pago.
+2. **Subir uno.** En **QR de Yape**, pulsa **Elegir imagen** y elige un QR en JPG o PNG, de hasta 5 MB y de al menos 100 × 100
+   píxeles. El sistema no lee el QR: revisa la vista previa («Comprueba que sea el QR correcto») y pulsa **Guardar QR**. Aparece
+   «QR guardado.».
+3. **Quitarlo.** Pulsa **Quitar QR** y confirma con **Quitar** en «¿Quitar el QR de Yape?». Aparece «QR quitado.», y quienes paguen
+   verán solo el número de Yape. Sube otro QR para seguir con los pasos siguientes.
+4. **Recepción.** Entra como la secretaria (`10000002`) y abre **Solicitudes de inscripción**. En una tarjeta **Pendiente de
+   pago**, pulsa **Registrar el Yape o la transferencia** y elige **Yape** en **Método de pago**: aparece **Mostrar QR de Yape**,
+   que abre el QR a pantalla completa; **Cerrar el QR** vuelve al diálogo. Con efectivo o transferencia no aparece. El mismo botón
+   está en **Renovar la mensualidad** y en **Cobrar la clase particular**, con Yape elegido.
+5. **Confirmación.** Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la
+   confirmación, el orden es: el WhatsApp, **Paga con Yape o transferencia** (con el QR, el número y la transferencia), el monto, la
+   reserva, el código y el enlace. **Guardar imagen del QR** baja el PNG, para pagar desde la galería del mismo celular.
+6. **Seguimiento.** Pulsa **Ver el seguimiento de mi solicitud**. Arriba está el bloque de WhatsApp, después el Yape con su QR, y el
+   formulario **Pagar con Yape o transferencia** va al final. Si quitas el QR (paso 3) y vuelves a abrirlo, queda solo el número de
+   Yape.
+7. **WhatsApp de respaldo.** En **Configuración**, deja vacío el **WhatsApp de la academia para enviar comprobantes**, pon como
+   **Teléfono de la academia** un celular (por ejemplo `+51 987 654 321`) y guarda. En el seguimiento, el botón dice **Escribir por
+   WhatsApp al 987654321**. Con un fijo (por ejemplo `(01) 234 5678`), no hay botón y la página dice «¿Dudas o ya pagaste? Llama a
+   la academia al (01) 234 5678.». Al terminar, vuelve a poner los datos que quieras.
+
+## Después de traer la historia 040
+
+La 040 cambia el cierre de caja (D-43, punto 17): quien cierra cuenta el efectivo por monedas y billetes, declara el Yape y la
+transferencia que entraron a su caja, y escribe quién recibe el efectivo. La caja cuadra solo si cuadran los tres métodos.
+Tiene una migración nueva, `20261223051812_cierre_por_metodo`, que agrega a los cierres las columnas del desglose y de los
+tres métodos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- **Antes de actualizar, cierra la caja abierta que haya, si la hay.** Desde la 040, el efectivo va de diez en diez céntimos. Una
+  caja abierta antes con céntimos sueltos (por ejemplo, un monto inicial de 12.35) sale con una diferencia de céntimos al
+  cerrarla, que hay que explicar en la observación. Cerrarla antes evita ese caso.
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla, que solo agrega
+  lo que falta. Los cierres de ejemplo que ya tenías se completan: su desglose usa los billetes más grandes posibles y «Efectivo
+  recibido por» dice «Sin registro». Si alguno tenía céntimos sueltos, se baja al múltiplo de 0.10 y se le anota «Ajustado al
+  actualizar el sistema».
+- Hace falta `npm ci` aunque no haya paquetes nuevos: `schema.prisma` cambió, y el cliente de Prisma se genera al instalar. No hay
+  variables nuevas en el `.env`, así que `npm run env:completar` no hace falta.
+- Para probarlo, sigue "Probar la caja del día" y "Probar los pagos a entrenadores".
+
+## Después de traer la historia 042
+
+La 042 permite que la secretaria y el administrador corrijan los datos personales, la ficha médica y el apoderado de un alumno, y que cambien su DNI, que es su usuario de ingreso. Tiene una migración nueva, `20261223054940_edicion_datos_alumno`. Da a la API el permiso de cambiar el DNI y los nombres de la cuenta de un alumno, con dos reglas que lo limitan, y crea la tabla donde se guardan los valores anteriores y nuevos de cada edición: la aplicación los escribe, pero no puede leerlos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. La 042 no trae paquetes nuevos.
+- `npm run db:preparar` aplica la migración `20261223054940_edicion_datos_alumno` a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Si todavía no aplicaste las migraciones de la 037a y la 037b, también se aplican, en orden. Repetirlo no duplica nada.
+- No hay variables nuevas en el `.env`.
+
+Para probarlo, con `npm run dev` encendido. Si todavía no cobraste en efectivo a **AQ-SM0001** (ver «Probar el cobro en efectivo, el ajuste y el ticket»), hazlo primero: así Valeria Andrea Mendoza Salas (DNI `20000001`) es alumna y tiene su usuario. Para entrar como Valeria, usa una **ventana privada** del navegador, para que tu sesión de secretaria no se cierre.
+
+1. **Abrir la ficha.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Alumnos y carnets**, busca `20000001` y abre a Valeria. En la sección **Ficha**, pulsa **Editar datos**, arriba a la derecha. Hay dos bloques, **Datos personales** y **Ficha médica**. No hay apoderado, porque es mayor de edad.
+2. **Su contraseña.** En la ventana privada, entra con `20000001` como usuario y como contraseña. El sistema le pide cambiarla: en **Contraseña actual** escribe `20000001` y en la nueva, `valeria2026`. Déjala en su panel.
+3. **Un dato médico.** Como secretaria, en **Editar datos**, escribe `Polvo` en **Alergias (opcional)** y pulsa **Guardar cambios**. Aparece **Se guardaron los cambios.** y, en **Datos médicos** de la ficha, «Alergias: Polvo».
+4. **Cambiar el DNI.** Vuelve a **Editar datos**, cambia **DNI** a `40000001` (no existe en `delfines`) y pulsa **Guardar cambios**. Aparece la ventana **Cambiar el DNI**: «Su usuario de ingreso pasará a ser 40000001. Se cerrarán sus sesiones y su contraseña no cambia.». Pulsa **Cambiar el DNI**. La ficha dice «Avísale que ahora entra con 40000001.» y «Descarga el carnet de nuevo si lo tiene impreso; el QR es el mismo.».
+5. **La sesión de Valeria.** En su ventana privada, pulsa cualquier opción de su panel: la pantalla la lleva al ingreso, porque su sesión se cerró. Entra con `20000001` y `valeria2026`: aparece «DNI o contraseña incorrectos.». Entra con `40000001` y `valeria2026`: entra a su panel.
+6. **El carnet.** Como secretaria, abre a Valeria en **Alumnos y carnets** y pulsa **Ver carnet**: el DNI del carnet es `40000001`, y el QR es el mismo que tenía.
+7. **Restablecer.** Como secretaria, elige **Restablecer contraseña** en el menú. Busca `20000001`: aparece «No encontramos una cuenta con ese DNI que puedas restablecer. Revisa el número». Busca `40000001`, pulsa **Restablecer contraseña** y confirma: la contraseña vuelve a ser `40000001` y tendrá que cambiarla al entrar.
+8. **Menores.** Abre **Editar datos** de Camila Sofía Huamán Torres (`20000004`) y cambia **Fecha de nacimiento** a `14/03/2015`, que la hace menor de edad. Aparecen el bloque **Apoderado** y **Consentimientos del apoderado**. Pulsa **Guardar cambios** sin llenar el apoderado: la página dice «Revisa los campos marcados.», aparece «Este dato es obligatorio.» en los campos del apoderado y «Para guardar, el apoderado tiene que leer y aceptar los textos.» debajo de la casilla. Escribe el apoderado: **Nombres del apoderado** `Rosa`, **Apellidos del apoderado** `Rojas Vega`, **DNI del apoderado** `20000013`, **Celular del apoderado** `987000555` y **Parentesco** `Madre`. Marca **El apoderado los leyó y los aceptó** y pulsa **Guardar cambios**: aparece «Se guardaron los cambios.». Camila ya tiene un contacto de emergencia de ejemplo, así que no se pide otro.
+9. **Dos pestañas.** Abre **Editar datos** de Camila en dos pestañas. En la primera, escribe `Ninguno` en **Medicamentos (opcional)** y guarda. En la segunda, que todavía muestra los datos de antes, escribe `Seguro de prueba` en **Seguro de salud (opcional)** y pulsa **Guardar cambios**: aparece «Otra persona cambió estos datos mientras los editabas.». Pulsa **Ver los datos de ahora**: la página muestra lo que guardó la primera pestaña, y lo que escribiste en la segunda se pierde.
+10. **Ese DNI ya es de…** En **Editar datos** de Valeria (`40000001`), cambia **DNI** a cada uno de estos números, pulsa **Guardar cambios** y **Cambiar el DNI**, y lee el mensaje debajo del campo. Ninguno se guarda:
+    - `20000004` (Camila, alumna): «Ese DNI ya es de otro alumno.»
+    - `20000002` (Rodrigo Paredes Linares, que todavía no pagó): «Ese DNI ya es de una inscripción que no se pagó.» Si ya cobraste a Rodrigo, usa `20000003` (Mateo Quispe Rojas), que también espera su pago.
+    - `10000002` (Lucia Benites Rojas, del personal): «Ese DNI ya es de una persona del personal.»
+
+    Al terminar, pulsa **Cancelar** y después **Salir sin guardar**.
+11. **Pantalla de celular.** Abre la página desde el celular, o en una ventana angosta: los bloques quedan en una columna, y **Guardar cambios** y **Cancelar** siempre a la vista. Si sales con cambios sin guardar (**← Volver a la ficha**, **Cancelar** o el botón **Atrás** del navegador), la página pregunta «¿Salir sin guardar?».
+
+Quien todavía no pagó no tiene ficha: busca `20000002` en **Solicitudes de inscripción** y verás que no hay **Editar datos** (ver «Si la persona todavía no pagó» en la guía de uso).
+
+## Después de traer la historia 041a
+
+La 041a cambia lo que ve el entrenador y cómo se aprueba lo que envía (D-43, criterios 1 a 35 de la 041). El entrenador ve la ficha de cualquier alumno de la academia, con menos datos, y lo encuentra por nombre. Lo que evalúa, recomienda o comenta queda pendiente hasta que recepción lo confirma, y la familia no ve nada antes. Tiene una migración nueva, `20261223161512_propuestas_del_entrenador`, que crea las tablas `propuestas_evaluacion` y `comentarios_alumno`: `evaluaciones` guarda solo lo confirmado. Recepción ve **Aprobaciones** en lugar de **Cambios de nivel**.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se regenera con la instalación. También trae un paquete nuevo de desarrollo, `cross-env`: lo usa `npm run lint`, que ahora puede usar hasta 6 GB de memoria.
+- `npm run db:preparar` aplica la migración `20261223161512_propuestas_del_entrenador` a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Si te faltan migraciones de historias anteriores (por ejemplo, las de la 042), también se aplican, en orden. Repetirlo no duplica nada.
+- No hay variables nuevas en el `.env`.
+- Lo que cambia en la pantalla: el entrenador tiene **Alumnos** en el menú, con el buscador y **Mis propuestas**; su ficha muestra solo las alergias, enfermedades y medicamentos, el apoderado (solo su nombre) y sus clases, si son suyas. Recepción tiene **Aprobaciones** en el menú, con los filtros por tipo, y la ficha del alumno suma **Comentarios**, con **Anular**. La familia ve **Comentarios de los entrenadores** en **Mi progreso**, solo los confirmados.
+
+Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `20000003`), que tiene un Yape pendiente de ejemplo, y a **Camila Sofía Huamán Torres** (DNI `20000004`), que es alumna de la academia pero no tiene clases con Mario. Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública"). Si antes hiciste los pasos de la 042, Camila ya tiene apoderado y otros datos: los textos cambian, pero las reglas son las mismas.
+
+**Preparar a Mateo**
+
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre tu caja (ver "Probar la caja del día").
+2. En **Pagos por verificar**, aprueba el Yape de **AQ-SM0003** como en "Probar el pago con Yape o transferencia", pasos 3 a 5. Mateo queda como alumno del mes en curso, con sus clases de los lunes, miércoles y viernes a las 18:00 (nivel Básico, plan «3 veces por semana»): los lunes y viernes con Mario, y los miércoles con Paula. Su apoderada es **Rosa Rojas Vega** (madre, DNI `20000013`).
+
+**Lo que ve el entrenador**
+
+3. Entra como Mario (`10000003`). En el menú, toca **Alumnos** y, en **Buscar por nombre**, escribe `Camila`. Pulsa **Buscar**: aparece **Camila Sofía Huamán Torres**, con su edad y «Básico». Si escribes solo `ca`, la ayuda dice «Escribe al menos 3 letras del nombre.». Busca `Rodrigo`: no aparece, porque todavía no pagó y no es alumno (si ya lo cobraste, sí aparece).
+4. Toca el nombre de Camila. Se abre su ficha, con el enlace «← Volver a Alumnos». **Datos médicos** dice «Sin datos registrados» en alergias, enfermedades y medicamentos, y debajo, «En una emergencia, avisa a recepción: allí están los teléfonos.». No aparecen el tipo de sangre ni el contacto de emergencia, ni **Tus clases con este alumno** ni **Asistencia**, porque no es de sus clases. La ficha se abre igual, y el sistema deja constancia de la consulta. En **Progreso** dice «Todavía no hay evaluaciones de este alumno.».
+5. Vuelve a **Alumnos** y busca `Mateo`. Su ficha muestra **Tus clases con este alumno** («Lunes 18:00 a 19:00 · Básico» y «Viernes 18:00 a 19:00 · Básico»), la **Asistencia** del mes y el **Apoderado**, solo con su nombre, sin teléfono.
+6. En **Progreso**, toca **Evaluar** seguido del mes en curso (por ejemplo, «Evaluar diciembre de 2026»), llena un dato y toca **Guardar**: aparece «Se guardó la evaluación de diciembre de 2026.» y debajo «Quedó pendiente de que recepción la confirme.». Al volver a la ficha, aparece **Tu evaluación de diciembre de 2026**, con la insignia **Pendiente**.
+7. En **Comentarios**, toca **Escribir un comentario**, escribe un texto de 3 a 1 000 caracteres (por ejemplo, «Mejoró mucho la patada.») y toca **Enviar comentario**: aparece «Enviamos tu comentario a recepción. La familia lo verá cuando lo confirmen.». El comentario sale con **Tuyo** y **Pendiente**.
+8. Toca **Recomendar cambio de nivel**, elige **Intermedio**, escribe un motivo y envía la recomendación. Después, en **Alumnos**, la sección **Mis propuestas** muestra la evaluación, el comentario y la recomendación, todos con **Pendiente**.
+9. Entra como Paula (`10000005`) y busca `Mateo`. En **Progreso** aparece «Otro entrenador propuso pasar a Intermedio y está pendiente. Cuando recepción lo resuelva podrás recomendar otro cambio.». No ve la evaluación ni el comentario de Mario, ni el motivo de su recomendación, y no tiene el botón **Recomendar cambio de nivel**.
+
+**Aprobar (secretaria)**
+
+10. Entra como la secretaria (`10000002`) y toca **Aprobaciones**. Con el filtro **Todas** aparecen tres tarjetas: la evaluación de Mateo, su comentario y la recomendación de cambio de nivel.
+11. En la evaluación, toca **Aprobar**: aparece «Aprobaste la evaluación de diciembre de 2026 de Mateo Quispe Rojas. La familia ya la ve.». En el comentario, toca **Aprobar**: aparece «Aprobaste el comentario sobre Mateo Quispe Rojas. La familia ya lo ve.». En la recomendación, toca **Rechazar**, escribe un motivo (de 3 a 200 caracteres) y pulsa **Rechazar la recomendación**: aparece «Rechazaste la recomendación de cambio de nivel de Mateo Quispe Rojas. Su nivel sigue siendo Básico.».
+
+**Lo que ve la familia**
+
+12. Antes del paso 11, **Mi progreso** de Mateo no muestra nada de lo de Mario. Después, entra como Mateo (`20000003`) en una ventana privada (la primera vez, cambia la contraseña). En **Mi progreso** aparecen la evaluación de diciembre confirmada, con el mes y quién la hizo, y **Comentarios de los entrenadores**, con el texto, el nombre de Mario y la fecha. El nivel sigue en Básico, y la recomendación rechazada no aparece.
+13. Vuelve a la ventana de Mario. Su recomendación aparece como «Rechazada: …», con el motivo, y, como es de este mes, puede tocar **Corregir y enviar de nuevo**.
+14. En **Alumnos y carnets**, abre a Mateo y baja a **Comentarios**: el comentario confirmado tiene **Anular**. Toca **Anular**, escribe el motivo (de 3 a 200 caracteres) y pulsa **Anular el comentario**: aparece «Se anuló el comentario. La familia ya no lo ve.». Mateo deja de verlo, y Mario lo ve como «Anulado: …», con el motivo.
+
+**Otros casos**
+
+- Con la cuenta de Mario, **Aprobaciones** no aparece en el menú, y la API responde 403 si intenta aprobar, rechazar o anular.
+- Un alumno inactivo no se puede aprobar: solo se puede rechazar lo que tenga pendiente. La web lo dice al intentarlo.
+- Si hay más de 200 pendientes, la bandeja muestra las 200 más antiguas y dice «Se muestran las 200 más antiguas.»; al resolverlas, aparecen las siguientes.
+- Con 10 comentarios pendientes tuyos sobre el mismo alumno, la API no acepta otro (409 `LIMITE_DE_COMENTARIOS`).
+- Un rechazado de este mes se puede corregir y enviar de nuevo; uno de otro mes ya no.
+- Las pruebas automáticas de la 041a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Después de traer la historia 041b
+
+La 041b cambia las fotos que sube el entrenador (D-43, criterios 36 a 49 de la 041). Lo que sube queda **pendiente** hasta que recepción lo aprueba o lo rechaza, y la familia no lo ve antes. La secretaria ve las fotos de todos los alumnos, sin subirlas ni borrarlas, y aprueba o rechaza las pendientes en **Aprobaciones**. Un rechazo borra la foto del disco y deja el motivo. Las fotos que ya estaban visibles siguen visibles, con quien las subió como quien las aprobó.
+
+Tiene dos migraciones nuevas, en este orden: `20261224000030_estados_de_foto` (los dos estados nuevos) y `20261224000031_fotos_con_aprobacion` (las columnas, el trigger y los índices). PostgreSQL no deja usar un valor nuevo de un enumerado en la misma transacción que lo crea, por eso van en dos archivos.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose up -d
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` hace falta porque `schema.prisma` cambió y el cliente de Prisma se genera al instalar. No hay paquetes ni variables nuevas en el `.env`.
+- `npm run db:preparar` aplica las dos migraciones a la base de desarrollo y a la de pruebas, y después corre la semilla, que no cambia en esta historia. Repetirlo no duplica nada.
+- La semilla no registra ninguna autorización de uso de imagen: ningún alumno de ejemplo la tiene. Recepción la registra en la ficha del alumno, en **Uso de imagen** (paso 1 de abajo). Mateo es menor de edad: el diálogo pide confirmar que su apoderada, Rosa Rojas Vega (DNI `20000013`), firmó en recepción.
+- Lo que cambia en la pantalla: el entrenador ve **Fotos** en la ficha de cualquier alumno visible, con **Subir fotos** (quedan pendientes); la secretaria ve **Fotos** en la ficha, solo para mirar; y recepción tiene el filtro **Fotos** en **Aprobaciones**, con **Aprobar** y **Rechazar** en cada foto.
+
+Para probarlo, con `npm run dev` encendido, usa a **Mateo Quispe Rojas** (DNI `20000003`) y a **Camila Sofía Huamán Torres** (DNI `20000004`), de la semilla. Mateo tiene que ser alumno con cuenta: si todavía no aprobaste su Yape, haz los pasos 1 y 2 de «Preparar a Mateo» en «Después de traer la historia 041a». Camila es alumna con la mensualidad vencida: el entrenador la ve aunque no tenga clases con él.
+
+**Autorizar a Mateo (secretaria)**
+
+1. Entra como la secretaria (`10000002`) y abre a **Mateo Quispe Rojas** en **Alumnos y carnets**. En **Uso de imagen** dice «Uso de imagen: no autorizado». Toca **Registrar autorización**, confirma en el diálogo que su apoderada firmó en recepción y vuelve a tocar **Registrar autorización**. Aparece «Se registró la autorización de uso de imagen de Mateo Quispe Rojas.».
+
+**Lo que sube el entrenador queda pendiente**
+
+2. Entra como Mario (`10000003`). En **Alumnos**, busca `Mateo` y abre su ficha. En **Fotos**, toca **Elegir fotos** y elige dos imágenes de prueba. Aparece «Se subieron 2 fotos. Quedan pendientes hasta que recepción las apruebe.» y «2 de 20 este mes», y las fotos salen con **Pendiente**.
+3. Entra como Mateo (`20000003`) en una ventana privada (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** dice «Todavía no hay fotos.»: las pendientes no se ven.
+4. Entra como Paula (`10000005`) y abre a Mateo desde **Alumnos**. En **Fotos** no aparecen las pendientes de Mario.
+
+**Aprobar y rechazar (secretaria)**
+
+5. Entra como la secretaria (`10000002`) y toca **Aprobaciones**, con el filtro **Fotos**. Las dos fotos de Mateo salen en una sola tarjeta, «2 fotos · Nivel Básico», con «Enviado por Mario Castro Vega», y los botones **Aprobar las 2**, **Aprobar** y **Rechazar** en cada una. Toca una miniatura para verla grande.
+6. Toca **Aprobar** en la primera: aparece «Aprobaste la foto de Mateo Quispe Rojas. La familia ya la ve.». Toca **Rechazar** en la otra, escribe un motivo (de 3 a 200 caracteres) y confirma con **Rechazar la foto**: aparece «Rechazaste la foto de Mateo Quispe Rojas. El entrenador verá el motivo.». La foto rechazada se borra del disco y queda su fila, con el motivo.
+
+**Lo que ve cada uno**
+
+7. Entra como Mateo (ventana privada): **Mis fotos** muestra la foto aprobada, con «Subida por Mario Castro Vega». La rechazada no aparece.
+8. Vuelve a la cuenta de Mario. En la ficha de Mateo, **Fotos** muestra la rechazada como «La foto se borró.», con **Rechazada: …** y tu motivo, y sin botón **Borrar**. La ves solo durante el mes en que la subiste. En **Alumnos**, **Mis propuestas** la lista como «Foto», con su motivo, durante 30 días.
+
+**Borrar y retirar**
+
+9. Como Mario, sube otra foto a Mateo (queda pendiente) y toca **Borrar** bajo ella; confirma con **Borrar la foto**. Aparece «Se borró la foto.».
+10. Entra como el administrador (`10000001`), abre a Mateo y toca **Subir fotos** con una foto: aparece «Se subió 1 foto.», sin «Pendiente», porque la del administrador queda aprobada al instante.
+11. Entra como la secretaria (`10000002`), abre a Mateo y toca **Registrar revocación** en **Uso de imagen**. El diálogo dice cuántas fotos se borran, también las pendientes: «Se borrarán las N fotos de Mateo Quispe Rojas. No se puede deshacer.». Confirma con **Registrar revocación**: aparece «Se registró la revocación del uso de imagen de Mateo Quispe Rojas. Sus fotos se borraron.». Mateo, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
+12. Como Mario, abre a Camila: en **Fotos** aparece «Camila Sofía Huamán Torres no tiene autorización de uso de imagen. Pide a recepción que la registre.» y no hay **Subir fotos**.
+
+**Otros casos**
+
+- Con la cuenta de Mario, **Aprobaciones** no aparece en el menú, y la API responde 403 si intenta aprobar o rechazar una foto.
+- Si la foto que quieres borrar ya no está, el administrador ve «Esa foto ya no estaba. Actualizamos la lista.» y el entrenador, «No se pudo borrar: la foto ya no está o la subió otra persona. Actualizamos la lista.».
+- Si el entrenador borró una foto, o la revocación la eliminó, mientras recepción la tenía abierta, al aprobarla aparece «Ya la habían borrado.».
+- Un alumno inactivo no admite fotos nuevas. Sus fotos pendientes solo se pueden rechazar: aprobar una da «El alumno está inactivo, así que no se puede aprobar la foto. Puedes rechazarla.».
+- Con 20 fotos este mes, contando las pendientes, el entrenador no puede subir otra; las rechazadas no cuentan.
+- Las pruebas automáticas de la 041b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/fotos-aprobacion.spec.ts`, que crea sus propios datos con `sembrarMultimedia`; no usa los de la semilla.
+
+Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Después de traer la historia 038a
+
+La 038a es la primera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se guarda el
+horario del alumno: ya no guarda la clase, sino el día, la hora y el nivel, y la clase con entrenador se busca al leer. Trae las
+horas de 06:00 a 21:00 y quita los domingos de los planes, las clases, las recuperaciones y las clases particulares.
+Tiene una migración nueva, `20261223120000_horario_de_matricula`. En esta entrega todavía no cambiaba el cupo (seguía por clase) ni el
+formulario de inscripción: eso llegó con la 038b («Después de traer la historia 038b», más abajo) y con la 038c.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla. Úsalo en lugar
+  de `npm run db:migrar`, que no corre la semilla.
+- `npm ci` es el paso de siempre después de un `git pull`; la 038a no trae paquetes nuevos. No hay variables nuevas en tu `.env`.
+- Si la migración se detiene con el mensaje «Recrea la base de desarrollo: hay clases, planes o particulares en domingo», la base
+  de desarrollo tiene algo en domingo. Recrea la base con los comandos de **Borrar la base de desarrollo y empezar de cero**
+  (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`). Se pierden los datos de desarrollo, no el código.
+  Más detalles en «La migración `20261223120000_horario_de_matricula` se detiene», en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido:
+
+1. **Horas y días.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI `10000001`) y
+   pulsa **Clases y horarios**. La grilla tiene seis días, de lunes a sábado, y bloques de 1 hora de 06:00 a 21:00. No hay domingo.
+2. **Una clase a las 06:00.** Pulsa **Nueva clase**, elige **Nivel** Básico, marca **Lunes**, elige el **Bloque** de 06:00 a 07:00,
+   un **Entrenador** (por ejemplo, «Fuentes Ibarra, Paula») y pulsa **Crear clase** (en esta entrega el formulario todavía pedía **Aforo (alumnos)** `25`; desde la 038b ya no lo pide). Debe aparecer
+   «Clase creada: Básico, lunes de 06:00 a 07:00.», y la clase queda en su bloque de la grilla.
+3. **Veces por semana.** En **Planes**, el campo **Veces por semana** acepta de 1 a 6. Con 7, la web dice que debe ser de 1 a 6
+   veces, y no guarda el plan.
+4. **Cierres por horas.** En **Días de cierre**, la **Hora de inicio** va de 06:00 a 20:00 y la **Hora de fin** de 07:00 a 21:00
+   (ver «Probar los días de cierre»).
+5. **«Sin entrenador asignado».** En esta entrega todavía no se podía crear desde la web un horario sin clase. Desde la 038b sí:
+   ver «Después de traer la historia 038b».
+
+## Después de traer la historia 038b
+
+La 038b es la segunda entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia cómo se cuentan
+los lugares: el cupo ya no es de cada clase, sino de cada hora, de lunes a sábado, igual para todos los niveles y planes. El
+administrador lo escribe en **Configuración**, en la sección **Cupos por hora**. Las clases ya no tienen aforo, y el alumno
+elige un día y una hora al inscribirse, aunque la clase todavía no exista. Tiene una migración nueva,
+`20261223123500_cupos_por_hora`. El formulario nuevo, con «¿A quién inscribes?», llega en otra entrega (la 038c).
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` aplica la migración a la base de desarrollo y a la de pruebas, y después corre la semilla. Úsalo en
+  lugar de `npm run db:migrar`, que no corre la semilla.
+- `npm ci` es el paso de siempre después de un `git pull`. La 038b no trae paquetes nuevos ni variables nuevas en tu `.env`.
+- La migración borra la columna de aforo de las clases.
+- **Todas las horas nacen cerradas.** Una academia que no escribe sus cupos no recibe inscripciones, y la web lo avisa con
+  «Falta escribir los cupos por hora: nadie puede inscribirse.». `delfines` ya trae sus cupos, porque la semilla los escribe.
+  Una academia nueva, o la tuya de prueba, no: escribe sus cupos antes de probar la inscripción.
+
+Para probarla, con `npm run dev` encendido:
+
+1. **Escribir los cupos.** Entra como administrador de `delfines` en **http://localhost:5173/a/delfines/ingresar** (DNI
+   `10000001`) y abre **Configuración**. Baja hasta **Cupos por hora**: hay una fila por hora, de 06:00 a 21:00, con su
+   **Cupo** y sus **Inscritos**. Las horas de 08:00 a 19:00 tienen cupo `30`; las demás están vacías, y eso quiere decir
+   **Cerrada**. Escribe `40` en la hora de 07:00 a 08:00, pulsa **Guardar cupos** y debe aparecer «Cupos guardados.».
+2. **Cerrar una hora con inscritos.** Vacía la casilla de la hora de 08:00 a 09:00 (ahí tiene su lugar Camila, la alumna de
+   ejemplo) y pulsa **Guardar cupos**. Aparece el aviso **El cupo es menor que los inscritos**, con la hora, cuántos hay
+   inscritos y «la quieres cerrar», y el texto «Nadie pierde su lugar; no entrarán nuevos hasta que se libere cupo.». Pulsa
+   **Volver** para no cerrarla. Si confirmas con **Confirmar**, la hora se cierra, y quienes ya estaban inscritos siguen con su
+   lugar: solo se impide que entre alguien nuevo.
+3. **Sin cupos escritos.** Entra como administrador de `tiburones` (DNI `10000001`). Sus horas están cerradas, así que
+   **Configuración**, **Planes** y **Clases y horarios** muestran «Falta escribir los cupos por hora: nadie puede inscribirse.»,
+   con el enlace **Escribir los cupos**. La secretaria no ve la sección **Cupos por hora**: solo la ve el administrador.
+4. **La grilla.** En `delfines`, abre **Clases y horarios**. Cada bloque muestra cuántos de sus lugares están ocupados, como
+   «N de 30», y las horas cerradas dicen **Cerrada**. Los lunes, miércoles y viernes a las 08:00 aparece un grupo «Básico ·
+   Sin entrenador asignado», con el botón **Crear clase**: es el horario de Camila Huaman Torres (DNI `20000005`; no es la alumna de la recuperación de la 018, Camila Sofía Huamán Torres), una alumna de
+   ejemplo que ya está inscrita y no tiene entrenador.
+5. **Crear la clase que falta.** Pulsa **Crear clase** en ese grupo. El formulario sale con el nivel, el día y la hora ya
+   puestos, y ya no pide aforo. Elige el entrenador «Fuentes Ibarra, Paula» y pulsa **Crear clase**. El bloque ya muestra a la
+   entrenadora, y Camila se une sola a su clase, sin que se toque su matrícula.
+6. **El formulario público.** Abre **http://localhost:5173/a/delfines/inscripcion** y llena los datos como en «Probar la
+   inscripción pública». En **Plan y horario**, elige el **Nivel** y el plan **3 veces por semana**. Primero aparecen los días
+   del plan: hasta que eliges los tres, las horas dicen «Elige primero tus 3 días.». Después aparecen las horas, una sola para
+   todos los días, con sus cupos («30 cupos»). Una hora llena sale como **Llena**. En el formulario público no aparece
+   **Horas distintas por día**: esa casilla solo la ve la recepción.
+7. **Recepción.** Entra como secretaria (`10000002`) y abre **Nueva inscripción**. En **Plan y horario** aparece la casilla
+   **Horas distintas por día**, con la ayuda «Solo recepción: una hora para cada día.». Si la marcas, cada día tiene su hora.
+8. **Un plan sin horas abiertas (opcional).** Entra como administrador de `delfines`, vacía todas las casillas de **Cupos por
+   hora** y confirma el aviso. Abre el formulario público: cada plan dice «Este plan no tiene horarios abiertos por ahora.», con
+   el teléfono de la academia. Al terminar, vuelve a escribir `30` de 08:00 a 19:00, para dejar la semilla como estaba.
+
+Las pruebas automáticas de la 038b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 038c
+
+La 038c es la tercera entrega de la 038 (cupo por hora de la piscina y planes en la inscripción, D-43). Cambia el formulario público y el de recepción: el primer paso es **¿A quién inscribes?**, ya no existe **¿Desde cuándo?**, el mes se elige dentro del paso **Plan y horario** y se ven todos los planes vigentes o programados, cada uno con la fecha desde la que se puede elegir. No tiene migraciones, paquetes ni variables nuevas: tu base de la 038b sirve tal cual.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- No hace falta `npm ci` ni `npm run db:preparar`: la 038c no trae paquetes ni migraciones. `npm run dev` compila los contratos solo, antes de arrancar.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **El primer paso.** Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso es **¿A quién inscribes?**, con **A un menor de edad** y **A mí (soy mayor de edad)**, y arriba dice «Paso 1 de 6». Elige **A mí (soy mayor de edad)** y pulsa **Siguiente**: aparece **Datos personales del alumno**, como «Paso 2 de 6». **¿Desde cuándo?** ya no aparece.
+2. **La fecha manda.** En **Datos personales del alumno**, escribe la fecha de nacimiento `14/03/2015` (de un menor) y pulsa **Siguiente**. No avanza: dice «Según la fecha de nacimiento, es menor de edad: se inscribe con su apoderado.» y ofrece **Agregar al apoderado**. Pulsa **Agregar al apoderado**: pasas a **Apoderado** y lo que escribiste sigue ahí.
+3. **El orden con un menor.** Vuelve con **Atrás** hasta **¿A quién inscribes?**, elige **A un menor de edad** y pulsa **Siguiente**. Ahora el paso **Apoderado** va antes de **Datos personales del alumno**. Pon una fecha de un adulto, por ejemplo `01/01/1990`, y pulsa **Siguiente**: no avanza y dice «Según la fecha de nacimiento, es mayor de edad.», con **Corregir la fecha** e **Inscribir como mayor de edad**. Pulsa **Inscribir como mayor de edad**: el formulario sigue como mayor de edad y el paso **Apoderado** ya no aparece.
+4. **El mes.** Con dos meses abiertos (hasta la 039c; desde ella, ver «Probar la inscripción de uno o varios meses»), en **Plan y horario** aparece **Mes** con **Diciembre, desde hoy** y **Enero completo**, y ninguna viene marcada. Si el plan tiene un solo mes, ese mes aparece sin preguntar. Si pulsas **Siguiente** sin elegir mes, dice «Elige el mes.».
+5. **Planes que no se pueden elegir.** Crea un plan con **Vigente desde** `01/03/2027` (en **Planes**, como en «Probar planes y clases»). Elige un nivel que el plan incluya: sale desactivado con «Desde marzo de 2027». Si tienes activo el **Plan de prueba** de «Probar planes y clases» (solo Básico), con **Intermedio** sale desactivado con «Para Básico».
+6. **Cambiar de mes.** Elige **Diciembre, desde hoy**, el plan **2 veces por semana** (martes y jueves) y una hora con cupo. Cambia el **Mes** a **Enero completo**: el plan y los días siguen, y la hora también si tiene lugar en enero. Si no lo tiene, se quita y la página lo dice.
+7. **El borrador versión 3.** Escribe la respuesta de **¿A quién inscribes?**, el plan, el mes, los días y la hora. Recarga la página (F5): vuelves al mismo paso y con lo elegido, si todavía vale. Si el plan ya no existe, se quita sin error.
+8. **Una oferta que cambia.** Llega a **Resumen y confirmación** con enero elegido. Hasta la 039c, otra pestaña quitaba la apertura de enero (ver «Probar la inscripción anticipada», paso 12), y la página volvía a **Plan y horario** con «Cambió el mes desde que empezaste la inscripción. Elige otra vez el plan y el horario.». Desde la 039c no hay apertura que quitar: si el día 15 llega con el formulario abierto, la página también vuelve al paso del plan sin perder lo escrito (ver «Probar la inscripción de uno o varios meses»).
+9. **Recepción.** Entra como secretaria (`10000002`) y abre **Nueva inscripción**. La segunda opción dice **A una persona mayor de edad**.
+10. **La API.** Abre http://localhost:5173/api/a/delfines/inscripcion en el navegador: cada plan trae `vigenciaInicio` y `meses` (los meses en que se puede elegir hoy). Con `?mes=2027-01`, la lista de planes es la misma, y `horas` sale vacío si ese mes no es de inscripción.
+
+Las pruebas automáticas de la 038c corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 039a
+
+La 039a es la primera entrega de la 039 (cobro: precio fijo, varios meses y meses futuros, D-43). Cambia el cobro: el precio del plan es el mismo todo el mes, aunque la inscripción sea a mitad de mes. Quien se inscribe paga el mes completo y recibe todas las clases del plan. No hay códigos de descuento: la secretaria o el administrador ajustan el monto a mano, con un motivo, también al renovar. Tiene una migración nueva, `20261224060000_precio_fijo`, que **borra** la tabla de códigos de descuento y sus columnas en las matrículas. Las entregas 039b y 039c traen sus propias migraciones.
+
+Esa migración **se detiene si la base de desarrollo o la de pruebas tiene matrículas**, porque no convierte ningún dato. Por eso hay que recrear las dos bases. **Se pierden los datos de desarrollo y de pruebas**: las academias, los usuarios, las inscripciones y los cobros que hayas creado. El código del proyecto no cambia.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+docker compose down -v
+docker compose up -d
+docker compose ps
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `docker compose down -v` borra el volumen donde PostgreSQL guarda las dos bases, la de desarrollo y la de pruebas, porque el contenedor es uno solo. `docker compose up -d` lo vuelve a encender vacío. Antes de seguir, `docker compose ps` debe decir `(healthy)`; si dice `starting`, espera unos segundos y repite el comando.
+- `npm run db:preparar` crea el rol y las dos bases, aplica las migraciones (también `20261224060000_precio_fijo`) y corre la semilla. Úsalo en lugar de `npm run db:migrar`, que no corre la semilla.
+
+**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta. El mensaje dice «Falló el paso: Migrando la base de desarrollo» (o «Migrando la base de pruebas») y, en el error de PostgreSQL, «Recrea la base de desarrollo: hay matrículas en «aquagestion» y la migración del precio fijo no las convierte» (o el nombre de la base de pruebas). Prisma ya anotó la migración como fallida en la base. Recrear las dos bases lo arregla, porque borra esa anotación: usa los tres comandos de `docker compose` de arriba y después `npm run db:preparar`. Más detalles en «La migración `20261224060000_precio_fijo` se detiene», en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **El precio es el del plan, sin importar el día.** Abre **http://localhost:5173/a/delfines/inscripcion**, responde **A mí (soy mayor de edad)**, llena los datos y elige un plan y su horario. En **Resumen y confirmación**, el cuadro **Monto a pagar** muestra el precio completo del plan y dice «El precio ya incluye IGV.». Si en ese mes quedan menos fechas de tu horario que clases del plan, el texto dice «Pagas el mes completo y recibes las N clases del plan.», cuántas fechas quedan y «consulta con la academia cómo recuperar las demás».
+2. **Sin códigos de descuento.** En el resumen no hay campo **Código de descuento**. En el menú del panel no aparece **Códigos de descuento**, y la dirección **/panel/descuentos** responde «Página no encontrada».
+3. **Ajustar el monto.** Entra como la secretaria (`10000002`) y haz el ajuste de la sección anterior, «Ajustar el monto (la secretaria y el administrador)». Debe aparecer el botón, el monto nuevo y el motivo.
+4. **Renovar con otro monto.** Entra como el administrador (`10000001`) o la secretaria, abre en **Alumnos y carnets** un alumno que tenga un mes por renovar (ver «Probar la renovación de la mensualidad») y pulsa **Renovar**. Elige **Mes a renovar**, el plan y el horario. Debajo de la cotización, pulsa **Cambiar el monto**, escribe el **Monto a cobrar (S/)** y el **Motivo del cambio**, de 3 a 200 caracteres. El cuadro dice «Precio S/ … · Rebaja S/ … · Total S/ …» y el botón **Cobrar** muestra el total nuevo. Con **No cambiar el monto** vuelve el precio del plan. En efectivo, el ingreso entra a tu caja de hoy; con Yape o transferencia, el pago queda por verificar con el monto ajustado.
+5. **Un doble clic no cobra dos veces.** Si la misma renovación llega dos veces con la misma clave, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
+6. **El reporte de ajustes.** Entra como el administrador, abre **Reportes**, en el grupo **Dinero** elige **Ajustes de monto** y pulsa **Ver reporte** con un rango que incluya hoy. Debe aparecer el cobro de ejemplo de `delfines` con la renovación de «Rebaja de ejemplo por hermanos» (S/ 100.00) y los ajustes que hiciste y cobraste. Arriba salen los cobros con ajuste, el monto calculado, las rebajas, los recargos y el monto cobrado. El filtro **Quién ajustó** deja solo a una persona. Con **Descargar Excel**, el archivo trae las hojas «Por persona» y «Ajustes».
+7. **La secretaria no ve ese reporte.** Entra como la secretaria: en **Reportes** no aparecen **Ajustes de monto** ni **Excepciones del administrador**, y la API responde 403 si pide directamente R9 o R13.
+8. **Las excepciones.** Como administrador, en **Reportes**, grupo **Asistencia y operación**, elige **Excepciones del administrador**. Cada ajuste hecho aparece como «Ajustes de monto», con la fecha, quién lo hizo y el motivo, también si es de una renovación y aunque no se haya cobrado.
+9. **El ticket.** Imprime el ticket de un cobro ajustado (ver "Probar el cobro en efectivo, el ajuste y el ticket"): muestra el total cobrado y no tiene líneas de descuento.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 039b
+
+La 039b es la segunda entrega de la 039 (un pago para varios meses, modelo). Cambia dónde se guarda el dinero: el precio, el monto y el ajuste pasan a un **cobro**, y cada mes sigue en su matrícula. **Con la API de hoy, todo sigue vendiendo un solo mes.** Vender varios meses llega con la 039c. Tiene una migración nueva, `20261224120000_cobros`, que crea la tabla de cobros y cambia las matrículas y los pagos.
+
+Esa migración **se detiene si la base de desarrollo o la de pruebas tiene matrículas**, porque no convierte ningún dato. El mensaje dice «Recrea la base de desarrollo: hay matrículas en…» (o lo mismo con la base de pruebas) y cita esta sección. Para arreglarlo, haz los mismos pasos que en «Después de traer la historia 039a» para recrear las bases: `git pull`, `npm ci`, `docker compose down -v`, `docker compose up -d`, `docker compose ps` y `npm run db:preparar`. **Se pierden los datos de desarrollo y de pruebas**: las academias, los usuarios, las inscripciones y los cobros que hayas creado.
+
+Si traes la 039a y la 039b juntas, por ejemplo porque no tenías la 039a, recrea las dos bases **una sola vez**: el mismo paso sirve para las dos migraciones.
+
+**Si ya lo intentaste y falló**, repetir solo `npm run db:preparar` no basta: Prisma ya anotó la migración `20261224120000_cobros` como fallida. Recrea las dos bases con los tres comandos de `docker compose` y después `npm run db:preparar`, como en la sección de la 039a.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`. Con un mes, todo se ve igual que antes:
+
+1. **Inscribirse.** Abre **http://localhost:5173/a/delfines/inscripcion**, llena los datos y elige un plan y su horario. El monto, el horario y el resumen son los de siempre.
+2. **La solicitud.** Entra como la secretaria (`10000002`) y abre **Solicitudes** en el panel: la solicitud aparece con su mes, su monto y su estado de siempre.
+3. **Cobrar o aprobar.** Cobra en efectivo o aprueba un Yape (ver «Probar el cobro en efectivo, el ajuste y el ticket» y «Probar el pago con Yape o transferencia»). El ticket, la caja y el estado del alumno se ven igual que antes.
+4. **Renovar.** Renueva un mes (ver «Probar la renovación de la mensualidad»). La pantalla dice lo mismo que antes, con el monto del plan o el ajustado.
+5. **Asistencia.** Marca la asistencia de un alumno con su pago confirmado (ver «Probar la asistencia»). Descuenta de su mes, como antes.
+6. **Reportes.** Como administrador, abre **Reportes** (R1, R2 y R9) con un rango que incluya hoy. Los totales son los de antes, y el ingreso de cada cobro aparece una sola vez.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Después de traer la historia 039c
+
+La 039c es la tercera y última entrega de la 039 (cobro: varios meses y meses futuros, D-43). Cambia cuántos meses se compran y cómo se aparta el lugar. Ahora se puede inscribir o renovar de 1 a 12 meses, desde el mes en curso hasta doce meses después, con un solo pago. Desde el día 15, el mes en curso solo se inscribe en recepción. Quita «Inscripción anticipada» de Clases y el campo «Días de prioridad para renovar» de Configuración. Agrega «Pagado hasta», «Liberar meses» (solo administrador, sin devolver dinero) y el cambio de horario «Este mes y los siguientes ya pagados».
+
+Tiene una migración nueva, `20261225120000_sin_aperturas`. Borra la tabla de aperturas y la clave de días de prioridad, y agrega a las matrículas la marca de las liberadas. **No convierte datos y no exige recrear la base**: no hace falta `docker compose down -v`, y no se pierde nada. Si traes la 039b y la 039c juntas, sigue primero «Después de traer la historia 039b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración nueva a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla solo agrega a `delfines` dos alumnos de ejemplo con meses pagados por delante, Lucía Ramos Ortiz (DNI `20000006`) y Joaquín Salazar Nieto (DNI `20000007`); si ya existen, no los vuelve a crear.
+- Si `npm run db:preparar` se detiene, lee el mensaje que muestra y vuelve a ejecutarlo.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. **Inscribirse de varios meses:** sigue «Probar la inscripción de uno o varios meses».
+2. **Renovar de varios meses:** sigue «Probar la renovación de la mensualidad», paso 9, y «Probar liberar meses y «Pagado hasta»» para ver la fecha **Pagado hasta**.
+3. **Cambiar el horario en adelante:** sigue «Probar el cambio de horario», paso 6.
+4. **Liberar meses:** sigue «Probar liberar meses y «Pagado hasta»», solo con el administrador.
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. **La corrida de carga con ofertas de 12 meses todavía no se ha hecho**: esta guía no trae sus cifras; ver `docs/guia-carga.md`.
+
+## Después de traer la historia 043a
+
+La 043a es la primera entrega de la 043 (pagos pendientes y bloqueo de la cuenta, D-43, punto 20). Avisa al alumno en su panel cuando su mensualidad terminó. Si pasan 15 días sin renovar, bloquea su cuenta: solo ve el mensaje para pagar y puede cambiar su contraseña. Después del pago, la secretaria o el administrador pulsan **Reactivar cuenta** en la ficha del alumno. También agrega a **Mensualidades** las listas **Por empezar** y **Por reactivar**. Tiene una migración nueva, `20261226120000_bloqueos_cuenta`, que crea la tabla de bloqueos. **No convierte datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si traes también la 039c, sigue primero «Después de traer la historia 039c».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió (el esquema de Prisma cambió; no hay paquetes nuevos). No hay variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración nueva a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla agrega a `delfines` tres alumnos con cuenta, inventados: Andrea Flores Díaz (DNI `20000008`), Bruno García León (DNI `20000009`) y Carla Herrera Poma (DNI `20000010`). Si ya existen, no los vuelve a crear.
+- **En una base antigua**, los alumnos que solo tienen meses viejos pagados quedan bloqueados al subir esta entrega. Es lo previsto (D-43): los días se cuentan desde el último día de su último mes pagado. Para reactivar a uno, cóbrale el mes en curso desde su ficha (**Renovar**) y, cuando termine, pulsa **Reactivar cuenta**. Pagar no la reactiva sola: el botón aparece después del pago, y alguien lo tiene que pulsar.
+- Si la secretaria de `delfines` tiene una caja abierta cuando corres la semilla, la semilla no crea a Carla y lo dice: «No se agregó la cuenta de ejemplo por reactivar a delfines: la secretaria de ejemplo tiene una caja abierta (ciérrala y repite la semilla)». Cierra esa caja en **Caja** y repite `npm run db:preparar`.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar los avisos y el bloqueo de la cuenta».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pagos-pendientes.spec.ts`) crea su propia academia por SQL; su caso a) depende del día en que corra.
+
+## Después de traer la historia 043b
+
+La 043b es la segunda y última entrega de la 043 (asistencia sin pago, D-43, punto 19). La secretaria puede dar a un alumno un permiso para asistir sin haber pagado el mes en curso, con un tope de clases. La asistencia se cuenta, queda pendiente de avisar a sus padres y se descuenta de la mensualidad si después paga ese mes. Tiene dos migraciones nuevas, `20261227120000_tipo_asistencia_sin_pago` y `20261227120100_permisos_sin_pago`. **No convierten datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 043a, sigue primero «Después de traer la historia 043a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica las dos migraciones a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. Las migraciones dan al rol `aquagestion_app` los permisos que necesita sobre las tablas nuevas; no hay que hacer nada más.
+- La semilla agrega a `delfines` un permiso de ejemplo para Camila Sofía Huamán Torres (DNI `20000004`): 4 clases en el mes en que la siembras. Si ella ya tiene un permiso o una mensualidad de ese mes, no lo agrega y lo dice en la consola. Si todavía no pasó ningún lunes, miércoles o viernes del mes, no hay asistencias de ejemplo y el permiso sale con 0 de 4 usadas.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la asistencia sin pago».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/asistencia-sin-pago.spec.ts`) siembra su propia academia por SQL.
+
+## Después de traer la historia 044
+
+La 044 agrega el reporte de inscripciones en línea (D-43, punto 21): el administrador ve y descarga en Excel quiénes se inscribieron por la página y pagaron por Yape o transferencia, con su voucher y su foto. **No tiene migraciones y no cambia la semilla**: no hace falta `docker compose down -v`, ni recrear las bases, y no se pierde nada. Si todavía no tienes la 043b, sigue primero «Después de traer la historia 043b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- No hace falta `npm ci`: no hay paquetes nuevos y el esquema de Prisma no cambió. No hace falta `npm run db:preparar`: no hay migraciones ni datos de ejemplo nuevos. No hay variables nuevas en tu `.env`.
+- `npm run dev` vuelve a compilar el paquete de contratos (`packages/contratos`), que sí cambió. No hace falta nada más.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el reporte de inscripciones en línea».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E nuevo.
+
+## Después de traer la historia 045a
+
+La 045a trae las clases extra (D-43, punto 15): la secretaria o el administrador asigna a un alumno clases de su mes en otros días u horas, una o varias a la vez, y puede cambiarlas o quitarlas. Además, la asistencia ya es por hora y no por día. Tiene dos migraciones nuevas, `20261228120000_asistencia_una_por_hora` y `20261228120100_clases_extra`. **No convierten datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 044, sigue primero «Después de traer la historia 044».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes nuevos ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica las dos migraciones a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla agrega a `delfines` hasta dos clases extra de ejemplo para Lucía Ramos Ortiz (ver «Probar las clases extra»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar las clases extra».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/clases-extra.spec.ts`) siembra su propia academia por SQL.
+
+
+## Después de traer la historia 045b
+
+La 045b es la segunda y última entrega de la 045 (D-43, punto 15). La secretaria también puede pasar a un alumno las clases que no usó el mes anterior, igual que el administrador, y esas clases valen hasta el último día del mes en curso. Hay una lista nueva, **Clases por completar**, en el menú de recepción, y el alumno ve en su panel cuántas clases le faltan programar. **No tiene migraciones, paquetes ni variables nuevas**: no hace falta `npm ci`, ni `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 045a, sigue primero «Después de traer la historia 045a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run db:preparar
+npm run dev
+```
+
+- `npm run db:preparar` corre la semilla, que agrega a `delfines` a Ximena Torres Campos (DNI `20000011`), la alumna de ejemplo de «Clases por completar» (ver «Probar el pase de clases y los avisos»). Si ya existe, no la vuelve a crear. Si solo quieres correr la semilla, usa `npm run db:semilla`.
+- La semilla crea a Ximena con las matrículas del mes en que se siembra. Si la sembraste en otro mes, ya no sale en las listas, porque la semilla no la vuelve a crear. Para verla otra vez, empieza de cero (ver «Borrar la base de desarrollo y empezar de cero»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el pase de clases y los avisos».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`e2e/pruebas/pase-de-clases.spec.ts`) crea su propia academia por SQL en cada corrida.
+
+## Después de traer la historia 035a
+
+La 035a trae la asistencia de los entrenadores (D-42, puntos 4 y 5). Cada entrenador tiene su QR: recepción lo lee en el mismo escáner de **Asistencia**, y la secretaria o el administrador registran a mano una llegada, un reemplazo o una anulación. Tiene **una migración nueva**, `20261229120000_asistencia_entrenadores`: crea tres tablas y da un QR a cada entrenador que ya existe. **No convierte datos y no hace falta recrear las bases**: no hace falta `docker compose down -v`, y no se pierde nada. Si todavía no tienes la 045b, sigue primero «Después de traer la historia 045b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` instala lo que cambió: el esquema de Prisma cambió y el cliente de Prisma se vuelve a generar. No hay paquetes nuevos ni variables nuevas en tu `.env`.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas, y corre la semilla. La semilla da un QR a los entrenadores de `delfines` que no lo tengan (Mario Castro Vega y Paula Fuentes Ibarra, por ejemplo). Si la academia todavía no tiene asistencias de entrenadores, también agrega un lunes de ejemplo (ver «Probar la asistencia de los entrenadores»).
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la asistencia de los entrenadores».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. No hay E2E en esta entrega: llega con la 035b.
+
+## Después de traer la historia 035b
+
+La 035b trae el reporte **Asistencia de entrenadores** (R6), con su Excel y su PDF, y **«Mi asistencia»**, que el entrenador abre desde «Mi QR». **No tiene migraciones, paquetes ni variables nuevas** respecto de la 035a: no hace falta `npm ci` ni `npm run db:preparar`, no hace falta `docker compose down -v`, y no se pierde nada. La semilla no cambia: el lunes de ejemplo de la 035a sirve también para este reporte. Si todavía no tienes la 035a, sigue primero «Después de traer la historia 035a».
+
+Si ya tenías el proyecto con la 035a, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- `npm run dev` vuelve a compilar el paquete de contratos antes de arrancar, así que el reporte nuevo ya está disponible. Si algo no aparece, cierra `npm run dev` con Ctrl+C y vuelve a ejecutarlo.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el reporte de asistencia de entrenadores y «Mi asistencia»».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/asistencia-entrenadores.spec.ts`: siembra su propia academia por SQL y levanta su propia API con el reloj movido, así que no depende del día ni de la hora en que corre.
+
+## Después de traer la historia 036a
+
+La 036a trae la pantalla **Auditoría**, solo para el administrador: quién hizo cada operación importante, cuándo y qué cambió, con filtros y el detalle del antes y el después. Solo consulta: nadie puede cambiar ni borrar lo que aparece. Tiene **una migración nueva**, `20261230120000_auditoria_inalterable`: agrega los disparadores que impiden cambiar o borrar la auditoría, y los índices de la consulta. **No cambia ninguna fila ni convierte datos**: no hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 035b, sigue primero «Después de traer la historia 035b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma: el esquema cambió, porque hay índices nuevos en `auditoria`, `clases_particulares` y `multimedia`.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas. También corre la semilla, que no cambió en esta historia: repetirla no duplica ni modifica nada. Si prefieres solo la migración, `npm run db:migrar` (la de desarrollo) y `npm run db:migrar:pruebas` (la de pruebas) hacen lo mismo sin la semilla.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la auditoría».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/auditoria.spec.ts`: la secretaria cambia un horario y el administrador lo encuentra en «Auditoría». No depende del día ni de la hora.
+
+## Después de traer la historia 036b
+
+La 036b trae la descarga de **Auditoría** a Excel, y **Ver datos anteriores** en el detalle de «Editó los datos de un alumno»: los valores de antes y de después de una edición de alumno, sin los datos de salud. Solo lo ve el administrador, y quedan anotadas las descargas y las consultas de datos anteriores (estas, una por persona, edición y día). Tiene **una migración nueva**, `20261231120000_datos_anteriores_visibles`: agrega dos columnas calculadas a `cambios_datos_alumno` (sin los datos de salud), un CHECK con los 21 campos que conoce la edición de datos y los permisos de lectura de esas dos columnas para la aplicación. **No cambia ni borra ninguna fila**: las ediciones ya guardadas quedan con sus columnas. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 036a, sigue primero «Después de traer la historia 036a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma: `schema.prisma` cambió, porque las dos columnas calculadas están en el esquema.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas. También corre la semilla: sus datos de ejemplo no cambian en esta historia, y repetirla no duplica ni modifica nada. Si cambiaste el DNI de la alumna de ejemplo de la clase recuperable (lo permite la 042), repetirla ya no falla por eso. Si prefieres solo la migración, `npm run db:migrar` (la de desarrollo) y `npm run db:migrar:pruebas` (la de pruebas) hacen lo mismo sin la semilla.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la auditoría» y después «Probar el Excel y los datos anteriores de la auditoría».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/diseno.spec.ts`, que revisa el detalle de una edición y «Ver datos anteriores» con respuestas simuladas en el navegador.
 
 ## Entrar a la plataforma y crear una academia de prueba
 
@@ -826,6 +1504,9 @@ Usuarios de ejemplo (los DNI y los nombres son inventados):
 | `delfines`  | 10000002      | Secretaria    | Lucia Benites Rojas  | 10000002           |
 | `delfines`  | 10000003      | Entrenador    | Mario Castro Vega    | 10000003           |
 | `delfines`  | 10000004      | Alumno        | Diego Delgado Soto   | 10000004           |
+| `delfines`  | 20000008      | Alumno        | Andrea Flores Díaz   | 20000008           |
+| `delfines`  | 20000009      | Alumno        | Bruno García León    | 20000009           |
+| `delfines`  | 20000010      | Alumno        | Carla Herrera Poma   | 20000010           |
 | `delfines`  | 10000005      | Entrenador    | Paula Fuentes Ibarra | 10000005           |
 | `tiburones` | 10000001      | Administrador | Elena Espinoza Luna  | 10000001           |
 
@@ -836,7 +1517,7 @@ La contraseña inicial de cada uno es su DNI, y debe cambiarla al entrar. El DNI
 configuración de la academia"). Además tiene un segundo entrenador (Paula Fuentes Ibarra), dos planes y ocho clases de
 ejemplo (ver "Probar planes y clases"), y tres clientes con una solicitud de inscripción (ver "Probar la inscripción pública"). Además tiene una caja cerrada de
 ejemplo del 2 de noviembre de 2026, de la secretaria, y una caja cerrada de hoy del administrador con un ajuste de S/ 20.00
-que la corrige (ver "Probar la caja del día"). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket").
+que la corrige (ver "Probar la caja del día"). Desde la 043a, también una caja cerrada de hoy de la secretaria, con el cobro en efectivo de Carla Herrera Poma (ver «Probar los avisos y el bloqueo de la cuenta»). Además, la solicitud `AQ-SM0001` tiene un ajuste de monto de ejemplo (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Desde la 045b, `delfines` tiene también a Ximena Torres Campos (DNI `20000011`), una alumna de ejemplo sin cuenta de acceso que sale en «Clases por completar» (ver «Probar el pase de clases y los avisos»).
 
 Lo que ves en `/panel` depende del rol:
 
@@ -854,7 +1535,7 @@ Quién restablece a quién: el administrador, a cualquier usuario de su academia
 alumnos; el superadmin, a los administradores de cada academia. Restablecer deja la contraseña igual al DNI, y la persona
 la cambia al entrar. Si olvidas tu contraseña, pide en recepción que la restablezcan.
 
-Todavía no hay la pantalla de auditoría.
+Lo que se hace aquí queda en la auditoría: el administrador lo ve en **Auditoría** (ver «Probar la auditoría»).
 
 ## Probar la configuración de la academia
 
@@ -887,7 +1568,6 @@ columna.
 | ---------------------------------------------------- | ------------ | ----------------- | --------------------------------------------------------------------------------- |
 | Tolerancia de tardanza (minutos)                     | 10           | de 0 a 30         | La asistencia la usa desde la 009a para marcar puntual o tarde.                                  |
 | Días para marcar una mensualidad "por vencer" (días) | 5            | de 1 a 15         | La 010b la usa para el estado «Por vencer» de la mensualidad.                             |
-| Días de prioridad para renovar (días)                | 5            | de 1 a 15         | La renovación (historia 010a) y la inscripción al mes siguiente (010d) la usan: ver «Probar la renovación de la mensualidad» y «Probar la inscripción al mes siguiente».                                  |
 | Intentos fallidos antes del bloqueo (intentos)       | 5            | de 3 a 10         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
 | Duración del bloqueo (minutos)                       | 15           | de 5 a 60         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
 | Teléfono de la academia                              | Sin teléfono | 6 a 20 caracteres | Ya se ve en la cabecera del panel y en las páginas públicas (ingreso, inscripción y seguimiento). |
@@ -918,31 +1598,28 @@ probarlos con los datos de ejemplo de `delfines`:
    mayúsculas).». Pulsa **Cancelar**.
 5. Pulsa **Editar** en **Plan de prueba**, quita la marca de **Plan activo** y pulsa **Guardar cambios**. El plan aparece
    como **Inactivo**: no se borra, y puedes volver a activarlo.
-6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: siete días por bloques de 1 hora, de
-   08:00 a 20:00, y cada clase en su bloque, con su entrenador y su aforo. En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
+6. Pulsa **← Volver al inicio** y después **Clases y horarios**. Verás la semana: seis días, de lunes a sábado, por bloques de 1 hora, de
+   06:00 a 21:00, y cada clase en su bloque, con su entrenador. (Hasta la 038b, cada clase mostraba su aforo; desde ella, cada bloque muestra «ocupados de cupo» o «Cerrada», ver «Después de traer la historia 038b».) En `delfines` hay ocho clases de ejemplo: el **lunes a las 18:00**, una Básico con Mario Castro y una Intermedio con Paula
    Fuentes (dos entrenadores distintos en el mismo bloque); el lunes a las 19:00, una Intermedio con Mario; el miércoles a las
    18:00, una Avanzado con Mario; el viernes a las 18:00, una Básico con Mario; y Básico a las 18:00 con Paula los
    **martes, miércoles y jueves** (estas tres las añadió la historia 005a).
 7. Pulsa **Nueva clase** y crea una clase que choca: **Nivel** Avanzado, **Días** Lunes, **Bloque** 18:00 a 19:00,
-   **Entrenador** «Castro Vega, Mario» y **Aforo (alumnos)** `25`. Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
+   **Entrenador** «Castro Vega, Mario». (Hasta la 038b, el formulario pedía **Aforo (alumnos)** `25`.) Pulsa **Crear clase**: junto a **Días** aparece «El lunes ese
    entrenador ya tiene otra clase activa a esa hora. No se creó ninguna clase: quita ese día o elige otro entrenador.», porque
    Mario ya tiene la Básico del lunes a las 18:00. Ahora cambia **Nivel** a Básico y **Entrenador** a «Fuentes Ibarra, Paula»,
    y pulsa **Crear clase** otra vez: junto a **Días** aparece «El lunes ya hay una clase activa de ese nivel a esa hora. No se
    creó ninguna clase: quita ese día o cambia el nivel o la hora.».
 8. Crea una clase que sí cabe: **Nivel** Avanzado, **Días** Viernes, **Bloque** 18:00 a 19:00, **Entrenador** «Fuentes
-   Ibarra, Paula» y **Aforo (alumnos)** `20`. Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
+   Ibarra, Paula». Pulsa **Crear clase**: aparece «Clase creada: Avanzado, viernes de 18:00 a
    19:00.».
 9. Crea varias clases a la vez: en **Nueva clase**, marca varios días en **Días** y pulsa el botón **Crear N clases** (N es el
-   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque, entrenador y aforo, o ninguna si un día
+   número de días marcados). Se crea una clase por día, con el mismo nivel, bloque y entrenador, o ninguna si un día
    choca. Los pasos con datos de ejemplo están en «Después de traer la historia 024».
-10. Prueba el aforo: pulsa la clase Avanzado del viernes en la grilla y después **Editar clase**. Escribe `19` en **Aforo
-   (alumnos)** y pulsa **Guardar cambios**: aparece «El aforo debe ser de 20 a 50 alumnos.». Escribe `50`, guarda, y
-   aparece «Clase guardada.». El aforo acepta exactamente de 20 a 50.
-11. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
+10. Desactiva una clase: en **Editar clase**, quita la marca de **Clase activa** y pulsa **Guardar cambios**. En la grilla,
     la clase aparece con la insignia **Inactiva**, y su bloque queda libre para otra clase del mismo nivel.
-12. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
+11. Ver la grilla en el celular: en Chrome o Edge, pulsa **F12**, luego el icono del celular (o **Ctrl+Mayús+M**) y elige
     un modelo. También sirve reducir la ventana a menos de 768 píxeles de ancho. Verás los días como botones (**Lunes**,
-    **Martes**, **Miércoles**, **Jueves**, **Viernes**, **Sábado** y **Domingo**) y la grilla muestra un solo día; los bloques sin clases dicen
+    **Martes**, **Miércoles**, **Jueves**, **Viernes** y **Sábado**) y la grilla muestra un solo día; los bloques sin clases dicen
     «Sin clases». Al abrir la página aparece el día de hoy según la hora de Lima. Pulsa **Viernes** para ver las clases del
     viernes.
 
@@ -950,7 +1627,7 @@ Otras comprobaciones:
 
 - Con una cuenta de secretaria, entrenador o alumno, **Planes** y **Clases y horarios** no aparecen en el menú del
   panel. Si entran a `/panel/planes` o `/panel/clases`, la página dice «No tienes permiso para ver esta página».
-- Los planes y las clases no tienen botón para borrarlos: se desactivan.
+- Las clases no tienen botón para borrarlas: se desactivan. Un plan se desactiva; uno que nunca tuvo alumnos se puede eliminar desde la 037a (ver «Después de traer la historia 037a»).
 - Crea o edita un plan con **Vigente desde** en una fecha futura: aparece como **Programado**. Con **Vigente hasta** en una
   fecha pasada, aparece como **Vencido**.
 - Repetir `npm run db:semilla` no duplica nada ni cambia lo que hayas editado. Los planes de ejemplo se reconocen por su
@@ -966,101 +1643,32 @@ diciembre. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
    **Clases y horarios**.
 2. Pulsa **Nueva clase** y crea una clase que empieza en enero: **Nivel** Intermedio, **Días** Martes, **Bloque** 19:00 a
-   20:00, **Entrenador** «Fuentes Ibarra, Paula» y **Aforo (alumnos)** `20`. En **Vigencia de la clase**, en **Se dicta
+   20:00, **Entrenador** «Fuentes Ibarra, Paula». En **Vigencia de la clase**, en **Se dicta
    desde**, elige enero de 2027: en Chrome o Edge el campo se escribe `mm/aaaa`, así que escribe `01/2027`. Deja **Hasta**
    vacío y pulsa **Crear clase**. Debe aparecer «Clase creada: Intermedio, martes de 19:00 a 20:00.». Si ya creaste esta
    clase antes, usa el jueves a la misma hora.
 3. En la grilla, el bloque del **martes de 19:00 a 20:00** muestra la clase con **Desde ene. 2027**.
-4. Compara la oferta de diciembre con la de enero. La inscripción pública ofrece el mes siguiente solo durante la ventana
-   de renovación, que con la configuración por defecto (5 días) empieza el 27/12. Para probarlo hoy, entra a
-   **Configuración**, pon **Días de prioridad para renovar** en `15` y pulsa **Guardar cambios**: desde el 17/12 se abre
-   enero, como en «Probar la inscripción al mes siguiente». Desde la 031b hay otra forma, sin subir los días: abre enero en
-   **Clases y horarios** (ver «Probar la inscripción anticipada»). Luego abre http://localhost:5173/a/delfines/inscripcion:
-   - Elige **Este mes, desde hoy** (diciembre). En **Plan y horario**, elige el **Nivel** Intermedio y el plan
-     **2 veces por semana** (martes y jueves). La clase del martes de 19:00 **no** aparece: el paso dice «No hay clases con
-     cupo para este plan y nivel.».
-   - Vuelve al primer paso y elige **Enero completo, desde el 1**. Con el mismo nivel y plan, la clase del martes de 19:00
-     **sí** aparece, con **20 cupos**.
+4. Compara la oferta de diciembre con la de enero. Desde la 039c, la inscripción pública ofrece los meses del plan sin esperar
+   a los últimos días del mes y sin subir ningún valor en **Configuración** (ver «Probar la inscripción de uno o varios
+   meses»). Luego abre http://localhost:5173/a/delfines/inscripcion:
+   - En **Plan y horario**, elige el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). En **¿Desde qué mes?**, elige **diciembre de 2026**: el martes de 19:00 aparece con los cupos de esa hora, tenga clase o no (desde la 038b; ver «Después de traer la historia 038b»).
+   - Cambia **¿Desde qué mes?** a **enero de 2027**. Con el mismo nivel y plan, el martes de 19:00 sigue apareciendo, con los cupos de esa hora en enero.
    - No envíes la inscripción: esta prueba es solo de la oferta.
 5. Acorta la vigencia de una clase con alumnos. En la grilla, busca una clase con **Ver alumnos (N)** y N mayor que 0: son
    los alumnos de este mes. En los datos de ejemplo es la **Básico** del **lunes a las 18:00**, con Castro Vega, Mario, si
    `npm run db:preparar` se corrió este mes. Ábrela con **Editar clase**, escribe `01/2027` en **Se dicta desde** y pulsa
    **Guardar cambios**. No se guarda nada: junto a **Se dicta desde** aparece «Tiene alumnos en diciembre de 2026: muévelos
    antes de cambiar la vigencia.». Pulsa **Cerrar** y comprueba que la clase no muestra **Desde ene. 2027**.
-6. Deja la academia como estaba: en **Configuración**, vuelve a poner **Días de prioridad para renovar** en `5` (vale para
-   toda la academia) y pulsa **Guardar cambios**. Si no vas a usar la clase de prueba, desactívala con **Editar clase**:
-   quita **Clase activa** y pulsa **Guardar cambios**. No tiene alumnos, así que se puede.
+6. Deja la academia como estaba. Si no vas a usar la clase de prueba, desactívala con **Editar clase**: quita **Clase activa**
+   y pulsa **Guardar cambios**. No tiene alumnos, así que se puede.
 
 Otras comprobaciones:
 
 - Las clases de ejemplo no tienen vigencia: la grilla no les pone ninguna marca, y se dictan todos los meses.
 - Dos clases del mismo nivel, o del mismo entrenador, en el mismo bloque chocan aunque sus meses no se crucen. Si el horario
-  sigue igual en enero, usa la misma clase y súbele el aforo; sus alumnos de diciembre conservan la prioridad. Para cambiar
+  sigue igual en enero, usa la misma clase y súbele el aforo (hasta la 038b; desde ella, el cupo de cada hora se escribe en **Configuración**, en **Cupos por hora**); sus alumnos de diciembre conservan la prioridad. Para cambiar
   de entrenador desde enero, edita la clase el 01/01.
 - Las pruebas automáticas de la 031a corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
-
-## Probar la inscripción anticipada
-
-La inscripción anticipada (historia 031b) la decide el administrador. Desde la fecha que elija, el mes siguiente se puede
-inscribir completo, aunque todavía no empiece la ventana de renovación. **No hace falta subir «Días de prioridad para
-renovar»**: la apertura se pone en **Clases y horarios**.
-
-Este recorrido supone que hoy es diciembre de 2026, porque abre enero. Si ya estás en enero de 2027, cambia enero por febrero
-y febrero por marzo en los pasos. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
-
-**Abrir enero desde Clases**
-
-1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`, y abre
-   **Clases y horarios**.
-2. Baja hasta la sección **Inscripción anticipada**, debajo de la grilla. Tiene una tarjeta para **Enero de 2027** y otra para
-   **Febrero de 2027**. Sin apertura, la de enero dice «Las inscripciones para enero se abren el 27/12 (últimos 5 días de
-   diciembre).», con la configuración por defecto.
-3. Pulsa **Abrir desde…** en la tarjeta de enero. En el campo **Abrir enero de 2027 desde** elige el 1 de diciembre de 2026
-   (en Chrome o Edge se escribe `01/12/2026`) y pulsa **Guardar**. La tarjeta dice «Abiertas desde el 1/12.». Si hoy es
-   diciembre, **Abrir hoy** también sirve: abre enero desde hoy.
-4. En la tarjeta de febrero, la apertura solo acepta un día de enero. Si eliges otra fecha, la web dice «La fecha debe ser un
-   día del mes anterior al que se abre.». Una apertura de febrero, guardada ahora, no cambia lo que se ofrece en diciembre.
-
-**Ver el formulario público con los dos meses**
-
-5. Abre http://localhost:5173/a/delfines/inscripcion en una ventana privada. En el paso **¿Desde cuándo?** aparecen dos
-   opciones: **Este mes, desde hoy** (diciembre) y **Enero completo, desde el 1**. Debajo dice «Puedes elegir enero hasta el
-   31/12.». Sin la apertura y fuera de la ventana, el paso no aparece.
-6. Elige **Enero completo, desde el 1**, el **Nivel** Intermedio y el plan **2 veces por semana** (martes y jueves). Dice «Los
-   planes y los cupos son de enero de 2027.». Si creaste la clase de «Probar la vigencia de las clases» (martes de 19:00),
-   aparece con **20 cupos**; si no, elige otra clase con cupo para enero.
-
-**Inscribir y cobrar**
-
-7. Completa los datos como en «Probar la inscripción pública», con un DNI que no esté en `delfines` y que no hayas usado antes,
-   por ejemplo `30000003`. En **Resumen y confirmación**, la fila **Mes** dice «Enero de 2027, desde el 1/01».
-8. Cobra en efectivo como recepción: entra como la secretaria (`10000002`), abre **Solicitudes de inscripción** y cobra la
-   solicitud como en «Probar el cobro en efectivo, el ajuste y el ticket». Hace falta tu caja abierta (ver «Probar la caja del
-   día»). Al cobrar, la persona pasa a alumna con la mensualidad de enero, aunque todavía sea diciembre.
-
-**Renovar con el mes por defecto**
-
-9. Como la secretaria, entra a **Alumnos y carnets** y busca `huaman`. Sale **Huamán Torres, Camila Sofía** (DNI `20000004`),
-   con la insignia **Vencido** y sin mensualidad de diciembre. En su ficha, la sección **Renovación** dice «Se puede renovar:
-   diciembre de 2026 y enero de 2027.» y que la renovación del mes siguiente está abierta del 01/12/2026 al 31/12/2026.
-10. Pulsa **Renovar**. El **Mes a renovar** es **diciembre de 2026**, no enero: a Camila le falta la mensualidad de diciembre, y
-    el mes por defecto es ese. Para renovar enero, cambia el **Mes a renovar** a **enero de 2027**. Después cierra la ventana
-    sin cobrar.
-11. Si el alumno ya tiene su mensualidad de diciembre (por ejemplo, después de cobrarle la renovación de «Probar la renovación de
-    la mensualidad»), el mes por defecto es **enero de 2027**.
-
-**Quitar la apertura**
-
-12. Vuelve a **Clases y horarios** y pulsa **Quitar apertura** en la tarjeta de enero. La tarjeta vuelve a decir «Las
-    inscripciones para enero se abren el 27/12 (últimos 5 días de diciembre).». Recarga el formulario público: el paso
-    **¿Desde cuándo?** ya no aparece. Si hoy ya está la ventana de renovación (los últimos 5 días de diciembre), enero sigue
-    ofreciéndose por la ventana.
-13. Quitar la apertura no borra lo que ya se hizo: la inscripción de enero de los pasos 7 y 8, con su cobro, sigue valiendo.
-    Al dejar la academia como estaba, quita también la apertura de febrero si la pusiste.
-
-Otras comprobaciones:
-
-- Las pruebas automáticas de la 031b corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la inscripción pública
 
@@ -1068,21 +1676,21 @@ La inscripción (historia 005a) no pide sesión: cualquier persona la llena desd
 `npm run dev` encendido, prueba el flujo completo con `delfines`:
 
 1. Abre **http://localhost:5173/a/delfines/inscripcion**. Verás el nombre de la academia, su teléfono y el formulario
-   **Inscripción**, en pasos: **Datos personales**, **Ficha médica**, **Apoderado** (solo si la persona es menor de 18 años),
-   **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
-2. En **Datos personales**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los apellidos,
-   la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior técnico** y
-   **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, elige el tipo de sangre. El **contacto de
-   emergencia** también es opcional: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
-   deja los dos vacíos. Lo demás es opcional. Pulsa **Siguiente** en cada paso.
-3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Solo verás los planes vigentes de ese nivel, y
-   solo las clases con cupo. Elige un plan y una clase por cada día, tantas como indique el plan (en el de 3 veces por
-   semana, tres). Pulsa **Siguiente**: la página calcula el monto.
+   **Inscripción**, en pasos: **¿A quién inscribes?**, **Datos personales del alumno**, **Apoderado** (solo si la persona es menor de 18 años, y va antes
+   de la ficha), **Ficha médica**, **Plan y horario**, **Foto (opcional)** y **Resumen y confirmación**.
+2. En **¿A quién inscribes?**, elige **A mí (soy mayor de edad)** y pulsa **Siguiente**. Después, en **Datos personales del alumno**, escribe un DNI que no esté en `delfines`, por ejemplo `30000001`, y los nombres, los
+   apellidos, la fecha de nacimiento y el celular. El **Grado de estudios** es opcional, y ahora tiene también **Superior
+   técnico** y **Universidad**, entre «5.° de secundaria» y «No estudia». En **Ficha médica**, el tipo de sangre es opcional:
+   deja **Sin indicar** si no quieres ponerlo («No sé» es otra respuesta). El **contacto de emergencia** también es opcional
+   para una persona mayor de edad: si escribes el nombre, escribe también el celular (y al revés); si no tienes a nadie,
+   deja los dos vacíos. Un menor de edad sí debe tener contacto (ver «Después de traer la historia 037a»). Lo demás es
+   opcional. Pulsa **Siguiente** en cada paso.
+3. En **Plan y horario**, elige el **Nivel** (Básico, Intermedio o Avanzado). Verás todos los planes: los que no son de ese nivel, o que no se pueden elegir ahora, salen desactivados con su motivo. Elige un plan. Si el plan permite varios meses, elige desde qué mes y cuántos (ver «Probar la inscripción de uno o varios meses»). Después, los días del plan (tantos como indique el plan: en el de 3 veces por semana, tres) y una sola hora para todos los días. Pulsa **Siguiente**: la página calcula el monto.
 4. En **Resumen y confirmación** revisa el monto, que dice «El precio ya incluye IGV.». Marca **Acepto el tratamiento de
    datos personales** y **Acepto el deslinde de responsabilidad**, y pulsa **Enviar inscripción**.
 5. La página **Tu solicitud quedó registrada** muestra tu código (`AQ-` y seis caracteres), el enlace de seguimiento y hasta
-   qué hora está reservado tu cupo (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
-   Si la academia tiene datos de pago (en `delfines`, sí), también verás **Paga con Yape o transferencia**, con el monto, el Yape, la transferencia y, si hay, el WhatsApp de la academia para comprobantes (`987000444`). El botón **Enviar comprobante por WhatsApp** abre WhatsApp en otra pestaña con un mensaje ya escrito. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
+   qué hora está reservado tu lugar (hora de Lima). Copia el código y el enlace: son la única forma de seguir tu solicitud.
+   Si la academia tiene datos de pago (en `delfines`, sí), también verás, arriba, **¿Dudas o ya pagaste? Escríbenos por WhatsApp** con el WhatsApp de la academia para comprobantes (`987000444`) y el botón **Escribir por WhatsApp al 987000444**, que abre WhatsApp en otra pestaña con un mensaje ya escrito. Después vienen **Paga con Yape o transferencia** (con el QR de Yape, desde la 037b, el número y la transferencia) y el monto. La frase «Paga S/ … en recepción o por Yape o transferencia» dice cuánto pagar y hasta cuándo.
    Hoy no sale ningún correo: con el valor por defecto de `CORREO_PROVEEDOR`, el sistema no envía ni registra ninguno, y el enlace solo se ve en esta pantalla (ver «El correo (CORREO_PROVEEDOR)»).
 6. Pulsa **Ver el seguimiento de mi solicitud**. Verás el estado **Pendiente de pago**, el plan, los días y las horas, el
    monto y la fecha límite de la reserva.
@@ -1108,7 +1716,7 @@ Otras comprobaciones:
 
 - Con el DNI `20000001`, que ya tiene una solicitud en `delfines`, el formulario responde «Este DNI ya tiene una inscripción
   o solicitud en esta academia», y ofrece consultar con el código y el DNI.
-- Si una clase se llena antes de que envíes, la página la quita de tu selección y dice «Se llenó: …». Elige otra opción.
+- Si una hora se llena antes de que envíes, la página la quita de tu selección y dice «Se llenó: …». Elige otra opción.
 - Con un código y un DNI que no corresponden, la consulta responde «No encontramos una solicitud con ese código y ese DNI.
   Revísalos e inténtalo de nuevo.». Es el mismo mensaje que si el código no existe.
 - **Límites.** Hay límites por conexión: 60 lecturas por minuto, 30 cotizaciones por minuto, 10 envíos por hora y 10
@@ -1122,60 +1730,37 @@ Otras comprobaciones:
   cero, mira «Borrar la base de desarrollo y empezar de cero».
 - **Recepción.** Las peticiones que haces con tu sesión de administrador o de secretaria (por ejemplo, desde **Nueva inscripción**) no cuentan en los límites de esta sección ni en el de reservas sin pagar. Si cierras la sesión, vuelven a contar.
 
-## Probar la inscripción al mes siguiente
+## Probar la inscripción de uno o varios meses
 
-Durante la ventana de renovación (los últimos días del mes, en la hora de Lima), la inscripción pública y **Nueva inscripción**
-de recepción ofrecen también el mes siguiente completo (historia 010d). También lo ofrecen desde la fecha que el administrador
-abra en **Clases y horarios** (historia 031b, «Probar la inscripción anticipada»). Quien se inscribe para ese mes toma solo los
-lugares que no están apartados para los alumnos que renuevan (ver "Probar la renovación de la mensualidad"). Con `npm run dev`
-encendido:
+Desde la 039c, quien se inscribe elige **desde qué mes** y **cuántos meses** seguidos (de 1 a 12), y paga todo junto con un solo pago. Sirve en la inscripción pública y en **Nueva inscripción** de recepción. Se puede elegir cualquier mes desde el mes en curso hasta doce meses después, siempre que el plan esté vigente en esos meses. No hay ventana de renovación ni apertura: «Inscripción anticipada» y «Días de prioridad para renovar» ya no existen.
 
-**Ver el paso «¿Desde cuándo?»**
+Este recorrido supone que hoy es diciembre de 2026. Si ya estás en otro mes, cambia los meses de los pasos. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
 
-El paso solo aparece dentro de la ventana, que depende de la configuración de la academia. Hay dos formas de verlo:
+**Elegir el mes y la cantidad**
 
-- Cambiar la ventana: entra como administrador de `delfines` (DNI `10000001`), abre **Configuración** (ver "Probar la
-  configuración de la academia"), pon **Días de prioridad para renovar** en 15 y pulsa **Guardar cambios**. La ventana pasa a
-  ser los últimos 15 días del mes (en noviembre, del 16 al 30). Con 1, es solo el último día. Vuelve a poner 5 cuando termines,
-  porque el valor es de toda la academia.
-- Probar en los últimos días del mes: con la configuración por defecto (5 días), la ventana son los últimos 5 días del mes (en
-  noviembre, del 26 al 30).
+1. Abre **http://localhost:5173/a/delfines/inscripcion** en una ventana privada, responde **A mí (soy mayor de edad)**, completa los datos como en «Probar la inscripción pública» y llega a **Plan y horario**.
+2. Elige el **Nivel** Intermedio y el plan **2 veces por semana**. Aparecen **¿Desde qué mes?** y **¿Cuántos meses?**, con los que permite el plan. Si el plan permite un solo mes, no pregunta.
+3. Elige el mes y la cantidad, por ejemplo **enero de 2027** y **3**. Debajo aparece el total con el periodo, como «3 meses · enero a marzo de 2027 · S/ …». Si cambias el mes o la cantidad, la web vuelve a pedir las horas, pero conserva los días y la hora si siguen libres.
+4. Elige los días y una hora. Solo salen las horas con lugar en **todos** los meses elegidos: una hora llena en algún mes sale desactivada con «Llena en febrero», con el nombre del mes.
+5. Pulsa **Siguiente**. En **Resumen y confirmación** aparecen el periodo y el total. Es un solo pago por todos los meses.
 
-Fuera de la ventana y sin apertura del administrador, el formulario es el de siempre: no hay paso **¿Desde cuándo?** y solo se inscribe para el mes en curso.
+**El día 15**
 
-**Recorrer la inscripción**
+6. Desde el día 15 de cada mes, quien se inscribe en línea no puede elegir el mes en curso. Ese mes sale desactivado con «Diciembre ya no se puede elegir en línea: faltan dos semanas para que termine.» (desde el día 22 dice «falta una semana») y el teléfono de la secretaria. En recepción sí se elige, y dice «Precio completo del mes». Si el día 15 llega con el formulario abierto, la web vuelve al paso del plan sin perder lo que escribiste. Estas fechas dependen del día en que pruebes; las pruebas automáticas las cubren cualquier día.
 
-1. Abre **http://localhost:5173/a/delfines/inscripcion**. El primer paso se llama **¿Desde cuándo?** (en la lista de
-   pasos de arriba, «1. ¿Desde cuándo?», desde 640 px de ancho; en el celular, es el título del paso) y pregunta
-   «Elige desde cuándo empiezas».
-2. Hay dos opciones, con el mismo peso:
-   - **Este mes, desde hoy**: «Noviembre de 2026. Empiezas hoy, 28/11, y pagas las clases que quedan del mes.»
-   - **Diciembre completo, desde el 1**: «Diciembre de 2026. Empiezas el 1/12 con el mes entero.»
+**Inscribir y cobrar**
 
-   Debajo dice «Puedes elegir diciembre hasta el 30/11.». Elige una y pulsa **Siguiente**.
-3. En **Plan y horario**, con diciembre elegido, aparece «Los planes y los cupos son de diciembre de 2026.». Solo se ofrecen
-   las clases con cupo libre para ese mes, que pueden ser menos que las de este mes.
-4. Completa los datos como en "Probar la inscripción pública". En **Resumen y confirmación**, la fila **Mes** dice «Diciembre de
-   2026, desde el 1/12» y el monto dice «Monto a pagar por diciembre de 2026».
-5. La página de confirmación dice «Tu inscripción es para: Diciembre de 2026, desde el 1/12.». Tu cupo queda reservado 24 horas,
-   también si la reserva cruza el día 1; la hora está en la misma pantalla.
-6. En el seguimiento (**Ver el seguimiento de mi solicitud**), la fila **Mes** dice lo mismo. En **Solicitudes de inscripción**,
-   la solicitud aparece como «Diciembre de 2026, desde el 1/12 (N clases)», y en **Pagos por verificar**, el pago tiene la misma
-   fila **Mes**.
-7. Para pagar con Yape o transferencia, sigue "Probar el pago con Yape o transferencia". Al aprobar el pago, la persona pasa a
-   alumno en ese momento, sin esperar al día 1, pero su asistencia empieza el 1 de diciembre: antes, el marcado responde «No
-   tiene una mensualidad vigente.». Si rechazas el pago, la solicitud queda en **Pago rechazado**, y se puede subir otro
-   comprobante mientras haya lugar.
+7. Como la secretaria (`10000002`), abre **Solicitudes de inscripción** y cobra la solicitud en efectivo, como en «Probar el cobro en efectivo, el ajuste y el ticket». Hace falta tu caja abierta (ver «Probar la caja del día»). Al cobrar, la persona queda como alumna con todos los meses que compró.
+8. En **Alumnos y carnets**, abre su ficha. En **Mensualidad**, la línea **Pagado hasta** dice el último día del último mes pagado de esa racha, por ejemplo «Pagado hasta el 31/03/2027».
+
+**Renovar varios meses**
+
+9. Como la secretaria o el administrador, abre la ficha de un alumno y pulsa **Renovar**. Elige **¿Desde qué mes?** y la cantidad de meses. El total cobra todo junto. Si uno de esos meses ya está registrado, aunque su pago esté por verificar, la web avisa y no cobra nada.
 
 Otras comprobaciones:
 
-- `/inscripcion/meses` cuenta en las 60 lecturas por minuto de "Probar la inscripción pública", junto con el formulario.
-- Usa un DNI que no esté en `delfines`, por ejemplo `30000002`: la academia no deja inscribir dos veces el mismo DNI.
-- Las pruebas automáticas de la 010d corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
-
-**Todavía no está probado en la PC de Windows de Bryan.** La parte web se verificó con pruebas de componentes y una API
-simulada; el recorrido completo, con la base de datos y el navegador de esa PC, está pendiente. Es la deuda (c) de la 010d en
-`specs/backlog.md`.
+- La ruta que lista los meses por separado (`/inscripcion/meses`) ya no existe: responde 404.
+- Las pruebas automáticas de la 039c corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
 
 ## Probar la foto y el panel de solicitudes
 
@@ -1203,11 +1788,11 @@ la secretaria (`10000002`), de la tabla de "Entrar como usuario de una academia"
    código, nombre, DNI, teléfono, plan, días y horas, monto y fecha límite de la reserva. Cambia el filtro a **Vencidas**,
    **Canceladas** o **Todas** para ver las demás.
 5. Pulsa **Cancelar** en una solicitud. El botón solo aparece en las activas y en las vencidas. Escribe el motivo (de 3 a 200
-   caracteres) y confirma. La solicitud pasa a **Cancelada** y libera el cupo de sus clases. La persona no recibe ningún correo,
+   caracteres) y confirma. La solicitud pasa a **Cancelada** y libera su lugar. La persona no recibe ningún correo,
    y en su enlace de seguimiento verá "Cancelada". Su foto no se borra.
 6. En el menú del panel, **Nueva inscripción** abre en otra pestaña el formulario público de la academia, para inscribir a
    alguien en recepción.
-7. En **Clases y horarios**, cada clase muestra "inscritos / aforo". Esa grilla solo la ve el administrador.
+7. En **Clases y horarios**, cada bloque muestra «ocupados de cupo» o «Cerrada» (hasta la 038b, cada clase mostraba "inscritos / aforo"). Esa grilla solo la ve el administrador.
 8. Busca una solicitud: escribe en **Buscar por código, DNI o nombre** el código (`AQ-…`, con o sin el guion), el DNI completo o parte del nombre o de los apellidos, y pulsa **Buscar** (o Enter). No distingue mayúsculas ni tildes, y solo cuentan las cinco primeras palabras. La búsqueda se hace dentro del filtro que elijas: con **Activas** no aparecen las vencidas. **Quitar búsqueda** vuelve a mostrar la lista.
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. Ninguna escribe en
@@ -1258,7 +1843,7 @@ por la 030a). Con `npm run dev` encendido:
 2. En el menú del panel, pulsa **Caja** (`/panel/caja`). La página se titula **Tu caja** y muestra la caja de quien entra.
    Lo que ves depende de su estado:
    - **Sin caja abierta:** el formulario **Abrir tu caja**. Escribe el **Monto inicial (S/)**, el efectivo con el que
-     empiezas el día. Puede ser 0.
+     empiezas el día, de diez en diez céntimos. Puede ser 0.
    - **Tu caja de hoy abierta:** el resumen, la lista de movimientos y los botones **Registrar egreso** y **Cerrar caja**.
      El administrador ve además **Registrar ajuste**.
    - **Tu caja de hoy cerrada:** el resultado del cierre (esperado, contado, diferencia y observación) y el botón **Abrir
@@ -1270,10 +1855,13 @@ por la 030a). Con `npm run dev` encendido:
    efectivo: el diálogo muestra el **Efectivo disponible**, y si el monto es mayor, el sistema lo rechaza. Un egreso no se
    edita ni se borra. Si te equivocas, explícalo en la observación del cierre.
 4. Para **cerrar la caja**, pulsa **Cerrar caja**. Antes de contar, el diálogo muestra el **Efectivo esperado en el cajón**
-   y el esperado de Yape y de transferencia, que no suman al efectivo. Escribe el **Efectivo contado (S/)**: la diferencia
-   aparece mientras escribes. Si no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa
-   **Cerrar caja** para confirmar. Si entró un movimiento mientras el diálogo estaba abierto, la página lo avisa ("Entró un
-   movimiento nuevo: revisa el conteo.") y vuelve a cargar la caja antes de cerrar.
+   y el esperado de Yape y de transferencia, que no suman al efectivo. Cuenta las **Monedas** y los **Billetes** (cuántas hay
+   de cada valor): el **Efectivo contado** se suma solo. Escribe el **Yape declarado** y la **Transferencia declarada** que
+   entraron a tu caja (si no hubo, `0`) y el **Nombre de quien recibe el efectivo**. Las diferencias aparecen mientras
+   escribes. Si alguna no cuadra, la **Observación (obligatoria)** es obligatoria (de 3 a 500 caracteres). Pulsa **Cerrar caja**
+   para confirmar. Si entró un movimiento mientras el diálogo estaba abierto (también la aprobación de un Yape o una
+   transferencia), la página lo avisa ("Entró un movimiento nuevo: revisa el conteo.") y te muestra el esperado nuevo: revisa
+   tu conteo y pulsa **Cerrar caja** otra vez.
 5. Para **corregir un error de una caja ya cerrada** (solo el administrador): una caja cerrada no se reabre. Con tu caja de
    hoy abierta, pulsa **Registrar ajuste** y elige **Entra dinero** (apareció efectivo que no se había registrado) o **Sale
    dinero** (faltó efectivo o se registró de más). Escribe el **Monto (S/)**, elige la **Caja que corriges** (una caja
@@ -1284,10 +1872,11 @@ por la 030a). Con `npm run dev` encendido:
    caja** (`/panel/cajas`) y pulsa **Cerrar caja**. Cuenta el efectivo como en el paso 4.
 
 Un ejemplo para probar un faltante: abre la caja con **S/ 100.00**, registra un egreso de **S/ 15.50** (por ejemplo,
-"Compra de útiles de limpieza") y cierra con **S/ 80.00** contados. El esperado es S/ 84.50, así que faltan **S/ 4.50**.
-Escribe una observación y confirma: el resultado del cierre queda como **Faltante de S/ 4.50**.
+"Compra de útiles de limpieza") y cierra contando **S/ 80.00** (por ejemplo, 4 billetes de S/ 20), con `0` de Yape y de
+transferencia. El esperado en efectivo es S/ 84.50, así que faltan **S/ 4.50**. Escribe quién recibe el efectivo y una
+observación, y confirma: el resultado del cierre queda como **Faltante**, con la diferencia de **S/ 4.50** en efectivo.
 
-Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia. La pantalla de auditoría llega en la Fase 3.
+Cada apertura, egreso, cierre y ajuste queda en la auditoría de la academia, que el administrador ve en **Auditoría** (ver «Probar la auditoría»).
 
 La caja de ejemplo de `delfines` (2 de noviembre de 2026) es de la secretaria: no aparece en **Caja**, que solo muestra tu
 caja de hoy o la que tengas abierta. Su historial y su PDF están en «Probar el historial y el PDF del cierre». La semilla
@@ -1380,16 +1969,18 @@ El cobro en efectivo (historia 007a) lo hacen el administrador y la secretaria d
 
 Si ya pasó el último día del mes en Lima, la reserva de ejemplo está vencida: la tarjeta dice **Vencida** y no se puede cobrar. Para probar el cobro, inscribe a otra persona (ver "Inscribir desde recepción", más abajo) o empieza de cero.
 
-### Ajustar el monto (solo el administrador)
+### Ajustar el monto (la secretaria y el administrador)
 
-1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar el monto**.
-2. En el diálogo **Ajustar el monto de la solicitud**, escribe el **Nuevo monto (S/)**, un número entero de soles de 1 a 99999, y el **Motivo del ajuste**, de 3 a 200 caracteres. Pulsa **Guardar ajuste**. La tarjeta muestra el nuevo total y la línea **Ajuste**, con el motivo.
+Desde la 039a, la secretaria y el administrador ajustan el monto de una solicitud pendiente de pago. El ajuste no toca la caja, así que no hace falta tener la tuya abierta. Con `npm run dev` encendido, entra como la secretaria (`10000002`) o como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**.
+
+1. En **Solicitudes de inscripción**, busca una tarjeta **Pendiente de pago** que no sea la de `AQ-SM0001`, por ejemplo una que hayas inscrito desde recepción (ver "Inscribir desde recepción", más abajo). La de **AQ-SM0003** tiene un comprobante en revisión y no se ajusta. Pulsa **Ajustar el monto**.
+2. En el diálogo **Ajustar el monto de la solicitud**, escribe el **Nuevo monto (S/)**, un número entero de soles de 1 a 99999, y el **Motivo del ajuste**, de 3 a 200 caracteres. Pulsa **Guardar ajuste**. Aparece «Monto de la solicitud AQ-… ajustado a S/ 35.00.», y la tarjeta muestra el total nuevo y la línea **Ajuste**, con «Monto ajustado (calculado: S/ …). Motivo: …».
 
 Otras comprobaciones:
 
-- La secretaria no ve **Ajustar el monto**, y la API responde 403 si le pide el ajuste directamente.
+- El entrenador y el alumno no ven **Ajustar el monto**, y la API responde 403 si lo piden directamente.
 - Un monto con céntimos (por ejemplo, `35.50`), cero o más de 99999 no se acepta: el diálogo lo dice junto al campo.
-- Una solicitud ya cobrada, vencida, cancelada o con un comprobante en revisión no se ajusta: no aparece el botón, y la API responde 409 `SOLICITUD_NO_AJUSTABLE`.
+- Solo se ajusta una solicitud **Pendiente de pago**. Con un comprobante en revisión, ya cobrada, vencida o cancelada, el botón no aparece y la API responde 409 `SOLICITUD_NO_AJUSTABLE`. Con un pago rechazado, la web tampoco muestra el botón.
 - Si la secretaria tiene abierto el diálogo **Cobrar en efectivo** cuando cambias el monto, al cobrar aparece «El monto cambió desde que lo viste: ahora es S/ …». Debe revisarlo y volver a cobrar: nunca se cobra un monto que no vio.
 
 ### Inscribir desde recepción
@@ -1433,7 +2024,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Enviar un comprobante** (desde el enlace de seguimiento)
 
-8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago** y el formulario **Pagar con Yape o transferencia**, con los datos de pago de la academia. La consulta con código y DNI no muestra el formulario: solo el enlace de seguimiento lo tiene. Debajo de los datos de pago verás **¿Prefieres enviarlo por WhatsApp?**, con el número `987000444` y el botón **Enviar comprobante por WhatsApp**: abre WhatsApp en otra pestaña con el código, tu primer nombre y el monto ya escritos. El sistema no envía nada, y el mensaje no lleva la foto: la adjuntas tú en WhatsApp.
+8. Inscribe a una persona nueva desde el formulario público (ver "Probar la inscripción pública"). En la pantalla de confirmación, pulsa **Ver el seguimiento de mi solicitud**. Verás **Pendiente de pago**. Arriba aparece **¿Dudas o ya pagaste? Escríbenos por WhatsApp**, con el número `987000444` y el botón **Escribir por WhatsApp al 987000444**: abre WhatsApp en otra pestaña con el código, tu primer nombre y el monto ya escritos. Después están los datos de pago de la academia (**Yape**, con su QR si lo tiene, y **Transferencia**) y, al final, el formulario **Pagar con Yape o transferencia**. La consulta con código y DNI no muestra los datos de pago ni el formulario: solo el enlace de seguimiento los tiene. El sistema no envía nada, y el mensaje no lleva la foto: la adjuntas tú en WhatsApp.
 9. Elige el método (**Yape** o **Transferencia bancaria**) y escribe el número de operación, que está en tu comprobante. Deja el monto con el total, pon la fecha de la operación (entre el día de tu solicitud y hoy) y elige una imagen JPG o PNG de hasta 5 MB, de entre 100 y 8000 píxeles por lado. Pulsa **Enviar comprobante**: la solicitud pasa a **Comprobante en revisión** y el cupo sigue reservado.
 10. Si envías un número de operación que ya se usó, la web dice «Ese número de operación ya se registró». Si el monto no es el total, dice «El monto debe ser igual al total a pagar» y lo corrige.
 
@@ -1445,7 +2036,7 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 
 **Datos de pago**
 
-14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI**, **Titular de la cuenta** y **WhatsApp de la academia para enviar comprobantes** (un celular de 9 dígitos que empieza con 9; los espacios y guiones se ignoran). Los que dejes vacíos no se muestran al cliente. El WhatsApp puede ir solo, pero si solo lo pones, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp debajo. Si todos lo están, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
+14. En **Configuración** (`/panel/configuracion`), el grupo **Datos de pago** tiene **Número de Yape**, **Titular del Yape**, **Banco de la transferencia**, **Número de cuenta**, **CCI**, **Titular de la cuenta** y **WhatsApp de la academia para enviar comprobantes** (un celular de 9 dígitos que empieza con 9; los espacios y guiones se ignoran). Los que dejes vacíos no se muestran al cliente. El WhatsApp puede ir solo, pero si solo lo pones, la página de seguimiento sigue diciendo que la academia no publicó sus datos de pago, y muestra el WhatsApp arriba. Si lo dejas vacío, el botón usa el teléfono de la academia cuando es un celular; con un fijo, la página dice «¿Dudas o ya pagaste? Llama a la academia al …». Sin Yape ni transferencia, el seguimiento dice «La academia todavía no publicó sus datos de pago en esta página».
 
 **Otras comprobaciones**
 
@@ -1453,12 +2044,13 @@ El pago por Yape o transferencia (historia 007b) tiene dos partes: la persona su
 - Un comprobante de un mes que ya terminó aparece con la marca **Mes terminado**. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.
 - Un comprobante ya rechazado no se puede aprobar: la web dice «Este comprobante ya se había rechazado, así que no se puede aprobar. Actualizamos la lista».
 - Con tu caja cerrada, el botón **Aprobar** no se activa, y el rechazo sigue funcionando.
-- El WhatsApp de la academia solo aparece en **Pendiente de pago** y en **Pago rechazado**. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
+- El bloque de WhatsApp solo aparece en **Pendiente de pago** y en **Pago rechazado**, en la confirmación y en el seguimiento. Usa el WhatsApp de la academia para comprobantes o, si lo dejas vacío, su teléfono cuando es un celular. Lo que envías por WhatsApp no cambia el estado: la solicitud sigue como está hasta que subas el comprobante en el seguimiento o recepción lo registre desde **Solicitudes de inscripción**.
 
 **Datos de ejemplo**
 
 - `delfines` trae el Yape pendiente de **AQ-SM0003** (paso 1), con su comprobante de ejemplo y los datos de pago de ejemplo, que incluyen el WhatsApp `987000444` en una base nueva (ver "Después de traer la historia 023b"). Repetir `npm run db:preparar` no lo duplica, no vuelve a poner un dato de pago que hayas quitado y no cambia lo que hayas aprobado o rechazado.
 - Los nombres y los DNI de estas solicitudes son inventados.
+- Desde la 037b, `delfines` trae también un QR de Yape de ejemplo, que no sirve para pagar (ver «Después de traer la historia 037b»).
 
 ## Probar el carnet y el QR
 
@@ -1479,7 +2071,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 **Regenerar el QR**
 
 7. En el carnet, pulsa **Regenerar QR**. En el diálogo **Regenerar el QR**, escribe un motivo de 3 a 200 caracteres (por ejemplo, «Perdió el carnet») y pulsa **Regenerar el QR**. El carnet muestra un QR nuevo, y la web dice: «Se generó un QR nuevo. El anterior ya no sirve: imprime el carnet nuevo y entrégaselo al alumno.»
-8. Un doble clic en **Regenerar el QR** no genera dos QR nuevos. El motivo queda en la auditoría de la academia; la pantalla de auditoría llega más adelante.
+8. Un doble clic en **Regenerar el QR** no genera dos QR nuevos. El motivo queda en la auditoría de la academia, que el administrador ve en **Auditoría** (ver «Probar la auditoría»).
 
 **Entrar como alumno a Mi carnet**
 
@@ -1534,7 +2126,7 @@ Con `npm run dev` encendido:
 5. Antes de la primera prueba, revisa la lectora (ver "La lectora USB" más abajo).
 6. En el menú del panel, pulsa **Asistencia**. Queda seleccionado **Escanear**, con el campo **Lectora de QR** listo para leer. Para tener el QR del alumno, abre **Alumnos y carnets**, busca su DNI y pulsa su tarjeta: el carnet muestra el QR (el alumno también puede mostrarlo desde **Mi carnet** en su celular). Acerca el QR a la lectora: escribe su contenido y lo envía con Enter, y la web marca la asistencia.
 7. Con la tolerancia por defecto (10 minutos), una marca hasta las 18:10 es **Puntual**, y después de las 18:10 es **Tarde**. El resultado es verde, con **Asistencia registrada**, la foto o «Foto pendiente», el nombre, el nivel, la clase, «Llegó a las …» y «Le quedan X de Y», que ya descuenta esta clase.
-8. Vuelve a acercar el mismo QR en seguida. Dentro de los 5 segundos, la web lo ignora y, con la lectora, avisa «Ese QR se acaba de leer. Espera unos segundos para leerlo otra vez.». Después, el mismo alumno responde en amarillo, **Atención**: «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).».
+8. Vuelve a acercar el mismo QR en seguida. Dentro de los 5 segundos, la web lo ignora y, con la lectora, avisa «Ese QR se acaba de leer. Espera unos segundos para leerlo otra vez.». Después, el mismo alumno responde en amarillo, **Atención**: «Ya registró su asistencia.» y «Marcó a las HH:MM (Puntual, con el QR).».
 
 **Marcar con la cámara**
 
@@ -1579,16 +2171,16 @@ La renovación (historia 010a) la registran la secretaria o el administrador des
 
 Con `npm run dev` encendido:
 
-**Preparar el alumno y la ventana**
+**Preparar el alumno**
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre tu caja en **Caja** y cobra en efectivo la inscripción de `AQ-SM0001` (ver "Probar el cobro en efectivo, el ajuste y el ticket"). Así, Valeria Andrea Mendoza Salas (DNI `20000001`) queda como alumna, con la mensualidad del mes en curso. La mensualidad de la semilla es del mes en que la semilla se hizo: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
-2. La renovación del mes siguiente se ofrece dentro de la ventana, que son los últimos días del mes en la hora de Lima, o desde la fecha que el administrador abra en **Clases y horarios** (ver «Probar la inscripción anticipada»). Con la configuración por defecto, la ventana son los últimos 5 días (en noviembre, del 26 al 30). Para probarla cualquier día, en **Configuración** (ver "Probar la configuración de la academia") pon **Días de prioridad para renovar** en 15: la ventana pasa a ser los últimos 15 días (en noviembre, del 16 al 30). Con 1, la ventana es solo el último día del mes. Vuelve a poner 5 cuando termines, porque el valor es de toda la academia.
-3. Fuera de la ventana y sin apertura, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene su mensualidad registrada, pagada o por verificar.» y, si el mes siguiente todavía no se abre, «La renovación del mes siguiente se abre el …». Dentro de la ventana, dice «Se puede renovar: diciembre de 2026.».
+2. Desde la 039c, la renovación se puede hacer cualquier día, sin ventana ni apertura: el **Mes a renovar** puede ser el mes en curso o cualquiera de los doce siguientes, y la cantidad de meses se elige en la misma pantalla (ver «Probar la inscripción de uno o varios meses», paso 9). No hay ningún valor que cambiar en **Configuración**. Hasta la 039c, la renovación del mes siguiente se ofrecía solo en los últimos días del mes, o desde la fecha que abría el administrador en **Clases y horarios**.
+3. Si ya están registrados todos los meses que se pueden renovar, la sección **Mensualidad** dice «No hay meses por renovar: el alumno ya tiene sus mensualidades registradas, pagadas o por verificar.». Si falta algún mes, **Renovar** queda activo.
 
 **Renovar en efectivo**
 
-4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las clases en las que Valeria ya tiene su lugar aparecen con **Su horario**: en la ventana, ese lugar queda apartado para ella. Una clase con **Llena** no tiene lugar.
-5. Elige el plan y las clases. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
+4. En la sección **Mensualidad**, pulsa **Renovar**. El **Mes a renovar** es diciembre de 2026. Las horas en las que Valeria ya tiene su lugar aparecen con **Su horario**: ese lugar queda apartado para ella. Una hora con **Llena** no tiene lugar.
+5. Elige el plan, los días y una hora. Con **Método de pago** en **Efectivo**, pulsa **Cobrar** con el monto que muestra el diálogo. Aparece «Renovación registrada», con el botón **Imprimir ticket**, y el ingreso entra a tu caja de hoy.
 6. Vuelve a abrir la sección: ya muestra la mensualidad de diciembre y, como no quedan meses por renovar, **Renovar** queda desactivado. Un doble clic no cobra dos veces: si la misma clave vuelve a llegar, el diálogo dice «Esta renovación ya estaba registrada con la misma clave: no se cobró otra vez.».
 
 **Renovar con Yape o transferencia**
@@ -1612,11 +2204,88 @@ Con `npm run dev` encendido:
 
 1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Si Valeria Andrea Mendoza Salas (DNI `20000001`) aún no es alumna con su mensualidad del mes en curso, sigue el paso 1 de "Probar la renovación de la mensualidad".
 2. Abre su ficha y, en la sección **Mensualidad**, pulsa **Cambiar horario** en la mensualidad del mes en curso. Si ya tiene la renovación del mes siguiente (vigente o en verificación), aparece otra fila para ese mes, con su propio botón.
-3. En el diálogo **Cambiar horario** marca las clases nuevas y desmarca las que ya no quiere. Se pueden elegir las clases del plan de su mensualidad (del nivel del alumno, en los días y franjas del plan). Cada una muestra sus cupos, o **Llena**. Las clases que ya no están en el plan aparecen en **Ya no disponibles** y solo se pueden quitar.
+3. En el diálogo **Cambiar horario** elige los días nuevos (tantos como indique el plan) y una hora. Cada hora muestra sus cupos («N cupos»), o **Llena**. La hora que ya tiene aparece con **Su horario**. Si su horario actual tiene días u horas que el plan ya no permite, el diálogo lo dice y hay que elegir otros. (Hasta la 038b, el diálogo listaba las clases del plan con **Ya no disponibles**.)
 4. Escribe el **motivo** (de 3 a 200 caracteres; queda en la auditoría) y pulsa **Cambiar horario**. Aparece **Horario cambiado**, con el horario nuevo. Si con ese horario quedan menos clases de las que le faltan por usar en el mes, la pantalla lo avisa.
-5. Si una clase se llena mientras eliges, se marca **Sin cupo** y sale de la selección: elige otra. Si la mensualidad ya no se puede cambiar (por ejemplo, porque está cerrada o es de otro mes), el diálogo dice que «Esta mensualidad ya no se puede cambiar».
+5. Si una hora se llena mientras eliges, la página la quita de la selección y dice «Quitamos la hora porque ya no hay lugar: …. Elige otra.». Si la mensualidad ya no se puede cambiar (por ejemplo, porque está cerrada o es de otro mes), el diálogo dice que «Esta mensualidad ya no se puede cambiar».
+6. **Desde la 039c, en adelante.** Si Valeria ya tiene meses registrados después del mes en curso, el diálogo ofrece **Solo este mes** (por defecto) o **Este mes y los siguientes ya pagados**. Elige la segunda: el horario nuevo se aplica a ese mes y a todos los siguientes que ya están registrados, todo o nada. Si una hora no tiene lugar en alguno de esos meses, la pantalla avisa y no cambia nada. El monto, las clases y los pagos no cambian.
 
 Las pruebas automáticas del cambio corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar liberar meses y «Pagado hasta»
+
+Desde la 039c, la ficha del alumno dice hasta qué día tiene pagado (**Pagado hasta**). El administrador puede **Liberar meses**: deja libre el lugar de los meses que el alumno ya no va a usar, para que otra persona los tome. **No devuelve dinero ni cambia la caja.** La secretaria no ve el botón, y la API responde 403 si lo pide. Con `npm run dev` encendido y los datos de ejemplo de `delfines`:
+
+1. Entra como administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar** y abre **Alumnos y carnets**. Busca `ramos` y abre a **Ramos Ortiz, Lucía** (DNI `20000006`), la alumna de ejemplo con tres meses pagados por delante: el mes en curso y los dos siguientes.
+2. En **Mensualidad**, la línea **Pagado hasta** dice el último día pagado, por ejemplo «Pagado hasta el 31/03/2027».
+3. Pulsa **Liberar meses**. En el diálogo, elige en **Liberar desde** un mes pagado posterior al mes en curso (por ejemplo, el segundo de los tres) y escribe el **Motivo**, de 3 a 200 caracteres. El diálogo dice «No devuelve dinero ni cambia la caja», y el botón **Liberar meses** confirma.
+4. La ficha se actualiza: **Pagado hasta** baja al último día del mes que sigue pagado sin interrupción. Los meses liberados ya no cuentan.
+5. Repite la liberación con el mismo mes: no cambia nada y no se guarda otra vez.
+6. Entra como la secretaria (`10000002`) y abre la misma ficha: no aparece **Liberar meses**. Si pide la liberación directamente a la API, responde 403.
+7. Si devuelves dinero a esa persona, regístralo aparte, como egreso en tu caja (ver «Probar la caja del día»). La liberación no lo hace por ti.
+
+**Pagado hasta** también aparece en el listado de mensualidades (`/panel/mensualidades`) para quien ya sale en él. Quien solo tiene meses futuros pagados no sale en la tabla de ese listado: aparece en la lista **Por empezar**, debajo de los totales (desde la 043a; ver «Probar los avisos y el bloqueo de la cuenta»).
+
+Las pruebas automáticas de la liberación corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar los avisos y el bloqueo de la cuenta
+
+Desde la 043a, quien no renueva ve un aviso en su panel. A los 15 días sin pagar, su cuenta queda bloqueada, y la secretaria la reactiva después del pago. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la semilla deja tres alumnos con cuenta. Su contraseña inicial es su DNI, y deben cambiarla al entrar, como en «Entrar como usuario de una academia»:
+
+| Alumno (DNI) | Qué tiene | Qué se ve |
+| --- | --- | --- |
+| Andrea Flores Díaz (`20000008`) | Pagó el mes siguiente y ese mes se liberó el día anterior a la siembra | El aviso «Renueva tu plan o tu cuenta será bloqueada», después la cuenta regresiva y, al final, el bloqueo |
+| Bruno García León (`20000009`) | Pagó por última vez hace dos meses | Bloqueada. No aparece **Reactivar cuenta**, porque no hay ningún pago desde que se bloqueó |
+| Carla Herrera Poma (`20000010`) | Estuvo bloqueada y ya pagó el mes en curso en efectivo, en la caja de la secretaria | Bloqueada, con **Reactivar cuenta** en su ficha, y sale en **Por reactivar**. Tiene clase los martes y los jueves a las 18:00 (Básico, con Paula Fuentes) |
+
+Los días de Andrea se cuentan desde el día de la siembra, que es el día 1: del 1 al 12 ve el aviso «Renueva tu plan o tu cuenta será bloqueada»; del 13 al 15, la cuenta regresiva («Tu cuenta se bloqueará en 3 días…», luego «en 2 días» y «mañana»); desde el 16, la cuenta está bloqueada. Si ya pasaron 15 días desde la siembra, Andrea está bloqueada, y es lo esperado. Repetir la semilla no mueve estas fechas.
+
+1. **Andrea, el aviso.** Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `20000008` y cambia la contraseña. En el inicio, arriba de tu panel, aparece el aviso que corresponda al día (ver la tabla).
+2. **Andrea, en recepción.** Entra como la secretaria (`10000002`), pulsa **Alumnos y carnets**, escribe `20000008` en **Buscar por DNI o nombre** y abre su ficha. En **Mensualidad**, la sección **Estado de la cuenta** dice «Con aviso de renovación» (o «Se bloquea en N días» o «Se bloquea mañana», según el día), y debajo «La cuenta está abierta. Se bloqueará el dd/mm/aaaa si no paga.». Pasados 15 días dice «Bloqueada por falta de pago». En ningún caso aparece **Reactivar cuenta**, porque no hay un pago desde el bloqueo.
+3. **Bruno, bloqueado.** Entra como Bruno (`20000009`) y cambia la contraseña. Solo ves la pantalla de la cuenta: «Tu cuenta está bloqueada por falta de pago», «Pagado hasta el dd/mm/aaaa.», «Para volver a entrar, paga tu mensualidad en la academia», el teléfono de la academia (`+51 999 000 111`) y **Cambiar contraseña**. No hay menú, ni carnet, ni asistencia. Para salir, usa **Cerrar sesión**, que está en la cabecera. Si escribes en la dirección una página que no existe bajo `/panel`, verás «Página no encontrada» en lugar de la pantalla de la cuenta: es una deuda de la 043a (ver `specs/backlog.md`).
+4. **Bruno, en recepción.** Como la secretaria, abre su ficha (`20000009`). En **Estado de la cuenta** dice «Bloqueada por falta de pago», «Bloqueada desde el dd/mm/aaaa.» y «Se podrá reactivar cuando tenga un pago confirmado.». No hay botón **Reactivar cuenta**. Si le cobras el mes en curso con **Renovar** (en efectivo, con tu caja abierta), al terminar el diálogo dice «Su cuenta sigue bloqueada: pagar no la reactiva sola.» y aparece **Reactivar cuenta**: es el mismo camino que el de Carla.
+5. **Carla, por reactivar.** Como la secretaria, abre **Mensualidades** en el mes en curso. Debajo de los totales, pulsa **Por reactivar (1)** (si ya probaste otros casos, el número puede ser mayor). Aparece «Herrera Poma, Carla», con «Nivel Básico · Bloqueada desde el dd/mm/aaaa · Pagado hasta el dd/mm/aaaa». Pulsa su nombre para abrir su ficha.
+6. **Carla, reactivar.** En **Estado de la cuenta** dice «Bloqueada por falta de pago» y «Ya pagó: puedes reactivar su cuenta.», con el botón **Reactivar cuenta**. Púlsalo: aparece «Se reactivó la cuenta. Ya puede entrar sin volver a ingresar.». Pagar no la reactiva sola: alguien tiene que pulsar el botón.
+7. **Carla, de vuelta.** Entra como Carla (`20000010`) y cambia la contraseña, que hoy es su DNI. Ves su panel con su mensualidad del mes en curso. Si tenías abierta la pantalla de la cuenta bloqueada, el panel aparece al volver a la pestaña, sin volver a entrar.
+8. **Carla, fuera de la lista.** Vuelve a **Mensualidades**: Carla ya no sale en **Por reactivar**.
+9. **Joaquín, por empezar.** Joaquín Salazar Nieto (`20000007`) tiene pagado solo el mes que viene. Debajo de los totales, la lista **Por empezar (1)** lo muestra, con su plan y la fecha en que empieza (si no has creado otros casos). En su ficha, la mensualidad dice «Por empezar» en lugar de «Sin mensualidad pagada».
+10. **Lo que no cambia.** Bloquear la cuenta afecta solo a la cuenta: el QR, el carnet, el nivel y las fotos siguen igual, y el escáner responde como hoy. Sin una mensualidad pagada, responde «No tiene una mensualidad vigente.».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la asistencia sin pago
+
+Desde la 043b, la secretaria puede dejar que un alumno asista sin haber pagado el mes en curso, con un tope de clases. La asistencia se cuenta, queda pendiente de avisar a sus padres y se descuenta de su mensualidad si después paga ese mes. **El sistema no envía ningún mensaje**: la secretaria avisa a los padres por su cuenta y marca **Ya avisé**.
+
+Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Camila Sofía Huamán Torres** (DNI `20000004`). Pagó el mes anterior y no el mes en curso, y la semilla le da un permiso de 4 clases. Su horario es los **lunes, miércoles y viernes de 08:00 a 09:00** (hora de Lima), una hora sin clase con entrenador. Por eso, para marcarla hay que estar en esa franja: si hoy no es uno de esos días o es otra hora, el escáner responde «Está fuera del horario de su clase.».
+
+Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y abre tu caja en **Caja**. Sin caja abierta no se cobra.
+
+1. **Marcar con el permiso.** En **Asistencia**, pulsa **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre** y pulsa **Buscar**. En su tarjeta, pulsa **Registrar asistencia**. Aparece la tarjeta verde «Asistencia registrada» con «Sin pago: 1 de 4. Avisa a los padres.». Si la semilla ya le anotó asistencias de días pasados, el número las incluye.
+2. **Ver a quién avisar.** En el menú del panel, pulsa **Asistencias sin pago**. Camila aparece con la fecha y la hora de cada asistencia sin avisar, y «Permiso de este mes: usó 1 de 4.». Avisa a sus padres por tu cuenta y pulsa **Ya avisé**: la asistencia sale de la lista.
+3. **Ver la ficha.** Pulsa **Ver ficha** (o busca a Camila en **Alumnos y carnets**). En **Mensualidad**, la sección **Asistir sin pago** dice «Usó 1 de 4. Permiso vigente hasta el dd/mm/aaaa.», con los botones **Cambiar** y **Quitar**.
+4. **Permiso agotado o quitado (antes de cobrar).** En la ficha, **Cambiar** sube o baja el tope, pero no por debajo de lo ya usado. Si lo bajas a lo que ya usó, la ficha dice «Ya usó todas: súbelo con «Cambiar» si puede seguir viniendo.». En su siguiente día de clase, el escáner responde en rojo «No puede ingresar», con «No tiene una mensualidad vigente.» y debajo «Ya usó las N clases de su permiso.», donde N es el tope que tengas puesto (con 1, dice «Ya usó la clase de su permiso.»). **Quitar** pide confirmación y deja el permiso sin efecto al instante; lo ya asistido se conserva, y en su siguiente día de clase el rojo dice «Se le quitó el permiso para asistir sin pago (había usado 1 de 4).». Una alumna solo marca una vez por día, así que estas lecturas hay que hacerlas en otro día de su horario. Con el mes ya pagado, el permiso no tiene efecto.
+5. **Cobrar el mes.** Pulsa **Renovar** en la ficha y elige el plan de 3 veces por semana, con su mismo horario (lunes, miércoles y viernes a las 08:00). El cuadro dice «Ya asistió a 1 clase sin pagar: se descuenta de este mes.». Cobra en efectivo. Al terminar, la ficha dice «Le quedan 11 de 12»: con una sola asistencia sin pago, se descuenta 1 de las 12 clases del plan. Si la semilla dejó más asistencias, el aviso y el «Le quedan» cambian con ellas. El monto no cambia.
+6. **Clase que ya empezó.** Si cobras después de las 08:00 y la clase ya empezó, marca primero la asistencia y cobra después. La mensualidad solo incluye las clases que empiezan después de que se creó. Si cobras (o renuevas) antes de marcar, el QR responde en amarillo, «Atención», con «La clase de hoy no está incluida en su mensualidad.»: es la regla de siempre para quien paga a mitad de clase.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el reporte de inscripciones en línea
+
+Desde la 044, el administrador ve **Inscripciones en línea** en **Reportes** y lo descarga en Excel: quiénes se inscribieron por la página web y pagaron por Yape o transferencia, con su voucher y su foto. Con `npm run dev` encendido, `delfines` trae un Yape pendiente de **AQ-SM0003** (Mateo Quispe Rojas, DNI `20000003`, con su apoderada Rosa Rojas Vega). Mateo se inscribió solo, desde su enlace: al aprobar ese Yape, sale en el reporte.
+
+1. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar** y cambia la contraseña la primera vez.
+2. Abre tu caja en **Caja**. Si la de hoy ya está cerrada, pulsa **Abrir otra caja** (ver «Probar la caja del día»). Sin caja abierta no se aprueba.
+3. En **Pagos por verificar**, pulsa **Aprobar** en la tarjeta de **AQ-SM0003** y, en el diálogo, **Aprobar S/ 120.00**. Aparece «Pago aprobado: AQ-SM0003», como en «Probar el pago con Yape o transferencia», pasos 3 a 5.
+4. Entra a **Reportes**, en el grupo **Dinero**, elige **Inscripciones en línea** (es la última) y pulsa **Ver reporte** con un rango que incluya hoy. Arriba salen **Inscripciones: 1**, **Por Yape: S/ 120.00**, **Por transferencia: S/ 0.00** y **Monto total: S/ 120.00**. En la tabla, la fila de Mateo: **Quispe Rojas, Mateo**, DNI `20000003`, apoderado **Rojas Vega, Rosa**, celular `955123456`, plan **3 veces por semana**, periodo **el mes en curso**, método **Yape**, operación `00123456`, monto **S/ 120.00**, **Comprobante enviado por: La persona**, verificado por **Rosa Alvarez Prado** y **Sin foto**. La semilla no trae fotos.
+5. Pulsa **Descargar Excel**. El archivo se llama `delfines-inscripciones-en-linea-` seguido de las fechas, por ejemplo `delfines-inscripciones-en-linea-2026-12-01-al-2026-12-27.xlsx`. Arriba trae el aviso «Contiene datos personales y fotos, también de menores de edad. No lo compartas.». En la hoja **Inscripciones**, la fila de Mateo tiene en **Voucher** el comprobante de ejemplo (una imagen generada, sin datos reales) y en **Foto del alumno**, «Sin foto». La fila **Total** dice «1 inscripción» y S/ 120.00.
+
+Con una sola inscripción sale un solo botón, **Descargar Excel**. Las partes (cuando el periodo tiene más de 200 inscripciones) no se pueden probar con los datos de ejemplo.
+
+- **La descarga queda registrada.** Cada Excel entregado escribe en la tabla `auditoria` de la base de desarrollo la acción `REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO`, con quién, cuándo, desde qué IP, las fechas y la cantidad, sin nombres ni DNI. Ver el reporte en pantalla no se registra. Esa descarga se ve en **Auditoría**, con el tipo «Consultas y descargas» (ver «Probar la auditoría»).
+- **La secretaria no lo ve.** Entra como la secretaria (`10000002`): en **Reportes** no aparece **Inscripciones en línea**, y la API responde 403 si la pide directamente.
+- **Repetir la prueba.** Si ya aprobaste el Yape, repetir `npm run db:preparar` no lo vuelve a dejar pendiente. Para empezar de nuevo, recrea la base de desarrollo (ver «Borrar la base de desarrollo y empezar de cero»).
+
+Esta sección no se ha probado en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar el panel del alumno
 
@@ -1626,7 +2295,7 @@ Con `npm run dev` encendido:
 
 **Preparar una cuenta de alumno**
 
-1. Ninguna cuenta de ejemplo tiene ficha de alumno: la semilla no liga ninguna cuenta a un alumno (ver "Probar el carnet y el QR"). Para tener uno, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
+1. Las únicas cuentas de ejemplo con ficha de alumno son las tres de la 043a: Andrea, Bruno y Carla (ver «Probar los avisos y el bloqueo de la cuenta»). Para tener otra, cobra en efectivo **AQ-SM0001**, como en "Probar el carnet y el QR" (paso 1), con tu caja abierta. Así la cuenta de **Valeria Andrea Mendoza Salas** (DNI `20000001`) pasa a ser de alumna.
 2. Para ver el caso de un menor con apoderado, aprueba el Yape de **AQ-SM0003**, como en "Probar el pago con Yape o transferencia" (pasos 1 a 6). El alumno es Mateo Quispe Rojas (DNI `20000003`). Su apoderada entra con el DNI de Mateo y su contraseña, porque la cuenta es la del alumno.
 
 **Entrar como el alumno**
@@ -1638,7 +2307,7 @@ Con `npm run dev` encendido:
 
 5. **Carnet digital:** debajo de tu cuenta, una tarjeta con tu QR, tu plan, tu horario y la vigencia («vigente hoy» o «no vigente hoy»), y el enlace **Ver el carnet en grande**, que lleva a **Mi carnet**. Sin matrícula, dice «Sin matrícula registrada.»; sin QR, «QR sin generar: pide en recepción que lo generen». No muestra tu nombre ni tu DNI: eso ya está arriba y en **Mis datos**.
 6. **Mis datos:** tu nombre y tus apellidos, «DNI: 20000001», tu edad («30 años») y «Nivel: Básico». No aparecen la fecha de nacimiento, la ficha médica, el teléfono ni los datos del apoderado.
-7. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.». Si tienes una mensualidad del mes en curso, un anillo muestra las clases que llevas usadas (por ejemplo, «0/8»).
+7. **Mi mensualidad:** la insignia del estado (**Al día**, **Por vencer**, **Vencido** o **Pendiente de verificación**); el plan («3 veces por semana», con los datos de ejemplo); una línea por cada clase, como «Lunes 18:00 a 19:00»; «Clases: 0 de 8 usadas · te quedan 8»; y «Vence el» con la fecha del último día de la mensualidad, en formato DD/MM/AAAA. Si ya pasó, dice «Venció el». Si ya renovaste el mes siguiente, aparece «Diciembre: pagada» o «Diciembre: pago en verificación». Desde la 039c, también aparece **Pagado hasta el** con el último día pagado, por ejemplo «Pagado hasta el 31/03/2027» (ver «Probar liberar meses y «Pagado hasta»»). Con **Por vencer** o **Vencido**, dice «Para renovar, acércate a recepción.». Si tienes una mensualidad del mes en curso, un anillo muestra las clases que llevas usadas (por ejemplo, «0/8»).
 8. **Mi asistencia:** un selector **Mes** con los meses en que tuviste mensualidad, con el mes en curso por defecto (por ejemplo, «noviembre de 2026»); los totales **Puntual**, **Tarde**, **Faltas** y **Clases restantes**; y cada día de clase, con **Puntual**, **Tarde** o **Falta», la clase («Clase de 18:00 a 19:00») y «Llegó a las» la hora de llegada. Si no hay registros, dice «No hay asistencias ni faltas en noviembre de 2026.». Para ver registros, marca la asistencia durante la clase (ver "Probar la asistencia"). En el calendario del mes, cada día con registros lleva un ícono (check para puntual, reloj para tarde y aspa para falta); si una clase se autorizó fuera de horario, su día tiene una marca ámbar, y la leyenda la explica.
 9. **Mi progreso** (en el menú, **Mi nivel**): tu nivel general, con una barra «Nivel general» y el texto «Básico · 1 de 3», y tu nivel por estilo y tus evaluaciones mes a mes (ver "Probar las evaluaciones").
 10. Más abajo, si hay datos, las secciones **Cierres y recuperaciones**, **Clases recuperables**, **Mis recuperaciones** y **Mis fotos**.
@@ -1657,14 +2326,14 @@ Esta sección no está probada en la PC del responsable (Windows con Docker). Lo
 
 ## Ver el panel del entrenador
 
-El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. Todo es de solo lectura: el entrenador no marca asistencia, no cobra y no ve carnets. Si pide la ficha de un alumno que no es suyo, la web dice «No encontramos a este alumno entre los tuyos.».
+El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. El entrenador no marca asistencia, no cobra y no ve carnets. Desde la 041a ve la ficha de cualquier alumno de la academia, con menos datos (ver «Qué se ve»), y lo que escribe (evaluaciones, cambios de nivel y comentarios) queda pendiente hasta que recepción lo apruebe (ver «Probar las evaluaciones»).
 
 Con `npm run dev` encendido:
 
 **Preparar el entrenador**
 
 1. La semilla (`backend/prisma/seed.ts`) tiene dos entrenadores en `delfines`: **Mario Castro Vega** (DNI `10000003`) y **Paula Fuentes Ibarra** (DNI `10000005`). Sus clases de ejemplo son estas: Mario, los lunes a las 18:00 (Básico) y a las 19:00 (Intermedio), los miércoles a las 18:00 (Avanzado) y los viernes a las 18:00 (Básico); Paula, los lunes a las 18:00 (Intermedio) y los martes, miércoles y jueves a las 18:00 (Básico). No hace falta asignarlas. Si quieres cambiar el entrenador de una clase, el administrador lo hace en **Clases y horarios** (ver "Probar planes y clases").
-2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre tu caja y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
+2. Los alumnos de la semilla todavía no cuentan para el horario: sus matrículas están reservadas hasta que se cobran. La excepción es Carla Herrera Poma (de la 043a): su mes en curso está pagado y aparece en la clase de Paula de los martes y los jueves a las 18:00 (ver «Probar los avisos y el bloqueo de la cuenta»). Para ver alumnos en el horario de Mario, entra como la secretaria (`10000002`), abre tu caja y cobra en efectivo **AQ-SM0001** (ver "Probar el carnet y el QR", paso 1). Así **Valeria Andrea Mendoza Salas** (DNI `20000001`) queda como alumna del mes en curso, en la clase de Mario de los lunes y los viernes a las 18:00, y en la de Paula de los miércoles a las 18:00 (son las clases del plan «3 veces por semana»). Las matrículas de ejemplo son del mes en que se corrió la semilla: si ese mes ya pasó, inscribe a un alumno nuevo este mes (ver "Probar la inscripción pública").
 3. Entra en **http://localhost:5173/a/delfines/ingresar** con el DNI `10000003` y, como contraseña inicial, el mismo DNI. Sigue el paso 3 de "Entrar como usuario de una academia" para cambiarla.
 
 **Qué se ve**
@@ -1673,27 +2342,29 @@ Con `npm run dev` encendido:
 5. **Mi horario** dice, por ejemplo, «Hoy es lunes 30/11/2026. Alumnos de noviembre de 2026.». Tiene dos pestañas: **Hoy**, que se abre primero, y **Semana**. En **Hoy** salen las clases del día; si hoy no hay ninguna, dice «Hoy no tienes clases». En **Semana** están los siete días, con **Hoy** junto al día de hoy, y los días sin clases dicen «Sin clases».
 6. Cada clase es un botón con su hora («18:00 a 19:00»), el nivel y «0 alumnos» o «1 alumno». Al tocarlo se despliega la lista de sus alumnos: el nombre (con un enlace a su ficha), la edad («30 años»), el nivel y, cuando la ficha tiene alergias, enfermedades o medicamentos, la marca **Aviso médico**. Si la clase no tiene alumnos este mes, dice «Esta clase no tiene alumnos este mes.». Después de cobrar a Valeria, la clase de los lunes a las 18:00 dice «1 alumno» y su nombre sale **sin** la marca: las fichas de ejemplo de la semilla dejan las alergias vacías (D-32), y solo un texto escrito en alergias, enfermedades o medicamentos cuenta como aviso. Para ver la marca, inscribe a un alumno nuevo desde el formulario público y escribe una alergia (por ejemplo «Alergia a la penicilina»). El sistema no interpreta textos como «ninguna»: cualquier texto visible es un aviso.
 7. Justo después de las clases dice «Para corregir un dato del alumno, avisa a recepción.». Más abajo está **Mis clases particulares** (016b, ver "Probar las clases particulares").
-8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, y el tipo de sangre, el seguro y el contacto de emergencia con su teléfono (si el alumno no dejó ninguno, dice «No registrado»). Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
-9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no es tuyo, o con uno inventado, la página dice «No encontramos a este alumno entre los tuyos.».
+8. Al tocar el nombre de Valeria se abre su ficha, en **/panel/mis-alumnos/{id}**, con el enlace «← Volver a mi horario». Arriba están los **Datos médicos** (con fondo ámbar): alergias, enfermedades y medicamentos, o «Sin datos registrados» si no hay, y debajo, «En una emergencia, avisa a recepción: allí están los teléfonos.». Desde la 041a no ve el tipo de sangre, el seguro, el contacto de emergencia ni ningún teléfono: eso lo tiene recepción. Después, sus datos (la edad, «Nivel: Básico» y la foto, o «Foto pendiente»), el apoderado, solo con su nombre si lo tiene, y sus clases con este entrenador («Lunes 18:00 a 19:00 · Básico», y el viernes) y **Asistencia en tus clases**, con el selector **Mes** y la lista de los días. Las **clases restantes** cuentan toda la matrícula del mes, y los registros solo los de sus clases (ver la deuda de la 012 en `specs/backlog.md`). Como Valeria es adulta, no sale la sección **Apoderado**.
+9. Si abres a mano `/panel/mis-alumnos/{id}` con el id de un alumno que no existe, que es de otra academia, que todavía es cliente (sin pago confirmado) o que está inactivo, la página dice «No encontramos a este alumno.». Un alumno de tu academia que no es de tus clases sí se abre, sin sus clases ni su asistencia.
 
 **Otros casos**
 
 - **Paula Fuentes Ibarra** (DNI `10000005`) entra igual y ve sus propias clases, no las de Mario. Paula también ve a Valeria en su clase de los miércoles, y en la ficha de Valeria solo aparece esa clase.
 - Con la cuenta de la secretaria, del administrador o de un alumno, **Mi horario** no aparece, y la API responde 403 si piden `/api/mi-horario` o `/api/mis-alumnos/{id}`.
-- **Ficha para recepción.** El administrador y la secretaria abren **Alumnos y carnets**, pulsan la tarjeta de un alumno (ver "Probar el carnet y el QR") y, debajo del carnet, ven la sección **Ficha**: los **Datos médicos** (los mismos de arriba), los **Datos personales** (DNI, fecha de nacimiento, edad, teléfono, correo, dirección, grado del colegio, nivel y estado) y el **Apoderado** (nombre, parentesco, DNI, teléfono y correo). Es solo de lectura.
+- **Ficha para recepción.** El administrador y la secretaria abren **Alumnos y carnets**, pulsan la tarjeta de un alumno (ver "Probar el carnet y el QR") y, debajo del carnet, ven la sección **Ficha**: los **Datos médicos** (con el tipo de sangre, el seguro y el contacto de emergencia, que el entrenador no ve), los **Datos personales** (DNI, fecha de nacimiento, edad, teléfono, correo, dirección, grado del colegio, nivel y estado) y el **Apoderado** (nombre, parentesco, DNI, teléfono y correo). Es solo de lectura.
+- **Buscar un alumno.** En el menú, **Alumnos** abre la pantalla del mismo nombre, con **Buscar por nombre**: escribe al menos 3 letras del nombre y pulsa **Buscar**. Salen hasta 20 alumnos de tu academia, con su edad y su nivel. Si hay más, dice «Hay más resultados: escribe el nombre completo». No busca por DNI ni por teléfono, y no hay una lista de todos los alumnos: hay que escribir un nombre. Si haces más de 30 búsquedas por minuto, la API las frena: espera un minuto.
+- **Mis propuestas.** Debajo del buscador, la sección **Mis propuestas** lista lo que enviaste y sigue pendiente, y lo rechazado en los últimos 30 días, cada uno con «Pendiente» o «Rechazada: {motivo}». Si no hay nada, dice «No tienes propuestas pendientes ni rechazadas en los últimos 30 días.».
 - Las pruebas automáticas del panel corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-entrenador.ts`; no usa los de la semilla.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar las evaluaciones
 
-El entrenador evalúa a cada alumno suyo una vez al mes (historia 013) y puede recomendar que suba o baje de nivel. La secretaria o el administrador aprueban o rechazan esa recomendación, y el alumno ve su progreso en **Mi progreso**. Una evaluación se corrige solo en el mes en curso y hasta su último día. El entrenador no ve ni cambia las evaluaciones de otro entrenador, y el alumno no ve las recomendaciones.
+El entrenador evalúa a cualquier alumno de la academia una vez al mes (historia 013; desde la 041a, no solo a los de sus clases) y puede recomendar que suba o baje de nivel. Lo que envía queda **pendiente**: la secretaria o el administrador lo aprueban o lo rechazan en **Aprobaciones**, y solo entonces el alumno lo ve en **Mi progreso**. Una evaluación se corrige solo en el mes en curso y hasta su último día. El entrenador no ve lo que envió otro entrenador mientras está pendiente, y el alumno no ve las recomendaciones ni lo que sigue pendiente.
 
 Con `npm run dev` encendido:
 
 **Preparar el alumno**
 
-1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
+1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso. Desde la 041a también puedes evaluar a un alumno que no es tuyo, como **Camila Sofía Huamán Torres** (DNI `20000004`): su evaluación queda pendiente igual.
 
 **Evaluar y recomendar (entrenador)**
 
@@ -1701,26 +2372,28 @@ Con `npm run dev` encendido:
 3. En **Mi horario**, toca la clase de los lunes a las 18:00 y, en la lista, el nombre de Valeria. Se abre su ficha, en **/panel/mis-alumnos/{id}**.
 4. En la ficha aparece la sección **Progreso**: el nivel general, el nivel de cada estilo, las recomendaciones y las evaluaciones por mes. Toca **Evaluar noviembre de 2026** (el mes en curso). Si ya la guardaste, el botón dice **Corregir la evaluación de noviembre de 2026**.
 5. Se abre la página **Evaluación del mes**, con «Alumno: Valeria Andrea Mendoza Salas» y «Puedes corregirla hasta el 30/11/2026.» (el último día del mes en curso).
-6. Llena lo que tomaste. En **Nivel de cada estilo** hay un selector para **Crol**, **Espalda**, **Pecho** y **Mariposa**, y otro para **Resistencia** y otro para **Respiración**; cada uno tiene los niveles y «Sin evaluar» para dejarlo vacío. En **Tiempos** escribes **Tiempo en 25 m** y **Tiempo en 50 m** («Por ejemplo 18,45 o 1:05,30. Déjalo vacío si no lo tomaste.»). **Observaciones** admite hasta 1 000 caracteres, y las ven el alumno y su apoderado. Toca **Guardar**: aparece «Se guardó la evaluación de noviembre de 2026.».
-7. Toca **Volver a la ficha**. En **Progreso**, tu evaluación aparece con la marca **Tuya**.
-8. Toca **Recomendar cambio de nivel**. Se abre el diálogo con **Nivel propuesto** («Elige un nivel») y **Motivo** (de 3 a 300 caracteres). Elige **Intermedio**, escribe un motivo y toca **Enviar recomendación**: aparece «Enviamos tu recomendación a recepción. El nivel de este alumno cambia solo si la aprueban.».
+6. Llena lo que tomaste. En **Nivel de cada estilo** hay un selector para **Crol**, **Espalda**, **Pecho** y **Mariposa**, y otro para **Resistencia** y otro para **Respiración**; cada uno tiene los niveles y «Sin evaluar» para dejarlo vacío. En **Tiempos** escribes **Tiempo en 25 m** y **Tiempo en 50 m** («Por ejemplo 18,45 o 1:05,30. Déjalo vacío si no lo tomaste.»). **Observaciones** admite hasta 1 000 caracteres, y las verán el alumno y su apoderado solo cuando recepción la confirme. Toca **Guardar**: aparece «Se guardó la evaluación de noviembre de 2026.» y debajo «Quedó pendiente de que recepción la confirme.».
+7. Toca **Volver a la ficha**. En **Progreso**, aparece **Tu evaluación de noviembre de 2026**, con la insignia **Pendiente** y «La familia no la ve hasta que recepción la confirme.».
+8. Toca **Recomendar cambio de nivel**. Se abre el diálogo con **Nivel propuesto** («Elige un nivel») y **Motivo** (de 3 a 300 caracteres). Elige **Intermedio**, escribe un motivo y toca **Enviar recomendación**: aparece «Enviamos tu recomendación a recepción. El nivel de este alumno cambia solo si la aprueban.». Después, en la sección **Comentarios**, toca **Escribir un comentario**, escribe un texto de 3 a 1 000 caracteres y toca **Enviar comentario**: aparece «Enviamos tu comentario a recepción. La familia lo verá cuando lo confirmen.».
 
 **Aprobar o rechazar (secretaria)**
 
-9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Cambios de nivel** («Revisa las recomendaciones de los entrenadores para subir o bajar de nivel a un alumno: apruébalas o recházalas con un motivo.»).
-10. La tarjeta dice **Cambio de nivel de Valeria Andrea Mendoza Salas**, con la insignia **Pendiente**, quién la recomendó, la fecha, el motivo y los botones **Rechazar** y **Aprobar**. Toca **Aprobar**: aparece «El nivel de Valeria Andrea Mendoza Salas ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.». La tarjeta sale de la lista.
+9. Entra como la secretaria (DNI `10000002`) y, en **/panel**, toca **Aprobaciones**. Es la bandeja de lo que envían los entrenadores: cambios de nivel, evaluaciones, comentarios y fotos. Arriba están los filtros **Todas**, **Niveles**, **Evaluaciones**, **Comentarios** y **Fotos**, con la cantidad de cada uno entre paréntesis. La dirección anterior, `/panel/cambios-de-nivel`, lleva a esta página.
+10. La tarjeta muestra **Valeria Andrea Mendoza Salas**, «Cambio de nivel · Nivel Básico», la insignia **Pendiente**, «Básico → Intermedio», el motivo, quién la recomendó y la fecha, y los botones **Ver la ficha**, **Rechazar** y **Aprobar**. Toca **Aprobar**: aparece «El nivel de Valeria Andrea Mendoza Salas ahora es Intermedio. Sus clases de este mes no cambian: si hace falta, cámbialas desde su ficha.». La tarjeta sale de la lista.
 11. Para probar el rechazo, toca **Rechazar** en otra recomendación. Se abre el diálogo con **Motivo del rechazo** (de 3 a 200 caracteres) y el botón **Rechazar la recomendación**. Aparece «Rechazaste la recomendación de cambio de nivel de … Su nivel sigue siendo ….».
 
 **Ver el progreso (alumno)**
 
-12. Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno". En **/panel**, la sección **Mi progreso** muestra «Nivel: Intermedio», el nivel de cada estilo y las evaluaciones por mes, con el mes y quién la hizo. No aparecen las recomendaciones.
+12. Aprueba la evaluación de Valeria, si el entrenador la envió: en la tarjeta **Evaluación de noviembre de 2026**, que dice «Todavía no hay una evaluación confirmada de ese mes: la familia la verá al aprobarla.», toca **Aprobar**. Aparece «Aprobaste la evaluación de noviembre de 2026 de Valeria Andrea Mendoza Salas. La familia ya la ve.».
+13. Rechaza un comentario: en la tarjeta **Comentario sobre …**, toca **Rechazar**, escribe el motivo (de 3 a 200 caracteres) y pulsa **Rechazar el comentario**. Aparece «Rechazaste el comentario sobre … El entrenador verá el motivo.».
+14. Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno". En **/panel**, la sección **Mi progreso** muestra «Nivel: Intermedio», el nivel de cada estilo y las evaluaciones por mes, con el mes y quién la hizo. No aparecen las recomendaciones ni lo que sigue pendiente. Si hay comentarios confirmados de los entrenadores, la sección **Comentarios de los entrenadores** los muestra con el texto, el nombre del entrenador y la fecha; si no hay ninguno, no aparece.
 
 **Otros casos**
 
 - Si el entrenador manda otra recomendación mientras hay una pendiente, la web dice «Este alumno ya tiene una recomendación pendiente. Recepción la resolverá antes de que puedas hacer otra.». Si elige el nivel que el alumno ya tiene, dice «El alumno ya está en ese nivel. Elige otro.». Si repite la misma recomendación, recibe la que ya existe, sin duplicarla.
-- Si recepción intenta aprobar o rechazar una recomendación que otra persona ya resolvió, la web dice «Otra persona ya la resolvió.» y recarga la lista.
+- Si recepción intenta aprobar o rechazar algo que otra persona ya resolvió, la web dice «Otra persona ya la resolvió.» y recarga la lista. Si el entrenador envió otra versión de una evaluación mientras recepción la leía, dice «El entrenador envió otra versión: revísala.» y no confirma la anterior.
 - Si el nivel del alumno ya cambió después de la recomendación (por ejemplo, con **Cambiar nivel**, ver «Probar el cambio de nivel»), la tarjeta dice «El nivel ya cambió a Intermedio: esta recomendación quedó desactualizada. Ya no se puede aprobar; recházala para quitarla de la bandeja.». No tiene el botón **Aprobar**, solo **Rechazar**. Si la aprobación llega igual (por ejemplo, desde otra pestaña), la web dice «El nivel del alumno cambió desde que el entrenador hizo la recomendación. Recházala y pídele que haga otra.». Cambiar el nivel no resuelve la recomendación: sigue en la bandeja hasta que la rechaces.
-- Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es suyo, la página dice «No encontramos a este alumno entre los tuyos.».
+- Con la cuenta de la secretaria o del alumno, **Mi horario** no aparece, y la API responde 403 si piden las rutas del entrenador. Si el entrenador abre la ficha de un alumno que no es de sus clases, el progreso y los comentarios se ven igual, pero no aparecen sus clases ni su asistencia.
 - Las observaciones y los motivos son de una sola línea: los saltos de línea se guardan como espacios.
 - Las pruebas automáticas de las evaluaciones corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-evaluaciones.ts`; no usa los de la semilla.
 
@@ -1741,7 +2414,7 @@ Con `npm run dev` encendido:
 2. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**.
 3. En **Alumnos y carnets**, en la fila de Valeria, abre **Acciones** y elige **Cambiar nivel**. Se abre el diálogo **Cambiar nivel**, con «Alumno: Valeria Andrea Mendoza Salas · Nivel actual: Básico».
 4. Elige **Nivel nuevo**: **Intermedio**. Escribe el **Motivo** (de 3 a 200 caracteres), por ejemplo «Aprobó la evaluación de nivel».
-5. Si su mensualidad es de un plan para Intermedio, aparece la casilla **Cambiar también sus clases de {mes}**, con las clases del nivel nuevo y sus cupos. Déjala desmarcada para cambiar solo el nivel, o márcala y elige una clase por día. Si el plan es de otro nivel, el diálogo dice que sus clases se cambian al renovar. Si tiene otra mensualidad, dice que su horario se cambia después con **Cambiar horario**.
+5. Si su mensualidad es de un plan para Intermedio, aparece la casilla **Cambiar también sus clases de {mes}**, con los días y las horas del nivel nuevo y sus cupos. Déjala desmarcada para cambiar solo el nivel, o márcala y elige los días y una hora. Si el plan es de otro nivel, el diálogo dice que sus clases se cambian al renovar. Si tiene otra mensualidad, dice que su horario se cambia después con **Cambiar horario**.
 6. Pulsa **Cambiar nivel**. Aparece **Nivel cambiado**: «Se cambió el nivel de Valeria Andrea Mendoza Salas: de Básico a Intermedio.». Si cambiaste clases, muestra el horario nuevo; si no, dice que sus clases no cambiaron y que sigue marcando asistencia en ellas hasta que cambies su horario o renueve con clases del nivel nuevo.
 7. Cierra el diálogo. En la ficha de Valeria, **Nivel** dice **Intermedio**.
 
@@ -1750,7 +2423,7 @@ Con `npm run dev` encendido:
 - Con la cuenta del entrenador (`10000003`) no aparece **Cambiar nivel**, y la API responde 403 `SIN_PERMISO` si lo pide.
 - Un alumno inactivo no cambia de nivel: el diálogo dice «El alumno está inactivo: no se le puede cambiar el nivel.».
 - Si otra persona cambió el nivel mientras tienes el diálogo abierto, dice «El nivel del alumno cambió mientras tanto. Actualizamos su ficha: cierra esta ventana y vuelve a elegir con el nivel de ahora.». Lo que elegiste no se guarda.
-- Si una clase que elegiste se llena antes de guardar, se marca **Sin cupo** y sale de la selección: elige otra y vuelve a guardar.
+- Si una hora que elegiste se llena antes de guardar, la página la quita y dice «Quitamos la hora porque ya no hay lugar: …. Elige otra.»: elige otra y vuelve a guardar.
 - Si el alumno no tiene una mensualidad cuyo horario se pueda cambiar, el diálogo dice «No tiene una mensualidad cuyo horario se pueda cambiar: solo cambia el nivel.».
 - Si el alumno tiene una recomendación pendiente de un entrenador, el diálogo lo avisa. Cambiar el nivel no la resuelve: si la apruebas después, la web dice que el nivel ya cambió (ver «Probar las evaluaciones»).
 
@@ -1760,7 +2433,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las fotos
 
-El entrenador sube fotos de cada uno de sus alumnos (historia 014a), una a una o varias a la vez. Solo puede hacerlo si el alumno tiene **autorización de uso de imagen**, que registra recepción, y hay un máximo de 20 fotos por alumno y mes entre todos los que suben. El alumno ve todas sus fotos en **Mis fotos**, con el nombre de quien las subió. Quitar la autorización borra todas las fotos del alumno. El entrenador ve y borra solo las que subió él, mientras el alumno siga en una de sus clases; el administrador las ve todas, y la secretaria no ve ninguna.
+Desde la 041b, lo que sube el entrenador queda **pendiente** hasta que recepción lo aprueba. El entrenador sube fotos de cualquier alumno visible de la academia, con un máximo de 20 por alumno y mes entre todos los que suben (las pendientes cuentan; las rechazadas, no). Solo puede hacerlo si el alumno tiene **autorización de uso de imagen**, que registra recepción. El alumno ve sus fotos aprobadas en **Mis fotos**, con el nombre de quien las subió. Quitar la autorización borra todas las fotos del alumno, también las pendientes. El entrenador ve las aprobadas de cualquier autor y las suyas pendientes, y borra solo las que subió él; el administrador ve y borra todas, y la secretaria las ve todas, pero no sube ni borra ninguna.
 
 Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie real (un dibujo o un paisaje), en JPG o PNG y de menos de 5 MB.
 
@@ -1769,27 +2442,23 @@ Con `npm run dev` encendido, usa para la prueba una imagen que no sea de nadie r
 1. Haz los pasos 1 y 2 de "Ver el panel del entrenador": con tu caja abierta, cobra en efectivo **AQ-SM0001**, para que **Valeria Andrea Mendoza Salas** (DNI `20000001`) sea alumna de Mario en el mes en curso.
 2. Entra como la secretaria (DNI `10000002`). En **Alumnos y carnets** busca a Valeria por su DNI y abre su tarjeta. En la página del alumno, la sección **Uso de imagen** dice «Uso de imagen: no autorizado»; toca **Registrar autorización** y confirma en el diálogo. Aparece «Se registró la autorización de uso de imagen de Valeria Andrea Mendoza Salas.».
 
-**Subir y ver**
+**Subir y aprobar**
 
-3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Después de subir una, aparece «1 de 20 este mes».
+3. Entra como Mario (DNI `10000003`), abre **Mi horario**, la clase de los lunes a las 18:00 y el nombre de Valeria. En su ficha, la sección **Fotos** tiene **Subir fotos**: pulsa **Elegir fotos** y elige una o varias imágenes (en el celular puedes usar también **Abrir la cámara**). Aparece «Se subió 1 foto. Queda pendiente hasta que recepción la apruebe.» y «1 de 20 este mes». La foto sale con **Pendiente**.
 4. Toca la miniatura para verla en grande.
-5. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Solo se ve: no hay botones de subir ni de borrar.
+5. Entra como la secretaria (DNI `10000002`) y toca **Aprobaciones**, con el filtro **Fotos**. Toca **Aprobar** en la foto de Valeria: aparece «Aprobaste la foto de Valeria Andrea Mendoza Salas. La familia ya la ve.».
+6. Entra como Valeria (DNI `20000001`), como en "Entrar como usuario de una academia" (la primera vez, cambia la contraseña). En **/panel**, **Mis fotos** muestra la foto con «Subida por Mario Castro Vega». Antes de la aprobación decía «Todavía no hay fotos.». No hay botones de subir ni de borrar; desde la 037a también puede descargarla (ver «Después de traer la historia 037a»).
+7. Entra como Paula (DNI `10000005`) y abre la ficha de Valeria desde su clase de los miércoles a las 18:00 (ver "Ver el panel del entrenador"). En **Fotos** aparece la foto aprobada de Mario, con «Subida por Mario Castro Vega». Si Mario tuviera una foto pendiente, Paula no la vería: ve las aprobadas de cualquiera y solo sus propias pendientes.
 
 **Otros casos y retirar**
 
-6. Entra como Paula (DNI `10000005`) y abre la ficha de Valeria desde su clase de los miércoles a las 18:00 (ver "Ver el panel del entrenador"). En **Fotos** no aparece la foto de Mario: Paula solo ve las que subió ella.
-7. Entra como el administrador (DNI `10000001`). En **Alumnos y carnets**, abre la tarjeta de Valeria: **Fotos** muestra todas sus fotos, con quién las subió y «1 de 20 este mes». Toca **Borrar** en la foto y confirma en el diálogo **Borrar la foto**. Valeria ya no la ve en **Mis fotos**.
-8. Entra como la secretaria (DNI `10000002`) y, en la página de Valeria, toca **Registrar revocación** en **Uso de imagen**. El diálogo dice «Se borrarán todas las fotos de Valeria Andrea Mendoza Salas. No se puede deshacer.»: la secretaria no ve las fotos, así que el aviso no lleva el número. Confirma con **Registrar revocación**; aparece «Uso de imagen: no autorizado». Valeria, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
+8. Entra como el administrador (DNI `10000001`). En **Alumnos y carnets**, abre la tarjeta de Valeria: **Fotos** muestra todas sus fotos, con quién las subió y «1 de 20 este mes». Toca **Borrar** en la foto y confirma en el diálogo **Borrar la foto**. Aparece «Se borró la foto.» y Valeria ya no la ve en **Mis fotos**. Lo que sube el administrador queda aprobado al instante: aparece «Se subió 1 foto.», sin «Pendiente».
+9. Entra como la secretaria (DNI `10000002`) y, en la página de Valeria, toca **Registrar revocación** en **Uso de imagen**. El diálogo dice cuántas fotos se borran, también las pendientes, porque la secretaria las ve todas: «Se borrarán las N fotos de Valeria Andrea Mendoza Salas. No se puede deshacer.». Si no tiene ninguna, dice «… todavía no tiene fotos. Se retirará la autorización.». Confirma con **Registrar revocación**; aparece «Se registró la revocación del uso de imagen de Valeria Andrea Mendoza Salas. Sus fotos se borraron.». Valeria, en **Mis fotos**, ve «Todavía no hay fotos.» y, debajo, «Para que el entrenador pueda subir fotos, autoriza el uso de imagen en recepción.».
 
 **Otros casos**
 
 - Si el alumno no tiene autorización, el entrenador ve en **Fotos** «{Nombre} no tiene autorización de uso de imagen. Pide a recepción que la registre.» y no hay botón de subir.
 - La web achica en el navegador las imágenes de más de 5 MB o de más de 4 000 píxeles de lado antes de subirlas. La API acepta JPG y PNG de hasta 5 MB y de 100 a 8 000 píxeles por lado; otro tipo de archivo, como GIF, HEIC o un video, se rechaza.
-- Lo que se guarda no es el archivo original: la API lo recodifica como JPEG de hasta 1 600 píxeles de lado, con una miniatura de 400, y sin metadatos, así que no sale la ubicación de la foto del celular. Las fotos quedan en la carpeta de `ALMACEN_DIRECTORIO` (ver "Dónde se guardan las fotos").
-- Los videos (MP4) no están todavía: llegan con la 014b.
-- Las pruebas automáticas de las fotos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) crea sus propios datos con `e2e/utilidades/sembrar-multimedia.ts`; no usa los de la semilla.
-
-Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar el logo de la academia
 
@@ -1808,92 +2477,6 @@ El administrador sube el logo de su academia en **Configuración**, en la secci�
 - Las pruebas automáticas del logo corren con `npm test` (necesita PostgreSQL). El E2E (`npm run e2e`) crea sus propios datos.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
-
-## Probar los códigos de descuento
-
-La historia 015 agrega los códigos de descuento (HU-10). El administrador los crea en **/panel/descuentos**; el cliente los
-aplica al inscribirse, y recepción los aplica o los quita antes de cobrar. Para traer los cambios y preparar la base, en
-PowerShell, dentro de la carpeta del proyecto:
-
-```powershell
-git pull
-npm ci
-docker compose up -d
-npm run db:preparar
-npm run dev
-```
-
-- La 015 tiene una migración nueva, `20261130180000_descuentos`, que crea la tabla `descuentos` y las tres columnas del
-  descuento aplicado en `matriculas`. `npm run db:preparar` la aplica a las dos bases, la de desarrollo y la de pruebas,
-  y después corre la semilla.
-- Hace falta `npm ci` porque `schema.prisma` cambió (el cliente de Prisma se genera al instalar). No hay variables nuevas,
-  así que `npm run env:completar` no hace falta.
-- `npm run db:semilla` corre solo la semilla, si la necesitas. Los dos códigos de ejemplo se agregan solo si faltan: no se
-  duplican ni se pisa lo que hayas editado.
-
-**Los códigos de ejemplo** de la academia `delfines` son inventados:
-
-- **BIENVENIDA10**: 10 %, vigente del 1/1/2026 al 31/12/2027, con 100 usos, uno por alumno y todos los planes.
-- **VERANO20**: S/ 20 de descuento fijo, del 1/1/2027 al 31/3/2027, con 50 usos y solo el plan «3 veces por semana».
-  Hasta el 31/12/2026 aparece como **Programado**, y si lo aplicas, el formulario responde «Ese código está fuera de su
-  fecha de vigencia.».
-
-La academia `tiburones` no tiene códigos.
-
-**1. El administrador crea un código.** Entra como el administrador (DNI `10000001`) en
-**http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel,
-pulsa **Códigos de descuento** y después **Nuevo código**. Escribe, por ejemplo, `verano-10` en **Código** (la ayuda dice
-«Se guardará como VERANO10.»), elige **Tipo de descuento** «Porcentaje (%)» y escribe 10 en **Porcentaje**. Pon las
-fechas en **Vale desde** y **Vale hasta**, escribe 50 en **Usos máximos** y pulsa **Crear código**. Aparece «Código
-«VERANO10» creado.», y la fila dice **Vigente**, **10 %**, **Todos los planes** y **0 de 50 usados**. Si ya hay un código
-con ese texto, el formulario lo dice junto al campo; también cuentan los desactivados.
-
-**2. El cliente aplica el código en el formulario.** Sin sesión, abre **http://localhost:5173/a/delfines/inscripcion** y
-llena los pasos como en "Probar la inscripción pública". En el último paso, **Resumen y confirmación**, la sección
-**¿Tienes un código de descuento?** tiene el campo **Código de descuento**. Escribe `BIENVENIDA10` (o el que creaste) y
-pulsa **Aplicar**. Aparece «Código BIENVENIDA10 aplicado.», y el cuadro **Descuento aplicado** muestra **Precio**,
-**Descuento BIENVENIDA10 (10 %)** con su monto en negativo, y **Total**. El cuadro **Monto a pagar** muestra el total con
-descuento. **Quitar** lo quita. Un código que no existe responde «Ese código no existe. Revisa que esté bien escrito.», y
-el total no cambia.
-
-Acepta los dos consentimientos y pulsa **Enviar inscripción**. Aparece **Tu solicitud quedó registrada**, con el código
-**AQ-…** y «Paga S/ … en recepción», por el total con descuento. Apunta el código.
-
-**3. Recepción aplica o quita el código, y cobra.** Entra como la secretaria (DNI `10000002`). En **Caja**, abre tu caja
-de hoy (ver "Probar la caja del día"). En **Solicitudes de inscripción**, busca la tarjeta de la solicitud nueva: si el
-cliente aplicó un código, la tarjeta muestra **Descuento aplicado** con el monto descontado y el total.
-
-- **Aplicar un código**, en la tarjeta de una solicitud sin pagar, abre el diálogo «Aplicar un código a la solicitud …».
-  Escribe el código en **Código de descuento** y confirma con **Aplicar código**. Si ya había uno, lo reemplaza.
-- **Quitar el código**, en la misma tarjeta, aparece cuando hay un código: lo quita al confirmar con **Quitar código**. El
-  total vuelve al de la inscripción sin descuento, y el uso del código se libera.
-- Pulsa **Cobrar en efectivo**. El diálogo muestra el **Total a cobrar** con sus líneas. Pulsa **Cobrar S/ …** con ese
-  total: aparece «Cobro registrado», con el número de ticket. Pulsa **Imprimir ticket**: el ticket muestra **Precio**,
-  **Descuento BIENVENIDA10 (10 %)** y **Total**.
-
-**4. El administrador ve el uso.** Vuelve a **Códigos de descuento** como el administrador. Antes del cobro, la fila de
-`BIENVENIDA10` dice **1 de 100 usados**, **0 usos con pago confirmado** y **descontado: S/ 0.00**: la inscripción reserva
-el uso, pero no cuenta como pagada hasta el cobro. Después del cobro, dice **1 uso con pago confirmado** y
-**descontado: S/ …**, con lo que descontó.
-
-**Otros casos**
-
-- En la fila de un código, **Desactivar** lo deja **Inactivo** y ya no se puede aplicar; **Reactivar** lo vuelve a
-  activar. Un código no se borra. Cambiar su valor o sus fechas no toca lo que ya se aplicó: cada inscripción guarda el
-  tipo y el valor que tenía cuando se aplicó.
-- En la renovación de una mensualidad (**Alumnos y carnets**, sección **Mensualidad**, botón **Renovar**), el diálogo tiene
-  el campo **Código de descuento (opcional)**, que funciona igual (ver "Probar la renovación de la mensualidad").
-- Si el administrador ya cambió el monto de una solicitud, el código se aplica sobre el monto ajustado.
-- Un código no se aplica desde el enlace de seguimiento de la persona, y una solicitud ya pagada no se cambia.
-- La secretaria aplica y quita códigos, pero no ve la lista de códigos ni la puede cambiar.
-- Las pruebas automáticas de los códigos corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E
-  (`npm run e2e`) corre `e2e/pruebas/descuentos.spec.ts`, que siembra sus datos por SQL y no usa los códigos de la semilla.
-- Si las pruebas de integración fallan justo después del `git pull`, reconstruye los contratos con
-  `npm run build -w @aquagestion/contratos`. `npm test` lo hace antes de correr; `npx vitest` no.
-
-Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código de la
-pantalla, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que
-ves, avísalo.
 
 ## Probar las clases particulares
 
@@ -1919,7 +2502,7 @@ npm run dev
 
 La academia `tiburones` no tiene clases particulares.
 
-**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 08:00 a 19:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
+**1. El administrador crea y autoriza una clase.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia", y pulsa **Clases particulares** en el menú del panel. En la pestaña **Nueva clase**, escribe el DNI o el nombre en **Buscar a la persona por DNI o nombre** (por ejemplo, `20000001` o `Valeria`), pulsa **Buscar** y elige a la persona con **Elegir a …**. Después elige el **Entrenador**, la **Fecha** (la clase tiene que empezar después de ahora y no más de 366 días adelante), la **Hora de inicio** (de 06:00 a 20:30, en pasos de 15 minutos) y el **Precio (S/)** (de 1 a 99 999, con IGV incluido). La **Duración** va de 30 a 120 minutos, en pasos de 15, y sale en 60; la página dice a qué hora termina la clase.
 
 Pulsa **Guardar y autorizar**: aparece «Clase de … guardada y autorizada: ya aparece en «Por cobrar»». Con **Guardar**, la clase queda **Creada** y se autoriza después desde la pestaña **Todas**, con el botón **Autorizar**. Pulsa **Autorizar** en la tarjeta de Rodrigo para que aparezca en **Por cobrar**.
 
@@ -1995,7 +2578,7 @@ Pulsa **Ver las clases afectadas**. Cada clase muestra su hora, su nivel, su dí
 
 **2. Registrar un cierre.** Desde el menú del panel, pulsa **Días de cierre** y después **Registrar cierre**. En **Fecha**, elige un día futuro, por ejemplo el miércoles 20/01/2027. Con **Todo el día** marcado, el cierre afecta a las dos clases de los miércoles: Avanzado, de 18:00 a 19:00, y Básico, de 18:00 a 19:00. Elige el **Motivo** «Mantenimiento» y pulsa **Guardar cierre**: aparece «Cierre del 20/01/2027 registrado.», y el cierre sale en la lista con «2 clases afectadas».
 
-Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto y entre las 08:00 y las 20:00. Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
+Para un cierre por horas, quita la marca de **Todo el día** y elige la **Hora de inicio** y la **Hora de fin**, en punto (la de inicio entre las 06:00 y las 20:00, y la de fin entre las 07:00 y las 21:00). Por ejemplo, de 08:00 a 12:00 no toca ninguna clase de 18:00, y la lista dice «0 clases afectadas».
 
 Dos errores que puedes provocar a propósito:
 
@@ -2023,7 +2606,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las recuperaciones
 
-La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 08:00 y las 19:00, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 017b completa los días de cierre (HU-41) con las recuperaciones: cuando la piscina cierra, el administrador asigna cuándo se recupera cada clase afectada, y el alumno y el entrenador lo ven en su panel. Una recuperación es del mismo mes que el cierre, de otro día de la semana que la clase, empieza en punto entre las 06:00 y las 20:00, nunca en domingo, dura una hora y tiene el mismo entrenador. Si la cambias, la web pide un motivo. Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2051,7 +2634,7 @@ npm run dev
 - Cambiar la de Básico (Mario) al jueves 21/01/2027 a las 10:00, con un motivo: debajo de **Hora de inicio**, la web dice «El entrenador ya tiene otra recuperación el 21/1 de 10:00 a 11:00. Elige otra hora.», porque Mario ya tiene la de Intermedio en ese horario (paso 3).
 - Registrar un cierre de mantenimiento el jueves 21/01/2027 de 10:00 a 12:00, con **Todo el día** sin marcar: debajo de **Fecha**, la web dice «El cierre se cruza con una recuperación ya asignada (jueves 21/1 de 10:00 a 11:00). Cámbiala desde el cierre de esa clase o elige otro horario.».
 
-**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene ficha de alumno (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. La inscripción para el mes siguiente solo se ofrece en la ventana de renovación, al final del mes (ver "Probar la inscripción al mes siguiente"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
+**5. Lo que ve el alumno.** En su panel, el alumno ve **Cierres y recuperaciones** solo si tiene una matrícula **VIGENTE** (cobrada) de enero de 2027 con una clase de los lunes. Con la semilla tal como viene no la ve: ninguna cuenta de ejemplo tiene una matrícula **VIGENTE** de enero de 2027 con clase de los lunes (ver "Probar el panel del alumno") y las matrículas de ejemplo no están VIGENTES. Si la armas a mano, la sección dice, por ejemplo, **Cerrado el 18/1 (feriado) · se recupera el sábado 23/1 de 10:00 a 11:00**, o **Recuperación por definir** si la clase todavía no tiene fecha. Desde la 039c, la inscripción de varios meses no depende de la fecha ni de una ventana (ver "Probar la inscripción de uno o varios meses"). La prueba E2E `e2e/pruebas/recuperaciones.spec.ts` prepara ese caso en su propia academia y comprueba lo que ve la alumna.
 
 **6. Lo que ve el entrenador.** Entra como Mario (DNI `10000003`) en la misma dirección. En **Mi horario** aparece la sección **Cierres y recuperaciones**: el cierre del 18/1 (feriado) · Todo el día, con su detalle «Feriado de ejemplo», y la clase **Lunes de 19:00 a 20:00 · Intermedio**, con **0 alumnos afectados** y **Recuperación: jueves 21/1 de 10:00 a 11:00** (o el sábado 23/1 si no seguiste el paso 3). La clase de los lunes de 18:00 (Básico) aparece solo cuando tiene recuperación, como después del paso 2. Paula (DNI `10000005`) no ve la sección: su clase de Intermedio de 18:00 no tiene alumnos ni recuperación, y la API no la lista. Si le asignas la recuperación, la ve.
 
@@ -2065,7 +2648,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar las clases recuperables
 
-La historia 018a (HU-35) deja al administrador habilitar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/1**) y en su panel, si tiene cuenta. Desde la 018b también se agendan en otra clase (ver «Probar la agenda de recuperación», más abajo). Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
+La historia 018a (HU-35) deja al administrador pasar, para un alumno, las clases que no usó el mes anterior: cuántas, hasta cuándo y por qué. Desde la 045b, también la secretaria las pasa (ver «Probar el pase de clases y los avisos»). Esas clases se ven en la ficha del alumno, en el escaneo (**Recuperables: 2, vencen el 31/1**) y en su panel, si tiene cuenta. Desde la 018b también se agendan en otra clase (ver «Probar la agenda de recuperación», más abajo). Para traer los cambios y preparar la base, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2083,26 +2666,26 @@ npm run dev
 
 **1. Ver la ficha de Camila.** Entra como el administrador (DNI `10000001`) en **http://localhost:5173/a/delfines/ingresar**, como en "Entrar como usuario de una academia". En el menú del panel, pulsa **Alumnos y carnets**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y pulsa su tarjeta. Se abre su ficha con la sección **Clases recuperables**: «Mes anterior (noviembre de 2026): usó 8 de 12 clases · no usó 4.» y, debajo, «2 clases de noviembre de 2026» con la insignia **Vigente**, «Usadas: 0 · Disponibles: 2», «Vence el 31/01/2027.», el motivo, quién la autorizó y cuándo, y el botón **Anular**.
 
-**No aparece «Habilitar».** Como noviembre ya tiene una habilitación vigente, la web no ofrece el botón, y no explica por qué no está. Para probar habilitar, primero anula la habilitación (paso 2).
+**No aparece «Pasar clases de noviembre».** Como noviembre ya tiene un pase vigente, la web no ofrece el botón, y no explica por qué no está. Para probar pasar de nuevo, primero anula el pase (paso 2).
 
-**2. Anular.** Pulsa **Anular** en la habilitación. En **Anular clases recuperables**, escribe un **Motivo de la anulación** de 3 a 200 caracteres, por ejemplo «Prueba de anular», y pulsa **Confirmar anulación**. La sección dice «Se anularon las 2 clases recuperables de noviembre de 2026.», la habilitación pasa a **Anulada** con la fecha y el motivo de la anulación, y aparece **Habilitar**. La anulación queda en la auditoría. Como en esta entrega nada suma clases usadas (eso lo hace la agenda, 018b), anular siempre se puede desde la web.
+**2. Anular.** Pulsa **Anular** en la habilitación. En **Anular clases recuperables**, escribe un **Motivo de la anulación** de 3 a 200 caracteres, por ejemplo «Prueba de anular», y pulsa **Confirmar anulación**. La sección dice «Se anularon las 2 clases recuperables de noviembre de 2026.», el pase pasa a **Anulada** con la fecha y el motivo de la anulación, y aparece **Pasar clases de noviembre**. La anulación queda en la auditoría. Como en esta entrega nada suma clases usadas (eso lo hace la agenda, 018b), anular siempre se puede desde la web.
 
-**3. Habilitar de nuevo.** Pulsa **Habilitar**. En **Habilitar clases recuperables**, el diálogo dice «Alumno: Camila Sofía Huamán Torres. De noviembre de 2026 no usó 4 clases de 12.». Deja **Cantidad de clases** en 4 o escribe 3; elige una **Fecha límite** entre hoy y el último día del mes siguiente (el diálogo dice hasta cuándo); escribe el **Motivo** de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes», y pulsa **Habilitar clases**. La sección dice «Se habilitaron 4 clases recuperables, hasta el…» con la fecha que elegiste, y el alumno y su apoderado verán ese motivo.
+**3. Pasar de nuevo.** Pulsa **Pasar clases de noviembre**. En el diálogo del mismo nombre, el texto dice «Alumno: Camila Sofía Huamán Torres. De noviembre de 2026 no usó 4 clases de 12.» y que las clases que pases no descuentan de su plan de este mes. **Cantidad de clases** ya dice 4 y **Fecha límite** ya dice el último día del mes en curso (en diciembre de 2026, 31/12/2026); puedes cambiarla, pero no puede ser posterior a ese día. Escribe el **Motivo** de 3 a 200 caracteres, por ejemplo «Estuvo enfermo todo el mes», y pulsa **Pasar clases**. La sección dice «Se habilitaron 4 clases recuperables, hasta el 31/12/2026. El alumno y su apoderado ya las ven en su panel.», y el alumno y su apoderado verán ese motivo.
 
 **4. Los errores que puedes provocar.** La web los muestra junto al campo que falla:
 
-- **Cantidad de clases** mayor que 4: «Solo puedes habilitar hasta 4 clases: son las que el alumno no usó el mes anterior.»
-- **Cantidad de clases** vacía: «Escribe cuántas clases habilitas.»
+- **Cantidad de clases** mayor que 4: «Solo puedes pasar hasta 4 clases: son las que el alumno no usó el mes anterior.»
+- **Cantidad de clases** vacía: «Escribe cuántas clases pasas.»
 - **Fecha límite** vacía: «Elige la fecha límite.»
-- **Fecha límite** fuera de lo permitido, por ejemplo el 01/02/2027: «La fecha límite debe estar entre el DD/MM/AAAA y el 31/01/2027.», donde la primera fecha es hoy.
+- **Fecha límite** fuera de lo permitido, por ejemplo el 01/01/2027: «La fecha límite debe estar entre el DD/MM/AAAA y el 31/12/2026.», donde la primera fecha es hoy (el último día es el de este mes).
 - **Motivo** vacío: «Escribe el motivo (de 3 a 200 caracteres).»
-- **Dos pestañas:** si abres **Habilitar** en dos pestañas y confirmas en las dos, la segunda muestra en el diálogo «Las clases no usadas del mes anterior ya están habilitadas. Si necesitas cambiarlas, anula la habilitación y crea otra. Actualizamos la página.», y ya no deja enviar: hay que cerrarlo.
+- **Dos pestañas:** si abres **Pasar clases de noviembre** en dos pestañas y confirmas en las dos, la segunda muestra en el diálogo «Las clases no usadas del mes anterior ya están habilitadas. Si necesitas cambiarlas, anúlalas y pásalas otra vez. Actualizamos la página.», y ya no deja enviar: hay que cerrarlo.
 
-**Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. La sección **Clases recuperables** muestra el mes anterior y la habilitación, pero no tiene **Habilitar** ni **Anular**.
+**Lo que ve la secretaria.** Entra como la secretaria (DNI `10000002`) y busca a Camila como en el paso 1. Desde la 045b, la sección **Clases recuperables** le muestra lo mismo que al administrador: si Camila tiene un pase vigente de noviembre, el pase con el botón **Anular**; si no lo tiene y le sobran clases de noviembre, el botón **Pasar clases de noviembre**.
 
 **5. El escaneo.** Camila no tiene carnet ni QR: el QR solo existe con el pago confirmado (ver «Probar el carnet y el QR»), así que la lectora no tiene qué leer. Para ver la línea del escaneo, usa el registro manual: entra como el administrador o la secretaria, pulsa **Asistencia** en el menú del panel, después **Buscar alumno**, escribe `20000004` en **Buscar por DNI o nombre**, pulsa **Buscar** y, en su tarjeta, pulsa **Registrar asistencia**. La API rechaza la marca (por ejemplo, con «No tiene una mensualidad vigente.») y, en la tarjeta del rechazo, aparece **Recuperables: 2, vencen el 31/1**. Esa línea muestra lo que hay en ese momento: si cambiaste la habilitación en los pasos 2 y 3, muestra los valores nuevos. Un rechazo no registra nada. Si no aparece la línea, avísalo.
 
-**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y ninguna cuenta de ejemplo está ligada a un alumno (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador habilita y anula, que la secretaria no ve los botones, que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
+**6. Lo que ve el alumno.** El panel del alumno muestra **Clases recuperables** a quien tenga cuenta, con cuántas le quedan y hasta cuándo, en solo lectura. Con la semilla tal como viene no lo puedes ver a mano: Camila no tiene cuenta de acceso, y las de ejemplo de la 043a (Andrea, Bruno y Carla) sí están ligadas a un alumno, pero no tienen clases recuperables (ver "Probar el panel del alumno"). La prueba E2E `e2e/pruebas/clases-recuperables.spec.ts` prepara su propia academia y comprueba que el administrador pasa y anula, que la secretaria también ve «Pasar clases» y «Anular», que el escaneo lo dice y que el alumno lo ve en su panel. No depende de la semilla.
 
 **7. Otras comprobaciones**
 
@@ -2143,7 +2726,7 @@ npm run dev
 
 **7. Errores que puedes provocar.** La web los muestra junto al campo que falla:
 
-- **Clase** sin cupo, si envías la clase de la lista aunque diga «sin cupos»: «Esa clase ya no tiene cupos para ese día. Elige otra.» La web no bloquea el envío: la API decide, y la lista se vuelve a pedir.
+- **Hora** sin cupo, si envías la clase de la lista aunque diga «sin cupos»: «La hora de esa clase ya no tiene cupo ese día. Elige otra hora.» La web no bloquea el envío: la API decide, y la lista se vuelve a pedir.
 - **Fecha** en la que Camila ya tiene otra recuperación: «El alumno ya tiene otra recuperación agendada ese día, de 18:00 a 19:00. Elige otro día.» Para verlo, intenta agendar en la fecha de la recuperación de ejemplo.
 - **Fecha** de hoy, con una clase que ya empezó: «Esa clase ya empezó o ya pasó. Elige otra fecha u otra clase.»
 - **Cancelar** una recuperación cuya clase ya empezó: «La clase de esta recuperación ya empezó y no se puede cancelar. Actualizamos la página.» Si ya asistió, el mensaje es «El alumno ya asistió a esta recuperación y no se puede cancelar. Actualizamos la página.»
@@ -2183,7 +2766,7 @@ npm run dev
 
 Ahora mira **Caja**: el **Efectivo esperado** baja a S/ 200.00, y la lista de movimientos muestra **Pago a entrenador: Mario Castro Vega (01/2027)** y, en rojo, S/ 300.00.
 
-**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, escribe `200.00` en **Efectivo contado (S/)** y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
+**5. Cerrar la caja y ver el egreso en el cierre.** En **Caja**, pulsa **Cerrar caja**, cuenta `200.00` en billetes (por ejemplo, 10 de **S/ 20**), escribe `0` en **Yape declarado** y en **Transferencia declarada**, escribe quién recibe el efectivo y confirma. Como no hay diferencia, no hace falta observación. Luego, en **Historial de caja** (`/panel/cajas`), abre la **Caja del 07/12/2026** y pulsa **Descargar PDF** en el **Cierre 1**. El detalle y el PDF muestran el egreso **Pago a entrenador: Mario Castro Vega (01/2027)**, y en el PDF la columna de comprobante dice «Sin comprobante».
 
 **6. Anular un pago con motivo.** En **Pagos a entrenadores**, en la tarjeta de **Adelanto de enero**, pulsa **Anular**. En **Anular pago**, escribe el **Motivo de la anulación** (de 3 a 200 caracteres), por ejemplo `Monto equivocado de prueba`, y pulsa **Confirmar anulación**. El aviso dice «Pago anulado: S/ 300.00 a Mario Castro Vega (periodo enero 2027).». La tarjeta pasa a **Anulado**, con el monto tachado y la línea «Anulado por …» con el motivo. El diálogo avisa que, como salió de la caja, su egreso se queda en ella. En el historial de caja, el egreso sigue en el cierre. Si el dinero vuelve al cajón, el cierre mostrará un sobrante que se explica en la observación.
 
@@ -2205,7 +2788,7 @@ Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los te
 
 ## Probar la asistencia autorizada en otro horario
 
-La historia 020 (HU-38) deja a la secretaria y al administrador dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Si el alumno llega fuera de su horario, la tarjeta amarilla de la asistencia dice «Está fuera del horario de su clase.» y aparece el botón **Autorizar**. La asistencia queda como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y es la asistencia del día: después, el alumno ya no puede marcar su propia clase de ese día. Solo la secretaria y el administrador ven el botón. Para traer los cambios, en PowerShell, dentro de la carpeta del proyecto:
+La historia 020 (HU-38) deja a la secretaria y al administrador dejar entrar a un alumno a una clase que está en curso y no es la suya, si esa clase tiene un lugar libre ese día. Si el alumno llega fuera de su horario, la tarjeta amarilla de la asistencia dice «Está fuera del horario de su clase.» y aparece el botón **Autorizar**. La asistencia queda como **Autorizada fuera de horario**, con quién la autorizó. Descuenta una clase del plan del mes y cuenta como su asistencia de esa hora. Desde la 045a, no le impide marcar otra clase suya de ese día, a otra hora: cada una descuenta una clase. Solo la secretaria y el administrador ven el botón. Para traer los cambios, en PowerShell, dentro de la carpeta del proyecto:
 
 ```powershell
 git pull
@@ -2229,13 +2812,13 @@ npm run dev
 
 **6. Verla en el panel de la alumna.** Entra como Valeria (DNI `20000001`), como en "Probar el panel del alumno" (la primera vez te pide cambiar la contraseña). En **Mi asistencia**, con el mes en curso, el día de hoy lleva la misma etiqueta. La alumna no ve quién la autorizó ni el motivo, y no hay nada que autorizar desde su panel.
 
-**7. Una segunda vez no entra.** Vuelve a escanear o a buscar a Valeria. La tarjeta amarilla dice «Atención», «Ya registró su asistencia de hoy.» y «Marcó a las HH:MM (Puntual, con el QR).», o «de forma manual», según cómo la autorizaste, y no aparece el botón **Autorizar**.
+**7. Una segunda vez no entra.** Vuelve a escanear o a buscar a Valeria. La tarjeta amarilla dice «Atención», «Ya registró su asistencia.» y «Marcó a las HH:MM (Puntual, con el QR).», o «de forma manual», según cómo la autorizaste, y aparece el botón **Autorizar otra clase**. Autorizarla a la misma hora no registra otra asistencia: esa opción solo sirve para otra clase.
 
 **Avisos y errores que puedes provocar.** La web los muestra en el diálogo:
 
 - **Otro nivel:** un lunes entre las 19:00 y las 19:59, la clase de **Intermedio** de Mario Castro Vega sale con la insignia **Otro nivel**. Al elegirla aparece el aviso «Esta clase es de nivel Intermedio y el alumno es de nivel Básico. Se recomienda que asista a una clase de su mismo nivel.». No bloquea: la autorización se registra igual, y la tarjeta verde dice «Clase de otro nivel.».
-- **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy tiene su clase de … a …. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.».
-- **Sin cupo:** una clase llena sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La clase ya no tiene cupo. Elige otra.» y la lista se vuelve a pedir.
+- **Clase normal pendiente:** si el alumno tiene hoy una clase que todavía no empezó, el diálogo avisa «Hoy también tiene su clase de 18:00 a 19:00: puede ir a las dos, y cada una descuenta una clase.». Desde la 045a, autorizar no le quita esa clase. El aviso sale también si le queda una sola clase en el plan (deuda, ver `specs/backlog.md`).
+- **Sin cupo:** una clase sin lugares ese día sale desactivada, con **Sin cupo**. Si se llena mientras escribes, aparece «La piscina ya no tiene cupo a esta hora.» y la lista se vuelve a pedir.
 - **Sin clases en curso:** «No hay clases en curso en este momento.», con solo el botón **Cerrar**.
 - **Falta la clase o el motivo:** «Elige una clase.» o «Escribe el motivo (de 3 a 200 caracteres).». No se envía nada.
 - **La clase ya no está en curso:** «Esa clase ya no está en curso. Elige otra.», y la lista se vuelve a pedir.
@@ -2249,6 +2832,116 @@ npm run dev
 - La prueba de navegador es `e2e/pruebas/asistencia-otro-horario.spec.ts` y corre con `npm run e2e`. Siembra su propia academia por SQL, con una asistencia autorizada del mes anterior, y comprueba la etiqueta en la ficha de la secretaria y en «Mi asistencia» de la alumna. No usa los datos de la semilla y no depende de la hora, así que el flujo en vivo lo cubren las pruebas de integración y las de componentes.
 
 Esta sección no está probada en la PC de Windows de Bryan (con Docker). Los textos son los que muestra el código; si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar las clases extra
+
+Desde la 045a, recepción puede dar a un alumno clases extra de su mes: clases en otros días u horas, de su nivel, con entrenador y con lugar, que completan las de su plan. Cada asistencia descuenta una clase, y nunca hay más clases extra que las que le faltan programar. Lo que no use se pierde al terminar el mes. Puede tener dos clases el mismo día, si son a horas distintas.
+
+Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Lucía Ramos Ortiz** (DNI `20000006`), con sus meses pagados por delante. La semilla le agrega hasta dos clases extra del mes en curso, en días distintos. Si a fin de mes ya no quedan clases de su nivel con lugar, la semilla no crea ninguna: por eso, antes de probar, crea una clase de Básico en una hora libre.
+
+1. **Crear una clase de prueba (si hace falta).** Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. En **Clases**, pulsa **Nueva clase**, elige **Nivel** Básico, marca un día y un **Bloque** libres, y en **Entrenador** elige a uno de Básico, por ejemplo «Castro Vega, Mario». La grilla muestra qué horas están libres. Pulsa el botón de crear; dice cuántas clases vas a crear.
+2. **Ver lo que le falta.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En **Alumnos y carnets**, busca `20000006` y abre su tarjeta. Baja hasta **Clases del mes**: ahí dice, por ejemplo, «Le quedan 12 · 5 en su horario · faltan programar 7». Si ya no falta programar ninguna, el resumen lo dice y el botón **Asignar clases extra** no sale.
+3. **Asignar clases extra.** Pulsa **Asignar clases extra**. El diálogo muestra las clases de hoy a fin de mes, por semana y día, con sus lugares libres («3 lugares» o «Sin lugar»). Elige una o varias, sin pasar de lo que falta programar: el contador dice «2 de 7 clases elegidas». Pulsa **Asignar 2 clases** (o **Asignar 1 clase**). Aparece «Se asignaron 2 clases extra.» y cada una sale con **Cambiar** y **Quitar**. Si una de las elegidas ya no se puede, no se asigna ninguna, y el diálogo dice el motivo.
+4. **Cambiar o quitar una.** **Cambiar** la mueve a otra clase; si la nueva no se puede, la anterior queda como estaba. **Quitar** pide confirmación con el botón **Quitar clase extra** y deja «Se quitó la clase extra.». Una clase que ya empezó, o a la que el alumno ya asistió, no se puede cambiar ni quitar.
+5. **Marcar las clases.** La asistencia solo se marca durante la clase, en hora de Lima. Si una clase extra es de hoy y su hora está en curso, entra a **Asistencia**, busca `20000006` y pulsa **Registrar asistencia**. La tarjeta dice **Clase extra**. Si tiene otra clase enseguida, dice «También tiene clase de 19:00 a 20:00: vuelve a marcarla a esa hora». Si ya registró su asistencia a esa hora, aparece «Ya registró su asistencia.» y el botón **Autorizar otra clase**, que no registra dos veces la misma hora. Si no hay ninguna clase en curso hoy, este paso no se puede ver en vivo: lo cubren las pruebas automáticas.
+6. **Verla en la ficha y en los reportes.** En la ficha de Lucía, la sección **Asistencia** del mes marca cada clase extra con la etiqueta **Clase extra**. En **Reportes**, **Asistencia por alumno** (R5) también la marca, en pantalla, en el Excel y en el PDF. R13 no las lista: están dentro de su plan.
+7. **El panel del alumno.** Muestra las clases extra con la etiqueta **Clase extra**, también dos o más en un mismo día. Con la semilla tal como viene, Lucía no tiene cuenta de alumno, así que ese panel no se puede ver con ella; lo cubren las pruebas automáticas.
+8. **Completar el plan.** Cuando una asistencia usa la última clase del plan, las clases extra que todavía no empiezan se quitan solas. Queda registrado en la auditoría (`CLASES_EXTRA_QUITADAS`), que se ve en **Auditoría** (ver «Probar la auditoría»).
+
+**Deudas que verás** (en `specs/backlog.md`):
+
+- Mover una clase extra cuyas fechas ya superan lo que le queda se rechaza; quitarla sí se puede.
+- El aviso «puede ir a las dos» sale también si le queda una sola clase.
+- El entrenador ve las clases extra con la etiqueta «Recuperación».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el pase de clases y los avisos
+
+Desde la 045b, recepción pasa a un alumno las clases que no usó el mes anterior, para usarlas hasta el último día del mes en curso. La lista **Clases por completar** muestra a quién le faltan clases por programar este mes y a quién le sobran clases del mes anterior sin pasar, y el alumno ve su aviso en el panel. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la alumna de ejemplo es **Ximena Torres Campos** (DNI `20000011`). Es inventada y **no tiene cuenta de acceso**. Su plan es de 12 clases con horario solo de lunes y miércoles, así que siempre le faltan clases por programar este mes; del mes anterior tiene 3 clases sin usar. Las fechas dependen del día en que sembraste la base.
+
+1. **Ver las listas.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En el menú del panel, pulsa **Clases por completar**. Hay dos pestañas, **Este mes** y **Del mes pasado**, y cada una dice cuántos alumnos tiene entre paréntesis. En **Este mes** aparece Ximena con **Faltan programar** y un número, y debajo «Le quedan 12 · N en su horario · 0 clases extra» (N cambia según el día). En **Del mes pasado** aparece con **3 clases sin usar**. Con el administrador (`10000001`) se ve igual.
+2. **Pasar las clases.** Pulsa la fila de Ximena en **Del mes pasado**. Se abre su ficha en la sección **Clases recuperables**. Pulsa **Pasar clases de noviembre** (si estás en diciembre de 2026, es el mes anterior). En el diálogo del mismo nombre, **Cantidad de clases** ya dice 3 y **Fecha límite** ya dice el último día del mes en curso. Deja la cantidad en **2**, para que el paso 3 deje una clase libre; escribe un **Motivo** de 3 a 200 caracteres (la familia lo verá) y pulsa **Pasar clases**. Verás «Se habilitaron 2 clases recuperables, hasta el 31/12/2026. El alumno y su apoderado ya las ven en su panel.», y Ximena sale de **Del mes pasado**, porque ya tiene un pase.
+3. **Agendar y marcar.** En la misma sección, pulsa **Agendar** en el pase, elige una fecha entre hoy y el 31/12/2026 y una clase de Básico con cupo ese día, y pulsa **Confirmar recuperación**. Para marcarla el mismo día, agenda hoy una clase que todavía no haya empezado; luego entra a **Asistencia**, busca `20000011` en **Buscar por DNI o nombre** y pulsa **Registrar asistencia** dentro de la hora de esa clase. El resultado dice **Le queda 1 de 2 recuperables**. Si no hay ninguna clase de Básico con cupo ese día, elige otra fecha.
+4. **Ver el aviso del alumno.** Con la semilla tal como viene, Ximena no puede entrar, así que su aviso no se ve a mano. Un alumno con clases por programar ve, arriba de su panel, «Te faltan programar 3 clases de marzo. Pídelas en recepción antes del 31 de marzo.» (si le falta una sola, «Te falta programar 1 clase de…», en singular). Con 0 clases por programar, no sale nada. La prueba E2E `e2e/pruebas/pase-de-clases.spec.ts` crea su propia alumna con cuenta y comprueba este aviso.
+5. **Lo que no ve nadie más.** **Clases por completar** no aparece en el menú del entrenador ni en el del alumno. El aviso solo lo ve el alumno o su apoderado en su panel; recepción ve la misma cuenta en la lista **Este mes**.
+
+**Deudas que verás** (en `specs/backlog.md`):
+
+- El último día del mes, después de la última clase, el aviso del alumno sigue diciendo «Pídelas en recepción antes del 31», aunque ya no quede ninguna clase por delante.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la asistencia de los entrenadores
+
+Desde la 035a, recepción marca la llegada de los entrenadores con su QR, la registra a mano cuando hace falta, anota quién cubre una clase y anula lo que se leyó mal. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, el lunes de ejemplo (el último lunes antes del día en que se sembraron los datos que no tenga cierre) tiene esto: Mario llegó puntual a su clase de 18:00, Paula llegó tarde a la suya, Paula cubrió la clase de 19:00 de Mario y Mario quedó con su falta, anotada como reemplazada. Los entrenadores de ejemplo son Mario Castro Vega (`10000003`) y Paula Fuentes Ibarra (`10000005`), con la contraseña inicial igual a su DNI.
+
+1. **Ver el día de ejemplo.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Asistencia**, pestaña **Entrenadores**, y en **Día** elige el lunes de ejemplo. **Día** solo llega hasta el mes anterior: si sembraste los datos hace más tiempo y ese lunes no es del mes actual ni del anterior, ya no se puede ver. Cada clase muestra su estado, por ejemplo **Registrada**, **Con reemplazo** o **Falta**.
+2. **Mostrar el QR de un entrenador.** Entra como Mario (`10000003`) y cambia la contraseña la primera vez. En su inicio, arriba, está **«Mi QR»**, con su código y su nombre. Pulsa **Imprimir** para tenerlo en papel. Si dice «Todavía no tienes un QR. Pídelo en recepción.», la secretaria lo genera con **Cambiar su QR**, en la sección **QR de los entrenadores** de la pestaña **Entrenadores**.
+3. **Marcar con el QR.** Vuelve a entrar como la secretaria y abre **Asistencia**, luego **Escanear**. Pasa el QR impreso de Mario por la lectora USB o por la cámara (**Usar la cámara**). Si la lectora no escribe, haz clic en **Lectora de QR**. Sale en verde su nombre grande, «Entrenador», la clase, la hora y «Puntual» o «Tarde». Solo marca en la hora de la clase, desde 30 minutos antes de que empiece hasta que termine. Fuera de esa hora, la pantalla dice «No tiene una clase a esta hora.» o, si tiene otra clase más tarde, «Su clase es a las … Puede marcar desde las …».
+4. **Registrar a mano.** En la pestaña **Entrenadores**, busca una clase del día sin asistencia y pulsa **Registrar llegada** (si es su titular) o **Registrar reemplazo** (si la cubre otro). Elige la clase y, si hace falta, quién cubre. Escribe el motivo, de 3 a 200 caracteres, y la hora de llegada. Si la dejas en blanco, es la hora de ahora. Si la clase ya terminó, la hora es obligatoria y no puede ser posterior a ahora.
+5. **Anular.** Si una asistencia se leyó mal (por ejemplo, otra persona pasó el QR), pulsa **Anular** en esa clase, escribe el motivo y pulsa **Anular asistencia**. No se borra: queda en la auditoría. Si la clase ya terminó, vuelve a contar como falta.
+6. **Cambiar el QR.** En **QR de los entrenadores**, pulsa **Cambiar su QR** junto a un entrenador, escribe el motivo (por ejemplo, «Compartió una foto de su QR») y pulsa **Cambiar QR**. El QR anterior deja de servir enseguida: si lo lees, sale «El QR no corresponde a ningún entrenador de esta academia.».
+7. **Varias clases seguidas.** Mario da la clase de 18:00 y la de 19:00 los lunes, una detrás de otra. Una sola marca vale para las dos, y la respuesta dice «Vale hasta las 20:00». Para verlo en vivo hace falta un lunes entre las 17:30 y las 18:59 (hora de Lima), mientras dura su clase de 18:00. Si no es lunes o no es esa hora, usa el paso 4 con la hora de llegada.
+8. **El reporte y «Mi asistencia».** Llegan con la 035b: sigue «Probar el reporte de asistencia de entrenadores y «Mi asistencia»».
+
+**Deudas que verás** (en `specs/backlog.md`, con el resto de la 035a):
+
+- Anular la asistencia de un entrenador que ya está inactivo deja la clase «Sin marcar», sin falta.
+- Una marca hecha antes de que empiece una clase que después se desactiva se queda como «Registrada».
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el reporte de asistencia de entrenadores y «Mi asistencia»
+
+Desde la 035b, el reporte **Asistencia de entrenadores** cuenta lo que recepción registró, y cada entrenador ve la suya en **«Mi asistencia»**. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, el lunes de ejemplo de la 035a (el último lunes antes del día en que se sembraron los datos que no tenga cierre) tiene esto: Mario Castro Vega (`10000003`) llegó puntual a su clase de 18:00; Paula Fuentes Ibarra (`10000005`) llegó tarde a la suya, también de 18:00; Paula cubrió la clase de 19:00 de Mario, y Mario quedó con su falta, anotada como reemplazada.
+
+1. **Ver el reporte.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Reportes**, elige **Asistencia de entrenadores** en el grupo **Asistencia y operación** y pulsa **Ver reporte**. Si no pones fechas, el periodo es del día 1 del mes de hoy a hoy: si el lunes de ejemplo es del mes pasado, pon en **Desde** el día 1 de ese mes.
+2. **Leer «Por entrenador».** Si no hay más clases sin marcar en esas fechas, Mario sale con 1 dictada, 1 falta y 1 falta reemplazada, y Paula, con 1 dictada, 1 tardanza y 1 reemplazo. Si ves faltas de otros días, son de la tarea de faltas: una clase de ayer o de hoy que terminó sin marca, y que tenía alumnos, sale con falta.
+3. **Leer «Registros».** El lunes de ejemplo tiene cuatro filas: la de Mario a las 18:00, **Dictada**, con llegada 17:50, **Puntual** y método **Código QR**; la de Paula a las 18:00, **Dictada**, con llegada 18:17 y **Tarde**; la de Paula a las 19:00, **Reemplazo**, con llegada 19:05 y método **Manual**; y la de Mario a las 19:00, **Falta**, con **Reemplazado por** Paula.
+4. **Descargar.** Pulsa **Descargar Excel**. El archivo tiene las hojas **Por entrenador**, con una fila **Total**, y **Registros**. El encabezado dice «Control de puntualidad. No calcula pagos.». El nombre del archivo lleva la academia, el reporte y las fechas, pero no el nombre de nadie.
+5. **«Mi asistencia» de Mario.** Entra como Mario (`10000003`) y cambia la contraseña la primera vez. En su inicio, pulsa **Ver mi asistencia**, debajo de **Mi QR**. Ve su clase de 18:00 con «Llegaste a las 17:50» y **Puntual**, y la de 19:00 como **Falta**, con «Otra persona te reemplazó.».
+6. **«Mi asistencia» de Paula.** Entra como Paula (`10000005`). Ve su clase de 18:00 con «Llegaste a las 18:17» y **Tarde**, y la de 19:00 como **Reemplazo**, con «Llegaste a las 19:05» y sin tardanza.
+7. **Lo mismo que el día.** Entra como la secretaria, abre **Asistencia**, la pestaña **Entrenadores** y elige el lunes de ejemplo en **Día**. Las dos clases de las 18:00 salen **Registrada** y la de las 19:00 sale **Con reemplazo**: el día, el reporte y «Mi asistencia» cuentan lo mismo.
+
+**Deudas que verás** (en `specs/backlog.md`, en la nota de la 035b):
+
+- Si dos entrenadores se cambian la clase a la misma hora, salen con falta. Regístralos cada uno en su propia clase (R1-2).
+- Dos entrenadores con el mismo nombre y apellidos salen iguales en la tabla. Usa el filtro **Entrenador** (R1-3).
+- «Reemplazos» puede ser mayor que «Faltas reemplazadas». No es un error: la guía de uso lo explica (R1-4).
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la auditoría
+
+Desde la 036a, el administrador ve en **Auditoría** quién hizo cada operación importante: cobros, cajas, cambios de horario, cuentas y más. La prueba de esta sección es cambiar el horario de un alumno como la secretaria, y encontrarlo como administrador. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, la lista empieza vacía: la auditoría solo guarda lo que se hace con el sistema, no lo que trae la semilla.
+
+1. **Cambiar un horario.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y sigue «Probar el cambio de horario», pasos 1 a 4, con Valeria Andrea Mendoza Salas (DNI `20000001`). En el motivo escribe «Cambio de prueba para la auditoría».
+2. **Entrar como administrador.** Cierra la sesión y entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. Si te pide cambiar la contraseña la primera vez, hazlo (ver «Entrar como usuario de una academia»). Abre **Auditoría**, en el menú, después de **Usuarios**.
+3. **Buscar la operación.** En **Alumno**, busca a Valeria con el buscador de alumnos y pulsa **Ver operaciones**. Si no pones fechas, la lista va del día 1 del mes a hoy. Debe aparecer **Cambió el horario de un alumno**, con la fecha y la hora del cambio, **Quién** (la secretaria, con su rol «Secretaria»), el tipo **Horarios y clases del alumno** y, en **Sobre qué**, la mensualidad que cambió («Mensualidad de …»).
+4. **Ver el detalle.** Toca la fila. En **Antes** y **Después** están los días y horas de antes y de después, en palabras (por ejemplo, «Lunes 18:00»). Debajo sale el **Motivo** que escribió la secretaria, y en **Alumno** hay un enlace a **Ver la ficha**: al volver, los filtros siguen puestos.
+5. **Filtrar por tipo.** Pulsa **Limpiar**, elige en **Tipo** «Horarios y clases del alumno» y pulsa **Ver operaciones**. La misma operación aparece entre las de ese tipo.
+6. **Comprobar que no se cambia.** En la pantalla no hay ningún botón para editar, anular o borrar una operación. Si entras como la secretaria, el menú no tiene **Auditoría**.
+
+**Lo que no sale a propósito:** contraseñas, DNI (en la lista y el detalle; solo «Ver datos anteriores», de la 036b, lo muestra), QR, códigos de solicitudes y datos de salud (en «Alergias», por ejemplo, solo dice que cambió). Está explicado en «Auditoría» de la guía de uso.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el Excel y los datos anteriores de la auditoría
+
+Desde la 036b, el administrador baja la auditoría a Excel y ve los datos anteriores de una edición de alumno. Esta prueba hace una edición como la secretaria, la encuentra como administrador y baja el Excel. Con `npm run dev` encendido:
+
+1. **Editar a Valeria.** Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**, abre **Alumnos y carnets**, busca `20000001` y abre a Valeria. Pulsa **Editar datos**, cambia **Celular** a `987000222`, escribe `Polvo` en **Alergias (opcional)** y pulsa **Guardar cambios**. Si todavía no es alumna, cobra antes en efectivo a `AQ-SM0001` (ver «Después de traer la historia 042»).
+2. **Verla como administrador.** Cierra la sesión y entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. Abre **Auditoría**. En **Alumno**, busca a Valeria; en **Tipo**, elige «Datos del alumno», y pulsa **Ver operaciones**. Debe aparecer **Editó los datos de un alumno**, con la fecha y la hora, y quién la hizo (la secretaria).
+3. **Ver los datos anteriores.** Toca la fila. En el detalle, **Campos que cambiaron** nombra lo que cambió, por ejemplo «Alergias» y «Celular», sin valores. Pulsa **Ver datos anteriores**: aparece la tabla con **Antes** y **Después** de **Celular** (lo que tenía y `987000222`; si ya era ese número, no sale), y debajo, «Alergias: cambió. El valor no se muestra». Sobre el botón está el aviso **Queda registrado que los viste.**
+4. **Ver que quedó anotado.** Pulsa **Ver datos anteriores** otra vez: no se anota una segunda vez el mismo día. Después, con **Alumno** a Valeria, elige en **Tipo** «Consultas y descargas» y pulsa **Ver operaciones**: aparece **Vio los datos anteriores de un alumno**, con quién lo vio (el administrador) y la fecha de la edición.
+5. **Bajar el Excel.** Pulsa **Limpiar** para quitar los filtros (el periodo va del día 1 del mes a hoy) y pulsa **Descargar Excel**, arriba de la lista. Se baja un archivo como `delfines-auditoria-2027-03-01-al-2027-03-08.xlsx`. Ábrelo: tiene una hoja, **Auditoría**, con diez columnas. La fila de la edición dice «Campos que cambiaron: …» en **Después**, con los nombres y sin valores. Arriba están el periodo, los filtros, quién lo bajó y el aviso «Contiene datos del personal y de los alumnos. No lo compartas.».
+6. **Quién la bajó.** En **Auditoría**, con **Tipo** «Consultas y descargas», pulsa **Ver operaciones**: aparece **Descargó la auditoría**, con las fechas, los filtros y cuántas operaciones trae. Esa descarga no sale en el archivo que la generó, pero sí en esta lista.
+7. **El tope.** Con los datos de ejemplo no se llega a 5 000 operaciones, así que el aviso «Son más de 5 000 operaciones. Elige menos días o un tipo.» no se ve a mano. Lo cubren las pruebas automáticas (`npm test`).
+
+**Lo que no sale a propósito:** ni el Excel ni la lista llevan datos de salud (en «Alergias», solo dice que cambió). El Excel tampoco lleva la dirección de internet de quien lo hizo ni los valores de las ediciones.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker): los textos son los que muestra el código y la especificación. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Día a día
 
@@ -2559,6 +3252,30 @@ npm run db:preparar
 ```
 
 **Se pierden los datos de desarrollo**: las academias, los usuarios, las solicitudes y las cajas que hayas creado en tu PC. El código del proyecto no cambia. Si también falla el paso «Migrando la base de pruebas», aplica la misma solución.
+
+### La migración `20261223120000_horario_de_matricula` se detiene
+
+Síntoma: `npm run db:preparar` se detiene en el paso «Migrando la base de desarrollo». Si hay algo en domingo, el mensaje es «Recrea la base de desarrollo: hay clases, planes o particulares en domingo». Si hay dos faltas del mismo alumno a la misma fecha y hora, el mensaje es «Recrea la base de desarrollo: hay dos faltas del mismo alumno en la misma fecha y hora».
+
+Causa: desde la 038a los planes, las clases, las clases particulares y las recuperaciones de cierre no aceptan domingo, y cada falta es única por alumno, fecha y hora. La migración no convierte ni borra esos datos en silencio, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla.
+
+Solución: recrea la base de desarrollo con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero) (`docker compose down -v`, `docker compose up -d` y `npm run db:preparar`), en PowerShell, dentro de la carpeta del proyecto. **Se pierden los datos de desarrollo**; el código del proyecto no cambia.
+
+### La migración `20261224060000_precio_fijo` se detiene
+
+Síntoma: `npm run db:preparar` se detiene en «Migrando la base de desarrollo» (o en «Migrando la base de pruebas») y el mensaje dice «Recrea la base de desarrollo: hay matrículas en «aquagestion» y la migración del precio fijo no las convierte» (o el nombre de la base de pruebas).
+
+Causa: desde la 039a el precio del plan es fijo y los códigos de descuento se quitan. La migración borra la tabla `descuentos` y sus columnas en `matriculas`, y no convierte ningún dato, para no perderlos sin avisar. Volver a ejecutar `npm run db:preparar` no lo arregla, porque Prisma ya anotó la migración como fallida.
+
+Solución: recrea las dos bases con los pasos de [Borrar la base de desarrollo y empezar de cero](#borrar-la-base-de-desarrollo-y-empezar-de-cero), en PowerShell, dentro de la carpeta del proyecto:
+
+```powershell
+docker compose down -v
+docker compose up -d
+npm run db:preparar
+```
+
+**Se pierden los datos de desarrollo y de pruebas**; el código del proyecto no cambia.
 
 ### `npm ci` falla con sharp, o la API no arranca con «Could not load the "sharp" module»
 

@@ -34,3 +34,17 @@ export const INSIGNIA_ESTADO_AGENDADA: Readonly<
 export function cuposEnTexto(cupos: number): string {
   return cupos === 1 ? '1 cupo' : `${cupos} cupos`;
 }
+
+/** El aviso al pasar clases (045b, criterio 33): «Se habilitaron 2 clases recuperables, hasta el 30/04/2027.» (con una, en singular). */
+export function textoDeClasesPasadas(cantidad: number, hasta: string): string {
+  return cantidad === 1
+    ? `Se habilitó 1 clase recuperable, hasta el ${hasta}. El alumno y su apoderado ya la ven en su panel.`
+    : `Se habilitaron ${cantidad} clases recuperables, hasta el ${hasta}. El alumno y su apoderado ya las ven en su panel.`;
+}
+
+/** El aviso al anular una habilitación: «Se anularon las 2 clases recuperables de marzo de 2027.» (con una, en singular). */
+export function textoDeClasesAnuladas(cantidad: number, mes: string): string {
+  return cantidad === 1
+    ? `Se anuló la clase recuperable de ${mes}.`
+    : `Se anularon las ${cantidad} clases recuperables de ${mes}.`;
+}

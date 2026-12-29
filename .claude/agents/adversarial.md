@@ -3,7 +3,7 @@ name: adversarial
 description: Intenta romper los criterios de ruta crítica ya implementados y reporta fallas reproducibles. No edita el código del repositorio.
 tools: Read, Grep, Glob, Bash
 disallowedTools: Agent
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 color: red
 ---

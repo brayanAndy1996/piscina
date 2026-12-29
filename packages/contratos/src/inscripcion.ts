@@ -1,10 +1,16 @@
 import { z } from 'zod';
-import { codigoDescuentoEntradaSchema, descuentoAplicadoSchema } from './descuentos';
-import { montoCotizadoSchema } from './dinero';
-import { diaSemanaSchema, esBisiesto, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
-import { PATRON_UUID } from './identificadores';
+import { montoDeRachaSchema, respetaElTopeDeUnMes } from './dinero';
+import {
+  diaSemanaSchema,
+  esBisiesto,
+  fechaSchema,
+  horaBloqueSchema,
+  horarioElegidoSchema,
+  nivelNatacionSchema,
+} from './horario';
 import { dniSchema } from './sesion';
 import { sinControles, textoVisibleSchema } from './texto';
+import { mesSchema, periodoSchema } from './periodo';
 
 /**
  * Inscripción pública (spec 005, criterios 6, 11 a 14 y 16): el formulario, la cotización, los datos de la oferta y la respuesta del envío.
@@ -155,10 +161,19 @@ export const telefonoCelularSchema = z
   .transform((texto) => texto.trim().replace(/[\s-]/g, ''))
   .pipe(z.string().regex(/^9[0-9]{8}$/, 'El celular debe tener 9 dígitos y empezar con 9.'));
 
-const nombresSchema = textoVisibleSchema({ sujeto: 'Los nombres', min: 2, max: 60, visibles: 2 });
-const apellidosSchema = textoVisibleSchema({ sujeto: 'Los apellidos', min: 2, max: 60, visibles: 2 });
-const direccionSchema = textoVisibleSchema({ sujeto: 'La dirección', min: 3, max: 200 });
-const textoMedicoSchema = (sujeto: string) => textoVisibleSchema({ sujeto, min: 2, max: 500, visibles: 2 });
+// Las reglas de cada campo: las comparten el formulario de inscripción y la edición de los datos del alumno (042, criterio 8).
+export const nombresSchema = textoVisibleSchema({ sujeto: 'Los nombres', min: 2, max: 60, visibles: 2 });
+export const apellidosSchema = textoVisibleSchema({ sujeto: 'Los apellidos', min: 2, max: 60, visibles: 2 });
+export const direccionSchema = textoVisibleSchema({ sujeto: 'La dirección', min: 3, max: 200 });
+export const textoMedicoSchema = (sujeto: string) => textoVisibleSchema({ sujeto, min: 2, max: 500, visibles: 2 });
+export const seguroSchema = textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 });
+export const gradoColegioSchema = z.enum(GRADOS_COLEGIO, 'El grado de estudios no es válido.');
+export const tipoSangreSchema = z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.');
+export const parentescoSchema = z.enum(PARENTESCOS, 'El parentesco no es válido.');
+/** La versión de los textos de consentimiento que aceptó la persona. */
+export const versionConsentimientosSchema = sinControles(
+  z.string('La versión debe ser un texto.').min(1, 'Falta la versión.').max(100),
+);
 
 /** Correo en minúsculas, recortado, de como mucho 254 caracteres. */
 export const correoSchema = z
@@ -168,23 +183,19 @@ export const correoSchema = z
   .max(254, 'El correo debe tener como máximo 254 caracteres.')
   .pipe(z.email('El correo no tiene un formato válido.'));
 
-/**
- * Una lista de 1 a 7 clases, sin repetidos (el id se compara sin distinguir mayúsculas) y todas UUID. Los errores de la lista se informan
- * en el campo de la lista (`inscripcion.claseIds`) y no en cada elemento, para que la web los muestre en un solo lugar.
- */
-export const claseIdsSchema = z
-  .array(z.string('Las clases no son válidas.'), 'Elige las clases.')
-  .min(1, 'Elige al menos una clase.')
-  .max(7, 'Elige como mucho 7 clases.')
-  .refine((ids) => ids.every((id) => PATRON_UUID.test(id)), { message: 'Las clases elegidas no son válidas.' })
-  .refine((ids) => new Set(ids.map((id) => id.toLowerCase())).size === ids.length, {
-    message: 'No repitas una clase.',
-  });
+export { mesSchema };
 
-/** El mes de la cotización, `AAAA-MM`. */
-export const mesSchema = z
-  .string('El mes debe ser un texto AAAA-MM.')
-  .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.');
+/** Cuántos meses seguidos se pueden pagar de una vez (spec 039, criterio 29): de 1 a 12. */
+export const MESES_MAXIMOS_DE_COBRO = 12;
+
+const MENSAJE_CANTIDAD_DE_MESES = `La cantidad de meses debe ser un número entero de 1 a ${MESES_MAXIMOS_DE_COBRO}.`;
+
+/** La cantidad de meses de una racha, obligatoria: un entero de 1 a 12 (un texto, un decimal o `null` no se convierten). */
+export const cantidadDeMesesSchema = z
+  .number(MENSAJE_CANTIDAD_DE_MESES)
+  .int(MENSAJE_CANTIDAD_DE_MESES)
+  .min(1, MENSAJE_CANTIDAD_DE_MESES)
+  .max(MESES_MAXIMOS_DE_COBRO, MENSAJE_CANTIDAD_DE_MESES);
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Envío del formulario (criterios 12 a 14)
@@ -198,23 +209,25 @@ const alumnoSchema = z.strictObject({
   telefono: telefonoCelularSchema,
   correo: correoSchema.optional(),
   direccion: direccionSchema.optional(),
-  gradoColegio: z.enum(GRADOS_COLEGIO, 'El grado de estudios no es válido.').optional(),
+  gradoColegio: gradoColegioSchema.optional(),
   nivel: nivelNatacionSchema,
 });
 
+/** Nombre y celular del contacto de emergencia; el nombre admite el de un apoderado completo: 60 + espacio + 60 (037, DT-3). */
+export const contactoEmergenciaSchema = z.strictObject({
+  nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 121, visibles: 2 }),
+  telefono: telefonoCelularSchema,
+});
+
+/** Todo es opcional (lote 037, cambio 4; D-43): `{}` es válido. Sin `tipoSangre` no se indicó; `NO_SABE` es una respuesta. Que el contacto sea obligatorio para un menor depende de hoy: lo comprueba el servicio. */
 const fichaMedicaSchema = z.strictObject({
-  tipoSangre: z.enum(TIPOS_SANGRE, 'El tipo de sangre no es válido.'),
+  tipoSangre: tipoSangreSchema.optional(),
   enfermedades: textoMedicoSchema('Las enfermedades').optional(),
   alergias: textoMedicoSchema('Las alergias').optional(),
   medicamentos: textoMedicoSchema('Los medicamentos').optional(),
-  seguro: textoVisibleSchema({ sujeto: 'El seguro', min: 2, max: 100, visibles: 2 }).optional(),
-  /** Opcional (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. */
-  contactoEmergencia: z
-    .strictObject({
-      nombre: textoVisibleSchema({ sujeto: 'El nombre del contacto', min: 2, max: 80, visibles: 2 }),
-      telefono: telefonoCelularSchema,
-    })
-    .optional(),
+  seguro: seguroSchema.optional(),
+  /** Opcional para un mayor (lote 029, cambio 4): si se envía, nombre y celular van juntos; no se acepta `null`. */
+  contactoEmergencia: contactoEmergenciaSchema.optional(),
 });
 
 const apoderadoSchema = z.strictObject({
@@ -222,22 +235,26 @@ const apoderadoSchema = z.strictObject({
   apellidos: apellidosSchema,
   dni: dniSchema,
   telefono: telefonoCelularSchema,
-  parentesco: z.enum(PARENTESCOS, 'El parentesco no es válido.'),
+  parentesco: parentescoSchema,
   correo: correoSchema.optional(),
 });
 
-/** Lo elegido: el plan, las clases y lo que vio el cliente en la cotización (el mes y el monto, criterio 19). */
-const inscripcionSchema = z.strictObject({
-  planId: z.uuid('El plan no es válido.'),
-  claseIds: claseIdsSchema,
-  mes: mesSchema,
-  montoMostrado: montoCotizadoSchema,
-  /** El código de descuento que escribió la persona, opcional (015, criterio 19): con él, `montoMostrado` es el total con descuento. */
-  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
-});
+/** Lo elegido: el plan, el horario (día y hora) y lo que vio el cliente en la cotización (el primer mes, cuántos meses y el monto, criterio 19; 039, criterio 29). */
+const inscripcionSchema = z
+  .strictObject({
+    planId: z.uuid('El plan no es válido.'),
+    horario: horarioElegidoSchema,
+    mes: mesSchema,
+    meses: cantidadDeMesesSchema,
+    montoMostrado: montoDeRachaSchema,
+  })
+  .refine((datos) => respetaElTopeDeUnMes(datos.meses, datos.montoMostrado), {
+    path: ['montoMostrado'],
+    message: 'El monto debe ser como máximo 100000.00.',
+  });
 
 const consentimientosSchema = z.strictObject({
-  version: sinControles(z.string('La versión debe ser un texto.').min(1, 'Falta la versión.').max(100)),
+  version: versionConsentimientosSchema,
   datosPersonales: z.literal(true, 'Debes aceptar el tratamiento de datos personales.'),
   deslinde: z.literal(true, 'Debes aceptar el deslinde de responsabilidad.'),
   imagen: z.boolean('El uso de imagen debe ser verdadero o falso.').optional(),
@@ -263,11 +280,10 @@ export type EnviarInscripcionEntrada = z.input<typeof enviarInscripcionSchema>;
 export const cotizarInscripcionSchema = z.strictObject({
   planId: z.uuid('El plan no es válido.'),
   nivel: nivelNatacionSchema,
-  claseIds: claseIdsSchema,
-  /** El mes de inscripción (010d, criterio 3): sin él, el mes en curso; con él, el mes en curso o el siguiente si la ventana está abierta. */
+  horario: horarioElegidoSchema,
+  /** El primer mes de la racha (039, criterio 29): sin él, el mes en curso. */
   mes: mesSchema.optional(),
-  /** El código de descuento que escribió la persona, opcional (015, criterio 18). */
-  codigoDescuento: codigoDescuentoEntradaSchema.optional(),
+  meses: cantidadDeMesesSchema,
 });
 export type CotizarInscripcion = z.infer<typeof cotizarInscripcionSchema>;
 
@@ -278,9 +294,13 @@ export type CotizarInscripcion = z.infer<typeof cotizarInscripcionSchema>;
 const PATRON_MONTO_TEXTO = /^[0-9]+\.[0-9]{2}$/;
 const montoTextoSchema = z.string().regex(PATRON_MONTO_TEXTO);
 
-/** Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. */
+/**
+ * Lo que el cliente va a pagar y por qué (criterios 9 y 11). Los montos van como texto con dos decimales. Con un cobro de varios meses (039b): `fechaInicio` y `fechaFin` cubren
+ * todo el periodo (del primer mes al último); `clasesTotales` y `clasesPorMes` son las de UN mes, no la suma; y `clasesRestantes` son las del primer mes.
+ */
 export const cotizacionSchema = z.strictObject({
-  mes: mesSchema,
+  /** Los meses que cubre lo cotizado (039b, criterio 18): hoy, siempre uno. */
+  periodo: periodoSchema,
   fechaInicio: fechaSchema,
   fechaFin: fechaSchema,
   clasesRestantes: z.number().int(),
@@ -288,14 +308,12 @@ export const cotizacionSchema = z.strictObject({
   clasesPorMes: z.number().int(),
   precioPlan: montoTextoSchema,
   monto: montoTextoSchema,
-  esProporcional: z.boolean(),
 });
 export type Cotizacion = z.infer<typeof cotizacionSchema>;
 
-/** `{ cotizacion }`; con un código válido, también `descuento` (015, criterio 18): la cotización es la de siempre, con el total sin descuento en su `monto`. */
+/** `{ cotizacion }`. */
 export const respuestaCotizacionSchema = z.strictObject({
   cotizacion: cotizacionSchema,
-  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RespuestaCotizacion = z.infer<typeof respuestaCotizacionSchema>;
 
@@ -313,16 +331,28 @@ export const planPublicoSchema = z.strictObject({
 });
 export type PlanPublico = z.infer<typeof planPublicoSchema>;
 
-/** Una clase tal como la ve el público: sin entrenador, aforo ni ocupación; solo los cupos que quedan. */
-export const clasePublicaSchema = z.strictObject({
-  id: z.uuid(),
-  nivel: nivelNatacionSchema,
+/**
+ * Un plan del formulario público (038c, criterio 44; 039, criterio 28): se publican todos los vigentes o programados, cada uno con el inicio de su vigencia y
+ * los meses elegibles (`AAAA-MM`, en orden, de M a M+12) en que se puede elegir; vacío si ninguno.
+ */
+export const planDeInscripcionSchema = planPublicoSchema.extend({
+  vigenciaInicio: fechaSchema.nullable(),
+  meses: z.array(mesSchema),
+});
+export type PlanDeInscripcion = z.infer<typeof planDeInscripcionSchema>;
+
+/**
+ * Un día y una hora abiertos, tal como los ve el público (038b, criterio 24): sin entrenador, cupo ni ocupación; solo los lugares que quedan, también 0.
+ * Con una racha de varios meses (039, criterio 37), `cuposRestantes` es el menor de los meses y `mesesSinCupo` los meses (`AAAA-MM`, en orden) sin lugar;
+ * vacío si todos tienen.
+ */
+export const horaConCupoSchema = z.strictObject({
   diaSemana: diaSemanaSchema,
   horaInicio: horaBloqueSchema,
-  horaFin: z.string(),
-  cuposRestantes: z.number().int(),
+  cuposRestantes: z.number().int().min(0),
+  mesesSinCupo: z.array(mesSchema),
 });
-export type ClasePublica = z.infer<typeof clasePublicaSchema>;
+export type HoraConCupo = z.infer<typeof horaConCupoSchema>;
 
 const textosSchema = z.strictObject({
   DATOS_PERSONALES: z.string(),
@@ -338,63 +368,45 @@ export const consentimientosVigentesSchema = z.strictObject({
 });
 export type ConsentimientosVigentes = z.infer<typeof consentimientosVigentesSchema>;
 
-/** La consulta del `GET /api/a/{nombreCorto}/inscripcion` (010d, criterio 2): solo `mes`, opcional. Estricta. */
-export const consultaFormularioSchema = z.strictObject({ mes: mesSchema.optional() });
+const PATRON_CANTIDAD_DE_MESES = /^([1-9]|1[0-2])$/;
+
+/**
+ * La consulta del `GET /api/a/{nombreCorto}/inscripcion` (010d, criterio 2; 039, criterio 37): `mes` y `meses`, opcionales (sin ellos, el mes en curso y un mes). Estricta.
+ * `meses` llega como texto de `'1'` a `'12'` y sale como número.
+ */
+export const consultaFormularioSchema = z.strictObject({
+  mes: mesSchema.optional(),
+  meses: z
+    .string(MENSAJE_CANTIDAD_DE_MESES)
+    .regex(PATRON_CANTIDAD_DE_MESES, MENSAJE_CANTIDAD_DE_MESES)
+    .transform(Number)
+    .optional(),
+});
 export type ConsultaFormulario = z.infer<typeof consultaFormularioSchema>;
+
+/** El aviso del mes en curso en línea (039, criterio 30): `null` hasta el día 14; `DOS_SEMANAS` del 15 al 21 y `UNA_SEMANA` del 22 a fin de mes. */
+export const AVISOS_DEL_MES_EN_CURSO = ['DOS_SEMANAS', 'UNA_SEMANA'] as const;
+export type AvisoDelMesEnCurso = (typeof AVISOS_DEL_MES_EN_CURSO)[number];
+
+/** El mes en curso de Lima para la inscripción: `enLinea` es `true` hasta el día 14 (después solo se elige en recepción). No depende de la sesión. */
+export const mesEnCursoSchema = z.strictObject({
+  mes: mesSchema,
+  enLinea: z.boolean(),
+  aviso: z.enum(AVISOS_DEL_MES_EN_CURSO).nullable(),
+});
+export type MesEnCurso = z.infer<typeof mesEnCursoSchema>;
 
 /** `GET /api/a/{nombreCorto}/inscripcion`. */
 export const respuestaFormularioInscripcionSchema = z.strictObject({
   academia: z.strictObject({ nombre: z.string(), telefono: z.string().nullable() }),
   mes: mesSchema,
   hoy: z.string(),
-  planes: z.array(planPublicoSchema),
-  clases: z.array(clasePublicaSchema),
+  mesEnCurso: mesEnCursoSchema,
+  planes: z.array(planDeInscripcionSchema),
+  horas: z.array(horaConCupoSchema),
   consentimientos: consentimientosVigentesSchema,
 });
 export type RespuestaFormularioInscripcion = z.infer<typeof respuestaFormularioInscripcionSchema>;
-
-/**
- * `GET /api/a/{nombreCorto}/inscripcion/meses` (010d, criterio 1): los meses para los que se puede inscribir hoy. `meses` trae siempre el mes en
- * curso (desde hoy) y, con la ventana de renovación abierta, el siguiente (desde su día 1); `aperturaMesSiguiente` es el primer día de la ventana
- * mientras no se abre, y `null` cuando está abierta.
- */
-export const mesInscripcionSchema = z.strictObject({
-  mes: mesSchema,
-  fechaInicio: fechaSchema,
-  inscripcionHasta: fechaSchema,
-});
-export type MesInscripcion = z.infer<typeof mesInscripcionSchema>;
-
-export const mesesInscripcionSchema = z.strictObject({
-  hoy: fechaSchema,
-  meses: z.array(mesInscripcionSchema),
-  aperturaMesSiguiente: fechaSchema.nullable(),
-});
-export type MesesInscripcion = z.infer<typeof mesesInscripcionSchema>;
-
-/**
- * Las aperturas anticipadas del mes siguiente (031b, criterios 15 y 24): `GET /api/inscripciones/aperturas` y la respuesta de `PUT /api/inscripciones/aperturas/{mes}`.
- * `meses` trae M+1 y M+2 en orden; cada uno con su `abreEl` (o `null`), el primer día de la ventana del mes anterior (`ventanaDesde`), el inicio de la inscripción de ese
- * mes (`inscripcionDesde`: el menor de los dos) y si ya está abierta (`abierta`: solo M+1 puede estarlo).
- */
-export const mesDeAperturaSchema = z.strictObject({
-  mes: mesSchema,
-  abreEl: fechaSchema.nullable(),
-  ventanaDesde: fechaSchema,
-  inscripcionDesde: fechaSchema,
-  abierta: z.boolean(),
-});
-export type MesDeApertura = z.infer<typeof mesDeAperturaSchema>;
-
-export const aperturasInscripcionSchema = z.strictObject({
-  hoy: fechaSchema,
-  meses: z.array(mesDeAperturaSchema),
-});
-export type AperturasInscripcion = z.infer<typeof aperturasInscripcionSchema>;
-
-/** El cuerpo de `PUT /api/inscripciones/aperturas/{mes}`: la fecha desde la que se abre (un día del mes anterior) o `null` para quitar la apertura. La clave es obligatoria. */
-export const programarAperturaSchema = z.strictObject({ abreEl: fechaSchema.nullable() });
-export type ProgramarApertura = z.infer<typeof programarAperturaSchema>;
 
 /** `201` del envío: el código, el token (solo aquí y en el correo), el enlace de seguimiento y la cotización guardada. */
 export const respuestaInscripcionCreadaSchema = z.strictObject({
@@ -406,7 +418,5 @@ export const respuestaInscripcionCreadaSchema = z.strictObject({
     reservaVenceEn: z.iso.datetime(),
     cotizacion: cotizacionSchema,
   }),
-  /** Solo si la persona usó un código (015, criterio 19, DT-22): el descuento aplicado, junto a la solicitud. */
-  descuento: descuentoAplicadoSchema.optional(),
 });
 export type RespuestaInscripcionCreada = z.infer<typeof respuestaInscripcionCreadaSchema>;

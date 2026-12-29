@@ -182,7 +182,7 @@ describe('«Tus clases de hoy» (criterio 95)', () => {
 });
 
 describe('peticiones, carga y error (criterio 96)', () => {
-  it('el Entrenador pide GET /api/sesion, GET /api/mi-academia y GET /api/mi-horario, una vez cada una', async () => {
+  it('el Entrenador pide GET /api/sesion, mi academia, su horario y su QR (035a), una vez cada una', async () => {
     const api = servidor({
       'GET /api/mi-academia': () => ({
         estado: 200,
@@ -193,8 +193,9 @@ describe('peticiones, carga y error (criterio 96)', () => {
     await seccion();
     await new Promise((resolver) => setTimeout(resolver, 100));
     const pedidas = api.mock.calls.map(([url, opciones]) => `${opciones?.method ?? 'GET'} ${url}`);
-    expect([...new Set(pedidas)].sort()).toEqual(['GET /api/mi-academia', RUTA_HORARIO, 'GET /api/sesion'].sort());
-    for (const ruta of ['GET /api/mi-academia', RUTA_HORARIO, 'GET /api/sesion']) {
+    const esperadas = ['GET /api/mi-academia', RUTA_HORARIO, 'GET /api/mi-horario/qr', 'GET /api/sesion'];
+    expect([...new Set(pedidas)].sort()).toEqual([...esperadas].sort());
+    for (const ruta of esperadas) {
       expect(
         pedidas.filter((p) => p === ruta),
         ruta,

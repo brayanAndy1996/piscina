@@ -1,7 +1,7 @@
 import type { PagoPendiente } from '@aquagestion/contratos';
 import { esErrorDeApi } from '../../api/cliente';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearPeriodo } from '../../lib/fechas';
 import { detallesDeError } from '../solicitudes/mensajes';
 
 /** Lo que se dice ante cada error de la verificación de pagos (criterios 46 a 49 de 007b). Textos en español y sin códigos. */
@@ -78,7 +78,7 @@ export function horarioDeLaClase(pago: PagoPendiente): string {
 /** El rótulo corto del pago: el código de la solicitud, «Renovación de diciembre de 2026» o «Clase particular · 15/12/2026, 10:00 a 11:00». */
 export function rotuloDelPago(pago: PagoPendiente): string {
   if (esClaseParticular(pago)) return `Clase particular · ${horarioDeLaClase(pago)}`;
-  return pago.solicitud?.codigo ?? `Renovación de ${formatearMes(pago.mes)}`;
+  return pago.solicitud?.codigo ?? `Renovación de ${formatearPeriodo(pago.periodo)}`;
 }
 
 /**
@@ -92,5 +92,5 @@ export function descripcionDelPago(pago: PagoPendiente): string {
   }
   return pago.solicitud
     ? `la solicitud ${pago.solicitud.codigo}`
-    : `la renovación de ${formatearMes(pago.mes)} de ${nombre}`;
+    : `la renovación de ${formatearPeriodo(pago.periodo)} de ${nombre}`;
 }

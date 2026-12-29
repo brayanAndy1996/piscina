@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo (solo cambia la siembra).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
 import {
@@ -134,7 +135,6 @@ describe.each(ROLES)('criterio 42: la vigencia de las recuperaciones en la base,
           nivel: 'BASICO',
           dia_semana: 1,
           hora_inicio: '17:00',
-          aforo: 20,
         })
       ).id;
   });

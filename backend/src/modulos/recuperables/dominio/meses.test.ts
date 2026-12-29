@@ -11,33 +11,33 @@ afterEach(() => {
 describe.each(['UTC', 'Asia/Tokyo', 'America/Lima', 'Pacific/Kiritimati'])(
   'los meses de la habilitación (criterios 5 y 6), con el proceso en TZ=%s',
   (zona) => {
-    it('el 9/12/2026: el origen es noviembre y la fecha límite va de hoy al 31/1/2027', () => {
+    it('el 9/12/2026: el origen es noviembre y la fecha límite va de hoy al 31/12/2026 (045b, criterio 27)', () => {
       process.env['TZ'] = zona;
 
       expect(mesesDeLaHabilitacion('2026-12-09')).toMatchObject({
         origenTexto: '2026-11',
         desde: '2026-12-09',
-        hasta: '2027-01-31',
+        hasta: '2026-12-31',
       });
     });
 
-    it('el 30/11/2026 el origen es octubre y el tope es el 31/12/2026; el 1/12/2026, noviembre y el 31/1/2027', () => {
+    it('el 30/11/2026 el origen es octubre y el tope es ese mismo día; el 1/12/2026, noviembre y el 31/12/2026', () => {
       process.env['TZ'] = zona;
 
-      expect(mesesDeLaHabilitacion('2026-11-30')).toMatchObject({ origenTexto: '2026-10', hasta: '2026-12-31' });
-      expect(mesesDeLaHabilitacion('2026-12-01')).toMatchObject({ origenTexto: '2026-11', hasta: '2027-01-31' });
+      expect(mesesDeLaHabilitacion('2026-11-30')).toMatchObject({ origenTexto: '2026-10', hasta: '2026-11-30' });
+      expect(mesesDeLaHabilitacion('2026-12-01')).toMatchObject({ origenTexto: '2026-11', hasta: '2026-12-31' });
     });
 
-    it('cruza el año: el 5/1/2027 el origen es diciembre de 2026 y el tope, el 28/2/2027', () => {
+    it('cruza el año: el 5/1/2027 el origen es diciembre de 2026 y el tope, el 31/1/2027', () => {
       process.env['TZ'] = zona;
 
-      expect(mesesDeLaHabilitacion('2027-01-05')).toMatchObject({ origenTexto: '2026-12', hasta: '2027-02-28' });
+      expect(mesesDeLaHabilitacion('2027-01-05')).toMatchObject({ origenTexto: '2026-12', hasta: '2027-01-31' });
     });
 
     it('en un año bisiesto el tope llega al 29/2', () => {
       process.env['TZ'] = zona;
 
-      expect(mesesDeLaHabilitacion('2028-01-10').hasta).toBe('2028-02-29');
+      expect(mesesDeLaHabilitacion('2028-02-10').hasta).toBe('2028-02-29');
     });
   },
 );

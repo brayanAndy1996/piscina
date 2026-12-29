@@ -1,4 +1,5 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -28,6 +29,7 @@ import { instantaneaDeTodasLasTablas } from './escenario-panel';
 import type { Objeto, RespuestaApi } from './inscripciones';
 import { ejecutarTransaccion } from './pagos';
 import { rutasRegistradas } from './usuarios';
+import { conSesionDeSuClase, sqlHoraDeSesion, sqlNivelDeSesion } from './horarios';
 
 export { camposConError, codigoDe, detallesDe, resumen, sinErroresDelServidor } from './escenario-clases-particulares';
 export { AHORA_018, HOY_018, AUTORIZADA_EN, NOVIEMBRE, OCTUBRE, DICIEMBRE } from './escenario-recuperables';
@@ -281,8 +283,9 @@ export async function sembrarAgendadaAsistida(
   const usuarioId = opciones.usuarioId ?? opciones.agendadaPor ?? esc.e.secretariaA.id;
   await ejecutarTransaccion('propietario', { academiaId }, [
     {
-      sql: `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia)
-            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, $7::timestamptz, 'QR'::metodo_asistencia, 'RECUPERACION'::tipo_asistencia, 'PUNTUAL'::estado_llegada, $8::uuid, false, NULL, $9::uuid)`,
+      sql: `INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo, estado_llegada, registrado_por, registro_posterior, motivo, clave_idempotencia, nivel, hora_inicio)
+            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::date, $7::timestamptz, $7::timestamptz, 'QR'::metodo_asistencia, 'RECUPERACION'::tipo_asistencia, 'PUNTUAL'::estado_llegada, $8::uuid, false, NULL, $9::uuid,
+                    ${sqlNivelDeSesion('$5')}, ${sqlHoraDeSesion('$5', '$6')})`,
       valores: [
         asistenciaId,
         academiaId,
@@ -379,7 +382,7 @@ export async function ocupacionDelDia(
 ): Promise<number> {
   const { rows } = await ejecutarComo(
     'propietario',
-    `SELECT (SELECT count(*) FROM matricula_clases mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+    `SELECT (SELECT count(*) FROM horarios_con_clase mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
               WHERE mc.academia_id = $1::uuid AND mc.clase_id = $2::uuid
                 AND m.anio = EXTRACT(YEAR FROM $3::date) AND m.mes = EXTRACT(MONTH FROM $3::date)
                 AND (m.estado = 'VIGENTE' OR (m.estado = 'RESERVADA' AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > $4::timestamptz))))::int
@@ -478,6 +481,8 @@ export async function insertarAsistenciaCruda(
     alumno_id: 'uuid',
     matricula_id: 'uuid',
     clase_id: 'uuid',
+    nivel: 'nivel_natacion',
+    hora_inicio: 'time',
     fecha: 'date',
     llegada_en: 'timestamptz',
     registrado_en: 'timestamptz',
@@ -489,7 +494,7 @@ export async function insertarAsistenciaCruda(
     motivo: 'text',
     clave_idempotencia: 'uuid',
   };
-  const todas: Record<string, unknown> = { academia_id: academiaId, ...columnas };
+  const todas: Record<string, unknown> = await conSesionDeSuClase(academiaId, { academia_id: academiaId, ...columnas });
   const nombres = Object.keys(todas);
   const marcas = nombres.map(
     (nombre, i) => `$${i + 1}::${nombre === 'academia_id' ? 'uuid' : (tipos[nombre] ?? 'text')}`,

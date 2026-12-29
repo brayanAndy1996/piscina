@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 1 y 2; D-43, punto 16): la ficha pasa al alcance `DATOS_LIMITADOS` y la de un alumno de otro entrenador, a 200 con `clases: []` (se suma ese caso). No se quitó ni se cambió ninguna comprobación).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -27,7 +28,7 @@ import {
   pedir,
 } from '../../utilidades/usuarios';
 
-// Criterio 4 (crítico, sección 2.1, D-29): `GET /api/mi-horario` y `GET /api/mis-alumnos/{id}` llevan `@Permiso('VER_FICHA_ALUMNO')` y exigen el alcance `SUS_ALUMNOS`; `GET /api/mis-alumnos/{id}/asistencias` lleva `@Permiso('VER_REPORTES_ASISTENCIA')` y exige `SUS_CLASES` (DT-2). `ADMIN` y `SECRETARIA` reciben 403 `SIN_PERMISO` (su alcance es `TODO`); `ALUMNO`, 403
+// Criterio 4 (crítico, sección 2.1, D-29): `GET /api/mi-horario` y `GET /api/mis-alumnos/{id}` llevan `@Permiso('VER_FICHA_ALUMNO')` y exigen el alcance del entrenador (desde la 041a, `DATOS_LIMITADOS`); `GET /api/mis-alumnos/{id}/asistencias` lleva `@Permiso('VER_REPORTES_ASISTENCIA')` y exige `SUS_CLASES` (DT-2). `ADMIN` y `SECRETARIA` reciben 403 `SIN_PERMISO` (su alcance es `TODO`); `ALUMNO`, 403
 // `SIN_PERMISO`. Sin sesión, o con solo la del Superadmin, 401 `NO_AUTENTICADO` (D-29). Con el cambio de contraseña pendiente, 403 `CAMBIO_DE_CLAVE_OBLIGATORIO`. Una sesión invalidada (se subió `version_token`) responde 401. Con la academia suspendida, lo mismo que `GET /api/mi-panel`. Orden: sesión → academia → cambio obligatorio → permiso → alcance → `mes` (criterio 19)
 // → alumno del entrenador.
 // Criterio 6 (crítico, sección 2.1): con la sesión de E1 y el id de un alumno suyo, las rutas del personal siguen en 403 `SIN_PERMISO`: `GET /api/alumnos/{id}/carnet`, `/carnet/pdf`, `/asistencias`, `/horario`, `/renovacion` y `/ficha`, `POST /api/alumnos/buscar`, `GET /api/mensualidades?alumnoId={id}`, `GET /api/clases`, `GET /api/clases/ocupacion`, `GET /api/mi-panel` y `GET /api/mi-carnet`.
@@ -280,6 +281,19 @@ describe('permisos y orden de las respuestas de acceso de las rutas del entrenad
         const respuesta = await pedirRuta(ruta, despues);
         expect(respuesta.status, `${ruta}: ${respuesta.texto.slice(0, 200)}`).toBe(200);
       }
+    });
+  });
+
+  describe('con el alumno de otro entrenador (041a)', () => {
+    it('E1 pasa el permiso y el alcance de la ficha, sin clases, y su asistencia sigue en 404', async () => {
+      const deOtro = await crearAlumnoDe012(esc, { claseIds: [esc.c2.id] });
+
+      const ficha = await pedirRuta(rutaMiAlumno(deOtro.alumnoId), sesiones.e1);
+      const asistencia = await pedirRuta(rutaMiAsistencia(deOtro.alumnoId), sesiones.e1);
+
+      expect(ficha.status, ficha.texto.slice(0, 300)).toBe(200);
+      expect(ficha.body?.['clases']).toEqual([]);
+      expect([asistencia.status, codigoDe(asistencia)]).toEqual([404, 'NO_ENCONTRADO']);
     });
   });
 

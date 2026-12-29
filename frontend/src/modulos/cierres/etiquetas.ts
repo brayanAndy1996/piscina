@@ -26,7 +26,7 @@ export function clasesAfectadasEnTexto(cantidad: number): string {
   return cantidad === 1 ? '1 clase afectada' : `${cantidad} clases afectadas`;
 }
 
-/** Las horas de inicio (08:00 a 19:00) y de fin (09:00 a 20:00) que se pueden elegir, en punto (RN-09). */
+/** Las horas de inicio (06:00 a 20:00) y de fin (07:00 a 21:00) que se pueden elegir, en punto (RN-09). */
 export function horasEnPunto(desde: number, hasta: number): string[] {
   return Array.from({ length: hasta - desde + 1 }, (_, i) => `${String(desde + i).padStart(2, '0')}:00`);
 }

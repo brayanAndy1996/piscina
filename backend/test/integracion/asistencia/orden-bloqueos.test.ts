@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la columna `aforo` ya no existe: la fila de la clase se modifica sin cambiarla.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type AppCarnet,
@@ -232,17 +233,17 @@ describe('el orden de los bloqueos y «ahora» después de bloquear (criterio 14
     });
 
     it.each(['QR', 'MANUAL'] as const)(
-      'criterio 14: la asistencia no bloquea ni espera la fila de la clase (no mueve cupo): con la clase modificada y sin confirmar por otra transacción (UPDATE del aforo), la lectura por %s responde 201 sin esperar',
+      'criterio 14: la asistencia no bloquea ni espera la fila de la clase (no mueve cupo): con la clase modificada y sin confirmar por otra transacción (un UPDATE de la fila), la lectura por %s responde 201 sin esperar',
       async (via) => {
         const alumno = await crearAlumnoDeAsistencia(ctx, esc);
         const cookie = en(ctx, esc, enLima(LUNES, '18:05')).secretaria;
         const retenedor = await abrirRetenedor(esc.e.A.id);
         try {
           // `UPDATE` de una columna que no es clave: toma FOR NO KEY UPDATE, que no choca con la lectura de la llave de la clase por la llave foránea del INSERT.
-          await retenedor.consultar('UPDATE clases SET aforo = aforo WHERE academia_id = $1::uuid AND id = $2::uuid', [
-            esc.e.A.id,
-            esc.e.lunes.id,
-          ]);
+          await retenedor.consultar(
+            'UPDATE clases SET actualizado_en = actualizado_en WHERE academia_id = $1::uuid AND id = $2::uuid',
+            [esc.e.A.id, esc.e.lunes.id],
+          );
 
           const respuesta = await respuestaAntesDe(
             marcar(ctx, via, cookie, alumno),

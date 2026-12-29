@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 31 y 43; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `confirmarAforoMenor` (criterio 41 de 005); el resto no cambia.
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -7,8 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 // febrero cumple el 1 de marzo en los años no bisiestos. La usan la API y la web.
 // Criterio 14 (crítico, D-07, RNF-05): los textos de los consentimientos viven en `consentimientos.ts` con su versión; el de datos
 // personales menciona de forma expresa los datos de salud y, si es menor, los de menores.
-// Criterio 41 (crítico, DR-5 de 004): `actualizarClaseSchema` suma `confirmarAforoMenor` (booleano opcional que no cuenta como "un
-// campo" para el "al menos uno").
+// (El criterio 41, `confirmarAforoMenor` en `actualizarClaseSchema`, se retiró con la 038b: las clases no tienen aforo.)
 // Se cargan con importación dinámica: antes de implementarlos la prueba falla con un mensaje claro y no con un error de tipos.
 
 async function cargar<T>(archivo: string, exportaciones: readonly string[]): Promise<T> {
@@ -155,50 +155,5 @@ describe('criterio 14: los textos de los consentimientos', () => {
     const textos = comoLista(textosConsentimiento('Club $& Los Tiburones %s $1', { menor: false })).join('\n');
 
     expect(textos).toContain('Club $& Los Tiburones %s $1');
-  });
-});
-
-describe('criterio 41: confirmarAforoMenor en actualizarClaseSchema', () => {
-  interface Esquema {
-    safeParse: (valor: unknown) => { success: boolean; data?: unknown };
-  }
-  const esquema = async () =>
-    (await cargar<{ actualizarClaseSchema: Esquema }>('clases.ts', ['actualizarClaseSchema'])).actualizarClaseSchema;
-
-  it('criterio 41: acepta confirmarAforoMenor booleano junto con un campo de la clase y lo conserva', async () => {
-    const actualizarClaseSchema = await esquema();
-
-    const resultado = actualizarClaseSchema.safeParse({ aforo: 20, confirmarAforoMenor: true });
-
-    expect(resultado.success).toBe(true);
-    expect(resultado.data).toEqual({ aforo: 20, confirmarAforoMenor: true });
-    expect(actualizarClaseSchema.safeParse({ activo: false, confirmarAforoMenor: false }).success).toBe(true);
-  });
-
-  it('criterio 41: solo confirmarAforoMenor no cuenta como "un campo": el cuerpo se rechaza', async () => {
-    const actualizarClaseSchema = await esquema();
-
-    expect(actualizarClaseSchema.safeParse({ confirmarAforoMenor: true }).success).toBe(false);
-    expect(actualizarClaseSchema.safeParse({ confirmarAforoMenor: false }).success).toBe(false);
-  });
-
-  it.each([
-    ['un texto', 'true'],
-    ['un número', 1],
-    ['null', null],
-    ['un objeto', {}],
-  ])('criterio 41: confirmarAforoMenor debe ser un booleano (%s se rechaza)', async (_nombre, valor) => {
-    const actualizarClaseSchema = await esquema();
-
-    expect(actualizarClaseSchema.safeParse({ aforo: 25, confirmarAforoMenor: valor }).success).toBe(false);
-  });
-
-  it('criterio 41: sigue siendo estricto: un campo de más se rechaza y los de la 004 siguen igual', async () => {
-    const actualizarClaseSchema = await esquema();
-
-    expect(actualizarClaseSchema.safeParse({ aforo: 25, confirmar: true }).success).toBe(false);
-    expect(actualizarClaseSchema.safeParse({ aforo: 25 }).success).toBe(true);
-    expect(actualizarClaseSchema.safeParse({ aforo: 19 }).success).toBe(false);
-    expect(actualizarClaseSchema.safeParse({}).success).toBe(false);
   });
 });

@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `aforo` de la clase (criterios 16 y 31): el lote ya no lo lleva ni lo audita. No cambia ninguna otra comprobación.
 import { MATRIZ_PERMISOS, puede } from '@aquagestion/contratos';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';

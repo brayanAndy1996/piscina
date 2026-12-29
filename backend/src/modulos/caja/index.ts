@@ -22,7 +22,8 @@
 //   Tramos, conexionCerrada, errorDeAborto y esErrorDeAborto  lo que comparten el PDF del cierre y los archivos de los reportes (033): ceder el bucle por tramos, ver si el cliente cortó y abandonar una generación.
 //   ColaDeGeneracion(limites)        la cola genérica de la que `ColaPdfCierre` es el caso del cierre; la 033 tiene la suya para las exportaciones de los reportes.
 // Las lecturas por rango de la 033 (reportes de dinero), solo lectura y con el alcance de quien lee (`condicionDeAlcance`): `leerIngresosAgregadosPorRango`,
-//   `leerEgresosAgregadosPorRango`, `leerIngresosConCodigoPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango` (y, de la 033b, los usos de códigos de descuento de R9: `contarUsosDeDescuentoPorRango` y `leerUsosDeDescuentoPorRango`).
+//   `leerEgresosAgregadosPorRango`, `contarIngresosPorRango`, `leerIngresosConDetallePorRango`, `contarCajasPorRango` y `leerCajasPorRango`; y los cobros con el monto ajustado de R1 y R9 (039): `leerMontosAjustadosPorRango`, `contarCobrosAjustadosPorRango` y `leerCobrosAjustadosPorRango`;
+//   y las inscripciones en línea pagadas (044): `contarInscripcionesEnLineaPorDia` y `leerInscripcionesEnLineaPorRango`, con el DNI, un celular y las claves del comprobante y de la foto.
 export { type AlcanceDeCajas, alcanceDeCajas, condicionDeAlcance } from './alcance';
 export { CajaModule } from './caja.module';
 export { CajasService } from './cajas.service';
@@ -57,28 +58,37 @@ export {
 } from './pdf/cola-pdf';
 export { errorDeAborto, esErrorDeAborto } from './pdf/aborto';
 export { conexionCerrada } from './pdf/conexion';
-export { calcularDiferencia } from './dominio/esperado';
-export { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
+export { calcularDiferencia, type Diferencias } from './dominio/esperado';
+export { diferenciasDelCierre, filaDelCierreDeCaja, montosDelCierre } from './dominio/cierre';
+export {
+  esperadoDeCaja,
+  sumarTotalesDelDia,
+  totalesDeCierresATexto,
+  type CajaParaTotales,
+} from './dominio/resumen-del-dia';
 export {
   type AlcanceDeLectura,
   contarCajasPorRango,
+  contarCobrosAjustadosPorRango,
   contarIngresosPorRango,
-  contarUsosDeDescuentoPorRango,
+  contarInscripcionesEnLineaPorDia,
   type FilaDeCajaDelRango,
   type FilaDeCobro,
+  type FilaDeCobroAjustado,
   type FilaDeEgresoAgregado,
   type FilaDeIngresoAgregado,
-  type FilaDeIngresoConCodigo,
-  type FilaDeUsoDeDescuento,
+  type FilaDeInscripcionEnLinea,
+  type FilaDeMontosAjustados,
+  type FiltrosDeCobrosAjustados,
   type FiltrosDeEgresosPorRango,
   type FiltrosDeIngresosPorRango,
-  type FiltrosDeUsosDeDescuento,
   leerCajasPorRango,
+  leerCobrosAjustadosPorRango,
   leerEgresosAgregadosPorRango,
   leerIngresosAgregadosPorRango,
-  leerIngresosConCodigoPorRango,
   leerIngresosConDetallePorRango,
-  leerUsosDeDescuentoPorRango,
+  leerInscripcionesEnLineaPorRango,
+  leerMontosAjustadosPorRango,
   type RangoDeLectura,
 } from './lecturas-por-rango';
 export { textoParaPdf } from './pdf/texto-pdf';

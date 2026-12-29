@@ -1,18 +1,26 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración. No cambia lo que comprueban las pruebas.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 21; D-43 punto 20): F solo tiene pagado el mes anterior y desde el día 16 su cuenta se bloquearía: se le suma un mes futuro pagado (nunca el de mañana). No cambia lo que comprueban las pruebas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
+import { pagarUnMesFuturo } from './mes-futuro';
+import { fueraDeDomingo, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las recuperaciones agendadas (historia 018b, criterio 40). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo) y no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por
 // corrida, todo calculado con el día de hoy de Lima (el reloj del sistema es el de la API: las E2E no fijan la hora). Datos inventados.
 //   - Un administrador y una secretaria (clave inicial igual al DNI y cambio obligatorio) y un entrenador.
 //   - Una clase base del martes de las 08:00 (BASICO) a la que están ligadas las matrículas de origen de los dos alumnos (solo para que existan: nadie las usa) y un plan que las admite.
-//   - Escenario 1, agendar: la clase de MAÑANA (el día de la semana de mañana, a las 17:00 de 17:00 a 18:00, BASICO, aforo 20) y el alumno F con su matrícula del MES ANTERIOR `FINALIZADA` (4 clases, 1 usada) y una habilitación `VIGENTE` de 2 clases hasta el último día
-//     del mes de mañana (sembrada a mano, sin auditoría). F no tiene matrícula del mes de mañana: es `ALUMNO_VENCIDO` (DR-8), tiene su cuenta de `ALUMNO` (clave inicial igual al DNI) y la secretaria le agenda la clase de mañana con la oferta.
-//   - Escenario 2, registro posterior: la clase de AYER (el día de la semana de ayer, de 10:00 a 11:00, BASICO, aforo 20) y el alumno G, con su matrícula del mes anterior `FINALIZADA`, una habilitación `VIGENTE` de 2 clases hasta el último día del mes en curso y una agendada
+//   - Escenario 1, agendar: la clase de MAÑANA (el día de la semana de mañana, a las 17:00 de 17:00 a 18:00, BASICO, cupo 20 en su hora) y el alumno F con su matrícula del MES ANTERIOR `FINALIZADA` (4 clases, 1 usada) y una habilitación `VIGENTE` de 2 clases hasta el último día
+//     del mes de mañana (sembrada a mano, sin auditoría). F no tiene matrícula del mes de mañana (su único mes pagado además del anterior es el de dentro de dos meses, 043a): es `ALUMNO_VENCIDO` (DR-8), tiene su cuenta de `ALUMNO` (clave inicial igual al DNI) y la secretaria le agenda la clase de mañana con la oferta.
+//   - Escenario 2, registro posterior: la clase de AYER (el día de la semana de ayer, de 10:00 a 11:00, BASICO, cupo 20 en su hora) y el alumno G, con su matrícula del mes anterior `FINALIZADA`, una habilitación `VIGENTE` de 2 clases hasta el último día del mes en curso y una agendada
 //     `AGENDADA` de ayer en esa clase, sembrada el primer día del mes, ya terminada y sin asistencia. El día 1 de cada mes ayer es del mes anterior y el registro posterior solo vale en el mes en curso: ese día no hay escenario 2 (`ayer` es `null`).
 // Cada escritura corre con `app.academia_id` de la academia y lo que se lee de vuelta filtra por `academia_id`.
 
@@ -118,8 +126,9 @@ export async function sembrarRecuperacionesAgendadas(
 ): Promise<DatosDeLasRecuperacionesAgendadas> {
   const sufijo = randomBytes(4).toString('hex');
   const nombreCorto = `e2e-${sufijo}`;
-  const manana = sumarDias(hoy, 1);
-  const ayer = sumarDias(hoy, -1);
+  // Sin domingos (038a, criterio 14): «mañana» y «ayer» se corren un día si caen en domingo.
+  const manana = fueraDeDomingo(sumarDias(hoy, 1), 1);
+  const ayer = fueraDeDomingo(sumarDias(hoy, -1), -1);
   const hayAyer = mesDe(ayer) === mesDe(hoy);
   const [anioDeManana = 0, mesDeManana = 1] = partes(manana);
   const [anioDeHoy = 0, mesDeHoy = 1] = partes(hoy);
@@ -189,6 +198,7 @@ export async function sembrarRecuperacionesAgendadas(
     const secretariaId = await usuario(secretaria, 'SECRETARIA', hashes.secretaria, true);
     const entrenadorId = await usuario(entrenador, 'ENTRENADOR', hashes.entrenador, false);
 
+    await sembrarCupos(tx, academiaId, ['08:00', '10:00', '17:00']);
     const planId = (
       await tx.query<{ id: string }>(
         `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
@@ -200,8 +210,8 @@ export async function sembrarRecuperacionesAgendadas(
     const clase = async (dia: number, horaInicio: string, horaFin: string) =>
       (
         await tx.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, $3::time(0), $4::time(0), $5::uuid) RETURNING id::text AS id`,
           [academiaId, dia, horaInicio, horaFin, entrenadorId],
         )
       ).rows[0]?.id as string;
@@ -223,10 +233,19 @@ export async function sembrarRecuperacionesAgendadas(
       // La matrícula del mes anterior se crea abierta, con su clase, y se finaliza (las clases solo cambian mientras está abierta).
       const matriculaId = (
         await tx.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, $8, false, 40.00, 4, 40.00, 'VIGENTE')
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '4',
+            clasesUsadas: '$8',
+            monto: '40.00',
+            estado: "'VIGENTE'",
+          })}`,
           [
             academiaId,
             id,
@@ -239,10 +258,7 @@ export async function sembrarRecuperacionesAgendadas(
           ],
         )
       ).rows[0]?.id as string;
-      await tx.query(
-        'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-        [academiaId, matriculaId, claseBaseId],
-      );
+      await tx.query(SQL_HORARIO_DE_LA_CLASE, [academiaId, matriculaId, claseBaseId]);
       await tx.query("UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid", [
         academiaId,
         matriculaId,
@@ -277,6 +293,8 @@ export async function sembrarRecuperacionesAgendadas(
       );
     }
   });
+  // F entra a su panel: con solo el mes anterior pagado quedaría bloqueada desde el día 16 (043a).
+  await pagarUnMesFuturo(academiaId, alumnoFId);
 
   return {
     nombreCorto,

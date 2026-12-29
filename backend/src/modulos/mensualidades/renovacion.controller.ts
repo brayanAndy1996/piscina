@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   CABECERA_DATOS_RENOVACION,
+  consultaFormularioSchema,
   cotizarRenovacionSchema,
   type CotizarRenovacion,
   mesSchema,
@@ -30,13 +31,14 @@ import { RenovacionService } from './renovacion.service';
 @Controller('alumnos')
 export class RenovacionController {
   private readonly validarMes = new ValidarCon(mesSchema);
+  private readonly validarMeses = new ValidarCon(consultaFormularioSchema.pick({ meses: true }));
 
   constructor(
     private readonly renovacion: RenovacionService,
     private readonly comprobante: RenovacionComprobanteService,
   ) {}
 
-  /** `?mes=AAAA-MM` es opcional; se valida el valor crudo (uno repetido o con corchetes es un 400). */
+  /** `?mes=AAAA-MM&meses=N` son opcionales; se valida el valor crudo (uno repetido o con corchetes es un 400). */
   @Get(':id/renovacion')
   @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
   oferta(
@@ -46,7 +48,8 @@ export class RenovacionController {
   ): Promise<OfertaRenovacion> {
     const crudo = parametroCrudo(solicitud, 'mes');
     const mes = crudo === undefined ? undefined : this.validarMes.transform(crudo);
-    return this.renovacion.oferta(sesion.usuario.academiaId, id, mes);
+    const { meses } = this.validarMeses.transform({ meses: parametroCrudo(solicitud, 'meses') });
+    return this.renovacion.oferta(sesion.usuario.academiaId, id, mes, meses);
   }
 
   @Post(':id/renovacion/cotizacion')

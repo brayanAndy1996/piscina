@@ -89,7 +89,7 @@ Ver la ficha de sus alumnos ✅ ✅ ✅  (solo los
 suyos)  
 ❌ ❌  
 Editar el rendimiento del alumno❌ ❌ ✅ ❌ ❌  
-Subir fotos y videos ✅ ❌ ✅ ❌ ❌  
+Subir fotos y videos ✅ ❌ ✅  (de cualquier alumno, con aprobación; D-43) ❌ ❌  
 Ver reportes financieros ✅ Parcial (su  
 caja)  
 ❌ ❌ ❌  
@@ -104,9 +104,11 @@ Ver sus pagos recibidos ❌ ❌ ✅ ❌ ❌
 Registrar días de cierre y fechas de  
 recuperación  
 ✅ ❌ ❌ ❌ ❌  
+Ver la auditoría (quién hizo cada operación y qué cambió; solo consulta) ✅ ❌ ❌ ❌ ❌  
+Descargar la auditoría en Excel y ver los datos anteriores de una edición de alumno (sin los datos de salud; queda anotado) ✅ ❌ ❌ ❌ ❌  
 Emitir certificados ✅ ❌ ❌ ❌ ❌  
-Ver fotos y videos del alumno ✅ ❌ ✅  (los que  
-sube)  
+Ver fotos y videos del alumno ✅ ✅  (solo ver) ✅  (las aprobadas de cualquiera  
+y las suyas pendientes; D-43)  
 ✅  (solo los  
 suyos)  
 ❌  
@@ -235,7 +237,7 @@ esperado. Se reportan por separado según el método de pago.
 1. Al acercarse el fin de mes, el sistema marca a los alumnos por vencer.  
 2. El alumno renueva: paga el siguiente mes y puede elegir de nuevo días y horario para el nuevo  
 periodo.  
-3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja.  
+3. Si no renueva, al iniciar el mes queda vencido y el QR muestra una alerta roja. El alumno ve el aviso en su panel y, si no paga, su cuenta se bloquea el día 16 (D-43, punto 20).  
 
 ### 4.6 Proceso de seguimiento del rendimiento
 
@@ -290,14 +292,15 @@ entrenador asignado.
 - RN-12 Los códigos de descuento solo los crea el administrador. Pueden ser porcentaje o monto fijo, con vigencia y  
 límite de usos.  
 - RN-13 Las clases particulares solo pueden cobrarse si el administrador las generó y autorizó antes.  
-- RN-14 Cada asistencia registrada descuenta una clase del plan del mes.  
-- RN-15 No se puede registrar asistencia si la mensualidad está vencida o no quedan clases.  
-- RN-16 Solo se permite una asistencia por alumno por día (salvo clases particulares).  
+- RN-14 Cada asistencia registrada descuenta una clase del plan del mes. Una asistencia sin pago se descuenta del plan del mes si el alumno paga ese mes (D-43, punto 19 y P9).  
+- RN-15 No se puede registrar asistencia si la mensualidad está vencida o no quedan clases. Excepción (D-43, punto 19): la secretaria puede dar a un alumno un permiso para asistir sin pagar el mes en curso, con un tope de clases. Para los demás sigue el rechazo.  
+- RN-16 Solo se permite una asistencia por alumno en cada hora de clase, también con clases extra y varias por día (D-43, punto 15; reemplaza la regla de una por día). Las clases particulares no entran en esta regla.  
 - RN-17 La caja debe abrirse antes de registrar cobros y cerrarse al final del día. Una caja cerrada no admite  
 movimientos.  
 - RN-18 El entrenador solo ve y edita el rendimiento de sus propios alumnos.  
-- RN-19 Las fotos y videos se organizan por mes y por alumno. Solo los ve la cuenta del alumno, además del  
-administrador y el entrenador que los subió. No hay galerías por clase ni públicas.  
+- RN-19 Las fotos y videos se organizan por mes y por alumno. Los ven la cuenta del  
+alumno (solo las aprobadas), la secretaria y el administrador; el entrenador, las aprobadas de cualquiera y las suyas  
+pendientes (D-43, punto 16). No hay galerías por clase ni públicas.  
 - RN-20 Si el alumno es menor de edad, los datos del padre o apoderado son obligatorios.  
 - RN-21 Los datos médicos y las alergias son visibles para la secretaria, el administrador y el entrenador del alumno, y  
 deben destacarse en la ficha.  
@@ -305,12 +308,12 @@ deben destacarse en la ficha.
 y qué.  
 - RN-23 Clases no usadas a fin de mes: por defecto no son recuperables y se pierden al cerrar el mes. El  
 administrador puede marcarlas como recuperables para un alumno concreto, indicando la cantidad de clases, la  
-fecha límite para usarlas y el motivo.  
+fecha límite para usarlas y el motivo. Desde la 045b (D-43, punto 15), también la secretaria puede pasarlas (es «pasar clases»), y la fecha límite es, como mucho, el último día del mes en curso. Una clase pasada que vence sin usarse se pierde y no se vuelve a pasar.  
 
 <!-- Página 14 -->
 CódigoRegla  
 - RN-24 Recuperación de clases perdidas: por defecto no se recuperan. El administrador puede autorizar una  
-recuperación. La secretaria la agenda en otra clase del mismo nivel que tenga cupo, y la asistencia descuenta  
+recuperación. Desde la 045b (D-43, punto 15), también la secretaria puede autorizarla, pasando las clases (RN-23). La secretaria la agenda en otra clase del mismo nivel que tenga cupo, y la asistencia descuenta  
 de las clases recuperables y no del plan del mes.  
 - RN-25 Inscripción a mitad de mes: se cobra en proporción a las clases que quedan en el mes según el plan y los  
 días elegidos. La fórmula es precio_plan ÷ clases_por_mes × clases_restantes, redondeado hacia  
@@ -325,7 +328,7 @@ según la RN-25.
 secretaria lo apruebe o lo rechace. Al rechazarse, el cupo se libera.  
 - RN-29 Los padres o apoderados usan la misma cuenta del alumno; no hay cuentas separadas para padres.  
 - RN-30 Un alumno puede asistir a un horario distinto al suyo solo si la secretaria lo autoriza y hay cupo en esa clase.  
-La clase se descuenta de su plan del mes.  
+La clase se descuenta de su plan del mes. Desde la 045a (D-43, punto 15), autorizar otra hora suma una clase y no quita la de su horario: el alumno puede ir a las dos, y cada una descuenta una clase del plan.  
 - RN-31 El pago a los entrenadores es en efectivo y fuera del sistema. El administrador registra cada pago realizado  
 (fecha, periodo, monto y concepto) y el entrenador lo ve en su cuenta como cancelado. El sistema no calcula  
 sueldos.  
@@ -487,6 +490,7 @@ mis clases. Prioridad: M Criterios de aceptación:
 La renovación sigue el mismo flujo de pago (efectivo o verificación).  
 El alumno tiene prioridad para conservar su mismo horario si renueva antes del fin de mes (por  
 confirmar).  
+Si ya asistió sin pagar en ese mes, la renovación avisa cuántas clases se descuentan, y el pago las descuenta (D-43, punto 19 y P9).  
 
 ### Épica 3: Carnet digital y asistencia
 
@@ -509,11 +513,12 @@ las clases restantes del mes (por ejemplo, «Le quedan 7 de 12»)
 Si hay problemas, se muestra una alerta roja (vencido o sin clases) o amarilla (fuera de su horario o  
 asistencia duplicada).  
 La asistencia queda registrada con fecha, hora, método (QR o manual) y usuario.  
+Con un permiso para asistir sin pagar, el check verde dice «Sin pago: 1 de 4. Avisa a los padres.» y la asistencia queda como sin pago (D-43, punto 19). Si la piscina ya está llena a esa hora, la alerta es roja (RN-11 y D-43, punto 9). Desde la 045a (D-43, punto 15), una asistencia repetida es la de la misma hora: si el alumno tiene otra clase enseguida, el check lo avisa, y una clase extra se marca como tal.  
 
 #### HU-15: Asistencia manual  
 Como secretaria, quiero registrar la asistencia manualmente buscando por DNI o nombre, para atender al  
 alumno que no trae carnet ni celular. Prioridad: M Criterios de aceptación:  
-Se aplican las mismas validaciones y la misma pantalla de resultado que con el QR.  
+Se aplican las mismas validaciones y la misma pantalla de resultado que con el QR, también con el permiso para asistir sin pagar (D-43, punto 19).  
 Queda marcada como «Manual» en los reportes.  
 
 #### HU-38: Autorizar asistencia en otro horario  
@@ -525,29 +530,30 @@ Al escanear el QR fuera del horario del alumno aparece la alerta amarilla con el
 Solo se puede autorizar si hay cupo en la clase. Se recomienda que sea del mismo nivel, y el sistema  
 avisa si es de otro.  
 La asistencia queda marcada como «Autorizada fuera de horario», con el usuario que la autorizó, y se  
-descuenta del plan.  
+descuenta del plan. Desde la 045a (D-43, punto 15), una asistencia de hoy a otra hora no impide autorizar, y a la misma hora sí. Autorizar suma una clase: si el alumno tiene su clase normal más tarde, puede ir a las dos, y cada una descuenta una clase. Si ya registró su asistencia, el botón dice «Autorizar otra clase».  
 
 #### HU-16: Asistencia de entrenadores  
-Como administrador, quiero registrar la asistencia de los entrenadores, para controlar su puntualidad y  
-calcular sus pagos. Prioridad: S Criterios de aceptación:  
+Como administrador, quiero registrar la asistencia de los entrenadores, para controlar su puntualidad. Prioridad: S Criterios de aceptación:  
 El entrenador marca su asistencia con su propio QR o la registra la secretaria.  
 Se registran la hora de llegada y si fue tardanza respecto a su clase.  
+Desde la 035 (D-02 y D-42), el sistema no calcula sueldos ni montos: la asistencia es control de puntualidad y referencia. Recepción la registra con el QR del entrenador o a mano, con motivo. Si otro entrenador cubre la clase, el reemplazo queda anotado y sin tardanza, y el titular queda con su falta, anotada como reemplazada.  
 
 #### HU-35: Habilitar clases no usadas como recuperables  
 Como administrador, quiero decidir si las clases no usadas de un alumno al final del mes pasan a ser  
 recuperables, para manejar casos excepcionales como enfermedad o viaje. Prioridad: M Criterios de  
 aceptación:  
 Por defecto, al cerrar el mes las clases no usadas se pierden.  
-El administrador elige al alumno, indica cuántas clases habilita (como máximo, las no usadas), la  
+El administrador (desde la 045b, también la secretaria) elige al alumno, indica cuántas clases habilita (como máximo, las no usadas), la  
 fecha límite y el motivo.  
 Las clases recuperables se ven en el perfil del alumno y en la pantalla del escaneo QR, por ejemplo:  
 «Recuperables: 2, vencen el 15/11».  
 Las clases recuperables que vencen sin usarse se pierden automáticamente.  
+Desde la 045b (D-43, punto 15), también la secretaria puede pasar las clases, con el mismo motivo y la misma auditoría. Como mucho, la fecha límite es el último día del mes en curso (un pase ya guardado con otra fecha más lejana la conserva), y se puede pasar aunque el alumno no haya pagado ese mes.  
 
 #### HU-36: Agendar una clase de recuperación  
 Como secretaria, quiero agendar una clase de recuperación autorizada en un horario con cupo, para que  
 el alumno pueda recuperarla. Prioridad: M Criterios de aceptación:  
-Solo se pueden agendar recuperaciones que el administrador haya autorizado.  
+Solo se pueden agendar recuperaciones que el administrador haya autorizado. Desde la 045b (D-43, punto 15), autorizar quiere decir que el administrador o la secretaria hayan pasado las clases (HU-35).  
 Solo se ofrecen clases del mismo nivel del alumno que tengan cupo disponible.  
 La recuperación cuenta para el aforo de esa clase.  
 Al escanear el QR en esa clase, se muestra el check verde con la etiqueta «Recuperación», y se  
@@ -632,12 +638,13 @@ El entrenador puede recomendar un cambio de nivel, que el administrador o la sec
 Se guarda el historial para ver la evolución.  
 
 #### HU-22: Fotos y videos mensuales  
-Como entrenador, quiero subir fotos y videos de cada uno de mis alumnos cada mes, para mostrar su  
-progreso. Prioridad: S Criterios de aceptación:  
+Como entrenador, quiero subir fotos y videos de cualquier alumno de la academia cada mes, que quedan  
+pendientes hasta que recepción las apruebe (D-43, punto 16), para mostrar su progreso. Prioridad: S Criterios de aceptación:  
 El material se organiza por alumno y por mes.  
 Se fijan límites de tamaño (por ejemplo, video de 200 MB como máximo) y formatos (JPG, PNG,  
 MP4).  
-Solo la cuenta del alumno ve su galería (además del administrador y el entrenador que la subió).  
+Solo la cuenta del alumno ve su galería, con lo aprobado (además de la secretaria, el administrador y el entrenador:  
+las aprobadas de cualquiera y las suyas pendientes; D-43, punto 16).  
 No es pública ni se comparte con la clase.  
 Se requiere consentimiento de imagen del padre o apoderado en el caso de menores.  
 
@@ -1022,7 +1029,7 @@ es_proporcional, monto_calculado, monto_ajustado, motivo_ajuste, estado
 Entidad Atributos clave  
 CLASE_RECUPERABLE id, alumno_id, matricula_origen_id, cantidad, usadas, fecha_limite, motivo, autorizado_por,  
 estado  
-RECUPERACION_AGENDADA id, clase_recuperable_id, clase_id, fecha, agendado_por, asistencia_id, estado  
+RECUPERACION_AGENDADA id, clase_recuperable_id o matricula_id (desde la 045a, D-43 punto 15: una clase extra usa la matrícula del mes en lugar de una habilitación, y cada fila tiene una de las dos), clase_id, fecha, agendado_por, asistencia_id, estado  
 COMPROBANTE id, pago_id, tipo (BOLETA/FACTURA/NOTA_CREDITO), serie, numero, doc_cliente  
 (DNI/RUC), razon_social, monto, igv, pdf_url, xml_url, cdr_url, estado_sunat, intentos,  
 fecha_emision  
@@ -1037,21 +1044,23 @@ monto_esperado, diferencia, observacion, estado
 MOVIMIENTO_CAJA id, caja_id, tipo (INGRESO/EGRESO), concepto, metodo, monto, referencia_pago_id,  
 usuario, fecha_hora  
 ASISTENCIA id, alumno_id, clase_id, matricula_id, fecha_hora, metodo (QR/MANUAL), registrado_por  
-ASISTENCIA_ENTRENADORid, entrenador_id, clase_id, fecha_hora, tardanza  
-ENTRENADOR id, usuario_id, dni, nombres, teléfono, especialidad, qr_token  
+ASISTENCIA_ENTRENADORid, entrenador_id, clase_id, fecha_hora, tardanza (desde la 035a, D-42 puntos 4 y 5; la tabla es `asistencias_entrenador`: fecha, hora_inicio, hora_fin, tipo (TITULAR o REEMPLAZO), llegada_en, estado_llegada (PUNTUAL o TARDE; el reemplazo no lleva), metodo (QR o MANUAL), motivo, registrado_por, registrado_en, clave_idempotencia, continua_de y la anulación, que se hace una sola vez)  
+ENTRENADOR id, usuario_id, dni, nombres, teléfono, especialidad, qr_token (desde la 035a, el token vive en `qr_entrenadores`, no aquí)  
+QR_ENTRENADOR entrenador_id, token (43 caracteres base64url, al azar), generado_en, clave_idempotencia (desde la 035a, D-42 punto 4; uno por entrenador; el token no es el DNI)  
+FALTA_ENTRENADOR id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, registrada_en (desde la 035a, D-42 punto 5; tabla `faltas_entrenador`; solo se inserta: «cubierta» y «reemplazada» se calculan al leer)  
 EVALUACION id, alumno_id, entrenador_id, mes, año, tecnica_crol, tecnica_espalda, tecnica_pecho,  
 tecnica_mariposa, resistencia, respiracion, tiempo_25m, tiempo_50m, nivel_recomendado,  
 observaciones  
 MULTIMEDIA id, tipo (FOTO/VIDEO), url, mes, año, alumno_id, subido_por, fecha  
 CLASE_PARTICULAR id, alumno_id, entrenador_id, fecha, hora, duracion, precio, estado, creado_por,  
 autorizado_por  
-AUDITORIA id, usuario_id, accion, entidad, entidad_id, datos_antes, datos_despues, fecha_hora, ip  
+AUDITORIA id, usuario_id, accion, entidad, entidad_id, datos_antes, datos_despues, fecha_hora, ip (desde la 036a, D-42 punto 6: nadie la cambia ni la borra, ni como dueño de las tablas; un disparador en esta tabla, en `auditoria_plataforma` y en `cambios_datos_alumno`; los índices de la consulta van por academia y terminan en `fecha_hora DESC, id DESC`)  
 
 <!-- Página 32 -->
 
 ## 10. Reportes
 
-Todos los reportes son exportables a Excel y PDF y tienen filtros por rango de fechas.  
+Todos los reportes son exportables a Excel y PDF, salvo R17 (D-43, punto 21), y tienen filtros por rango de fechas.  
 # Reporte Filtros Contenido  
 R1 Ingresos y finanzas Fechas, método de pago,  
 concepto, plan, secretaria, código  
@@ -1068,7 +1077,7 @@ R5 Asistencia por alumnoAlumno, mes Fechas asistidas, clases usadas y restantes,
 (QR o manual)  
 R6 Asistencia de  
 profesores  
-Entrenador, fechas Clases dictadas, tardanzas y faltas  
+Entrenador, fechas Clases dictadas, tardanzas y faltas. Desde la 035b (D-02 y D-42, punto 2): también los reemplazos, las faltas reemplazadas (quién las cubrió) y las clases particulares realizadas, por entrenador y por clase. Control de puntualidad: sin horas pagadas ni montos. Lo ven el administrador y la secretaria  
 R7 Mensualidades Estado, plan, nivel, horario, mesAlumnos al día, por vencer, vencidos y pendientes  
 de verificación  
 R8 Pagos pendientes y  
@@ -1097,6 +1106,9 @@ Fechas, alumno, clase, estado del
 mensaje  
 Faltas registradas y mensajes enviados, entregados,  
 leídos y fallidos  
+R17 Inscripciones en línea (D-43, punto 21)  
+Fechas, solo el administrador  
+Inscripciones de la página web pagadas por Yape o transferencia, con sus datos, su voucher y su foto, sin la ficha médica. Solo en Excel, por rango de fechas si pesa mucho (P10)  
 
 <!-- Página 33 -->
 
@@ -1172,7 +1184,8 @@ puede ver que su pago fue cancelado y su historial de pagos.
 <!-- Página 34 -->
 # Pregunta Respuesta del cliente Dónde se  
 refleja  
-Q11 ¿Quién ve las fotos y videos?Solo la cuenta del alumno. RN-19 y HU-22  
+Q11 ¿Quién ve las fotos y videos?Solo la cuenta del alumno, la secretaria y el administrador; el entrenador, las aprobadas  
+de cualquiera y las suyas pendientes (D-43, punto 16). RN-19 y HU-22  
 Q12 ¿Habrá certificados? Lo decide el administrador. RN-32 y HU-40  
 Q13 ¿Qué pasa con los feriados y  
 cierres?  

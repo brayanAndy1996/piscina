@@ -16,12 +16,13 @@ export function claveYaUsada(): ErrorNegocio {
 
 const MENSAJES_DE_RECHAZO: Readonly<Record<CodigoRechazoAsistencia, string>> = {
   ALUMNO_INACTIVO: 'El alumno está inactivo.',
-  ASISTENCIA_YA_REGISTRADA: 'El alumno ya registró su asistencia de hoy.',
+  ASISTENCIA_YA_REGISTRADA: 'El alumno ya registró su asistencia.',
   PAGO_EN_VERIFICACION: 'El pago de su mensualidad está en verificación.',
   MENSUALIDAD_NO_VIGENTE: 'El alumno no tiene una mensualidad vigente.',
   SIN_CLASES_RESTANTES: 'El alumno no tiene clases restantes en su mensualidad.',
   FUERA_DE_HORARIO: 'El alumno está fuera del horario de su clase.',
   CLASE_CERRADA: 'La piscina está cerrada a esta hora.',
+  HORA_LLENA: 'La piscina ya está llena a esta hora.',
   CLASE_NO_INCLUIDA: 'La clase de hoy no está incluida en la mensualidad del alumno.',
   FECHA_NO_PERMITIDA: 'La fecha debe ser de este mes y no puede ser posterior a hoy.',
   CLASE_NO_TERMINADA: 'La clase todavía no terminó.',

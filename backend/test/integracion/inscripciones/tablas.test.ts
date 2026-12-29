@@ -1,4 +1,8 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 16): `matriculas` gana `cobro_id` (llave compuesta a `cobros` con alumno y plan) y pierde la solicitud, el precio, los montos y el ajuste, que son del cobro.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): `matriculas` pierde `es_proporcional`, `clases_por_mes_plan` y la llave a `descuentos`, y suma `ajustado_por` (llave compuesta a `usuarios`) y `ajustado_en`.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (día, hora y nivel; política de DELETE, índice por día y hora y sin llave a `clases`) reemplaza a `matricula_clases`. No se quitó ni se cambió nada más.
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 4.2; D-43, punto 4): `fichas_medicas.tipo_sangre` admite nulos. No se quitó ni se cambió nada más.
 // Actualizada por el lote 029 (specs/029-ajustes-pruebas, cambio 4, contacto de emergencia opcional, aprobado por Bryan el 18/12/2026): `contacto_emergencia_nombre` y `contacto_emergencia_telefono` de `fichas_medicas` pasan a `obligatoria: false`. No se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterio 2 y A1-bis, aprobado por Bryan el 30/11/2026): la lista exacta de llaves foráneas de `matriculas` suma `academia_id,descuento_id->descuentos(academia_id,id)` (el descuento aplicado). No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 7 y «Pruebas protegidas anteriores que amplía la 007a»): el tipo `estado_solicitud` suma `CONFIRMADA`,
@@ -13,7 +17,7 @@ import { exigirTablasDeInscripcion, TABLAS_005, type Tabla005 } from '../../util
 import { problemasDeLaPolitica, type PoliticaLeida } from '../../utilidades/politicas';
 
 // Criterio 1 (crítico, D-17, D-23): existen `alumnos`, `apoderados`, `fichas_medicas`, `consentimientos`, `solicitudes_inscripcion`,
-// `matriculas` y `matricula_clases`, con las columnas de "Cambios al modelo de datos", con `academia_id`, RLS activada y forzada,
+// `matriculas` y `matricula_horarios`, con las columnas de "Cambios al modelo de datos", con `academia_id`, RLS activada y forzada,
 // políticas de SELECT, INSERT y UPDATE con la forma exacta del criterio 132 de la 001 (y de DELETE solo en `apoderados`),
 // UNIQUE (academia_id, id) en las que reciben llaves y toda referencia entre ellas y hacia `planes`, `clases` y `usuarios` como llave
 // foránea compuesta (academia_id, …) -> (academia_id, id). Los tipos nuevos y el valor PUBLICO de `tipo_actor` (DT-2). Todo con el
@@ -118,7 +122,7 @@ const unicosDe = (indices: IndiceLeido[]) =>
   indices.filter((i) => i.unico && i.parcial === null).map((i) => i.columnas.join(','));
 
 describe('criterio 1: las siete tablas existen', () => {
-  it('criterio 1: alumnos, apoderados, fichas_medicas, consentimientos, solicitudes_inscripcion, matriculas y matricula_clases están en public', async () => {
+  it('criterio 1: alumnos, apoderados, fichas_medicas, consentimientos, solicitudes_inscripcion, matriculas y matricula_horarios están en public', async () => {
     await exigirTablasDeInscripcion();
   });
 });
@@ -164,7 +168,7 @@ describe('criterio 1: columnas de cada tabla', () => {
     comprobarColumnas(await columnasDe('fichas_medicas'), {
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
       academia_id: { tipo: /^uuid$/, obligatoria: true },
-      tipo_sangre: { tipo: /tipo_sangre$/, obligatoria: true },
+      tipo_sangre: { tipo: /tipo_sangre$/, obligatoria: false },
       enfermedades: { tipo: /^text$/, obligatoria: false },
       alergias: { tipo: /^text$/, obligatoria: false },
       medicamentos: { tipo: /^text$/, obligatoria: false },
@@ -212,31 +216,36 @@ describe('criterio 1: columnas de cada tabla', () => {
       academia_id: { tipo: /^uuid$/, obligatoria: true },
       alumno_id: { tipo: /^uuid$/, obligatoria: true },
       plan_id: { tipo: /^uuid$/, obligatoria: true },
-      solicitud_id: { tipo: /^uuid$/, obligatoria: false },
+      cobro_id: { tipo: /^uuid$/, obligatoria: true },
       anio: { tipo: /^smallint$/, obligatoria: true },
       mes: { tipo: /^smallint$/, obligatoria: true },
       fecha_inicio: { tipo: /^date$/, obligatoria: true },
       fecha_fin: { tipo: /^date$/, obligatoria: true },
       clases_totales: { tipo: /^smallint$/, obligatoria: true },
       clases_usadas: { tipo: /^smallint$/, obligatoria: true, porDefecto: /^0$/ },
-      es_proporcional: { tipo: /^boolean$/, obligatoria: true },
-      precio_plan: { tipo: /^numeric\(10,2\)$/, obligatoria: true },
-      clases_por_mes_plan: { tipo: /^smallint$/, obligatoria: true },
-      monto_calculado: { tipo: /^numeric\(10,2\)$/, obligatoria: true },
-      monto_ajustado: { tipo: /^numeric\(10,2\)$/, obligatoria: false },
-      motivo_ajuste: { tipo: /^text$/, obligatoria: false },
       estado: { tipo: /estado_matricula$/, obligatoria: true },
       reserva_vence_en: { tipo: TIMESTAMPTZ, obligatoria: false },
       ...FECHAS,
     });
+    const columnas = [...(await columnasDe('matriculas')).keys()];
+    expect(
+      columnas.filter((columna) =>
+        /^(solicitud_id|precio_plan|monto_calculado|monto_ajustado|motivo_ajuste|ajustado_por|ajustado_en)$/.test(
+          columna,
+        ),
+      ),
+      '039b: el dinero y la solicitud pasan a cobros',
+    ).toEqual([]);
   });
 
-  it('criterio 1: matricula_clases', async () => {
-    comprobarColumnas(await columnasDe('matricula_clases'), {
+  it('criterio 1: matricula_horarios', async () => {
+    comprobarColumnas(await columnasDe('matricula_horarios'), {
       academia_id: { tipo: /^uuid$/, obligatoria: true },
       matricula_id: { tipo: /^uuid$/, obligatoria: true },
-      clase_id: { tipo: /^uuid$/, obligatoria: true },
-      // 010c, criterio 34 (A2): la hora a la que entró la clase en un cambio de horario; nula en las filas de la inscripción y de la renovación.
+      dia_semana: { tipo: /^smallint$/, obligatoria: true },
+      hora_inicio: { tipo: /^time(\(0\))? without time zone$/, obligatoria: true },
+      nivel: { tipo: /nivel_natacion$/, obligatoria: true },
+      // 010c, criterio 34 (A2): la hora a la que entró el día y la hora en un cambio de horario; nula en las filas de la inscripción y de la renovación.
       agregada_en: { tipo: /^timestamp\(3\) with time zone$/, obligatoria: false },
     });
   });
@@ -289,13 +298,13 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
   it.each([
     ['alumnos', ['id']],
     // El criterio 126 de la 001 exige `academia_id` en toda llave primaria que no sea solo `id uuid gen_random_uuid()`: la spec dice
-    // "`alumno_id` PK", y esa PK es (academia_id, alumno_id), igual que la de `matricula_clases`.
+    // "`alumno_id` PK", y esa PK es (academia_id, alumno_id); la de `matricula_horarios` también empieza por `academia_id`.
     ['apoderados', ['academia_id', 'alumno_id']],
     ['fichas_medicas', ['academia_id', 'alumno_id']],
     ['consentimientos', ['id']],
     ['solicitudes_inscripcion', ['id']],
     ['matriculas', ['id']],
-    ['matricula_clases', ['academia_id', 'matricula_id', 'clase_id']],
+    ['matricula_horarios', ['academia_id', 'matricula_id', 'dia_semana', 'hora_inicio']],
   ] as const)('criterio 1: %s tiene su clave primaria', async (tabla, columnas) => {
     const primaria = (await indicesDe(tabla)).find((indice) => indice.primaria);
 
@@ -364,8 +373,10 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
     expect(unicosDe(await indicesDe('matriculas'))).toContain('academia_id,id,alumno_id');
   });
 
-  it('criterio 1: matricula_clases: índice (academia_id, clase_id) para contar la ocupación', async () => {
-    expect((await indicesDe('matricula_clases')).map((i) => i.columnas.join(','))).toContain('academia_id,clase_id');
+  it('criterio 1: matricula_horarios: índice (academia_id, dia_semana, hora_inicio) para contar la ocupación', async () => {
+    expect((await indicesDe('matricula_horarios')).map((i) => i.columnas.join(','))).toContain(
+      'academia_id,dia_semana,hora_inicio',
+    );
   });
 
   /** Las llaves foráneas que no van a `academias`, como `columnas->destino(destinos)`. */
@@ -395,15 +406,11 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
       'matriculas',
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
-        'academia_id,descuento_id->descuentos(academia_id,id)',
+        'academia_id,cobro_id,alumno_id,plan_id->cobros(academia_id,id,alumno_id,plan_id)',
         'academia_id,plan_id->planes(academia_id,id)',
-        'academia_id,solicitud_id->solicitudes_inscripcion(academia_id,id)',
       ],
     ],
-    [
-      'matricula_clases',
-      ['academia_id,clase_id->clases(academia_id,id)', 'academia_id,matricula_id->matriculas(academia_id,id)'],
-    ],
+    ['matricula_horarios', ['academia_id,matricula_id->matriculas(academia_id,id)']],
   ] as const)(
     'criterio 1: %s: toda referencia es una llave foránea compuesta (academia_id, …) hacia (academia_id, id)',
     async (tabla, esperadas) => {
@@ -427,7 +434,7 @@ describe('criterio 1: RLS activada y forzada, y políticas', () => {
   });
 
   it.each(TABLAS_005)(
-    'criterio 1: %s tiene políticas con la forma exacta de la 001 (criterio 132) y solo las de SELECT, INSERT y UPDATE (más DELETE en apoderados y en matricula_clases)',
+    'criterio 1: %s tiene políticas con la forma exacta de la 001 (criterio 132) y solo las de SELECT, INSERT y UPDATE (más DELETE en apoderados y en matricula_horarios)',
     async (tabla) => {
       const politicas = await conTransaccionRevertida('propietario', undefined, async (cliente) => {
         await cliente.query('SET LOCAL search_path = pg_catalog, public');
@@ -446,8 +453,9 @@ describe('criterio 1: RLS activada y forzada, y políticas', () => {
       });
 
       // a = INSERT, r = SELECT, w = UPDATE, d = DELETE.
-      // 010c, criterio 34 (A2): `matricula_clases` suma la política de DELETE del cambio de horario.
-      const esperados = tabla === 'apoderados' || tabla === 'matricula_clases' ? ['a', 'd', 'r', 'w'] : ['a', 'r', 'w'];
+      // 010c, criterio 34 (A2): `matricula_horarios` suma la política de DELETE del cambio de horario.
+      const esperados =
+        tabla === 'apoderados' || tabla === 'matricula_horarios' ? ['a', 'd', 'r', 'w'] : ['a', 'r', 'w'];
       expect(politicas.map((politica) => politica.comando).sort()).toEqual(esperados);
       expect(politicas.every((politica) => politica.permisiva)).toBe(true);
       expect(politicas.flatMap(problemasDeLaPolitica)).toEqual([]);

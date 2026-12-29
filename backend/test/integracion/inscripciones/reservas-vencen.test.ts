@@ -1,5 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas` en vez de `clases`; una hora llena sale con 0.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { cuposEnFormulario } from '../../utilidades/cupos-por-hora';
 import { obtenerBaseDatos, type TransaccionAcademiaPrueba } from '../../utilidades/modulos';
 import {
   type AppInscripciones,
@@ -63,8 +65,7 @@ describe('las reservas vencen solas (criterio 20)', () => {
     );
   const cupos = async (claseId: string): Promise<number | undefined> => {
     const lectura = await ctx.http.get(rutaPublica('academia-a', '/inscripcion'));
-    const clase = (lectura.body?.['clases'] as { id: string; cuposRestantes: number }[]).find((c) => c.id === claseId);
-    return clase?.cuposRestantes;
+    return cuposEnFormulario(lectura, claseId);
   };
 
   describe('por la API', () => {
@@ -79,7 +80,7 @@ describe('las reservas vencen solas (criterio 20)', () => {
       });
 
       ctx.reloj.fijar(new Date(vencimiento.getTime() - 1000));
-      expect(await cupos(e.lunes.id), 'un segundo antes del vencimiento sigue reservado').toBeUndefined();
+      expect(await cupos(e.lunes.id), 'un segundo antes del vencimiento sigue reservado').toBe(0);
       const lleno = await enviar();
       expect([lleno.status, codigoDe(lleno)], lleno.texto).toEqual([409, 'SIN_CUPO']);
 

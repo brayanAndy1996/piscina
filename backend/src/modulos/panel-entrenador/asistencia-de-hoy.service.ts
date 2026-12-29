@@ -24,7 +24,7 @@ const clave = (claseId: string, alumnoId: string): string => `${claseId}|${alumn
 /**
  * La asistencia de hoy de las clases del entrenador de la sesión (spec 025b, criterios 32 a 36; P16, DT-9, DT-10). Una sola transacción de la academia, `REPEATABLE READ`, solo de lectura y sin bloqueos:
  * las clases activas del entrenador cuyo día de la semana es el de hoy y «sus alumnos» de M (`leerClasesDelEntrenador` y `leerAlumnosDelEntrenador`, la misma lectura de `GET /api/mi-horario`, así que
- * la población es exactamente la suya), la asistencia `NORMAL` de cada uno en esa clase y esa fecha y la falta sin cubrir de esa clase y esa fecha. Una asistencia en otra clase, en otro horario o particular
+ * la población es exactamente la suya), la asistencia `NORMAL` de cada uno en esa clase y esa fecha (o `SIN_PAGO`, 043b: quien pagó después sigue mostrando su llegada) y la falta sin cubrir de esa clase y esa fecha. Una asistencia en otra clase, en otro horario o particular
  * no cuenta (DR-3 de 012); una falta cubierta por un registro posterior sale como la asistencia. «Hoy», el día y M salen del reloj de la aplicación en America/Lima, tomado una vez; la hora de llegada
  * (`HH:MM`) también es la de Lima. La respuesta se valida con `asistenciaDeHoySchema`: sin nombres, DNI, método, motivo ni quién registró. No audita.
  */
@@ -60,7 +60,7 @@ export class AsistenciaDeHoyService {
           SELECT alumno_id::text AS alumno_id, clase_id::text AS clase_id, estado_llegada::text AS estado_llegada, llegada_en
             FROM asistencias
            WHERE academia_id = ${tx.academiaId}::uuid AND clase_id = ANY(${claseIds}::uuid[]) AND alumno_id = ANY(${alumnoIds}::uuid[])
-             AND fecha = ${hoy}::date AND tipo = 'NORMAL'::tipo_asistencia
+             AND fecha = ${hoy}::date AND tipo IN ('NORMAL'::tipo_asistencia, 'SIN_PAGO'::tipo_asistencia)
            ORDER BY llegada_en, id`;
         const faltas = await tx.cliente.$queryRaw<FilaDeFalta[]>`
           SELECT alumno_id::text AS alumno_id, clase_id::text AS clase_id

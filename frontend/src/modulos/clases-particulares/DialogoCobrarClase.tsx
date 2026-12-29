@@ -25,6 +25,8 @@ import { CampoFoto } from '../foto/CampoFoto';
 import { useFotoElegida } from '../foto/hooks';
 import { FOTO_MEGABYTES_MAXIMOS } from '../foto/validacion';
 import { useCajaDeHoyAbierta } from '../pagos/hooks';
+import { BotonQrDeRecepcion } from '../qr-yape/BotonQrDeRecepcion';
+import { useQrDeRecepcion } from '../qr-yape/hooks';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { fechaYHoraDeLaClase, nombreDeLaPersona, nombreDelEntrenador } from './etiquetas';
 import { useCobrarClaseConComprobante, useCobrarClaseEnEfectivo } from './hooks';
@@ -86,6 +88,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
   const efectivo = useCobrarClaseEnEfectivo();
   const comprobante = useCobrarClaseConComprobante();
   const mutacion = metodo === 'EFECTIVO' ? efectivo : comprobante;
+  const urlDelQr = useQrDeRecepcion(metodo === 'YAPE');
   const falla: unknown = mutacion.isError ? mutacion.error : null;
   const pendiente = mutacion.isPending;
   const { consulta: consultaCaja, caja, revisada, abierta, fallo } = useCajaDeHoyAbierta();
@@ -253,6 +256,7 @@ export function DialogoCobrarClase({ clase, alCerrar }: Propiedades) {
               </option>
             ))}
           </CampoSelect>
+          <BotonQrDeRecepcion url={urlDelQr} />
 
           {metodo === 'EFECTIVO' ? (
             <>

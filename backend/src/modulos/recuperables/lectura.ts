@@ -253,6 +253,32 @@ export async function leerHabilitacionesDelAlumno(
   );
 }
 
+/** Una habilitación del reporte R13 (spec 034b): la fila de siempre y los nombres del alumno. */
+export interface HabilitacionDelRango extends FilaDeHabilitacion {
+  alumno_nombres: string;
+  alumno_apellidos: string;
+}
+
+/**
+ * Las habilitaciones con `autorizado_en` en el rango `[desde, hasta]` de fechas de Lima (incluidas), de los dos estados (también las anuladas), por instante de autorización e id: como mucho `limite`
+ * (quien llama pide una más que su tope para saber si se pasó). Es la lectura del reporte R13 de la 034b (criterios 27 y 28): sin bloquear, sin DNI, ficha médica ni apoderado.
+ */
+export async function leerHabilitacionesDelRango(
+  tx: TransaccionAcademia,
+  rango: { desde: string; hasta: string },
+  limite: number,
+): Promise<HabilitacionDelRango[]> {
+  return tx.cliente.$queryRaw<HabilitacionDelRango[]>(
+    sql`SELECT ${COLUMNAS_BASE}, al.nombres AS alumno_nombres, al.apellidos AS alumno_apellidos
+          ${DESDE}
+          JOIN alumnos al ON al.academia_id = h.academia_id AND al.id = h.alumno_id
+         WHERE h.academia_id = ${tx.academiaId}::uuid
+           AND (h.autorizado_en AT TIME ZONE 'America/Lima')::date BETWEEN ${rango.desde}::date AND ${rango.hasta}::date
+         ORDER BY h.autorizado_en, h.id
+         LIMIT ${limite}::int`,
+  );
+}
+
 /** Cuántas agendadas aparta la habilitación con «ahora» (018b, criterio 8 y 25): las que no se cancelaron ni se asistieron, con su ventana sin terminar y su ocurrencia sin cerrar; sin contar la agendada `excepto`, si se da. */
 export async function contarApartadas(
   tx: TransaccionAcademia,

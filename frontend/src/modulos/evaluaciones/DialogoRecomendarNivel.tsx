@@ -10,16 +10,24 @@ import { useForm } from 'react-hook-form';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, CampoAreaTexto, CampoSelect, ESTILO_BOTON, Modal } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
+import { TEXTO_LO_VERA_LA_FAMILIA } from '../aprobaciones/EstadoDePropuesta';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { aUnaLinea } from './campos';
 import { esRecomendacionSinSalida, mensajeDeRecomendar } from './etiquetas';
 import { useRecomendarNivel } from './hooks';
+
+export interface RecomendacionInicial {
+  nivelPropuesto: NivelNatacion;
+  motivo: string;
+}
 
 interface Propiedades {
   alumnoId: string;
   nombre: string;
   /** El nivel general del alumno al abrir: el que se propone tiene que ser otro. */
   nivelActual: NivelNatacion;
+  /** Con qué se abre al corregir una rechazada (041a, criterio 32). */
+  inicial?: RecomendacionInicial;
   alCerrar: () => void;
   /** Se llama con la recomendación cuando la API responde 201 (o 200, si ya estaba). */
   alRecomendar: (recomendacion: Recomendacion) => void;
@@ -35,9 +43,20 @@ interface Campos {
  * subir o bajar) y escribe el motivo (de 3 a 300 caracteres). La recomendación queda pendiente hasta que recepción la apruebe o la rechace: aquí no se
  * cambia ningún nivel. Valida con el esquema compartido. Mientras el envío va en camino no se manda otro (la API también lo repite sin duplicar).
  */
-export function DialogoRecomendarNivel({ alumnoId, nombre, nivelActual, alCerrar, alRecomendar }: Propiedades) {
+export function DialogoRecomendarNivel({
+  alumnoId,
+  nombre,
+  nivelActual,
+  inicial,
+  alCerrar,
+  alRecomendar,
+}: Propiedades) {
   const { register, handleSubmit, setError, clearErrors, formState } = useForm<Campos>({
-    defaultValues: { nivelPropuesto: '', motivo: '' },
+    defaultValues: {
+      // Si el alumno ya está en el nivel que se propuso, hay que elegir otro.
+      nivelPropuesto: inicial && inicial.nivelPropuesto !== nivelActual ? inicial.nivelPropuesto : '',
+      motivo: inicial?.motivo ?? '',
+    },
   });
   const enCurso = useRef(false);
   const recomendar = useRecomendarNivel();
@@ -101,7 +120,7 @@ export function DialogoRecomendarNivel({ alumnoId, nombre, nivelActual, alCerrar
           className="rounded-control border border-informacion/30 bg-informacion-fondo p-3 text-sm text-noche"
         >
           Recepción revisará tu recomendación y la aprobará o la rechazará. El nivel del alumno no cambia hasta
-          entonces.
+          entonces. {TEXTO_LO_VERA_LA_FAMILIA}
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0 space-y-4">
           <legend className="sr-only">Recomendación de cambio de nivel</legend>

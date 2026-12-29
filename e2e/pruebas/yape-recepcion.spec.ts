@@ -1,12 +1,15 @@
 // spec: 023-yape-recepcion-datos-pago (pruebas protegidas)
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): el formulario empieza por «¿A quién inscribes?» y el mes se elige después del plan. No cambia lo que comprueba.
 import { randomBytes } from 'node:crypto';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 import sharp from 'sharp';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
-import { type DatosDeLosDescuentos, sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { type DatosDeLaAcademiaDeCobro, sembrarAcademiaDeCobro } from '../utilidades/sembrar-academia-de-cobro';
+import { fueraDeDomingo } from '../utilidades/horarios';
+import { elegirAQuien, elegirMesCompletoSiSePregunta } from '../utilidades/inscripcion';
 
 // Historia 023a, criterio 23 (crítico, E2E; HU-07 a HU-09, D-04, D-34): recepción registra el Yape de una solicitud y lo aprueba, de punta a punta.
-// Siembra su propia academia por SQL (`utilidades/sembrar-descuentos.ts`: un administrador, una secretaria, un plan semanal de S/ 400.00 con 4 clases y una clase cada
+// Siembra su propia academia por SQL (`utilidades/sembrar-academia-de-cobro.ts`: un administrador, una secretaria, un plan semanal de S/ 400.00 con 4 clases y una clase cada
 // día): no depende de la semilla ni de la hora a la que corre.
 //   1. La secretaria entra, abre la caja del día y, desde «Nueva inscripción» (el formulario de siempre, con su sesión), inscribe a dos personas distintas.
 //   2. En «Solicitudes» registra el Yape de la primera con una imagen, el número de operación, el monto (el total ya escrito) y la fecha de hoy: el diálogo dice
@@ -52,19 +55,15 @@ interface Persona {
 /** Inscribe a `persona` con el formulario de siempre (la sesión de recepción está abierta en `pagina`) y devuelve el código de su solicitud. */
 async function inscribirDesdeElFormulario(
   pagina: Page,
-  datos: DatosDeLosDescuentos,
+  datos: DatosDeLaAcademiaDeCobro,
   persona: Persona,
 ): Promise<string> {
-  const manana = hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const manana = fueraDeDomingo(hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000)), 1);
   await pagina.goto(`/a/${datos.nombreCorto}/inscripcion`);
   await expect(pagina.getByRole('heading', { level: 1, name: 'Inscripción' })).toBeVisible();
   const botonSiguiente = pagina.getByRole('button', { name: 'Siguiente', exact: true });
-  // Con la ventana de renovación abierta aparece «¿Desde cuándo?»: se elige el mes siguiente completo, que no depende del día del mes.
-  const mesSiguiente = pagina.getByRole('radio', { name: /completo, desde el 1/ });
-  if ((await mesSiguiente.count()) > 0) {
-    await mesSiguiente.check();
-    await botonSiguiente.click();
-  }
+  await elegirAQuien(pagina, 'MAYOR');
+  await botonSiguiente.click();
   await pagina.getByLabel('Nombres', { exact: true }).fill(persona.nombres);
   await pagina.getByLabel('Apellidos', { exact: true }).fill(persona.apellidos);
   await pagina.getByLabel('DNI', { exact: true }).fill(persona.dni);
@@ -77,6 +76,8 @@ async function inscribirDesdeElFormulario(
   await botonSiguiente.click();
   await pagina.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
   await pagina.getByRole('radio', { name: new RegExp(datos.plan.nombre) }).check();
+  // Con la ventana de renovación abierta el plan pregunta el mes: se elige el siguiente completo, que no depende del día del mes.
+  await elegirMesCompletoSiSePregunta(pagina);
   await pagina
     .getByRole('group', { name: nombreDelDia(manana) })
     .getByRole('checkbox')
@@ -124,7 +125,7 @@ test('la secretaria inscribe, registra el Yape de la solicitud con su imagen, lo
 }) => {
   // Si la corrida ya gastó los ingresos del minuto, `pulsarIngresar` espera a que se libere el límite.
   test.setTimeout(240_000);
-  const datos = await sembrarDescuentos();
+  const datos = await sembrarAcademiaDeCobro();
   const secretaria = await nuevaSesion(browser);
   const usados = new Set([datos.administrador.dni, datos.secretaria.dni]);
   const dniNuevo = (): string => {

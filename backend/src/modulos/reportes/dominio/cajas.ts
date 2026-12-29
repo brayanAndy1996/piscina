@@ -2,16 +2,19 @@ import type { CajaDeReporte, RespuestaCierresCaja } from '@aquagestion/contratos
 import { aDecimal, aTextoMonto } from '../../../comun/dinero';
 import { fechaDeBase } from '../../../comun/fechas';
 import {
-  calcularDiferencia,
   type CajaParaTotales,
-  type FilaDeCajaDelRango,
+  diferenciasDelCierre,
   esperadoDeCaja,
+  type FilaDeCajaDelRango,
+  filaDelCierreDeCaja,
+  montosDelCierre,
   sumarTotalesDelDia,
+  totalesDeCierresATexto,
 } from '../../caja';
 
 /**
  * El armado de R3 «Cierres de caja» (spec 033, criterios 25 y 26): una fila por caja con sus montos de ahora, su esperado y su cierre vigente, y los totales con las mismas
- * funciones del resumen del día (`esperadoDeCaja`, `calcularDiferencia` y `sumarTotalesDelDia`), así que las cifras cuadran con la caja. Todo con `Decimal`.
+ * funciones del resumen del día (`esperadoDeCaja`, `montosDelCierre` y `sumarTotalesDelDia`), así que las cifras cuadran con la caja. Todo con `Decimal`.
  */
 
 /** Una caja de la lectura: la fila de la respuesta y la caja para sumar los totales (los mismos `Decimal`). */
@@ -27,21 +30,11 @@ export function armarCaja(fila: FilaDeCajaDelRango): { caja: CajaDeReporte; para
 
   let cierre: CajaDeReporte['cierre'] = null;
   let cierreDecimal: CajaParaTotales['cierre'] = null;
-  if (
-    fila.cierre_monto_declarado !== null &&
-    fila.cierre_diferencia !== null &&
-    fila.cierre_esperado_efectivo !== null &&
-    fila.cierre_tardio !== null &&
-    fila.cierre_cerrado_en !== null
-  ) {
-    const montoDeclarado = aDecimal(fila.cierre_monto_declarado);
-    const diferencia = aDecimal(fila.cierre_diferencia);
-    const { resultado } = calcularDiferencia(montoDeclarado, aDecimal(fila.cierre_esperado_efectivo));
-    cierreDecimal = { montoDeclarado, diferencia };
+  const montos = filaDelCierreDeCaja(fila);
+  if (montos !== null && fila.cierre_tardio !== null && fila.cierre_cerrado_en !== null) {
+    cierreDecimal = diferenciasDelCierre(montos);
     cierre = {
-      montoDeclarado: aTextoMonto(montoDeclarado),
-      diferencia: aTextoMonto(diferencia),
-      resultado,
+      ...montosDelCierre(montos),
       tardio: fila.cierre_tardio,
       cerradoPor: {
         nombres: fila.cierre_cerrado_por_nombres ?? '',
@@ -76,7 +69,7 @@ export function armarCaja(fila: FilaDeCajaDelRango): { caja: CajaDeReporte; para
   };
 }
 
-/** Las cajas y sus totales: la cantidad (abiertas y cerradas) y la suma de cada monto; `declarado` y `diferencia`, solo de las cerradas. */
+/** Las cajas y sus totales: la cantidad (abiertas y cerradas) y la suma de cada monto; lo declarado y las diferencias, solo de las cerradas. */
 export function armarCierresDeCaja(
   filas: readonly FilaDeCajaDelRango[],
 ): Pick<RespuestaCierresCaja, 'cajas' | 'totales'> {
@@ -100,8 +93,7 @@ export function armarCierresDeCaja(
         yape: aTextoMonto(totales.esperado.yape),
         transferencia: aTextoMonto(totales.esperado.transferencia),
       },
-      declarado: aTextoMonto(totales.declarado),
-      diferencia: aTextoMonto(totales.diferencia),
+      ...totalesDeCierresATexto(totales),
     },
   };
 }

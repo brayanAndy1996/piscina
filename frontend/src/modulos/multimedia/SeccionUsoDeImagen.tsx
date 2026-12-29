@@ -3,11 +3,9 @@ import { useId, useState } from 'react';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, Insignia, Modal } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
-import { useUsuario } from '../sesion/contexto';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useConsentimientoImagen, useFotosDelAlumno, useRegistrarConsentimientoImagen } from './hooks';
 import { mensajeDeConsentimiento, mensajeDeLaConsulta } from './mensajes';
-import { veFotosDeTodos } from './permisos';
 
 const ESTILO_SECCION = 'space-y-3 seccion p-4 sm:p-6';
 
@@ -20,7 +18,7 @@ function detalleDelVigente(vigente: NonNullable<Vigente>): string {
   return `${donde} el ${formatearFecha(vigente.registradoEn)}, ${quien}`;
 }
 
-/** Lo que avisa la revocación antes de confirmarla (DR-6). Sin saber cuántas fotos hay (recepción no las ve), lo dice sin el número. */
+/** Lo que avisa la revocación antes de confirmarla (DR-6). Sin saber todavía cuántas fotos hay, lo dice sin el número. */
 export function avisoDeRevocacion(nombre: string, fotos: number | null): string {
   if (fotos === null) return `Se borrarán todas las fotos de ${nombre}. No se puede deshacer.`;
   if (fotos === 0) return `${nombre} todavía no tiene fotos. Se retirará la autorización.`;
@@ -34,7 +32,7 @@ interface PropiedadesDialogo {
   /** `true` registra la autorización; `false`, la revocación. */
   aceptado: boolean;
   esMenor: boolean;
-  /** Cuántas fotos se borrarían, o `null` si quien registra no las puede ver. */
+  /** Cuántas fotos se borrarían, o `null` si todavía no se sabe. */
   fotos: number | null;
   alCerrar: () => void;
   alRegistrar: () => void;
@@ -94,17 +92,15 @@ function DialogoUsoDeImagen({ alumnoId, nombre, aceptado, esMenor, fotos, alCerr
 /**
  * La sección «Uso de imagen» de `/panel/alumnos/{id}` para quien tiene `REGISTRAR_INSCRIPCION_Y_COBRO` (administrador y secretaria; spec 014a, criterio 30;
  * D-07, DR-5, DR-6, RNF-05): dice si el uso de imagen está autorizado, de dónde viene y cuándo se registró, y ofrece «Registrar autorización» o «Registrar
- * revocación». Revocar borra todas las fotos del alumno: antes avisa cuántas son (si quien registra las puede ver, es decir, el administrador) y que no se
+ * revocación». Revocar borra todas las fotos del alumno, también las pendientes (041b): antes avisa cuántas son y que no se
  * puede deshacer. Lo que el alumno ve o no ve lo decide la API.
  */
 export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nombre: string }) {
   const id = useId();
-  const usuario = useUsuario();
   const consulta = useConsentimientoImagen(alumnoId);
   useAlPerderSesion(consulta.error);
-  // Cuántas fotos se borrarían solo lo sabe quien las ve todas (el administrador); la secretaria no las puede pedir.
-  const cuentaFotos = veFotosDeTodos(usuario.rol);
-  const fotos = useFotosDelAlumno(alumnoId, cuentaFotos);
+  // Para avisar cuántas fotos se borrarían: quien registra (administrador o secretaria) las ve todas, también las pendientes.
+  const fotos = useFotosDelAlumno(alumnoId);
   const [dialogo, setDialogo] = useState(false);
   const [hecho, setHecho] = useState<string | null>(null);
   const datos = consulta.data;
@@ -134,7 +130,7 @@ export function SeccionUsoDeImagen({ alumnoId, nombre }: { alumnoId: string; nom
 
   const { vigente, esMenor } = datos;
   const autorizado = vigente?.aceptado === true;
-  const cantidad = cuentaFotos && fotos.data ? fotos.data.multimedia.length : null;
+  const cantidad = fotos.data ? fotos.data.multimedia.length : null;
 
   return (
     <section aria-labelledby={id} className={ESTILO_SECCION}>

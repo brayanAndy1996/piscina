@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las franjas van de 06:00 a 21:00 (antes de 08:00 a 20:00). No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -354,11 +355,11 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de cierres, como %s', 
   });
 
   it.each([
-    ['una franja de 07:00 a 09:00 (empieza antes de las 08:00)', { hora_inicio: '07:00', hora_fin: '09:00' }],
+    ['una franja de 05:00 a 07:00 (empieza antes de las 06:00)', { hora_inicio: '05:00', hora_fin: '07:00' }],
     ['una franja de 08:00 a 08:00 (vacía)', { hora_inicio: '08:00', hora_fin: '08:00' }],
     ['una franja de 11:00 a 10:00 (al revés)', { hora_inicio: '11:00', hora_fin: '10:00' }],
-    ['una franja de 19:00 a 21:00 (termina después de las 20:00)', { hora_inicio: '19:00', hora_fin: '21:00' }],
-    ['una franja de 20:00 a 21:00', { hora_inicio: '20:00', hora_fin: '21:00' }],
+    ['una franja de 20:00 a 22:00 (termina después de las 21:00)', { hora_inicio: '20:00', hora_fin: '22:00' }],
+    ['una franja de 21:00 a 22:00', { hora_inicio: '21:00', hora_fin: '22:00' }],
     ['una franja de 08:30 a 10:00 (no empieza en punto)', { hora_inicio: '08:30', hora_fin: '10:00' }],
     ['una franja de 10:00 a 10:30 (no termina en punto)', { hora_inicio: '10:00', hora_fin: '10:30' }],
     ['una hora con segundos (10:00:30)', { hora_inicio: '10:00:30', hora_fin: '11:00' }],
@@ -381,8 +382,11 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de cierres, como %s', 
 
   it.each([
     ['una franja de 08:00 a 20:00', { hora_inicio: '08:00', hora_fin: '20:00' }],
-    ['una franja de 08:00 a 09:00 (la primera hora)', { hora_inicio: '08:00', hora_fin: '09:00' }],
-    ['una franja de 19:00 a 20:00 (la última hora)', { hora_inicio: '19:00', hora_fin: '20:00' }],
+    ['una franja de 08:00 a 09:00', { hora_inicio: '08:00', hora_fin: '09:00' }],
+    ['una franja de 19:00 a 20:00', { hora_inicio: '19:00', hora_fin: '20:00' }],
+    ['una franja de 06:00 a 07:00 (la primera hora)', { hora_inicio: '06:00', hora_fin: '07:00' }],
+    ['una franja de 20:00 a 21:00 (la última hora)', { hora_inicio: '20:00', hora_fin: '21:00' }],
+    ['una franja de 06:00 a 21:00 (todo el horario)', { hora_inicio: '06:00', hora_fin: '21:00' }],
     ['un cierre de todo el día', { todo_el_dia: true, hora_inicio: null, hora_fin: null }],
     ['un cierre MANTENIMIENTO sin detalle', { motivo: 'MANTENIMIENTO' }],
     ['un cierre OTRO con un detalle de 3 caracteres', { motivo: 'OTRO', detalle: 'abc' }],

@@ -192,7 +192,7 @@ export function CampoCasilla({ etiqueta, ayuda, error, ...entrada }: Propiedades
           className="size-5 shrink-0 accent-aqua-profundo"
           {...entrada}
         />
-        <span>{etiqueta}</span>
+        <span className="min-w-0 break-words">{etiqueta}</span>
       </label>
       {ayuda ? (
         <p id={idAyuda} className="text-etiqueta text-pizarra">
@@ -348,14 +348,20 @@ export function Modal({ titulo, alCerrar, ancho = 'normal', children }: Propieda
       const primero = enfocables[0];
       const ultimo = enfocables[enfocables.length - 1];
       if (!primero || !ultimo) return;
-      const dentro = panel.current.contains(document.activeElement);
+      const activo = document.activeElement;
+      const dentro = activo !== null && panel.current.contains(activo);
+      // El foco puede estar en algo que no es un control (un título al que se llevó): si queda antes del primero o después del último, también da la vuelta.
+      const antesDelPrimero =
+        dentro && Boolean(primero.compareDocumentPosition(activo) & Node.DOCUMENT_POSITION_PRECEDING);
+      const despuesDelUltimo =
+        dentro && Boolean(ultimo.compareDocumentPosition(activo) & Node.DOCUMENT_POSITION_FOLLOWING);
       if (!dentro) {
         evento.preventDefault();
         (evento.shiftKey ? ultimo : primero).focus();
-      } else if (evento.shiftKey && document.activeElement === primero) {
+      } else if (evento.shiftKey && (activo === primero || antesDelPrimero)) {
         evento.preventDefault();
         ultimo.focus();
-      } else if (!evento.shiftKey && document.activeElement === ultimo) {
+      } else if (!evento.shiftKey && (activo === ultimo || despuesDelUltimo)) {
         evento.preventDefault();
         primero.focus();
       }

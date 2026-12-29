@@ -22,6 +22,8 @@ const panel = {
     estado: 'AL_DIA',
     actual: mensualidad,
     siguiente: { ...mensualidad, mes: '2026-12', estado: 'PAGADA' },
+    pagadoHasta: '2026-12-31',
+    proximoInicio: null,
   },
   mesesDeAsistencia: ['2026-11', '2026-10'],
 };
@@ -32,7 +34,7 @@ describe('criterio 17: los esquemas del panel son estrictos', () => {
     expect(
       miPanelSchema.safeParse({
         ...panel,
-        mensualidad: { estado: null, actual: null, siguiente: null },
+        mensualidad: { estado: null, actual: null, siguiente: null, pagadoHasta: null, proximoInicio: null },
         mesesDeAsistencia: ['2026-11'],
       }).success,
     ).toBe(true);

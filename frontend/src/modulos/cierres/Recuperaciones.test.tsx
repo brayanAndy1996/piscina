@@ -151,7 +151,7 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
     const horas = within(within(dialogo).getByLabelText('Hora de inicio')).getAllByRole('option');
     expect(horas.map((hora) => hora.textContent)).toEqual([
       'Elige la hora',
-      ...Array.from({ length: 12 }, (_, i) => `${String(8 + i).padStart(2, '0')}:00`),
+      ...Array.from({ length: 15 }, (_, i) => `${String(6 + i).padStart(2, '0')}:00`),
     ]);
     fireEvent.change(within(dialogo).getByLabelText('Fecha de la recuperación'), { target: { value: '2026-12-19' } });
     await usuario.selectOptions(within(dialogo).getByLabelText('Hora de inicio'), '10:00');
@@ -241,6 +241,13 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
       expect(await within(dialogo).findByText(/La clase ya se dicta los martes/)).toBeInTheDocument();
     });
 
+    it('DOMINGO dice que no hay clases ese día, junto a la fecha', async () => {
+      const { dialogo } = await conError(error('HORARIO_NO_PERMITIDO', 409, { motivo: 'DOMINGO' }));
+      expect(
+        await within(dialogo).findByText('No hay clases en domingo: elige un día de lunes a sábado.'),
+      ).toBeInTheDocument();
+    });
+
     it('PASADO pide una fecha u hora posterior', async () => {
       const { dialogo } = await conError(error('HORARIO_NO_PERMITIDO', 409, { motivo: 'PASADO' }));
       expect(await within(dialogo).findByText(/debe empezar después de este momento/)).toBeInTheDocument();
@@ -266,6 +273,15 @@ describe('«Asignar recuperación» en el detalle del cierre (criterio 39)', () 
       expect(
         await within(dialogo).findByText(
           'El entrenador ya tiene otra recuperación el 21/12 de 11:00 a 12:00. Elige otra hora.',
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it('SIN_CUPO dice que a esa hora no caben todos los alumnos (038b, criterio 30)', async () => {
+      const { dialogo } = await conError(error('SIN_CUPO', 409, { horas: [{ diaSemana: 1, horaInicio: '11:00' }] }));
+      expect(
+        await within(dialogo).findByText(
+          'A esa hora no hay cupo ese día para todos los alumnos de la clase. Elige otra fecha u hora.',
         ),
       ).toBeInTheDocument();
     });

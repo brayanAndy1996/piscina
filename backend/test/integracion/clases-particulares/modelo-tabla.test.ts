@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las particulares van de 06:00 a 21:00 (antes de 08:00 a 20:00) y no hay en domingo. No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
@@ -29,7 +30,7 @@ import { problemasDeLaPolitica } from '../../utilidades/politicas';
 // `entrenador_id`, `fecha date`, `hora_inicio time(0)`, `duracion_minutos smallint`, `precio numeric(10,2)`, `estado`, `creado_por`, `creado_en`, `autorizada_por` y `autorizada_en` nulas, `cancelada_por`, `cancelada_en` y `motivo_cancelacion` nulas,
 // `clave_idempotencia uuid`, `actualizado_en`) con: únicos `(academia_id, id)`, `(academia_id, id, alumno_id)` y `clases_particulares_academia_id_clave_idempotencia_key`; llaves compuestas a `academias`, `alumnos` y `usuarios` (`entrenador_id`,
 // `creado_por`, `autorizada_por`, `cancelada_por`) sin cascada; índices `(academia_id, fecha, hora_inicio)` y `(academia_id, entrenador_id, fecha)`; `CHECK` del precio (entero de 1 a 99999, sin `NaN`), de la duración (30 a 120, múltiplo de 15), del horario
-// (segundos 0, minutos múltiplo de 15, desde 08:00 y con `hora_inicio + duración ≤ 20:00`), de la fecha (2000 a 2100), de la coherencia del estado y de los instantes; RLS activada y forzada con políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001 y sin
+// (segundos 0, minutos múltiplo de 15, desde 06:00 y con `hora_inicio + duración ≤ 21:00`), de la fecha (2000 a 2100), de la coherencia del estado y de los instantes; RLS activada y forzada con políticas de `SELECT`, `INSERT` y `UPDATE` de la forma de 001 y sin
 // `DELETE`; y `aquagestion_app` con `SELECT`, `INSERT` y `UPDATE` solo de `alumno_id`, `entrenador_id`, `fecha`, `hora_inicio`, `duracion_minutos`, `precio`, `estado`, `autorizada_por`, `autorizada_en`, `cancelada_por`, `cancelada_en`, `motivo_cancelacion` y
 // `actualizado_en` (nunca `academia_id`, `creado_por`, `creado_en` ni `clave_idempotencia`). Se prueba como app y como dueño: cada `CHECK` con su borde, un alumno, un entrenador o un usuario de otra academia (23503); como app, `DELETE` y `UPDATE` de `academia_id` o
 // `creado_por` (42501); y, como app con la academia A, ninguna fila de B se lee ni se cambia.
@@ -385,15 +386,16 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_particulares
     ['una duración de 15', { duracion_minutos: 15 }],
     ['una duración de 135', { duracion_minutos: 135 }],
     ['una duración de 50 (no es múltiplo de 15)', { duracion_minutos: 50 }],
-    ['una hora de 07:45', { hora_inicio: '07:45' }],
+    ['una hora de 05:45', { hora_inicio: '05:45' }],
     ['una hora de 00:00', { hora_inicio: '00:00', duracion_minutos: 30 }],
     ['una hora de 10:10 (no es múltiplo de 15)', { hora_inicio: '10:10' }],
     ['una hora con segundos (10:00:30)', { hora_inicio: '10:00:30' }],
-    ['las 19:15 con 60 minutos (termina a las 20:15)', { hora_inicio: '19:15', duracion_minutos: 60 }],
-    ['las 19:30 con 60 minutos (termina a las 20:30)', { hora_inicio: '19:30', duracion_minutos: 60 }],
-    ['las 19:45 con 30 minutos (termina a las 20:15)', { hora_inicio: '19:45', duracion_minutos: 30 }],
-    ['las 18:15 con 120 minutos (termina a las 20:15)', { hora_inicio: '18:15', duracion_minutos: 120 }],
-    ['las 20:00 con 30 minutos', { hora_inicio: '20:00', duracion_minutos: 30 }],
+    ['las 20:15 con 60 minutos (termina a las 21:15)', { hora_inicio: '20:15', duracion_minutos: 60 }],
+    ['las 20:30 con 60 minutos (termina a las 21:30)', { hora_inicio: '20:30', duracion_minutos: 60 }],
+    ['las 20:45 con 30 minutos (termina a las 21:15)', { hora_inicio: '20:45', duracion_minutos: 30 }],
+    ['las 19:15 con 120 minutos (termina a las 21:15)', { hora_inicio: '19:15', duracion_minutos: 120 }],
+    ['las 21:00 con 30 minutos', { hora_inicio: '21:00', duracion_minutos: 30 }],
+    ['una fecha en domingo (13/12/2026)', { fecha: '2026-12-13' }],
     ['las 23:45 con 30 minutos (da la vuelta a medianoche)', { hora_inicio: '23:45', duracion_minutos: 30 }],
     ['una fecha del 31/12/1999', { fecha: '1999-12-31' }],
     ['una fecha del 1/1/2101', { fecha: '2101-01-01' }],
@@ -408,7 +410,10 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_particulares
     ['una duración de 30', { duracion_minutos: 30 }],
     ['una duración de 45', { duracion_minutos: 45 }],
     ['una duración de 120', { duracion_minutos: 120 }],
+    ['las 06:00', { hora_inicio: '06:00' }],
     ['las 08:00', { hora_inicio: '08:00' }],
+    ['las 20:00 con 60 minutos (termina a las 21:00)', { hora_inicio: '20:00', duracion_minutos: 60 }],
+    ['las 20:30 con 30 minutos (termina a las 21:00)', { hora_inicio: '20:30', duracion_minutos: 30 }],
     ['las 08:15', { hora_inicio: '08:15' }],
     ['las 19:00 con 60 minutos (termina a las 20:00)', { hora_inicio: '19:00', duracion_minutos: 60 }],
     ['las 19:30 con 30 minutos (termina a las 20:00)', { hora_inicio: '19:30', duracion_minutos: 30 }],
@@ -534,7 +539,7 @@ describe.each(ROLES)('criterio 1: CHECK, únicos y llaves de clases_particulares
       ['precio', '0'],
       ['precio', '50.50'],
       ['duracion_minutos', '50'],
-      ['hora_inicio', "'19:30'"],
+      ['hora_inicio', "'19:45'"],
     ] as const) {
       await expect(
         ejecutarComo(

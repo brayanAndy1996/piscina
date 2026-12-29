@@ -1,5 +1,6 @@
 // spec: 016-clases-particulares (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 3 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): los movimientos sembrados (el cobro confirmado y la aprobación de una clase particular) los registra quien abrió la caja (la base lo exige),
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14): las particulares sembradas en masa saltan el domingo (van al lunes a las 09:00, antes de la de ese día). No cambia lo que comprueban las pruebas que la usan.
 // y con varias cajas abiertas se siembra en la de la secretaria. No cambia lo que comprueban las pruebas que las usan.
 // A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
@@ -14,6 +15,7 @@ import {
   leerCajas,
   sqlDeInsercionCaja,
 } from './caja';
+import { sqlInsertarPagoConCobro, sqlPrimeraMatriculaDelPago } from './cobros-sql';
 import { en } from './escenario-asistencia';
 import { instantaneaDeTodasLasTablas } from './escenario-panel';
 import { type AppCarnet, type EscenarioDelCarnet, prepararEscenarioDelCarnet } from './escenario-carnet';
@@ -429,17 +431,18 @@ export async function sembrarClasesEnMasa(
     'propietario',
     `INSERT INTO clases_particulares (id, academia_id, alumno_id, entrenador_id, fecha, hora_inicio, duracion_minutos, precio, estado, creado_por, creado_en,
                                       autorizada_por, autorizada_en, clave_idempotencia, actualizado_en)
-     SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-01-01' + n, TIME '10:00', 60, 50, $5::estado_clase_particular, $4::uuid,
+     SELECT gen_random_uuid(), $1::uuid, $2::uuid, $3::uuid, DATE '2027-01-01' + n + (extract(isodow FROM DATE '2027-01-01' + n) = 7)::int,
+            CASE WHEN extract(isodow FROM DATE '2027-01-01' + n) = 7 THEN TIME '09:00' ELSE TIME '10:00' END, 60, 50, $5::estado_clase_particular, $4::uuid,
             TIMESTAMPTZ '2026-11-10 10:00:00-05',
             CASE WHEN $5 = 'AUTORIZADA' THEN $4::uuid END, CASE WHEN $5 = 'AUTORIZADA' THEN TIMESTAMPTZ '2026-11-10 11:00:00-05' END,
             gen_random_uuid(), TIMESTAMPTZ '2026-11-10 10:00:00-05'
        FROM generate_series(0, $6::int - 1) AS n
-     RETURNING id, fecha`,
+     RETURNING id, fecha, hora_inicio::text AS hora`,
     [e.A.id, alumnoId, e.entrenadorA.id, e.adminA.id, estado, cantidad],
     { academiaId: e.A.id },
   );
-  return (rows as { id: string; fecha: Date }[])
-    .sort((a, b) => a.fecha.getTime() - b.fecha.getTime())
+  return (rows as { id: string; fecha: Date; hora: string }[])
+    .sort((a, b) => a.fecha.getTime() - b.fecha.getTime() || a.hora.localeCompare(b.hora))
     .map((fila) => fila.id);
 }
 
@@ -570,17 +573,11 @@ const TIPO_DE_COLUMNA_DE_PAGO: Readonly<Record<string, string>> = {
 
 /** El `INSERT` de una fila de `pagos` con las columnas de la 007 y la `clase_particular_id` de la 016 (cualquier valor, también inválido). */
 export function sqlInsertarPagoDeClase(academiaId: string, columnas: Libre): { sql: string; valores: unknown[] } {
-  const todas: Libre = { academia_id: academiaId, ...columnas };
-  const nombres = Object.keys(todas);
-  const marcas = nombres.map((nombre, i) => {
+  return sqlInsertarPagoConCobro({ academia_id: academiaId, ...columnas }, (nombre) => {
     const tipo = TIPO_DE_COLUMNA_DE_PAGO[nombre];
     if (tipo === undefined) throw new Error(`Columna desconocida en la utilidad de pruebas de la 016: ${nombre}`);
-    return `$${i + 1}::${tipo}`;
+    return tipo;
   });
-  return {
-    sql: `INSERT INTO pagos (${nombres.join(', ')}) VALUES (${marcas.join(', ')})`,
-    valores: Object.values(todas),
-  };
 }
 
 export interface PagoDeClaseSembrado {
@@ -785,7 +782,7 @@ export interface FilaPagoDeClase {
   clave_idempotencia: string;
 }
 
-const COLUMNAS_PAGO = `id, alumno_id, matricula_id, clase_particular_id, concepto::text AS concepto, metodo::text AS metodo, estado::text AS estado, monto::text AS monto,
+const COLUMNAS_PAGO = `id, alumno_id, cobro_id, ${sqlPrimeraMatriculaDelPago('pagos')} AS matricula_id, clase_particular_id, concepto::text AS concepto, metodo::text AS metodo, estado::text AS estado, monto::text AS monto,
   numero_operacion, numero_operacion_normalizado, fecha_operacion::text AS fecha_operacion, comprobante_clave, registrado_por, verificado_por, registrado_en, verificado_en,
   motivo_rechazo, numero_ticket, clave_idempotencia`;
 

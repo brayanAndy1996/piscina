@@ -182,7 +182,7 @@ export const detalleClaseRecuperableSchema = z.strictObject({
 });
 export type DetalleClaseRecuperable = z.infer<typeof detalleClaseRecuperableSchema>;
 
-/** Una recuperación en el panel del alumno y del apoderado (criterio 36): sin id, sin el motivo de la cancelación y sin quién agendó. */
+/** Una recuperación en el panel del alumno y del apoderado (criterio 36): sin id, sin el motivo de la cancelación y sin quién agendó. `claseExtra` solo en una clase extra de su plan (045a). */
 export const miRecuperacionSchema = z.strictObject({
   fecha: fechaSchema,
   horaInicio: horaSchema,
@@ -190,6 +190,7 @@ export const miRecuperacionSchema = z.strictObject({
   nivel: nivelNatacionSchema,
   entrenador: personaSchema,
   estadoVisible: estadoVisibleAgendadaSchema,
+  claseExtra: z.literal(true).optional(),
 });
 export type MiRecuperacion = z.infer<typeof miRecuperacionSchema>;
 
@@ -214,3 +215,133 @@ export const recuperacionesDelEntrenadorSchema = z.strictObject({
   recuperaciones: z.array(recuperacionDelEntrenadorSchema),
 });
 export type RecuperacionesDelEntrenador = z.infer<typeof recuperacionesDelEntrenadorSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 045a · Clases extra (D-43 punto 15): clases del mes en curso, fuera de su horario, para completar el plan. La API decide todo; la web no calcula cuántas faltan.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Cuántas clases se pueden asignar y quitar como mucho en un solo pedido (la suma de las dos listas). */
+export const MAXIMO_DE_CAMBIOS_DE_CLASES_EXTRA = 50;
+
+/**
+ * `POST /api/alumnos/{id}/clases-extra` (criterios 5, 10 y 21): las clases que se asignan (cada una con su clave de idempotencia) y los ids de las extras que se quitan; de 1 a 50 en total, todo o nada. Estricto.
+ */
+export const cambiarClasesExtraSchema = z
+  .strictObject({
+    asignar: z.array(
+      z.strictObject({
+        claseId: z.uuid('La clase no es válida.'),
+        fecha: fechaSchema,
+        claveIdempotencia: z.uuid('La clave de la clase extra no es válida.'),
+      }),
+    ),
+    quitar: z.array(z.uuid('La clase extra no es válida.')),
+  })
+  .superRefine((datos, contexto) => {
+    const total = datos.asignar.length + datos.quitar.length;
+    if (total < 1 || total > MAXIMO_DE_CAMBIOS_DE_CLASES_EXTRA) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['asignar'],
+        message: `Asigna o quita de 1 a ${MAXIMO_DE_CAMBIOS_DE_CLASES_EXTRA} clases a la vez.`,
+      });
+    }
+    const claves = datos.asignar.map((pedida) => pedida.claveIdempotencia.toLowerCase());
+    if (new Set(claves).size !== claves.length) {
+      contexto.addIssue({ code: 'custom', path: ['asignar'], message: 'Cada clase lleva su propia clave.' });
+    }
+  });
+export type CambiarClasesExtra = z.infer<typeof cambiarClasesExtraSchema>;
+
+/**
+ * El mes en curso del alumno (criterio 4): las clases de su plan, las que usó, las que le quedan, cuántas de sus sesiones por venir son de su horario (con las recuperaciones de cierre), cuántas son extras,
+ * cuántas faltan programar y el último día en que se pueden programar.
+ */
+export const mesDeClasesExtraSchema = z.strictObject({
+  clasesTotales: contadorSchema,
+  clasesUsadas: contadorSchema,
+  restantes: contadorSchema,
+  enSuHorario: contadorSchema,
+  extras: contadorSchema,
+  porAsignar: contadorSchema,
+  hasta: fechaSchema,
+});
+export type MesDeClasesExtra = z.infer<typeof mesDeClasesExtraSchema>;
+
+/**
+ * `GET /api/alumnos/{id}/clases-extra` y la respuesta del `POST`: hoy de Lima, el mes (`null` sin mensualidad vigente) y las extras de esa mensualidad (de todos los estados), por fecha y hora.
+ */
+export const clasesExtraDelAlumnoSchema = z.strictObject({
+  hoy: fechaSchema,
+  mes: mesDeClasesExtraSchema.nullable(),
+  clasesExtra: z.array(recuperacionAgendadaSchema),
+});
+export type ClasesExtraDelAlumno = z.infer<typeof clasesExtraDelAlumnoSchema>;
+
+/** `GET /api/alumnos/{id}/clases-extra/oferta`: las clases que se pueden asignar de hoy a `hasta`, con su cupo por fecha; los días sin ninguna no aparecen. */
+export const ofertaDeClasesExtraSchema = z.strictObject({
+  hoy: fechaSchema,
+  hasta: fechaSchema,
+  dias: z.array(z.strictObject({ fecha: fechaSchema, clases: z.array(claseDeLaOfertaDeRecuperacionSchema) })),
+});
+export type OfertaDeClasesExtra = z.infer<typeof ofertaDeClasesExtraSchema>;
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// 045b · Avisos en pantalla (criterios 31 y 32; P-4, D-08, D-37): «Clases por completar» de recepción y el aviso del alumno. No se envía ningún mensaje.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+/** Como mucho estos alumnos en cada lista de «Clases por completar»; `hayMas` avisa si había más. */
+export const MAXIMO_DE_ALUMNOS_POR_COMPLETAR = 200;
+
+const alumnoDeLaListaDeClases = {
+  alumnoId: z.uuid(),
+  nombres: z.string(),
+  apellidos: z.string(),
+  nivel: nivelNatacionSchema,
+} as const;
+
+/** Un alumno al que le faltan clases por programar este mes (F mayor que 0, criterio 4). Sin DNI, teléfonos ni montos. */
+export const alumnoPorCompletarSchema = z.strictObject({
+  ...alumnoDeLaListaDeClases,
+  restantes: contadorSchema,
+  enSuHorario: contadorSchema,
+  extras: contadorSchema,
+  porAsignar: z.number().int().min(1),
+});
+export type AlumnoPorCompletar = z.infer<typeof alumnoPorCompletarSchema>;
+
+/** Un alumno con clases no usadas del mes anterior, ya cerrado y sin pase vigente. */
+export const alumnoDelMesPasadoSchema = z.strictObject({
+  ...alumnoDeLaListaDeClases,
+  noUsadas: z.number().int().min(1),
+});
+export type AlumnoDelMesPasado = z.infer<typeof alumnoDelMesPasadoSchema>;
+
+/**
+ * `GET /api/clases-por-completar` (criterio 31): hoy de Lima, M (`AAAA-MM`) y dos listas, de más a menos: `esteMes` (por `porAsignar`) y `mesPasado` (por `noUsadas`), cada una con como mucho
+ * `MAXIMO_DE_ALUMNOS_POR_COMPLETAR` alumnos y `hayMas`. Un `INACTIVO` no sale en ninguna.
+ */
+export const clasesPorCompletarSchema = z.strictObject({
+  hoy: fechaSchema,
+  mes: mesSchema,
+  esteMes: z.strictObject({
+    alumnos: z.array(alumnoPorCompletarSchema).max(MAXIMO_DE_ALUMNOS_POR_COMPLETAR),
+    hayMas: z.boolean(),
+  }),
+  mesPasado: z.strictObject({
+    alumnos: z.array(alumnoDelMesPasadoSchema).max(MAXIMO_DE_ALUMNOS_POR_COMPLETAR),
+    hayMas: z.boolean(),
+  }),
+});
+export type ClasesPorCompletar = z.infer<typeof clasesPorCompletarSchema>;
+
+/**
+ * `GET /api/mi-panel/clases-por-programar` (criterio 32): las clases del mes en curso que el alumno de la sesión aún no programó (F) y hasta qué día se pueden usar. Sin mensualidad del mes, `porProgramar`
+ * es 0 y `hasta`, el último día del mes.
+ */
+export const misClasesPorProgramarSchema = z.strictObject({
+  hoy: fechaSchema,
+  hasta: fechaSchema,
+  porProgramar: contadorSchema,
+});
+export type MisClasesPorProgramar = z.infer<typeof misClasesPorProgramarSchema>;

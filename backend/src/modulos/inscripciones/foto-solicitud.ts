@@ -1,8 +1,8 @@
 import type { EstadoSolicitud } from '@aquagestion/contratos';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { estadoVisible, unirUltimoPago } from './estado-visible';
+import { estadoVisible, unirCobroDeSolicitud, unirUltimoPago } from './estado-visible';
 
-/** La solicitud con su matrícula y su alumno, lo que decide si admite una foto (005b, criterio 34; 008b, criterio 23). */
+/** La solicitud con la matrícula del primer mes de su cobro y su alumno, lo que decide si admite una foto (005b, criterio 34; 008b, criterio 23). */
 export interface FilaDeLaSolicitud {
   solicitud_id: string;
   alumno_id: string;
@@ -10,7 +10,7 @@ export interface FilaDeLaSolicitud {
   estado_matricula: 'RESERVADA' | 'VIGENTE' | 'FINALIZADA' | 'CANCELADA';
   reserva_vence_en: Date | null;
   estado_alumno: string;
-  /** El último pago de la matrícula, si lo hay, y el mes de la matrícula (007: `EN_VERIFICACION` y `PAGO_RECHAZADO` siguen editables). */
+  /** El último pago del cobro, si lo hay, y el primer mes (007: `EN_VERIFICACION` y `PAGO_RECHAZADO` siguen editables). */
   estado_ultimo_pago: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO' | null;
   hay_pago_pendiente: boolean | null;
   anio: number;
@@ -38,7 +38,7 @@ export function esEditableDesdeElPanel(fila: FilaDeLaSolicitud, ahora: Date): bo
 }
 
 /**
- * La solicitud de un id con su última matrícula y su alumno, sin bloquear nada (comprobación previa de la foto del panel). A diferencia de la
+ * La solicitud de un id con la matrícula del primer mes de su cobro y su alumno, sin bloquear nada (comprobación previa de la foto del panel). A diferencia de la
  * pública, no exige matrícula: la fila anterior `VENCIDA` de un cliente que volvió no tiene ninguna y debe responder 409, no 404 (criterio 23). Sin
  * matrícula, el estado de la matrícula se toma como `CANCELADA`: una solicitud sin matrícula nunca está activa.
  */
@@ -53,12 +53,8 @@ export async function leerSolicitudParaLaFoto(
            COALESCE(m.anio, 0)::int AS anio, COALESCE(m.mes, 0)::int AS mes
       FROM solicitudes_inscripcion s
       JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
-      LEFT JOIN LATERAL (
-        SELECT m2.* FROM matriculas m2
-         WHERE m2.academia_id = s.academia_id AND m2.solicitud_id = s.id
-         ORDER BY m2.creado_en DESC
-         LIMIT 1
-      ) m ON true
+      LEFT JOIN cobros c ON c.academia_id = s.academia_id AND c.solicitud_id = s.id
+      LEFT JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id AND m.anio = c.anio AND m.mes = c.mes
       ${unirUltimoPago}
      WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = ${solicitudId}::uuid`;
   return filas[0];
@@ -66,7 +62,8 @@ export async function leerSolicitudParaLaFoto(
 
 /**
  * La parte común de la transacción de escritura de la foto de una solicitud: `alumnos` `FOR UPDATE` y después `solicitudes_inscripcion` `FOR
- * UPDATE` (el orden de «Orden de bloqueos»: el envío con el mismo DNI toma el alumno antes que sus solicitudes) y la lectura de su matrícula.
+ * UPDATE` (el orden de «Orden de bloqueos»: el envío con el mismo DNI toma el alumno antes que sus solicitudes) y la lectura de la matrícula del
+ * primer mes de su cobro.
  * Devuelve la fila de la solicitud ya con los bloqueos y la clave anterior, o `null` si alguna de las tres filas ya no está; el 404 que
  * corresponde y la comprobación de si todavía se admite la hacen quien llama.
  */
@@ -95,11 +92,10 @@ export async function bloquearYLeerLaSolicitud(
   >`
     SELECT m.estado::text AS estado, m.reserva_vence_en, up.estado::text AS estado_ultimo_pago,
            up.hay_pendiente AS hay_pago_pendiente, m.anio::int AS anio, m.mes::int AS mes
-      FROM matriculas m
+      FROM solicitudes_inscripcion s
+      ${unirCobroDeSolicitud}
       ${unirUltimoPago}
-     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.solicitud_id = ${solicitudId}::uuid
-     ORDER BY m.creado_en DESC
-     LIMIT 1`;
+     WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = ${solicitudId}::uuid`;
   const alumno = alumnos[0];
   const solicitud = solicitudes[0];
   const matricula = matriculas[0];

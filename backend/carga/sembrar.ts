@@ -7,7 +7,7 @@
 // la caja mientras está abierta y solo después el cierre; las clases de una matrícula antes de finalizarla).
 // Con una clave aleatoria y un solo hash argon2 para todas las cuentas inventadas (DT-3).
 // Uso: tsx backend/carga/sembrar.ts [--semilla N] [--ahora ISO] [--academias N] [--alumnos N] [--meses-historia N] [--mes-anterior-abierto] [--estado carpeta]
-import { contenidoQr } from '@aquagestion/contratos';
+import { contenidoQr, DENOMINACIONES, type Desglose } from '@aquagestion/contratos';
 import { randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,6 +45,20 @@ import {
 } from './generador';
 
 type Tx = ClienteTransaccion;
+
+/** Quién recibe el efectivo en los cierres de la carga (spec 040, criterio 28): nombres inventados, sin usar el generador aleatorio. */
+const RECEPTORES_DE_CARGA = ['Carmen Salazar', 'Jorge Paredes', 'Milagros Rojas'] as const;
+
+/** Las monedas y billetes de un monto múltiplo de S/ 0.10, con los más grandes primero. */
+function desgloseDeCarga(monto: Decimal): Desglose {
+  let restante = BigInt(monto.times(100).toFixed(0));
+  const cantidades = [...DENOMINACIONES].reverse().map(({ clave, centimos }) => {
+    const cantidad = restante / BigInt(centimos);
+    restante -= cantidad * BigInt(centimos);
+    return [clave, Number(cantidad)] as const;
+  });
+  return Object.fromEntries(cantidades) as Desglose;
+}
 
 /** Cuántas filas lleva como mucho cada transacción de asistencias o faltas: cada una tiene que terminar dentro del límite de 5 s de Prisma. */
 const FILAS_POR_TRANSACCION = 1500;
@@ -327,16 +341,24 @@ async function sembrarAcademia(
       const n2 = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo, activo, creado_en, actualizado_en)
-          SELECT c.id, ${academiaId}::uuid, c.nivel::nivel_natacion, c.dia::smallint, c.inicio::time(0), c.fin::time(0), c.entrenador, c.aforo::smallint, true,
+          INSERT INTO clases (id, academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, activo, creado_en, actualizado_en)
+          SELECT c.id, ${academiaId}::uuid, c.nivel::nivel_natacion, c.dia::smallint, c.inicio::time(0), c.fin::time(0), c.entrenador, true,
                  ${ahoraIso}::timestamptz, ${ahoraIso}::timestamptz
             FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => f.clase.nivel)}::text[], ${lote.map((f) => f.clase.diaSemana)}::int[],
                         ${lote.map((f) => horaTexto(f.clase.hora))}::text[], ${lote.map((f) => horaTexto(f.clase.hora + 1))}::text[],
-                        ${lote.map((f) => idsEntrenadores[f.clase.entrenador] as string)}::uuid[], ${lote.map((f) => f.clase.aforo)}::int[])
-                 AS c(id, nivel, dia, inicio, fin, entrenador, aforo)`,
+                        ${lote.map((f) => idsEntrenadores[f.clase.entrenador] as string)}::uuid[])
+                 AS c(id, nivel, dia, inicio, fin, entrenador)`,
       );
       cuenta.sumar(nombre, 'clases', n2);
     }
+    const n3 = await escribir(
+      (tx) =>
+        tx.$executeRaw`
+        INSERT INTO cupos_por_hora (academia_id, hora_inicio, cupo, actualizado_por, creado_en, actualizado_en)
+        SELECT ${academiaId}::uuid, c.hora::time(0), c.cupo::smallint, ${idAdmin}::uuid, ${ahoraIso}::timestamptz, ${ahoraIso}::timestamptz
+          FROM unnest(${academia.cupos.map((fila) => horaTexto(fila.hora))}::text[], ${academia.cupos.map((fila) => fila.cupo)}::int[]) AS c(hora, cupo)`,
+    );
+    cuenta.sumar(nombre, 'cupos_por_hora', n3);
   });
 
   // --- Alumnos, fichas médicas y apoderados -----------------------------------------------------------------------------------------
@@ -451,19 +473,30 @@ async function sembrarAcademia(
       for (const lote of porLotes(filas, 1000)) {
         await escribir(async (tx) => {
           // La matrícula nace el primer día de su mes (00:05 de Lima): las clases de hoy empiezan después de crearla y cuentan como incluidas (DT-14 de 009).
+          // 039b: cada matrícula lleva su cobro de un mes, en la misma sentencia (un cobro sin sus matrículas no se puede confirmar).
           const n = await tx.$executeRaw`
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, creado_en, actualizado_en)
-            SELECT m.id, ${academiaId}::uuid, m.alumno, m.plan, m.anio::smallint, m.mes::smallint, m.inicio::date, m.fin::date, m.clases::smallint,
-                   m.usadas::smallint, false, m.precio::numeric(10,2), m.clases::smallint, m.precio::numeric(10,2),
-                   CASE m.estado WHEN 'RESERVADA' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
-                   LEAST(${ahoraIso}::timestamptz, (m.inicio || ' 05:05:00+00')::timestamptz), ${ahoraIso}::timestamptz
-              FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => idsAlumnos[f.alumno.indice] as string)}::uuid[],
-                          ${lote.map((f) => idsPlanes[f.alumno.plan] as string)}::uuid[], ${lote.map((f) => f.mes.anio)}::int[],
-                          ${lote.map((f) => f.mes.mes)}::int[], ${lote.map((f) => primerDia(f.mes))}::text[], ${lote.map((f) => ultimoDia(f.mes))}::text[],
-                          ${lote.map((f) => f.plan.clasesPorMes)}::int[], ${lote.map((f) => f.usadas)}::int[], ${lote.map((f) => f.plan.precio)}::text[],
-                          ${lote.map((f) => f.estado)}::text[])
-                   AS m(id, alumno, plan, anio, mes, inicio, fin, clases, usadas, precio, estado)`;
+            WITH f AS MATERIALIZED (
+              SELECT m.*, gen_random_uuid() AS cobro_id,
+                     LEAST(${ahoraIso}::timestamptz, (m.inicio || ' 05:05:00+00')::timestamptz) AS creado
+                FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => idsAlumnos[f.alumno.indice] as string)}::uuid[],
+                            ${lote.map((f) => idsPlanes[f.alumno.plan] as string)}::uuid[], ${lote.map((f) => f.mes.anio)}::int[],
+                            ${lote.map((f) => f.mes.mes)}::int[], ${lote.map((f) => primerDia(f.mes))}::text[], ${lote.map((f) => ultimoDia(f.mes))}::text[],
+                            ${lote.map((f) => f.plan.clasesPorMes)}::int[], ${lote.map((f) => f.usadas)}::int[], ${lote.map((f) => f.plan.precio)}::text[],
+                            ${lote.map((f) => f.estado)}::text[])
+                     AS m(id, alumno, plan, anio, mes, inicio, fin, clases, usadas, precio, estado)),
+            c AS (
+              INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, creado_en, actualizado_en)
+              SELECT f.cobro_id, ${academiaId}::uuid, f.alumno, f.plan, f.anio::smallint, f.mes::smallint, 1, f.precio::numeric(10,2),
+                     ceil(f.precio::numeric(10,2)), f.creado, ${ahoraIso}::timestamptz
+                FROM f
+              RETURNING id)
+            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, cobro_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
+                                    clases_usadas, estado, creado_en, actualizado_en)
+            SELECT f.id, ${academiaId}::uuid, f.alumno, f.plan, f.cobro_id, f.anio::smallint, f.mes::smallint, f.inicio::date, f.fin::date,
+                   f.clases::smallint, f.usadas::smallint, CASE f.estado WHEN 'RESERVADA' THEN 'RESERVADA' ELSE 'VIGENTE' END::estado_matricula,
+                   f.creado, ${ahoraIso}::timestamptz
+              FROM f`;
+          cuenta.sumar(nombre, 'cobros', n);
           cuenta.sumar(nombre, 'matriculas', n);
           const delasClases = lote.flatMap((f) =>
             f.alumno.dias.map((dia) => ({
@@ -471,12 +504,13 @@ async function sembrarAcademia(
               clase: idDeClase.get(claveDeClase(f.alumno.nivel, dia, f.alumno.hora)) as string,
             })),
           );
-          // Las de meses cerrados nacen vigentes y se finalizan después de escribir sus clases (el disparador de las clases de la matrícula).
+          // Las de meses cerrados nacen vigentes y se finalizan después de escribir su horario (el disparador del horario de la matrícula).
           const nc = await tx.$executeRaw`
-            INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-            SELECT ${academiaId}::uuid, c.matricula, c.clase
-              FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)`;
-          cuenta.sumar(nombre, 'matricula_clases', nc);
+            INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+            SELECT ${academiaId}::uuid, c.matricula, k.dia_semana, k.hora_inicio, k.nivel
+              FROM unnest(${delasClases.map((c) => c.matricula)}::uuid[], ${delasClases.map((c) => c.clase)}::uuid[]) AS c(matricula, clase)
+              JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = c.clase`;
+          cuenta.sumar(nombre, 'matricula_horarios', nc);
           const mesAnterior = sumarMeses(mesActual, -1);
           const finalizadas = lote
             .filter(
@@ -525,9 +559,9 @@ async function sembrarAcademia(
       const n = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, tipo,
+          INSERT INTO asistencias (id, academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, tipo,
                                    estado_llegada, registrado_por, registro_posterior, clave_idempotencia)
-          SELECT a.id, ${academiaId}::uuid, a.alumno, a.matricula, a.clase, a.fecha::date,
+          SELECT a.id, ${academiaId}::uuid, a.alumno, a.matricula, a.clase, k.nivel, k.hora_inicio, a.fecha::date,
                  ((a.fecha::date + make_interval(hours => a.hora, mins => a.minutos))::timestamp AT TIME ZONE 'America/Lima'),
                  ((a.fecha::date + make_interval(hours => a.hora, mins => a.minutos))::timestamp AT TIME ZONE 'America/Lima'),
                  a.metodo::metodo_asistencia, 'NORMAL'::tipo_asistencia,
@@ -536,7 +570,8 @@ async function sembrarAcademia(
             FROM unnest(${lote.map((a) => a.id)}::uuid[], ${lote.map((a) => a.alumno)}::uuid[], ${lote.map((a) => a.matricula)}::uuid[],
                         ${lote.map((a) => a.clase)}::uuid[], ${lote.map((a) => a.fecha)}::text[], ${lote.map((a) => a.hora)}::int[],
                         ${lote.map((a) => a.minutos)}::int[], ${lote.map((a) => a.metodo)}::text[], ${lote.map((a) => a.registradoPor)}::uuid[])
-                 AS a(id, alumno, matricula, clase, fecha, hora, minutos, metodo, registrado_por)`,
+                 AS a(id, alumno, matricula, clase, fecha, hora, minutos, metodo, registrado_por)
+            JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = a.clase`,
       );
       cuenta.sumar(nombre, 'asistencias', n);
     }
@@ -547,12 +582,13 @@ async function sembrarAcademia(
       const n = await escribir(
         (tx) =>
           tx.$executeRaw`
-          INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en)
-          SELECT f.id, ${academiaId}::uuid, f.alumno, f.matricula, f.clase, f.fecha::date,
+          INSERT INTO inasistencias (id, academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, registrada_en)
+          SELECT f.id, ${academiaId}::uuid, f.alumno, f.matricula, f.clase, k.nivel, k.hora_inicio, f.fecha::date,
                  ((f.fecha::date + make_interval(hours => f.hora + 1, mins => 5))::timestamp AT TIME ZONE 'America/Lima')
             FROM unnest(${lote.map((f) => f.id)}::uuid[], ${lote.map((f) => f.alumno)}::uuid[], ${lote.map((f) => f.matricula)}::uuid[],
                         ${lote.map((f) => f.clase)}::uuid[], ${lote.map((f) => f.fecha)}::text[], ${lote.map((f) => f.hora)}::int[])
-                 AS f(id, alumno, matricula, clase, fecha, hora)`,
+                 AS f(id, alumno, matricula, clase, fecha, hora)
+            JOIN clases k ON k.academia_id = ${academiaId}::uuid AND k.id = f.clase`,
       );
       cuenta.sumar(nombre, 'inasistencias', n);
     }
@@ -691,7 +727,7 @@ async function sembrarAcademia(
         montoInicial.set(caja.id, ['50.00', '100.00', '150.00'][entero(rng, 0, 2)] as string);
       }
       // El cierre de cada caja con las mismas cuentas que hace la API (`calcularResumen` y `calcularDiferencia`).
-      const cierres = [...cajasDelMes.values()].map((cajaDelDia) => {
+      const cierres = [...cajasDelMes.values()].map((cajaDelDia, indice) => {
         const { fecha } = cajaDelDia;
         const delDia = movimientos.filter((m) => m.caja === cajaDelDia.id);
         const inicial = new Decimal(montoInicial.get(cajaDelDia.id) as string);
@@ -704,7 +740,11 @@ async function sembrarAcademia(
           })),
         });
         const desvio = rng() < 0.08 ? new Decimal(entero(rng, -8, 8)) : new Decimal(0);
-        const declarado = Decimal.max(resumen.esperado.efectivo.plus(desvio), new Decimal(0));
+        // En efectivo no hay monedas de menos de S/ 0.10 (spec 040): lo contado se baja al múltiplo.
+        const declarado = Decimal.max(resumen.esperado.efectivo.plus(desvio), new Decimal(0)).toDecimalPlaces(
+          1,
+          Decimal.ROUND_DOWN,
+        );
         const { diferencia } = calcularDiferencia(declarado, resumen.esperado.efectivo);
         return {
           id: randomUUID(),
@@ -719,6 +759,8 @@ async function sembrarAcademia(
           esperado: resumen.esperado.efectivo.toFixed(2),
           declarado: declarado.toFixed(2),
           diferencia: diferencia.toFixed(2),
+          desglose: desgloseDeCarga(declarado),
+          recibidoPor: RECEPTORES_DE_CARGA[indice % RECEPTORES_DE_CARGA.length] as string,
           observacion: diferencia.isZero() ? '' : 'Diferencia de la caja de carga',
           secretaria: cajaDelDia.usuario,
         };
@@ -733,10 +775,12 @@ async function sembrarAcademia(
       await escribir(async (tx) => {
         for (const lote of porLotes(pagosDelMes, 1200)) {
           const n2 = await tx.$executeRaw`
-            INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+            INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                                numero_operacion_normalizado, fecha_operacion, comprobante_clave, registrado_por, verificado_por, registrado_en,
                                verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-            SELECT p.id, ${academiaId}::uuid, p.alumno, p.matricula, 'MENSUALIDAD'::concepto_movimiento_caja, p.metodo::metodo_pago,
+            SELECT p.id, ${academiaId}::uuid, p.alumno,
+                   (SELECT mt.cobro_id FROM matriculas mt WHERE mt.academia_id = ${academiaId}::uuid AND mt.id = p.matricula),
+                   'MENSUALIDAD'::concepto_movimiento_caja, p.metodo::metodo_pago,
                    'CONFIRMADO'::estado_pago, p.monto::numeric(10,2), NULLIF(p.operacion, ''), NULLIF(p.operacion, ''),
                    CASE WHEN p.operacion = '' THEN NULL ELSE p.fecha::date END,
                    CASE WHEN p.operacion = '' THEN NULL ELSE 'academias/' || ${academiaId}::text || '/pagos/' || p.id::text || '/comprobante-carga.jpg' END,
@@ -784,18 +828,29 @@ async function sembrarAcademia(
         const n4 = await tx.$executeRaw`
           INSERT INTO cierres_caja (id, academia_id, caja_id, numero, movimientos_hasta, monto_inicial, ingresos_efectivo, ingresos_yape,
                                     ingresos_transferencia, egresos_efectivo, esperado_efectivo, monto_declarado, diferencia, observacion, tardio,
-                                    cerrado_por, cerrado_en, clave_idempotencia, creado_en)
+                                    cerrado_por, cerrado_en, clave_idempotencia, creado_en, moneda_010, moneda_020, moneda_050, moneda_1,
+                                    moneda_2, moneda_5, billete_10, billete_20, billete_50, billete_100, billete_200, declarado_yape,
+                                    declarado_transferencia, diferencia_yape, diferencia_transferencia, recibido_por)
           SELECT c.id, ${academiaId}::uuid, c.caja, 1, c.hasta, c.inicial::numeric(12,2), c.efectivo::numeric(12,2), c.yape::numeric(12,2),
                  c.transferencia::numeric(12,2), c.egresos::numeric(12,2), c.esperado::numeric(12,2), c.declarado::numeric(12,2),
                  c.diferencia::numeric(12,2), NULLIF(c.observacion, ''), false, c.secretaria,
                  ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima'), gen_random_uuid(),
-                 ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima')
+                 ((c.fecha::date + make_interval(hours => 20, mins => 30))::timestamp AT TIME ZONE 'America/Lima'),
+                 c.moneda010, c.moneda020, c.moneda050, c.moneda1, c.moneda2, c.moneda5, c.billete10, c.billete20, c.billete50, c.billete100,
+                 c.billete200, c.yape::numeric(12,2), c.transferencia::numeric(12,2), 0, 0, c.recibido_por
             FROM unnest(${cierres.map((c) => c.id)}::uuid[], ${cierres.map((c) => c.caja)}::uuid[], ${cierres.map((c) => c.movimientosHasta)}::int[],
                         ${cierres.map((c) => c.inicial)}::text[], ${cierres.map((c) => c.efectivo)}::text[], ${cierres.map((c) => c.yape)}::text[],
                         ${cierres.map((c) => c.transferencia)}::text[], ${cierres.map((c) => c.egresos)}::text[], ${cierres.map((c) => c.esperado)}::text[],
                         ${cierres.map((c) => c.declarado)}::text[], ${cierres.map((c) => c.diferencia)}::text[], ${cierres.map((c) => c.observacion)}::text[],
-                        ${cierres.map((c) => c.secretaria)}::uuid[], ${cierres.map((c) => c.fecha)}::text[])
-                 AS c(id, caja, hasta, inicial, efectivo, yape, transferencia, egresos, esperado, declarado, diferencia, observacion, secretaria, fecha)`;
+                        ${cierres.map((c) => c.secretaria)}::uuid[], ${cierres.map((c) => c.fecha)}::text[],
+                        ${cierres.map((c) => c.desglose.moneda010)}::int[], ${cierres.map((c) => c.desglose.moneda020)}::int[],
+                        ${cierres.map((c) => c.desglose.moneda050)}::int[], ${cierres.map((c) => c.desglose.moneda1)}::int[],
+                        ${cierres.map((c) => c.desglose.moneda2)}::int[], ${cierres.map((c) => c.desglose.moneda5)}::int[],
+                        ${cierres.map((c) => c.desglose.billete10)}::int[], ${cierres.map((c) => c.desglose.billete20)}::int[],
+                        ${cierres.map((c) => c.desglose.billete50)}::int[], ${cierres.map((c) => c.desglose.billete100)}::int[],
+                        ${cierres.map((c) => c.desglose.billete200)}::int[], ${cierres.map((c) => c.recibidoPor)}::text[])
+                 AS c(id, caja, hasta, inicial, efectivo, yape, transferencia, egresos, esperado, declarado, diferencia, observacion, secretaria, fecha,
+                      moneda010, moneda020, moneda050, moneda1, moneda2, moneda5, billete10, billete20, billete50, billete100, billete200, recibido_por)`;
         cuenta.sumar(nombre, 'cierres_caja', n4);
 
         // Auditoría (RN-22): un registro por cada pago, por la apertura y el cierre de cada caja y por cada egreso.
@@ -891,9 +946,11 @@ async function sembrarAcademia(
           registradoPor: idsSecretarias[i % idsSecretarias.length] as string,
         }));
         const n = await tx.$executeRaw`
-          INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
+          INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado,
                              fecha_operacion, comprobante_clave, registrado_por, registrado_en, clave_idempotencia, creado_en, actualizado_en)
-          SELECT p.id, ${academiaId}::uuid, p.alumno, p.matricula, 'MENSUALIDAD'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
+          SELECT p.id, ${academiaId}::uuid, p.alumno,
+                 (SELECT mt.cobro_id FROM matriculas mt WHERE mt.academia_id = ${academiaId}::uuid AND mt.id = p.matricula),
+                 'MENSUALIDAD'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
                  'PENDIENTE_VERIFICACION'::estado_pago, p.precio::numeric(10,2), p.operacion, p.operacion, ${ayer}::date,
                  'academias/' || ${academiaId}::text || '/pagos/' || p.id::text || '/comprobante-carga.jpg', p.registrado_por,
                  ((${ayer}::date + make_interval(mins => p.minuto))::timestamp AT TIME ZONE 'America/Lima'), gen_random_uuid(),
@@ -918,7 +975,7 @@ async function sembrarAcademia(
   // --- Multimedia vencida (026b, criterio 37) -----------------------------------------------------------------------------------------
   // Para que la limpieza de multimedia tenga trabajo en `tareas`: fotos `SUBIENDO` cuya subida venció hace más de un mes y fotos `ELIMINADA` con sus archivos
   // sin borrar, todas del mes anterior (no cuentan para el límite mensual de las subidas de k6) y de alumnos de la academia, subidas por sus entrenadores.
-  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE`. Sus archivos no existen
+  // Los estados solo avanzan (disparador de la tabla, también para el dueño): nacen `SUBIENDO` y las eliminadas pasan por `VISIBLE` (aprobadas por el administrador, 041b). Sus archivos no existen
   // en el almacén de la siembra: `tareas` los crea en el almacén de su corrida antes de limpiar.
   await cronometro.medir(etiqueta('multimedia vencida'), async () => {
     const { subiendo, eliminadas } = multimediaVencidaDeLaAcademia(academia.alumnos.length);
@@ -953,7 +1010,8 @@ async function sembrarAcademia(
       if (deLasEliminadas.length > 0) {
         const ids = deLasEliminadas.map((f) => f.id);
         await tx.$executeRaw`
-          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, actualizado_en = creado_en + interval '1 minute'
+          UPDATE multimedia SET estado = 'VISIBLE'::estado_multimedia, resuelta_por = ${idAdmin}::uuid, resuelta_en = creado_en + interval '1 minute',
+                                actualizado_en = creado_en + interval '1 minute'
            WHERE academia_id = ${academiaId}::uuid AND id = ANY(${ids}::uuid[])`;
         await tx.$executeRaw`
           UPDATE multimedia SET estado = 'ELIMINADA'::estado_multimedia, eliminada_en = creado_en + interval '1 day', eliminada_por = subido_por,

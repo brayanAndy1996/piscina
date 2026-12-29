@@ -2,13 +2,13 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { llamadas, type Manejador, mostrar, sesionDe, simularApi } from '../../pruebas-api';
+import { cuposAbiertos, RUTA_CUPOS } from './pruebas-cupos';
 
 // Spec 007b, criterio 53: los datos de pago de la academia (Yape y transferencia) en la pantalla de configuración. La API se simula.
 
 const POR_DEFECTO = {
   toleranciaTardanzaMinutos: 10,
   diasPorVencer: 5,
-  diasPrioridadRenovacion: 5,
   intentosInicioSesion: 5,
   minutosBloqueo: 15,
   telefono: null,
@@ -27,6 +27,7 @@ function comoAdmin(extra: Record<string, Manejador> = {}, configuracion: Record<
   return simularApi({
     'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('ADMIN') }),
     'GET /api/mi-academia': () => ({ estado: 200, cuerpo: MI_ACADEMIA }),
+    [RUTA_CUPOS]: cuposAbiertos,
     'GET /api/configuracion': () => ({ estado: 200, cuerpo: { configuracion } }),
     ...extra,
   });

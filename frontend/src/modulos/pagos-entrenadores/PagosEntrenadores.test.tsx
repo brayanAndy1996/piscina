@@ -327,6 +327,22 @@ describe('«Registrar pago» (criterio 23 b y c)', () => {
     expect(within(dialogo).getByRole('button', { name: 'Revisar el pago' })).toBeEnabled();
   });
 
+  it('desde caja explica los S/ 0.10 y no pasa al resumen con céntimos sueltos; externo, sí (040, criterio 26)', async () => {
+    servidor();
+    mostrar('/panel/pagos-entrenadores');
+    const { usuario, dialogo } = await abrir();
+    const monto = within(dialogo).getByLabelText('Monto (S/)');
+    expect(monto).toHaveAccessibleDescription('En efectivo no hay monedas de menos de S/ 0.10.');
+    await llenar(usuario, dialogo, { monto: '12.35' });
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Revisar el pago' }));
+    expect(monto).toHaveAttribute('aria-invalid', 'true');
+    expect(monto).toHaveAccessibleDescription(/Escribe, por ejemplo, 12\.30\./);
+    await usuario.click(within(dialogo).getByRole('radio', { name: /Externo/ }));
+    expect(monto).not.toHaveAccessibleDescription(/monedas/);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Revisar el pago' }));
+    expect(await screen.findByRole('dialog', { name: 'Confirmar el pago' })).toBeInTheDocument();
+  });
+
   it('avisa sin impedir el envío si el monto supera el efectivo disponible, con la resta hecha sobre el texto', async () => {
     servidor();
     mostrar('/panel/pagos-entrenadores');

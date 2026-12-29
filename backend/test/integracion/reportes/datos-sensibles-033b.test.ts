@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 12; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): las claves de R9 son las de los ajustes de monto; quien ajustó viaja solo con nombres y apellidos.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -14,14 +15,14 @@ import {
   textoDelLibro,
 } from '../../utilidades/reportes';
 import {
-  CLAVES_DE_CODIGO_R9,
+  CLAVES_DE_AJUSTE_R9,
+  CLAVES_DE_PERSONA_R9,
   CLAVES_DE_PAGO_R14,
   CLAVES_DE_PAGO_R8,
   CLAVES_DE_POR_ENTRENADOR_R14,
   CLAVES_DE_TOTALES_R14,
   CLAVES_DE_TOTALES_R8,
   CLAVES_DE_TOTALES_R9,
-  CLAVES_DE_USO_R9,
   CLAVES_R14,
   CLAVES_R8,
   CLAVES_R9,
@@ -124,7 +125,7 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
       ),
     );
     const r9 = cuerpoJson(
-      await ctx.http.get(rutaDe('descuentos', undefined, consultaDe033b('descuentos')), cookies.admin),
+      await ctx.http.get(rutaDe('ajustes-de-monto', undefined, consultaDe033b('ajustes-de-monto')), cookies.admin),
     );
     const r14 = cuerpoJson(
       await ctx.http.get(rutaDe('pagos-entrenadores', undefined, consultaDe033b('pagos-entrenadores')), cookies.admin),
@@ -136,9 +137,9 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
     expect(r8['pagos'] as Objeto[]).not.toHaveLength(0);
     expect(claves(r9)).toEqual(CLAVES_R9);
     expect(claves(r9['totales'])).toEqual(CLAVES_DE_TOTALES_R9);
-    for (const codigo of r9['codigos'] as Objeto[]) expect(claves(codigo)).toEqual(CLAVES_DE_CODIGO_R9);
-    for (const uso of r9['usos'] as Objeto[]) expect(claves(uso)).toEqual(CLAVES_DE_USO_R9);
-    expect(r9['usos'] as Objeto[]).not.toHaveLength(0);
+    for (const persona of r9['porPersona'] as Objeto[]) expect(claves(persona)).toEqual(CLAVES_DE_PERSONA_R9);
+    for (const cobro of r9['cobros'] as Objeto[]) expect(claves(cobro)).toEqual(CLAVES_DE_AJUSTE_R9);
+    expect(r9['cobros'] as Objeto[]).not.toHaveLength(0);
     expect(claves(r14)).toEqual(CLAVES_R14);
     expect(claves(r14['totales'])).toEqual(CLAVES_DE_TOTALES_R14);
     for (const pago of r14['pagos'] as Objeto[]) expect(claves(pago)).toEqual(CLAVES_DE_PAGO_R14);
@@ -154,7 +155,7 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
       ),
     );
     const r9 = cuerpoJson(
-      await ctx.http.get(rutaDe('descuentos', undefined, consultaDe033b('descuentos')), cookies.admin),
+      await ctx.http.get(rutaDe('ajustes-de-monto', undefined, consultaDe033b('ajustes-de-monto')), cookies.admin),
     );
     const r14 = cuerpoJson(
       await ctx.http.get(rutaDe('pagos-entrenadores', undefined, consultaDe033b('pagos-entrenadores')), cookies.admin),
@@ -164,7 +165,12 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
       expect(claves(pago['persona'])).toEqual(['apellidos', 'nombres']);
       if (pago['verificadoPor'] !== null) expect(claves(pago['verificadoPor'])).toEqual(['apellidos', 'nombres']);
     }
-    for (const uso of r9['usos'] as Objeto[]) expect(claves(uso['alumno'])).toEqual(['apellidos', 'nombres']);
+    for (const cobro of r9['cobros'] as Objeto[]) {
+      expect(claves(cobro['alumno'])).toEqual(['apellidos', 'nombres']);
+      expect(claves(cobro['ajustadoPor'])).toEqual(['apellidos', 'nombres']);
+    }
+    for (const persona of r9['porPersona'] as Objeto[])
+      expect(claves(persona['ajustadoPor'])).toEqual(['apellidos', 'nombres']);
     for (const pago of r14['pagos'] as Objeto[]) {
       expect(claves(pago['entrenador'])).toEqual(['apellidos', 'nombres']);
       expect(claves(pago['registradoPor'])).toEqual(['apellidos', 'nombres']);

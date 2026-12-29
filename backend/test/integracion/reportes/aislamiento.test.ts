@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): sin filtro por código; R1 trae `ajustes`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearIngresoDePrueba, enLima, HOY, type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -33,7 +34,7 @@ import {
 } from '../../utilidades/reportes-comprobaciones';
 
 // Criterio 5 (crítico, D-23): cada academia ve solo lo suyo. A y B se siembran de modo que cada cifra de B es distinta de cero y de la de A (cajas abiertas y cerradas con ingresos por los tres métodos, egresos, ajustes, un código con
-// el mismo texto en las dos academias): AD recibe solo cifras y filas de A y ADB solo las de B, en JSON y en los archivos. Un `planId`, `personaId` o `codigo` de B usado por AD da el reporte de A con ese filtro: sin filas y en cero,
+// el mismo texto en las dos academias): AD recibe solo cifras y filas de A y ADB solo las de B, en JSON y en los archivos. Un `planId` o `personaId` de B usado por AD da el reporte de A con ese filtro: sin filas y en cero,
 // igual que un id que no existe (ni un 404 ni un 400 que delate que existe en otra academia). Agregar datos en B entre dos lecturas de AD no cambia nada de lo de AD.
 // Lecturas elegidas: (1) «exactamente las cifras» es la igualdad de cada reporte con el modelo de referencia de `utilidades/reportes.ts` (céntimos enteros, calculado aparte a partir de lo sembrado); (2) con «ahora» el 11/11/2026
 // a las 10:00 de Lima el rango del mes es del 01 al 11 de noviembre; (3) ninguna respuesta de A contiene un id, un DNI, un nombre ni un código solo de B, ni al revés; (4) los archivos se leen con el generador real: el Excel con `exceljs` y
@@ -167,14 +168,13 @@ describe('cada academia ve solo lo suyo en los reportes de dinero (criterio 5)',
     }
   });
 
-  describe('un id, una persona o un código de otra academia usados como filtro', () => {
-    it('criterio 5: planId, personaId y codigo de B usados por el administrador de A dan 200 en cero en R1, igual que un id que no existe, sin delatar que existen en B', async () => {
+  describe('un id o una persona de otra academia usados como filtro', () => {
+    it('criterio 5: planId y personaId de B usados por el administrador de A dan 200 en cero en R1, igual que un id que no existe, sin delatar que existen en B', async () => {
       const inexistente = '5c1e4a3b-0a65-4d7e-9f0c-2b8f6b6f1a11';
       const casos: [string, string, boolean][] = [
         [`planId=${e.planB.id}`, `planId=${inexistente}`, true],
         [`personaId=${e.adminB.id}`, `personaId=${inexistente}`, false],
         [`personaId=${e.secretariaB.id}`, `personaId=${inexistente}`, false],
-        ['codigo=SOLOENB26', 'codigo=NOEXISTE99', true],
       ];
 
       for (const [deB, inventado, anulaEgresos] of casos) {
@@ -231,35 +231,24 @@ describe('cada academia ve solo lo suyo en los reportes de dinero (criterio 5)',
       }
     });
 
-    it('criterio 5: el código VERANO26 existe en A y en B con distinta regla: cada administrador ve en R1 solo el ingreso con el código de su academia, escrito con mayúsculas, minúsculas o espacios', async () => {
-      for (const texto of ['VERANO26', 'verano26', '%20verano26%20']) {
-        const deA = await ctx.http.get(
-          rutaDe('ingresos', undefined, `${RANGO_DE_NOVIEMBRE}&codigo=${texto}`),
-          cookies.admin,
-        );
-        const deB = await ctx.http.get(
-          rutaDe('ingresos', undefined, `${RANGO_DE_NOVIEMBRE}&codigo=${texto}`),
-          cookies.adminB,
-        );
+    it('criterio 5 (039, criterio 13): el bloque `ajustes` de R1 de cada administrador cuenta solo los ajustes de su academia', async () => {
+      const deA = await ctx.http.get(rutaDe('ingresos', undefined, RANGO_DE_NOVIEMBRE), cookies.admin);
+      const deB = await ctx.http.get(rutaDe('ingresos', undefined, RANGO_DE_NOVIEMBRE), cookies.adminB);
 
-        const cuerpoA = cuerpoJson(deA);
-        const cuerpoB = cuerpoJson(deB);
-        expect((cuerpoA['ingresos'] as Objeto)['total'], texto).toMatchObject({ total: '108.00', cantidad: 1 });
-        expect((cuerpoB['ingresos'] as Objeto)['total'], texto).toMatchObject({ total: '96.00', cantidad: 1 });
-        expect(cuerpoA['descuentos'], texto).toEqual({
-          cantidad: 1,
-          totalSinDescuento: '120.00',
-          montoDescontado: '12.00',
-          totalCobrado: '108.00',
-        });
-        expect(cuerpoB['descuentos'], texto).toEqual({
-          cantidad: 1,
-          totalSinDescuento: '120.00',
-          montoDescontado: '24.00',
-          totalCobrado: '96.00',
-        });
-        expect([cuerpoA['egresos'], cuerpoA['neto']], 'con un código los egresos no aplican').toEqual([null, null]);
-      }
+      expect(cuerpoJson(deA)['ajustes']).toEqual({
+        cantidad: 1,
+        montoCalculado: '120.00',
+        rebajas: '12.00',
+        recargos: '0.00',
+        montoCobrado: '108.00',
+      });
+      expect(cuerpoJson(deB)['ajustes']).toEqual({
+        cantidad: 2,
+        montoCalculado: '240.00',
+        rebajas: '54.00',
+        recargos: '0.00',
+        montoCobrado: '186.00',
+      });
     });
   });
 

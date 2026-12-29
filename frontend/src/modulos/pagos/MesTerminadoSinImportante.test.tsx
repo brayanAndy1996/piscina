@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mostrar, sesionDe, simularApi } from '../../pruebas-api';
 
@@ -18,7 +19,7 @@ function pendiente(n: number, codigo: string, extra: Record<string, unknown>) {
     enviadoEn: '2026-11-24T14:30:00.000Z',
     solicitud: { id: `b${n}111111-1111-4111-8111-111111111111`, codigo },
     cliente: { nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', dni: '45678912' },
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     mesTerminado: false,
     ...extra,
   };
@@ -40,7 +41,11 @@ beforeEach(() => {
       cuerpo: {
         pagos: [
           pendiente(1, 'AQ-7F3K9X', {}),
-          pendiente(2, 'AQ-2B4C6D', { mes: '2026-10', mesTerminado: true, fechaOperacion: '2026-10-30' }),
+          pendiente(2, 'AQ-2B4C6D', {
+            periodo: periodoDeMeses('2026-10'),
+            mesTerminado: true,
+            fechaOperacion: '2026-10-30',
+          }),
         ],
       },
     }),

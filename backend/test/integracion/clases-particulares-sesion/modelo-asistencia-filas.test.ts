@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): una fila de grupo exige `nivel` y `hora_inicio`, y la clase solo en `RECUPERACION` y `FUERA_HORARIO` (una asistencia normal sin clase se acepta; antes la clase era obligatoria); la particular tampoco lleva nivel ni hora. No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RolPruebas } from '../../utilidades/base-datos';
@@ -22,7 +23,7 @@ import {
 import { crearMatriculaDeApoyo, ejecutarTransaccion } from '../../utilidades/pagos';
 
 // Criterio 29 (crítico, D-07, RN-16), parte del comportamiento: un `INSERT` directo en `asistencias`, como app y como dueño de las tablas (los `CHECK`, los únicos, las llaves y el trigger diferido valen también para el dueño):
-//   - con `clase_particular_id` y matrícula, o con `clase_particular_id` y clase grupal, o con un tipo distinto de `PARTICULAR`: 23514 (`asistencias_particular_coherente`); sin `clase_particular_id`, con `matricula_id` o `clase_id` nulos: 23514 (el CHECK sigue exigiendo ambas como hoy);
+//   - con `clase_particular_id` y matrícula, o con `clase_particular_id` y clase grupal, o con un tipo distinto de `PARTICULAR`: 23514 (`asistencias_particular_coherente`); sin `clase_particular_id`, sin matrícula, nivel u hora, o sin clase en `RECUPERACION` y `FUERA_HORARIO`: 23514;
 //   - dos asistencias de la misma clase: 23505 (`asistencias_una_por_clase_particular_key`);
 //   - de una clase de otra academia, de otra persona o que no existe: 23503;
 //   - una clase `REALIZADA` sin asistencia, o una asistencia de una clase que no queda `REALIZADA`: 23514 al confirmar (o en la misma sentencia con `SET CONSTRAINTS clases_particulares_asistencia_coherente IMMEDIATE`);
@@ -137,6 +138,8 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
         filaDeAsistenciaDeClase(clase, e.secretariaA.id, {
           matricula_id: matriculaId,
           clase_id: e.lunes.id,
+          nivel: 'BASICO',
+          hora_inicio: '18:00',
           clase_particular_id: null,
           tipo: 'NORMAL',
           metodo: 'QR',
@@ -162,6 +165,8 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
         alumno_id: persona.id,
         matricula_id: matriculaId,
         clase_id: e.lunes.id,
+        nivel: 'BASICO',
+        hora_inicio: '18:00',
         fecha: '2026-11-16',
         llegada_en: llegada,
         registrado_en: llegada,
@@ -214,6 +219,15 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
       );
     });
 
+    it.each([
+      ['un nivel', { nivel: 'BASICO' }],
+      ['una hora', { hora_inicio: '18:00' }],
+    ])('con clase_particular_id y %s falla con 23514', async (_nombre, sobre) => {
+      const clase = await pagada();
+
+      await rechazada(registrar(clase, fila(clase, sobre)), '23514', 'asistencias_particular_coherente');
+    });
+
     it.each(['NORMAL', 'RECUPERACION', 'FUERA_HORARIO'])(
       'con clase_particular_id y el tipo %s (no PARTICULAR) falla con 23514',
       async (tipo) => {
@@ -223,7 +237,7 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
       },
     );
 
-    describe('sin clase_particular_id, como hoy: matrícula y clase grupal obligatorias', () => {
+    describe('sin clase_particular_id: matrícula, nivel y hora obligatorios', () => {
       async function padres() {
         const persona = await sembrarPersona(A());
         const { matriculaId } = await crearMatriculaDeApoyo(A(), persona.id);
@@ -233,6 +247,8 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
           alumno_id: persona.id,
           matricula_id: matriculaId,
           clase_id: e.lunes.id,
+          nivel: 'BASICO',
+          hora_inicio: '18:00',
           fecha: '2026-11-16',
           llegada_en: llegada,
           registrado_en: llegada,
@@ -246,8 +262,11 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
 
       it.each([
         ['sin matrícula', { matricula_id: null }],
-        ['sin clase grupal', { clase_id: null }],
         ['sin matrícula ni clase grupal', { matricula_id: null, clase_id: null }],
+        ['sin nivel', { nivel: null }],
+        ['sin hora', { hora_inicio: null }],
+        ['RECUPERACION sin clase grupal', { tipo: 'RECUPERACION', clase_id: null }],
+        ['FUERA_HORARIO sin clase grupal', { tipo: 'FUERA_HORARIO', clase_id: null }],
       ])(
         'una asistencia %s y sin clase particular falla con 23514 (asistencias_particular_coherente)',
         async (_nombre, sobre) => {
@@ -262,6 +281,14 @@ describe.each(ROLES)('criterio 29: filas de asistencias de una clase particular,
           expect(await instantanea()).toBe(antes);
         },
       );
+
+      it('una NORMAL sin clase grupal, con su nivel y su hora, se acepta (038a, criterio 6)', async () => {
+        const base: Columnas = { ...(await padres()), clase_id: null };
+
+        await insertar(base);
+
+        expect((await leerAsistenciasConClase(A())).some((a) => a.id === base['id'])).toBe(true);
+      });
 
       it('con matrícula y clase grupal se acepta (control)', async () => {
         const base = await padres();

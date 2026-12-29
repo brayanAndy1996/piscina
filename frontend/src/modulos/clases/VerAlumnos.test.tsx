@@ -21,7 +21,6 @@ function clase(extra: Record<string, unknown>) {
     diaSemana: 1,
     horaInicio: '18:00',
     horaFin: '19:00',
-    aforo: 30,
     activo: true,
     vigenciaInicio: null,
     vigenciaFin: null,
@@ -32,17 +31,19 @@ function clase(extra: Record<string, unknown>) {
 
 const CLASES = [
   clase({}),
-  clase({ id: C2, nivel: 'AVANZADO', diaSemana: 1, horaInicio: '19:00', horaFin: '20:00', aforo: 20 }),
+  clase({ id: C2, nivel: 'AVANZADO', diaSemana: 1, horaInicio: '19:00', horaFin: '20:00' }),
   clase({ id: C3, diaSemana: 1, horaInicio: '08:00', horaFin: '09:00', activo: false }),
 ];
 
 const OCUPACION = {
   mes: '2026-11',
-  ocupacion: [
-    { claseId: C1, inscritos: 28, cuposRestantes: 2 },
-    { claseId: C2, inscritos: 0, cuposRestantes: 20 },
-    { claseId: C3, inscritos: 0, cuposRestantes: 30 },
+  horas: [],
+  clases: [
+    { claseId: C1, inscritos: 28 },
+    { claseId: C2, inscritos: 0 },
+    { claseId: C3, inscritos: 0 },
   ],
+  sinClase: [],
 };
 
 const CLASES_CON_ALUMNOS = {
@@ -68,7 +69,6 @@ function servidor(rutas: Record<string, Manejador> = {}) {
     }),
     'GET /api/clases': () => ({ estado: 200, cuerpo: { clases: CLASES } }),
     'GET /api/clases/ocupacion': () => ({ estado: 200, cuerpo: OCUPACION }),
-    'GET /api/inscripciones/aperturas': () => ({ estado: 200, cuerpo: { hoy: '2026-12-18', meses: [] } }),
     'GET /api/alumnos/clases': () => ({ estado: 200, cuerpo: CLASES_CON_ALUMNOS }),
     // La lista de alumnos, a la que llega el enlace.
     'POST /api/alumnos/lista': () => ({
@@ -116,9 +116,9 @@ describe('«Ver alumnos (N)» en la grilla de Clases (criterio 31)', () => {
     expect(within(editar).queryByRole('link')).not.toBeInTheDocument();
     expect(editar).toHaveAttribute(
       'aria-label',
-      'Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, aforo 30, 28 inscritos, Básico, Mario Castro, Inscritos 28 / 30',
+      'Editar la clase Básico del lunes de 18:00 a 19:00, entrenador Mario Castro, 28 inscritos, Básico, Mario Castro, Inscritos 28',
     );
-    expect(editar).toHaveTextContent('Inscritos 28 / 30');
+    expect(editar).toHaveTextContent('Inscritos 28');
     expect(editar).not.toHaveTextContent('Ver alumnos');
   });
 
@@ -161,7 +161,7 @@ describe('«Ver alumnos (N)» en la grilla de Clases (criterio 31)', () => {
       name: 'Ver alumnos de la clase Básico del lunes de 18:00 a 19:00',
     });
     expect(textoVisible(enlace)).toBe('Ver alumnos');
-    expect(await screen.findByRole('button', { name: EDITAR_C1 })).toHaveTextContent('Inscritos 28 / 30');
+    expect(await screen.findByRole('button', { name: EDITAR_C1 })).toHaveTextContent('Inscritos 28');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 

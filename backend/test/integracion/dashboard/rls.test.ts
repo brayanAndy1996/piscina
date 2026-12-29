@@ -1,4 +1,5 @@
 // spec: 032-dashboard (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 35; D-43 punto 9, aprobada por Bryan el 22/12/2026): la ocupación del dashboard es la lista `horas`.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ import {
 
 // Criterio 5 (crítico, D-23): dos capas, filtro y RLS. Todas las lecturas del dashboard corren en una sola transacción `conAcademia` de la academia de la sesión, con el rol de la API (RLS forzada), y cada tabla de cada consulta lleva
 // `academia_id = tx.academiaId`. Prueba: si las funciones de lectura del dashboard reciben una transacción abierta para A cuyo `academiaId` se cambió a B (un error de programación simulado), no devuelven ninguna fila de B: la RLS de A lo
-// impide, y las cifras salen en cero y la lista de clases vacía.
+// impide, y las cifras salen en cero y la lista de horas vacía.
 // Lecturas elegidas: (1) el error de programación se simula en la aplicación completa: un `BaseDatos` de pruebas que, en la transacción `REPEATABLE READ` de la API (la del dashboard, criterio 7: una sola foto de la base), entrega al servicio
 // una transacción con el `academiaId` de B y el contexto (la RLS) de A, y se exige que el dashboard haya abierto una sola; (2) con eso, el dashboard responde 200 con todo en cero (la configuración que no se encuentra usa los valores por
 // defecto) y nada de B; (3) la parte «funciones de lectura» se prueba además con `sumarIngresosPorMetodo(tx, desde, hasta)` de `backend/src/modulos/caja/index.ts` (plan, DT-3: devuelve los tres métodos como `Decimal`);
@@ -85,7 +86,7 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
     },
     alumnos: { activos: 0, porVencer: 0 },
     pagosPorVerificar: { cantidad: 0, monto: '0.00', masAntiguoEn: null },
-    ocupacion: { clases: [] },
+    ocupacion: { horas: [] },
   };
 
   it('la premisa: dentro de una transacción de A, ni siquiera preguntando por el academia_id de B se ve una fila de B (la RLS lo impide)', async () => {

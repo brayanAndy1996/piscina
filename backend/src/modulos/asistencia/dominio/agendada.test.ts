@@ -29,10 +29,9 @@ describe('elegirSesion con una agendada', () => {
     expect(elegirSesion([normal(false)], DIA, LUNES_19_05)?.id).toBe('n');
   });
 
-  it('la asistencia de una agendada es la RECUPERACION de su clase; la normal no la evita', () => {
-    expect(esAsistenciaDeLaSesion({ tipo: 'RECUPERACION', clase_id: 'a' }, agendada)).toBe(true);
-    expect(esAsistenciaDeLaSesion({ tipo: 'RECUPERACION', clase_id: 'otra' }, agendada)).toBe(false);
-    expect(esAsistenciaDeLaSesion({ tipo: 'NORMAL', clase_id: 'a' }, agendada)).toBe(false);
+  it('045a: la asistencia de una agendada es la de su hora', () => {
+    expect(esAsistenciaDeLaSesion({ tipo: 'RECUPERACION', hora_inicio: '19:00' }, agendada)).toBe(true);
+    expect(esAsistenciaDeLaSesion({ tipo: 'RECUPERACION', hora_inicio: '17:00' }, agendada)).toBe(false);
   });
 });
 
@@ -144,5 +143,29 @@ describe('decidirPosterior con una sesión agendada', () => {
       codigo: 'CLASE_NO_TERMINADA',
     });
     expect(decidirPosterior({ ...base, horaLlegada: '20:00' })).toMatchObject({ codigo: 'HORA_FUERA_DE_LA_CLASE' });
+  });
+});
+
+describe('una clase extra (045a, criterio 14)', () => {
+  const matricula = { clasesTotales: 12, clasesUsadas: 0, creadaEn: new Date('2026-12-15T00:30:00.000Z') };
+  const base: EntradaDeLaDecision = {
+    ahora: LUNES_19_05,
+    hoy: DIA,
+    toleranciaMinutos: 10,
+    alumnoInactivo: false,
+    yaMarcoHoy: false,
+    matricula,
+    pagoEnVerificacion: false,
+    claseDeHoy: { horaInicio: '19:00', horaFin: '20:00' },
+    claseExtra: true,
+  };
+
+  it('no mira CLASE_NO_INCLUIDA (creada la matrícula después de empezar), pero sí la mensualidad y las clases', () => {
+    expect(decidirMarcado(base).tipo).toBe('REGISTRAR');
+    expect(decidirMarcado({ ...base, claseExtra: false })).toMatchObject({ codigo: 'CLASE_NO_INCLUIDA' });
+    expect(decidirMarcado({ ...base, matricula: null })).toMatchObject({ codigo: 'MENSUALIDAD_NO_VIGENTE' });
+    expect(decidirMarcado({ ...base, matricula: { ...matricula, clasesUsadas: 12 } })).toMatchObject({
+      codigo: 'SIN_CLASES_RESTANTES',
+    });
   });
 });

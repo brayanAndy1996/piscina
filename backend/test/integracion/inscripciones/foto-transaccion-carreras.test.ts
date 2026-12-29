@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): la solicitud es del cobro: las matrículas de una solicitud se eligen por `cobro_id`. No cambia lo que se comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { crearDestinoDeRegistro, esperarHasta } from '../../utilidades/modulos';
@@ -103,7 +104,7 @@ describe('la foto y la transacción (criterio 37)', () => {
       [e.A.id, solicitudId],
     );
     await retenedor.consultar(
-      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL, actualizado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL, actualizado_en = now() WHERE academia_id = $1::uuid AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid)",
       [e.A.id, solicitudId],
     );
   };

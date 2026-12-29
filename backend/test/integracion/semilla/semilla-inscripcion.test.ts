@@ -1,3 +1,9 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): el precio, el monto y la solicitud se leen del cobro. No cambia lo que se comprueba.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
+// Actualizada por la 039c (spec 039-cobro, criterio 53, aprobada por Bryan el 23/12/2026): la semilla suma a `delfines` un alumno con tres meses pagados y otro con un mes futuro (7 alumnos y 9 matrículas; las solicitudes siguen en 3).
+// Actualizada por la 045b (spec 045-clases-extra, criterio 34): la semilla suma a `delfines` la alumna de «Clases por completar», con la matrícula del mes anterior y la del mes en curso (11 alumnos y 15 matrículas).
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { dniInventado } from '../../utilidades/usuarios';
@@ -20,13 +26,13 @@ import {
   rutaPublica,
 } from '../../utilidades/inscripciones';
 import { Decimal } from '../../../src/infraestructura/prisma';
-import { montoProporcional } from '../../../src/modulos/matriculas/dominio/cobro';
+import { totalDelCobro } from '../../../src/modulos/matriculas/dominio/cobro';
 
 // Spec 005, criterio 47 (base, a, b y d; ataque ronda 1 y respuesta R1). Prueba no protegida. Cubre:
 //  - a) con `RELOJ` fijo en el día 1 del mes en curso a las 00:00 de Lima, se puede completar una inscripción con cada plan de ejemplo
 //    de `delfines` (cotización y envío con una selección de las clases sembradas responden 200 y 201);
 //  - b) cada matrícula sembrada tiene `veces_por_semana` clases del nivel del alumno, una por día, en los días y franjas del plan, con
-//    `clases_totales` sin pasar de `clases_por_mes_plan` y `monto_calculado` igual a `montoProporcional(...)`;
+//    `clases_totales` igual a las clases del plan y `monto_calculado` igual a `totalDelCobro(...)` (039, criterios 1 y 2: precio fijo);
 //  - d) las matrículas sembradas son del mes en curso y ninguna reserva sembrada pasa del fin de su mes;
 //  - base) ejecutar la semilla dos veces no duplica alumnos, solicitudes ni matrículas ni reactiva una clase desactivada, `tiburones`
 //    queda sin solicitudes y ningún token se guarda en claro ni se imprime.
@@ -46,11 +52,10 @@ interface PlanFormulario {
   franjasPermitidas: string[];
   nivelesAplicables: string[];
 }
-interface ClaseFormulario {
-  id: string;
-  nivel: string;
+interface HoraFormulario {
   diaSemana: number;
   horaInicio: string;
+  cuposRestantes: number;
 }
 
 /** Los textos de ejemplo de los que la semilla deriva el hash de cada token (seed.ts): nunca deben guardarse ni imprimirse. */
@@ -79,39 +84,36 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
   });
 
   it(
-    'criterio 47 a: con cada plan de ejemplo, una selección de las clases sembradas se cotiza (200) y se envía (201)',
+    'criterio 47 a: con cada plan de ejemplo, una selección de las horas sembradas se cotiza (200) y se envía (201)',
     async () => {
       const contratos = await cargarContratos();
       const formulario = await ctx.http.get(rutaPublica('delfines', '/inscripcion'));
       expect(formulario.status, formulario.texto).toBe(200);
       const planes = formulario.body?.['planes'] as PlanFormulario[];
-      const clases = formulario.body?.['clases'] as ClaseFormulario[];
+      const horas = formulario.body?.['horas'] as HoraFormulario[];
       expect(planes).toHaveLength(2);
 
       for (const plan of planes) {
-        // Un nivel del plan con una clase por día permitido (en las franjas del plan), tantas como veces por semana.
-        const elegidas = plan.diasPermitidos
-          .map((dia) =>
-            clases.find(
-              (clase) =>
-                clase.nivel === 'BASICO' &&
-                clase.diaSemana === dia &&
-                plan.nivelesAplicables.includes(clase.nivel) &&
-                plan.franjasPermitidas.includes(clase.horaInicio),
-            ),
-          )
-          .filter((clase): clase is ClaseFormulario => clase !== undefined)
-          .slice(0, plan.vecesPorSemana);
-        expect(elegidas, `clases sembradas para ${plan.nombre}`).toHaveLength(plan.vecesPorSemana);
-        const claseIds = elegidas.map((clase) => clase.id);
+        // Los primeros días del plan a las 18:00, la hora con clases de Básico de la semilla, que además tiene cupo.
+        const dias = plan.diasPermitidos.slice(0, plan.vecesPorSemana);
+        const horaInicio = '18:00';
+        expect(plan.franjasPermitidas, plan.nombre).toContain(horaInicio);
+        for (const dia of dias) {
+          expect(
+            horas.some((hora) => hora.diaSemana === dia && hora.horaInicio === horaInicio),
+            `cupo del día ${dia} para ${plan.nombre}`,
+          ).toBe(true);
+        }
+        const horario = dias.map((diaSemana) => ({ diaSemana, horaInicio }));
 
         const cotizacion = await ctx.http.post(rutaPublica('delfines', '/inscripcion/cotizacion'), {
           planId: plan.id,
           nivel: 'BASICO',
-          claseIds,
+          horario,
+          meses: 1,
         });
         expect(cotizacion.status, `${plan.nombre}: ${cotizacion.texto}`).toBe(200);
-        const { mes, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
+        const { periodo, monto } = (cotizacion.body?.['cotizacion'] ?? {}) as Objeto;
 
         const envio = await ctx.http.post(rutaPublica('delfines', '/inscripcion'), {
           claveIdempotencia: randomUUID(),
@@ -127,7 +129,13 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
             tipoSangre: contratos.TIPOS_SANGRE[0],
             contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
           },
-          inscripcion: { planId: plan.id, claseIds, mes, montoMostrado: monto },
+          inscripcion: {
+            planId: plan.id,
+            horario,
+            mes: (periodo as { desde: string }).desde,
+            meses: 1,
+            montoMostrado: monto,
+          },
           consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
         });
         expect(envio.status, `${plan.nombre}: ${envio.texto}`).toBe(201);
@@ -141,19 +149,20 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
     async () => {
       const { rows: matriculas } = await ejecutarComo(
         'propietario',
-        `SELECT m.id::text AS id, m.clases_totales::int AS clases_totales, m.clases_por_mes_plan::int AS clases_por_mes_plan,
-                m.precio_plan::text AS precio_plan, m.monto_calculado::text AS monto_calculado, a.nivel::text AS nivel_alumno,
+        `SELECT m.id::text AS id, m.clases_totales::int AS clases_totales, p.clases_por_mes::int AS clases_por_mes,
+                co.precio_plan::text AS precio_plan, co.monto_calculado::text AS monto_calculado, a.nivel::text AS nivel_alumno,
                 p.veces_por_semana::int AS veces_por_semana, p.dias_permitidos::int[] AS dias_permitidos,
                 ARRAY(SELECT to_char(f, 'HH24:MI') FROM unnest(p.franjas_permitidas) AS f) AS franjas_permitidas,
                 ARRAY(SELECT c.nivel::text || '|' || c.dia_semana::int || '|' || to_char(c.hora_inicio, 'HH24:MI')
-                        FROM matricula_clases mc
+                        FROM horarios_con_clase mc
                         JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
                        WHERE mc.academia_id = m.academia_id AND mc.matricula_id = m.id
                        ORDER BY c.dia_semana) AS clases
            FROM matriculas m
+           JOIN cobros co ON co.academia_id = m.academia_id AND co.id = m.cobro_id
            JOIN alumnos a ON a.academia_id = m.academia_id AND a.id = m.alumno_id
            JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
-          WHERE m.academia_id = $1::uuid AND m.solicitud_id IS NOT NULL`,
+          WHERE m.academia_id = $1::uuid AND co.solicitud_id IS NOT NULL`,
         [delfinesId],
         { academiaId: delfinesId },
       );
@@ -162,7 +171,7 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
       for (const fila of matriculas as {
         id: string;
         clases_totales: number;
-        clases_por_mes_plan: number;
+        clases_por_mes: number;
         precio_plan: string;
         monto_calculado: string;
         nivel_alumno: string;
@@ -189,9 +198,9 @@ describe('semilla: inscripción con cada plan de ejemplo y reservas dentro del m
           clases.every((clase) => fila.franjas_permitidas.includes(clase.hora)),
           'en las franjas del plan',
         ).toBe(true);
-        expect(fila.clases_totales).toBeLessThanOrEqual(fila.clases_por_mes_plan);
+        expect(fila.clases_totales).toBe(fila.clases_por_mes);
         expect(fila.monto_calculado).toBe(
-          montoProporcional(new Decimal(fila.precio_plan), fila.clases_por_mes_plan, fila.clases_totales).toFixed(2),
+          totalDelCobro({ precioPlan: new Decimal(fila.precio_plan), meses: 1 }).toFixed(2),
         );
       }
     },
@@ -251,10 +260,12 @@ describe('semilla: repetirla y los tokens (criterio 47)', () => {
     'criterio 47: ejecutarla dos veces no duplica alumnos, solicitudes ni matrículas (nada cambia) y no reactiva una clase desactivada',
     async () => {
       const antes = await contarFilasDeInscripciones(delfinesId);
-      // 3 clientes con solicitud y, desde la 018a (criterio 16), una alumna activa con su matrícula del mes anterior `FINALIZADA` (sin solicitud).
-      expect(antes.alumnos).toBe(4);
+      // 3 clientes con solicitud; sin solicitud: la alumna de la clase recuperable (018a, criterio 16), la sin entrenador asignado y, desde la 039c (criterio 53), uno con tres meses pagados y otro con un mes futuro.
+      // Desde la 043a (criterio 21), las tres cuentas de pagos pendientes: con aviso (1 matrícula liberada), bloqueada (1) y por reactivar (2).
+      // Desde la 045b (criterio 34), la alumna de «Clases por completar» (2 matrículas).
+      expect(antes.alumnos).toBe(11);
       expect(antes.solicitudes_inscripcion).toBe(3);
-      expect(antes.matriculas).toBe(4);
+      expect(antes.matriculas).toBe(15);
       await ejecutarComo(
         'propietario',
         `UPDATE clases SET activo = false WHERE academia_id = $1::uuid AND nivel = 'BASICO' AND dia_semana = 1 AND hora_inicio = '18:00'`,

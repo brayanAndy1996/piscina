@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 042 (recepción registra los consentimientos de quien pasa a ser menor, spec 042-edicion-datos-alumno, criterio 3, P-2; D-07): se retira `consentimientos_recepcion_solo_imagen` de la lista de CHECK y una fila de recepción `DATOS_PERSONALES` o `DESLINDE` pasa de 23514 a aceptarse (con `aceptado = false` sigue fallando). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { columnasDe, indicesDe, llavesCompuestasDe, privilegiosDeTabla } from '../../utilidades/catalogo-evaluaciones';
@@ -36,20 +37,17 @@ describe('criterio 2: el modelo de consentimientos después de la migración', (
     ]);
   });
 
-  it.each(['consentimientos_origen', 'consentimientos_recepcion_solo_imagen'])(
-    'criterio 2: existe el CHECK %s',
-    async (nombre) => {
-      const { rows } = await ejecutarComo(
-        'propietario',
-        `SELECT pg_catalog.pg_get_constraintdef(c.oid) AS definicion
+  it.each(['consentimientos_origen'])('criterio 2: existe el CHECK %s', async (nombre) => {
+    const { rows } = await ejecutarComo(
+      'propietario',
+      `SELECT pg_catalog.pg_get_constraintdef(c.oid) AS definicion
            FROM pg_catalog.pg_constraint c WHERE c.conrelid = 'public.consentimientos'::regclass AND c.contype = 'c' AND c.conname = $1`,
-        [nombre],
-      );
+      [nombre],
+    );
 
-      expect(rows, `falta el CHECK ${nombre}`).toHaveLength(1);
-      expect((rows[0] as { definicion: string }).definicion).toMatch(/registrado_por/);
-    },
-  );
+    expect(rows, `falta el CHECK ${nombre}`).toHaveLength(1);
+    expect((rows[0] as { definicion: string }).definicion).toMatch(/registrado_por/);
+  });
 
   it('criterio 2: hay un índice sobre (academia_id, alumno_id, tipo, aceptado_en) para buscar el consentimiento vigente', async () => {
     const indices = (await indicesDe('consentimientos')).map((indice) => indice.columnas.join(','));
@@ -88,6 +86,7 @@ describe.each(ROLES)('criterio 2: CHECK, llaves y privilegios de consentimientos
     solicitudId: string | null;
     registradoPor: string | null;
     tipo: string;
+    aceptado?: boolean;
   }
 
   /** Inserta una fila de `consentimientos` de A con exactamente estos valores de origen y tipo. */
@@ -97,8 +96,17 @@ describe.each(ROLES)('criterio 2: CHECK, llaves y privilegios de consentimientos
         rol,
         `INSERT INTO consentimientos (id, academia_id, alumno_id, solicitud_id, registrado_por, tipo, version, aceptado_en, ip, otorgado_por, aceptado)
          VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::tipo_consentimiento, 'v1-prueba', $7::timestamptz, '203.0.113.7'::inet,
-                 'TITULAR'::otorgante_consentimiento, true)`,
-        [randomUUID(), academiaId, alumnoId, datos.solicitudId, datos.registradoPor, datos.tipo, AHORA],
+                 'TITULAR'::otorgante_consentimiento, $8::boolean)`,
+        [
+          randomUUID(),
+          academiaId,
+          alumnoId,
+          datos.solicitudId,
+          datos.registradoPor,
+          datos.tipo,
+          AHORA,
+          datos.aceptado ?? true,
+        ],
         { academiaId },
       ),
     );
@@ -151,15 +159,18 @@ describe.each(ROLES)('criterio 2: CHECK, llaves y privilegios de consentimientos
     });
 
     it.each(['DATOS_PERSONALES', 'DESLINDE'])(
-      'criterio 2: una fila de recepción de tipo %s (distinto de IMAGEN) falla con 23514',
+      'criterio 2 (042): una fila de recepción de tipo %s se acepta, y con aceptado = false falla con 23514',
       async (tipo) => {
         const antes = await conteo();
 
+        await insertar(alumnoA.alumnoId, { solicitudId: null, registradoPor: e.secretariaA.id, tipo });
+
+        expect(await conteo()).toBe(antes + 1);
         await expect(
-          insertar(alumnoA.alumnoId, { solicitudId: null, registradoPor: e.secretariaA.id, tipo }),
+          insertar(alumnoA.alumnoId, { solicitudId: null, registradoPor: e.secretariaA.id, tipo, aceptado: false }),
         ).rejects.toMatchObject({ code: '23514' });
 
-        expect(await conteo()).toBe(antes);
+        expect(await conteo()).toBe(antes + 1);
       },
     );
   });

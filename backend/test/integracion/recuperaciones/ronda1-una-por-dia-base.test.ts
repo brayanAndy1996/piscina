@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 1 y «Pruebas protegidas existentes que cambian»; D-43 punto 15, aprobada por Bryan el 26/12/2026): el único `asistencias_un_dia_key` se reemplaza por `asistencias_una_por_hora_key` sobre `(academia_id, alumno_id, fecha, hora_inicio)`: `NORMAL` con `NORMAL` o `FUERA_HORARIO` choca solo a la misma hora de inicio y a horas distintas se acepta. Lo demás no cambia.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { RolPruebas } from '../../utilidades/base-datos';
 import {
@@ -51,12 +52,12 @@ interface Padres extends PadresDeLaAsistencia {
 describe('criterio 41: el catálogo de la migración de «una por día»', () => {
   beforeEach(exigirMigracionDeUnaPorDia);
 
-  it('asistencias_un_dia_key conserva su nombre y sus columnas (academia_id, alumno_id, fecha), es único y parcial: ni las PARTICULAR ni las RECUPERACION cuentan', async () => {
-    const indice = (await indicesDe('asistencias')).find((i) => i.nombre === 'asistencias_un_dia_key');
+  it('asistencias_una_por_hora_key (045a) tiene las columnas (academia_id, alumno_id, fecha, hora_inicio), es único y parcial: ni las PARTICULAR ni las RECUPERACION cuentan', async () => {
+    const indice = (await indicesDe('asistencias')).find((i) => i.nombre === 'asistencias_una_por_hora_key');
 
-    expect(indice, 'falta asistencias_un_dia_key').toBeDefined();
+    expect(indice, 'falta asistencias_una_por_hora_key').toBeDefined();
     expect(indice?.unico).toBe(true);
-    expect(indice?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha']);
+    expect(indice?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha', 'hora_inicio']);
     expect(indice?.parcial, 'el predicado excluye PARTICULAR').toMatch(/PARTICULAR/);
     expect(indice?.parcial, 'el predicado excluye RECUPERACION').toMatch(/RECUPERACION/);
   });
@@ -203,16 +204,32 @@ describe.each(ROLES)(
       });
 
       it.each(['NORMAL', 'FUERA_HORARIO'])(
-        'una NORMAL y una %s del mismo alumno y fecha siguen fallando con 23505 en asistencias_un_dia_key (RN-16 entre las clases normales)',
+        'una NORMAL y una %s del mismo alumno, fecha y hora siguen fallando con 23505, ahora en asistencias_una_por_hora_key (045a)',
         async (tipo) => {
           const p = await alumno();
           await insertar(fila(p, SABADO, '14:05', { tipo: 'NORMAL' }));
 
           await rechazada(
-            insertar(fila({ ...p, claseId: e.martes.id }, SABADO, '15:05', { tipo })),
+            insertar(fila({ ...p, claseId: e.martes.id }, SABADO, '14:30', { tipo })),
             '23505',
-            'asistencias_un_dia_key',
+            'asistencias_una_por_hora_key',
           );
+        },
+      );
+
+      it.each(['NORMAL', 'FUERA_HORARIO'])(
+        'una NORMAL y una %s del mismo alumno y fecha a horas de inicio distintas se aceptan (045a, D-43 punto 15)',
+        async (tipo) => {
+          const p = await alumno();
+          await insertar(fila(p, SABADO, '14:05', { tipo: 'NORMAL', nivel: 'BASICO', hora_inicio: '14:00' }));
+
+          expect(
+            await errorDe(
+              insertar(
+                fila({ ...p, claseId: e.martes.id }, SABADO, '15:05', { tipo, nivel: 'BASICO', hora_inicio: '15:00' }),
+              ),
+            ),
+          ).toBeUndefined();
         },
       );
     });

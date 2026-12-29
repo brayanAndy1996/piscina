@@ -1,4 +1,6 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): los pagos sembrados en masa son del cobro de cada solicitud. No cambia lo que se comprueba.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -44,6 +46,7 @@ import {
   sembrarEnMasa,
 } from '../../utilidades/inscripciones-005b';
 import { crearPagoConfirmadoConMovimiento, filaPagoValida, insertarPago, T_PAGO } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 45 (crítico, HU-09, RN-21, D-23): `GET /api/pagos/pendientes` (`VERIFICAR_PAGOS`) responde 200 con `{ pagos }`: los pagos `PENDIENTE_VERIFICACION` de la academia, del más antiguo al más nuevo, como mucho 200, cada uno
 // (`pagoPendienteSchema`, estricto) con `id`, `metodo`, `monto`, `numeroOperacion` (el escrito), `fechaOperacion`, `enviadoEn`, `solicitud` (`id` y `codigo`), `cliente` (`nombres`, `apellidos`, `dni`), `mes` de la matrícula y
@@ -57,11 +60,11 @@ const CLAVES_DEL_PAGO_PENDIENTE = [
   'enviadoEn',
   'fechaOperacion',
   'id',
-  'mes',
   'mesTerminado',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'solicitud',
 ];
 
@@ -151,7 +154,7 @@ describe('la bandeja de verificación y el comprobante (criterios 45 y 46)', () 
         enviadoEn: minutos(0).toISOString(),
         solicitud: { id: cliente.solicitudId, codigo: cliente.codigo },
         cliente: { nombres: 'Valeria', apellidos: 'Mendoza Salas', dni: cliente.dni },
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         mesTerminado: false,
       });
     });
@@ -284,20 +287,22 @@ describe('la bandeja de verificación y el comprobante (criterios 45 y 46)', () 
       });
       await ejecutarComo(
         'propietario',
-        `UPDATE matriculas SET reserva_vence_en = NULL WHERE academia_id = $1::uuid AND solicitud_id = ANY($2::uuid[])`,
+        `UPDATE matriculas SET reserva_vence_en = NULL
+          WHERE academia_id = $1::uuid AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id = ANY($2::uuid[]))`,
         [e.A.id, solicitudes],
         { academiaId: e.A.id },
       );
       await ejecutarComo(
         'propietario',
         `WITH p AS (
-           SELECT gen_random_uuid() AS id, m.alumno_id, m.id AS matricula_id, m.creado_en,
+           SELECT gen_random_uuid() AS id, m.alumno_id, m.cobro_id, m.creado_en,
                   row_number() OVER (ORDER BY m.creado_en, m.id) AS n
-             FROM matriculas m WHERE m.academia_id = $1::uuid AND m.solicitud_id = ANY($2::uuid[]))
-         INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+             FROM matriculas m JOIN cobros c ON c.academia_id = m.academia_id AND c.id = m.cobro_id
+            WHERE m.academia_id = $1::uuid AND c.solicitud_id = ANY($2::uuid[]))
+         INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                             numero_operacion_normalizado, fecha_operacion, comprobante_clave, ip_origen, registrado_por, verificado_por,
                             registrado_en, verificado_en, motivo_rechazo, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-         SELECT p.id, $1::uuid, p.alumno_id, p.matricula_id, 'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
+         SELECT p.id, $1::uuid, p.alumno_id, p.cobro_id, 'INSCRIPCION'::concepto_movimiento_caja, 'YAPE'::metodo_pago,
                 'PENDIENTE_VERIFICACION'::estado_pago, 120.00, (100000 + p.n)::text, (100000 + p.n)::text, DATE '2026-11-10',
                 'academias/' || $1::text || '/pagos/' || p.id::text || '/comprobante-' || gen_random_uuid()::text || '.jpg',
                 '203.0.113.7'::inet, NULL, NULL, p.creado_en, NULL, NULL, NULL, gen_random_uuid(), p.creado_en, p.creado_en
@@ -335,10 +340,13 @@ describe('la bandeja de verificación y el comprobante (criterios 45 y 46)', () 
       const alFinal = await consultarEn('2026-12-01T04:59:59.999Z');
       const alComenzar = await consultarEn('2026-12-01T05:00:00.000Z');
 
-      expect([alFinal.noviembre?.mes, alFinal.noviembre?.mesTerminado]).toEqual(['2026-11', false]);
-      expect([alFinal.diciembre?.mes, alFinal.diciembre?.mesTerminado]).toEqual(['2026-12', false]);
-      expect([alComenzar.noviembre?.mes, alComenzar.noviembre?.mesTerminado]).toEqual(['2026-11', true]);
-      expect([alComenzar.diciembre?.mes, alComenzar.diciembre?.mesTerminado]).toEqual(['2026-12', false]);
+      expect([alFinal.noviembre?.periodo, alFinal.noviembre?.mesTerminado]).toEqual([periodoDe('2026-11'), false]);
+      expect([alFinal.diciembre?.periodo, alFinal.diciembre?.mesTerminado]).toEqual([periodoDe('2026-12'), false]);
+      expect([alComenzar.noviembre?.periodo, alComenzar.noviembre?.mesTerminado]).toEqual([periodoDe('2026-11'), true]);
+      expect([alComenzar.diciembre?.periodo, alComenzar.diciembre?.mesTerminado]).toEqual([
+        periodoDe('2026-12'),
+        false,
+      ]);
     });
 
     it('criterio 45 y 52: con el proceso en otra zona horaria el mes sigue siendo el de Lima (23:59 del 30 de noviembre en Lima ya es 1 de diciembre en UTC)', async () => {

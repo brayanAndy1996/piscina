@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): desaparecen `GET …/inscripcion/meses`, la ventana y `diasPrioridadRenovacion`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   cotizarPublico,
@@ -8,7 +9,6 @@ import {
   INSTANTE,
   MES_DIC,
   rutaFormulario,
-  rutaMeses,
 } from '../../utilidades/escenario-mes-siguiente';
 import {
   type AppInscripciones,
@@ -42,7 +42,7 @@ describe('el registro técnico de las rutas del mes siguiente no lleva datos per
     await ctx?.http.cerrar();
   });
 
-  it('criterio 14: leer los meses, el formulario de diciembre, cotizar y enviar un formulario completo para diciembre y consultar por token no dejan ningún dato sensible en el registro', async () => {
+  it('criterio 14: leer el formulario de diciembre (con varios meses), cotizar y enviar un formulario completo para diciembre y consultar por token no dejan ningún dato sensible en el registro', async () => {
     const contratos = await cargarContratos();
     const dniAlumno = dniInventado();
     const dniApoderado = dniInventado();
@@ -93,15 +93,14 @@ describe('el registro técnico de las rutas del mes siguiente no lleva datos per
       },
     });
 
-    const meses = await ctx.http.get(rutaMeses());
-    const formulario = await ctx.http.get(rutaFormulario('academia-a', '?mes=2026-12'));
+    const formulario = await ctx.http.get(rutaFormulario('academia-a', '?mes=2026-12&meses=3'));
     const cotizacion = await cotizarPublico(
       ctx,
       cuerpoDeCotizacion({ planId: e.plan.id, claseIds: [e.lunes.id, e.miercoles.id, e.viernes.id], mes: MES_DIC }),
     );
     const envio = await enviarPublico(ctx, cuerpo);
-    expect([meses.status, formulario.status, cotizacion.status, envio.status], `${envio.texto}`).toEqual([
-      200, 200, 200, 201,
+    expect([formulario.status, cotizacion.status, envio.status], `${formulario.texto} ${envio.texto}`).toEqual([
+      200, 200, 201,
     ]);
     const solicitud = solicitudDe(envio);
     const consulta = await ctx.http.post(rutaPublica('academia-a', '/solicitudes/consulta'), {
@@ -111,8 +110,8 @@ describe('el registro técnico de las rutas del mes siguiente no lleva datos per
     await esperarHasta(() => lineas.some((linea) => linea.includes('/solicitudes/consulta')));
 
     expect(
-      lineas.some((linea) => linea.includes('/inscripcion/meses')),
-      'la petición de los meses se registró',
+      lineas.some((linea) => linea.includes('/inscripcion?mes=') || linea.includes('/a/academia-a/inscripcion')),
+      'la petición del formulario se registró',
     ).toBe(true);
     const todo = lineas.join('\n');
     for (const [nombre, valor] of Object.entries(sensibles)) {

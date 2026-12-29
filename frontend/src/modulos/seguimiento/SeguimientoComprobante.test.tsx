@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { archivoDePrueba, error, llamadas, mostrar, peticiones, simularApi, simularUrlLocal } from '../../pruebas-api';
@@ -29,10 +30,9 @@ const BASE = {
   nombres: 'Lucía',
   plan: { nombre: 'Plan 3 veces' },
   clases: [{ nivel: 'BASICO', diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
-  mes: '2026-11',
+  periodo: periodoDeMeses('2026-11'),
   clasesTotales: 5,
   monto: '88.00',
-  esProporcional: false,
 };
 
 const PENDIENTE = { ...BASE, estado: 'PENDIENTE_PAGO', reservaVenceEn: '2026-11-25T14:00:00.000Z', fotoCargada: true };
@@ -107,10 +107,13 @@ describe('seguimiento con comprobante: estados y datos de pago (criterios 28, 53
     servidor([PENDIENTE]);
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
     const seccion = await formulario();
-    const yape = within(seccion).getByRole('region', { name: 'Datos para pagar con Yape' });
+    // Lote 037b, criterio 5.2: los datos de pago van en la página, antes del formulario.
+    const yape = screen.getByRole('region', { name: 'Datos para pagar con Yape' });
+    expect(seccion).not.toContainElement(yape);
+    expect(yape.compareDocumentPosition(seccion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(yape).getByText('987654321')).toBeInTheDocument();
     expect(within(yape).getByText('Academia Los Delfines SAC')).toBeInTheDocument();
-    const transferencia = within(seccion).getByRole('region', { name: 'Datos para pagar por transferencia' });
+    const transferencia = screen.getByRole('region', { name: 'Datos para pagar por transferencia' });
     expect(within(transferencia).getByText('Banco Pichincha')).toBeInTheDocument();
     expect(within(transferencia).getByText('191-1234567-0-12')).toBeInTheDocument();
     expect(within(transferencia).getByText('00219100123456701234')).toBeInTheDocument();
@@ -135,11 +138,10 @@ describe('seguimiento con comprobante: estados y datos de pago (criterios 28, 53
       }),
     });
     mostrar(`/a/delfines/solicitud/${TOKEN}`);
-    const seccion = await formulario();
-    expect(within(seccion).getByText('987654321')).toBeInTheDocument();
-    expect(
-      within(seccion).queryByRole('region', { name: 'Datos para pagar por transferencia' }),
-    ).not.toBeInTheDocument();
+    await formulario();
+    const yape = screen.getByRole('region', { name: 'Datos para pagar con Yape' });
+    expect(within(yape).getByText('987654321')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Datos para pagar por transferencia' })).not.toBeInTheDocument();
   });
 
   it('en EN_VERIFICACION dice que se está revisando, muestra el comprobante enviado y no ofrece el formulario', async () => {
@@ -164,7 +166,8 @@ describe('seguimiento con comprobante: estados y datos de pago (criterios 28, 53
     // El fin del mes de la matrícula en Lima: 30/11/2026.
     expect(within(solicitud).getByText(/hasta el 30\/11\/2026/)).toBeInTheDocument();
     const seccion = await formulario();
-    expect(within(seccion).getByText('Banco Pichincha')).toBeInTheDocument();
+    const transferencia = screen.getByRole('region', { name: 'Datos para pagar por transferencia' });
+    expect(within(transferencia).getByText('Banco Pichincha')).toBeInTheDocument();
     expect(within(seccion).getByLabelText('Número de operación')).toBeInTheDocument();
   });
 });

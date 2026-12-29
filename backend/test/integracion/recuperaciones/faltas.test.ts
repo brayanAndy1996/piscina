@@ -1,5 +1,6 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
 // Actualizada por la 017b, ronda 1 (spec 017-dias-cierre-recuperacion, criterio 41, D-33 y A7, aprobado por Bryan el 05/12/2026): la cabecera del criterio 32 dice «sin la asistencia de esa recuperación» en lugar de «sin asistencia (no `PARTICULAR`) ese día». Sus casos no cambian.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -200,7 +201,7 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         const porAgregada = await alumnoDe19();
         await ejecutarComo(
           'propietario',
-          'UPDATE matricula_clases SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+          'UPDATE matricula_horarios SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
           [A(), porAgregada.matriculaId, enLima(LUNES_7_DIC, '19:30')],
           { academiaId: A() },
         );

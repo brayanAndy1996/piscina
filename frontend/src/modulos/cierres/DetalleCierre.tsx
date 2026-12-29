@@ -1,8 +1,15 @@
-import { type Cierre, type ClaseAfectada, type ClaseParticularAfectada, NOMBRE_NIVEL } from '@aquagestion/contratos';
+import {
+  type Cierre,
+  type ClaseAfectada,
+  type ClaseParticularAfectada,
+  type HorarioSinClaseAfectado,
+  NOMBRE_NIVEL,
+} from '@aquagestion/contratos';
 import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia } from '../../componentes/ui';
+import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
@@ -62,7 +69,7 @@ function ContenidoDelDetalle() {
     );
   }
 
-  const { cierre, clases, clasesParticulares } = datos;
+  const { cierre, clases, clasesParticulares, horariosSinClase = [] } = datos;
   const vigente = cierre.estado === 'VIGENTE';
 
   return (
@@ -97,7 +104,13 @@ function ContenidoDelDetalle() {
 
       {vigente ? (
         <>
-          <ClasesAfectadas cierre={cierre} clases={clases} alAsignar={setAviso} />
+          <ClasesAfectadas
+            cierre={cierre}
+            clases={clases}
+            hayHorariosSinClase={horariosSinClase.length > 0}
+            alAsignar={setAviso}
+          />
+          <HorariosSinClase horarios={horariosSinClase} />
           <ParticularesAfectadas clases={clasesParticulares} />
         </>
       ) : (
@@ -155,10 +168,12 @@ function ResumenDelCierre({ cierre }: { cierre: Cierre }) {
 function ClasesAfectadas({
   cierre,
   clases,
+  hayHorariosSinClase,
   alAsignar,
 }: {
   cierre: Cierre;
   clases: readonly ClaseAfectada[];
+  hayHorariosSinClase: boolean;
   /** Se llama con el aviso que se muestra cuando la recuperación quedó guardada. */
   alAsignar: (aviso: string) => void;
 }) {
@@ -172,7 +187,11 @@ function ClasesAfectadas({
         Clases afectadas
       </h2>
       {clases.length === 0 ? (
-        <p className="text-pizarra">Este cierre no afecta a ninguna clase.</p>
+        <p className="text-pizarra">
+          {hayHorariosSinClase
+            ? 'Este cierre no afecta a ninguna clase con entrenador.'
+            : 'Este cierre no afecta a ninguna clase.'}
+        </p>
       ) : (
         <ul className="space-y-3">
           {clases.map((clase) => {
@@ -192,16 +211,7 @@ function ClasesAfectadas({
                 {clase.alumnos.length === 0 ? (
                   <p className="mt-1 text-sm text-pizarra">Sin alumnos inscritos.</p>
                 ) : (
-                  <ul className="mt-2 space-y-1">
-                    {clase.alumnos.map((alumno) => (
-                      <li key={alumno.id} className="flex flex-wrap items-center gap-2 text-noche">
-                        <span className="break-words">
-                          {alumno.nombres} {alumno.apellidos}
-                        </span>
-                        {alumno.pagoPendiente ? <Insignia color="ambar">Pago por verificar</Insignia> : null}
-                      </li>
-                    ))}
-                  </ul>
+                  <AlumnosAfectados alumnos={clase.alumnos} />
                 )}
                 <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   {recuperacion ? (
@@ -241,6 +251,56 @@ function ClasesAfectadas({
           }}
         />
       ) : null}
+    </section>
+  );
+}
+
+function AlumnosAfectados({ alumnos }: { alumnos: ClaseAfectada['alumnos'] }) {
+  return (
+    <ul className="mt-2 space-y-1">
+      {alumnos.map((alumno) => (
+        <li key={alumno.id} className="flex flex-wrap items-center gap-2 text-noche">
+          <span className="break-words">
+            {alumno.nombres} {alumno.apellidos}
+          </span>
+          {alumno.pagoPendiente ? <Insignia color="ambar">Pago por verificar</Insignia> : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * Los días y horas sin entrenador que el cierre afecta (038a, criterio 10): se ven con sus alumnos, pero no llevan recuperación hasta que exista su clase (entonces
+ * pasan a «Clases afectadas»). Sin ninguno, la sección no aparece.
+ */
+function HorariosSinClase({ horarios }: { horarios: readonly HorarioSinClaseAfectado[] }) {
+  const idTitulo = useId();
+  if (horarios.length === 0) return null;
+  return (
+    <section aria-labelledby={idTitulo} className="seccion space-y-3 p-4 sm:p-5">
+      <h2 id={idTitulo} className="titulo-seccion">
+        Horarios sin entrenador asignado
+      </h2>
+      <p className="text-sm text-pizarra">
+        Estos horarios no llevan recuperación hasta que exista su clase. Créala en «Clases y horarios»: el horario
+        pasará a «Clases afectadas» y podrás asignarle la recuperación.
+      </p>
+      <ul className="space-y-3">
+        {horarios.map((horario) => (
+          <li key={`${horario.nivel}-${horario.diaSemana}-${horario.horaInicio}`} className="hundido p-3">
+            <p className="font-semibold tabular-nums text-noche">
+              {horario.horaInicio} a {horario.horaFin}
+              <span className="font-normal text-pizarra">
+                {' '}
+                · {NOMBRE_NIVEL[horario.nivel]} · {nombreDelDia(horario.diaSemana)}
+              </span>
+            </p>
+            <p className="font-medium text-atencion">{SIN_ENTRENADOR}</p>
+            <AlumnosAfectados alumnos={horario.alumnos} />
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

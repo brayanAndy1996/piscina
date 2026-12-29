@@ -22,6 +22,8 @@ const ID_C = 'a3333333-3333-4333-8333-333333333333';
 const ID_D = 'a4444444-4444-4444-8444-444444444444';
 
 const TODAS = [
+  '06:00',
+  '07:00',
   '08:00',
   '09:00',
   '10:00',
@@ -34,6 +36,7 @@ const TODAS = [
   '17:00',
   '18:00',
   '19:00',
+  '20:00',
 ];
 
 function plan(extra: Record<string, unknown> = {}) {
@@ -184,8 +187,11 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/mensualidades',
       '/panel/clases-particulares',
       '/panel/cierres',
-      '/panel/cambios-de-nivel',
+      '/panel/aprobaciones',
       '/panel/asistencia',
+      '/panel/asistencias-sin-pago',
+      // Spec 045b, criterio 33: «Clases por completar».
+      '/panel/clases-por-completar',
       '/a/delfines/inscripcion',
       '/panel/caja',
       '/panel/pagos-entrenadores',
@@ -193,10 +199,11 @@ describe('menú y permiso (criterio 26)', () => {
       '/panel/cajas/dia',
       '/panel/reportes',
       '/panel/usuarios',
+      // Spec 036a, criterio 19: «Auditoría», solo del administrador.
+      '/panel/auditoria',
       '/panel/restablecer',
       '/panel/configuracion',
       '/panel/planes',
-      '/panel/descuentos',
       '/panel/clases',
     ]);
   });
@@ -234,7 +241,7 @@ describe('lista de planes (criterio 27)', () => {
     expect(a.getByText('S/ 120.00')).toBeInTheDocument();
     expect(a.getByText(/3 veces por semana · 12 clases al mes · 60 min/)).toBeInTheDocument();
     expect(a.getByText('Días: Lunes, Miércoles, Viernes')).toBeInTheDocument();
-    expect(a.getByText('Franjas: Todas las franjas (08:00 a 20:00)')).toBeInTheDocument();
+    expect(a.getByText('Franjas: Todas las franjas (06:00 a 21:00)')).toBeInTheDocument();
     expect(a.getByText('Niveles: Básico, Intermedio, Avanzado')).toBeInTheDocument();
     expect(a.getByText('Sin fechas de vigencia')).toBeInTheDocument();
 
@@ -338,11 +345,12 @@ describe('nuevo plan (criterios 10 y 27)', () => {
     expect(screen.getByLabelText('Duración (minutos)')).toHaveValue('60');
     expect(screen.getByLabelText('Precio (S/)')).toHaveAccessibleDescription(/con IGV incluido/);
     expect(screen.queryByLabelText('Plan activo')).not.toBeInTheDocument();
-    for (const dia of ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo']) {
+    for (const dia of ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado']) {
       expect(screen.getByLabelText(dia)).not.toBeChecked();
     }
-    expect(screen.getByLabelText('08:00 a 09:00')).toBeInTheDocument();
-    expect(screen.getByLabelText('19:00 a 20:00')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Domingo')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('06:00 a 07:00')).toBeInTheDocument();
+    expect(screen.getByLabelText('20:00 a 21:00')).toBeInTheDocument();
   });
 
   it('valida con los esquemas compartidos y muestra el error junto a cada campo sin enviar nada', async () => {
@@ -903,5 +911,82 @@ describe('las consultas llevan la identidad de la sesión (criterios 28 de 003 y
     demoraB.resolver();
     expect(await screen.findByRole('heading', { level: 2, name: 'Plan exclusivo de Tiburones' })).toBeInTheDocument();
     expect(screen.queryByText('3 veces por semana')).not.toBeInTheDocument();
+  });
+});
+
+describe('eliminar un plan (lote 037, criterio 7.5)', () => {
+  const RUTA_ELIMINAR = `DELETE /api/planes/${ID_A}`;
+  const PREGUNTA = `¿Eliminar el plan ${PLAN_A.nombre}? Solo se elimina un plan que nunca tuvo alumnos. No se puede deshacer.`;
+  const CON_ALUMNOS = 'Este plan tiene o tuvo alumnos: no se puede eliminar. Desactívalo para que no se ofrezca más.';
+  const rechazo = (codigo: string, mensaje: string) => () => ({ estado: 409, cuerpo: { codigo, mensaje } });
+  const enLaLista = () => screen.queryByRole('heading', { level: 2, name: PLAN_A.nombre });
+
+  async function abrirEliminar(nombre = PLAN_A.nombre) {
+    const usuario = userEvent.setup();
+    mostrar('/panel/planes');
+    await usuario.click(await screen.findByRole('button', { name: `Eliminar el plan ${nombre}` }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Eliminar plan' });
+    return { usuario, dialogo };
+  }
+
+  it('pregunta antes; «Cancelar» no manda nada', async () => {
+    const { api } = servidor();
+    const { usuario, dialogo } = await abrirEliminar();
+    expect(dialogo).toHaveTextContent(PREGUNTA);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(llamadas(api, RUTA_ELIMINAR)).toHaveLength(0);
+    expect(enLaLista()).toBeInTheDocument();
+  });
+
+  it('con 204 lo quita de la lista, lo dice y lleva ahí el foco', async () => {
+    const { api } = servidor([PLAN_A, PLAN_B], { [RUTA_ELIMINAR]: () => ({ estado: 204 }) });
+    const { usuario, dialogo } = await abrirEliminar();
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
+    const aviso = await screen.findByText(`Plan «${PLAN_A.nombre}» eliminado.`);
+    expect(aviso).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(enLaLista()).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: PLAN_B.nombre })).toBeInTheDocument();
+    expect(llamadas(api, RUTA_ELIMINAR)).toHaveLength(1);
+  });
+
+  it('PLAN_CON_MATRICULAS muestra el mensaje y ofrece «Desactivar», que manda el PATCH', async () => {
+    const { api } = servidor([PLAN_A, PLAN_B], {
+      [RUTA_ELIMINAR]: rechazo('PLAN_CON_MATRICULAS', CON_ALUMNOS),
+    });
+    const { usuario, dialogo } = await abrirEliminar();
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
+    expect(await within(dialogo).findByRole('alert')).toHaveTextContent(CON_ALUMNOS);
+    expect(within(dialogo).queryByRole('button', { name: 'Eliminar' })).not.toBeInTheDocument();
+    // El foco no se queda en el `body` al desaparecer «Eliminar».
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Desactivar' })).toHaveFocus());
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Desactivar' }));
+    expect(await screen.findByText(`Plan «${PLAN_A.nombre}» desactivado.`)).toBeInTheDocument();
+    expect(llamadas(api, `PATCH /api/planes/${ID_A}`)).toEqual([{ activo: false }]);
+    expect(enLaLista()).toBeInTheDocument();
+  });
+
+  it('con un plan ya inactivo no ofrece «Desactivar»', async () => {
+    servidor([PLAN_D], {
+      [`DELETE /api/planes/${ID_D}`]: rechazo('PLAN_CON_MATRICULAS', CON_ALUMNOS),
+    });
+    const { usuario, dialogo } = await abrirEliminar(PLAN_D.nombre);
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
+    expect(await within(dialogo).findByText('Este plan ya está desactivado.')).toBeInTheDocument();
+    expect(within(dialogo).queryByRole('button', { name: 'Desactivar' })).not.toBeInTheDocument();
+    await waitFor(() => expect(within(dialogo).getByRole('button', { name: 'Cerrar' })).toHaveFocus());
+  });
+
+  it('un 404 (otro administrador ya lo eliminó) lo dice y vuelve a pedir la lista', async () => {
+    const { api, estado } = servidor([PLAN_A, PLAN_B], {
+      [RUTA_ELIMINAR]: () => error('NO_ENCONTRADO', 404),
+    });
+    const { usuario, dialogo } = await abrirEliminar();
+    estado.planes = [PLAN_B];
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Eliminar' }));
+    expect(await screen.findByText(`El plan «${PLAN_A.nombre}» ya no existe.`)).toBeInTheDocument();
+    await waitFor(() => expect(enLaLista()).not.toBeInTheDocument());
+    expect(llamadas(api, 'GET /api/planes')).toHaveLength(2);
   });
 });

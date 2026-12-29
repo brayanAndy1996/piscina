@@ -1,5 +1,6 @@
 import { textosConsentimiento, VERSION_CONSENTIMIENTOS } from '@aquagestion/contratos';
 import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { error, llamadas, type Manejador, mostrar, rutaActual, simularApi, simularUrlLocal } from '../../pruebas-api';
 
@@ -12,26 +13,19 @@ const GET_CORREO = 'GET /api/salud/correo';
 
 function servidor(correo: Manejador) {
   return simularApi({
-    'GET /api/a/delfines/inscripcion/meses': () => ({
-      estado: 200,
-      cuerpo: {
-        hoy: '2026-11-20',
-        meses: [{ mes: '2026-11', fechaInicio: '2026-11-20', inscripcionHasta: '2026-11-30' }],
-        aperturaMesSiguiente: '2026-11-26',
-      },
-    }),
     'GET /api/a/delfines': () => ({
       estado: 200,
       cuerpo: { nombreCorto: 'delfines', nombre: NOMBRE, telefono: '987654321' },
     }),
-    'GET /api/a/delfines/inscripcion?mes=2026-11': () => ({
+    'GET /api/a/delfines/inscripcion': () => ({
       estado: 200,
       cuerpo: {
         academia: { nombre: NOMBRE, telefono: '987654321' },
         mes: '2026-11',
         hoy: '2026-11-20',
+        mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
         planes: [],
-        clases: [],
+        horas: [],
         consentimientos: {
           version: VERSION_CONSENTIMIENTOS,
           textos: textosConsentimiento(NOMBRE, { menor: false }),
@@ -49,9 +43,13 @@ beforeEach(() => {
   simularUrlLocal();
 });
 
+/** Responde a quién se inscribe y queda en el paso de datos (038c, criterio 45). */
 async function abrir() {
+  const user = userEvent.setup();
   mostrar('/a/delfines/inscripcion');
-  await screen.findByRole('heading', { name: 'Datos personales' });
+  await user.click(await screen.findByRole('radio', { name: 'A mí (soy mayor de edad)' }));
+  await user.click(screen.getByRole('button', { name: 'Siguiente' }));
+  await screen.findByRole('heading', { name: 'Datos personales del alumno' });
 }
 
 describe('con el correo activo (criterio 12)', () => {

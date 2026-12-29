@@ -1,5 +1,8 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): el recorrido de la inscripción empieza en «¿A quién inscribes?» y el mes se elige después del plan.
 import type { Locator, Page, Route } from '@playwright/test';
 import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-caja';
+import { elegirAQuien, elegirMesCompletoSiSePregunta } from '../utilidades/inscripcion';
 
 // Inventario de pantallas de las capturas (spec 021, criterio 46; tabla «Pantallas por rol y entrega» de `spec.md`). Cada entrega de la 021 la completa con las
 // pantallas nuevas que cree; las rutas dependen de los datos sembrados (`DatosDeCapturas`), por eso son funciones.
@@ -37,7 +40,7 @@ export interface DatosDeCapturas {
   nombreAcademia: string;
   /** El alumno con ficha, evaluación y mensualidad (la alumna de las pruebas del panel del entrenador). */
   alumnoId: string;
-  /** Un segundo alumno (adulto, sin aviso médico) con el mes anterior habilitable y sin clases recuperables: su ficha muestra «Habilitar» (021b, criterio 85). */
+  /** Un segundo alumno (adulto, sin aviso médico) con el mes anterior habilitable y sin clases recuperables: su ficha muestra «Pasar clases de <mes>» (021b, criterio 85; 045b). */
   segundoAlumnoId: string;
   /** Un tercer alumno, activo y sin mensualidad de este mes: su ficha deja abrir «Renovar» (los otros no tienen mes que renovar todavía). `null` si no se pudo sembrar. */
   alumnoARenovarId: string | null;
@@ -193,7 +196,7 @@ const abrirMenu = async (page: Page) => {
 };
 
 // --- Administración y configuración (021e, criterio 204) ---
-// Los diálogos y estados nuevos, abiertos por su nombre accesible o por una expresión y sin enviar nada (salvo el 409 del aforo, que se simula en el navegador y no llega al servidor).
+// Los diálogos y estados nuevos, abiertos por su nombre accesible o por una expresión y sin enviar nada (salvo el 409 del cupo, que se simula en el navegador y no llega al servidor).
 
 /** Un diálogo en la ventana (`fullPage: false`) abierto por el nombre accesible de su botón o enlace, sin confirmar. */
 const dialogoEnLaVentana = (
@@ -230,7 +233,7 @@ const elegirOtroDiaDeLaGrilla = async (page: Page) => {
   const dias = page.getByRole('group', { name: 'Día de la semana' }).getByRole('button');
   const cuantos = await dias.count();
   if (cuantos === 0) throw new Error('el selector de día no está a la vista (solo existe en el celular)');
-  // Los botones se recorren por su posición fija (siete, de lunes a domingo): el que está pulsado al abrir es el de hoy.
+  // Los botones se recorren por su posición fija (seis, de lunes a sábado): el que está pulsado al abrir es el de hoy.
   const posiciones = Array.from({ length: cuantos }, (_, posicion) => posicion);
   const deHoy = await Promise.all(
     posiciones.map(async (p) => (await dias.nth(p).getAttribute('aria-pressed')) === 'true'),
@@ -246,32 +249,29 @@ const elegirOtroDiaDeLaGrilla = async (page: Page) => {
   await dias.nth(primero).click({ timeout: 5000 });
 };
 
-/** «El aforo es menor que los inscritos»: se baja el aforo de la clase de 30 y el `PATCH` responde en el navegador con el 409 (DT-84); nada llega al servidor. */
-const abrirElAforoMenor = async (page: Page) => {
-  const clase = /Editar la clase.*aforo 30/;
-  await irAlDiaConElBoton(page, clase);
-  const patron = /\/api\/clases\/[0-9a-f-]{36}$/;
+/** «El cupo es menor que los inscritos»: en Configuración se baja el cupo de las 18:00 y el `PUT` responde en el navegador con el 409 (DT-84); nada llega al servidor. */
+const abrirElCupoMenor = async (page: Page) => {
+  const patron = /\/api\/configuracion\/cupos-por-hora$/;
   let respondida = false;
   const responder = async (ruta: Route) => {
-    if (respondida || ruta.request().method() !== 'PATCH') return ruta.fallback();
+    if (respondida || ruta.request().method() !== 'PUT') return ruta.fallback();
     respondida = true;
     return ruta.fulfill({
       status: 409,
       contentType: 'application/json',
       body: JSON.stringify({
-        codigo: 'AFORO_MENOR_QUE_INSCRITOS',
-        mensaje: 'La clase tiene más inscritos que el aforo nuevo.',
-        detalles: { inscritos: 28 },
+        codigo: 'CUPO_MENOR_QUE_INSCRITOS',
+        mensaje: 'Esa hora tiene más inscritos que el cupo nuevo.',
+        detalles: { horas: [{ horaInicio: '18:00', inscritos: 28 }] },
       }),
     });
   };
   await page.route(patron, responder);
-  await abrirDialogoPorNombre(clase)(page);
-  const dialogo = page.getByRole('dialog', { name: 'Editar clase', exact: true });
-  await dialogo.getByLabel('Aforo (alumnos)').fill('20');
-  await dialogo.getByRole('button', { name: 'Guardar cambios', exact: true }).click({ timeout: 5000 });
+  const seccion = page.getByRole('region', { name: 'Cupos por hora' });
+  await seccion.getByRole('textbox', { name: /18:00 a 19:00/ }).fill('1');
+  await seccion.getByRole('button', { name: 'Guardar cupos', exact: true }).click({ timeout: 5000 });
   await page
-    .getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true })
+    .getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true })
     .waitFor({ state: 'visible', timeout: 8000 });
 };
 
@@ -321,12 +321,12 @@ const llevarArriba = async (locator: Locator) => {
 // Todo se abre por el nombre accesible o por expresiones, sin esperas fijas, y los diálogos se dejan abiertos sin enviar. Lo único que espera tiempo es el límite de la API pública
 // (10 consultas por minuto y por conexión): se detecta su mensaje, se espera lo que dura la ventana y se vuelve a pedir.
 
-type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+type PasoDeInscripcion = 'quien' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
 
 /** El título (`h2`) de cada paso, como lo escribe la web. */
 const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
-  mes: '¿Desde cuándo?',
-  datos: 'Datos personales',
+  quien: '¿A quién inscribes?',
+  datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
   apoderado: 'Apoderado',
   plan: 'Plan y horario',
@@ -382,9 +382,8 @@ const conEsperaPorLimite =
 /** Llena lo que pide cada paso (datos inventados) y deja el paso listo para «Siguiente». */
 async function llenarElPaso(page: Page, paso: PasoDeInscripcion, menor: boolean): Promise<void> {
   switch (paso) {
-    case 'mes':
-      // El mes siguiente completo: siempre tiene clases y no depende del día del mes.
-      await page.getByRole('radio', { name: /completo, desde el 1/ }).check({ timeout: 5000 });
+    case 'quien':
+      await elegirAQuien(page, menor ? 'MENOR' : 'MAYOR');
       return;
     case 'datos':
       await page.getByLabel('Nombres', { exact: true }).fill(menor ? 'Valeria' : 'Lucía');
@@ -407,23 +406,30 @@ async function llenarElPaso(page: Page, paso: PasoDeInscripcion, menor: boolean)
       return;
     case 'plan': {
       await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
-      await page.getByRole('radio').first().check({ timeout: 5000 });
-      // «elige N clases, una por día»: se marca la primera clase con cupo de cada día hasta completar las del plan.
+      // Todos los planes se ven (038c): el primero que se puede elegir. Si pregunta el mes, el siguiente completo, que no depende del día del mes.
+      await page.getByRole('radio', { disabled: false }).first().check({ timeout: 5000 });
+      await elegirMesCompletoSiSePregunta(page);
+      // Primero los días del plan y después una sola hora para todos (038b, criterio 42).
       const leyenda = await page
-        .getByText(/elige \d+ clases?/)
+        .getByText(/^Días? \(elige \d+\)$/)
         .first()
         .innerText();
-      const necesarias = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
-      const dias = page.locator('div[role="group"]').filter({ has: page.locator('input[type="checkbox"]') });
-      const cuantosDias = await dias.count();
-      let marcadas = 0;
-      for (let dia = 0; dia < cuantosDias && marcadas < necesarias; dia += 1) {
-        const casilla = dias.nth(dia).locator('input[type="checkbox"]:enabled').first();
-        if ((await casilla.count()) === 0) continue;
-        await casilla.check({ timeout: 5000 });
-        marcadas += 1;
+      const necesarios = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
+      const dias = page
+        .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+        .getByRole('checkbox');
+      const marcados = page.getByRole('checkbox', { checked: true }).and(dias);
+      for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+        if ((await marcados.count()) >= necesarios) break;
+        const casilla = dias.nth(posicion);
+        if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check({ timeout: 5000 });
       }
-      if (marcadas < necesarias) throw new Error('no hay clases con cupo para completar el plan');
+      if ((await marcados.count()) < necesarios) throw new Error('el plan no tiene suficientes días');
+      await page
+        .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+        .and(page.locator(':enabled'))
+        .first()
+        .check({ timeout: 5000 });
       return;
     }
     case 'foto':
@@ -433,8 +439,8 @@ async function llenarElPaso(page: Page, paso: PasoDeInscripcion, menor: boolean)
 }
 
 /**
- * Recorre la inscripción desde su primer paso hasta `destino` y se queda ahí. Con la ventana de renovación abierta el formulario empieza en «¿Desde cuándo?» y se elige el
- * mes siguiente; si no, ese paso no existe. Con `llenarElDestino` también deja llenado el paso final (para ver lo elegido: el mes o el plan).
+ * Recorre la inscripción desde su primer paso, «¿A quién inscribes?», hasta `destino` y se queda ahí. Con `llenarElDestino` también deja llenado el paso final (para ver
+ * lo elegido: la persona o el plan).
  */
 async function recorrerLaInscripcion(
   page: Page,
@@ -442,6 +448,11 @@ async function recorrerLaInscripcion(
   opciones: { menor?: boolean; llenarElDestino?: boolean } = {},
 ): Promise<void> {
   const menor = opciones.menor ?? false;
+  // El formulario guarda un borrador en la pestaña (D-41) y la página se reutiliza entre capturas: cada recorrido empieza de cero en «¿A quién inscribes?».
+  const direccion = page.url();
+  await page.goto('/');
+  await page.evaluate(() => sessionStorage.clear());
+  await page.goto(direccion);
   await page
     .getByRole('heading', { level: 2 })
     .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
@@ -450,15 +461,11 @@ async function recorrerLaInscripcion(
   if (await page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO).first().isVisible()) {
     throw new LimiteDePeticiones('límite de peticiones al cargar el formulario');
   }
-  const conMes = await encabezadoDelPaso(page, 'mes').isVisible();
-  if (destino === 'mes' && !conMes) {
-    throw new Error('la ventana de renovación no está abierta: el formulario no tiene el paso «¿Desde cuándo?»');
-  }
   const pasos: PasoDeInscripcion[] = [
-    ...(conMes ? (['mes'] as const) : []),
+    'quien',
+    ...(menor ? (['apoderado'] as const) : []),
     'datos',
     'ficha',
-    ...(menor ? (['apoderado'] as const) : []),
     'plan',
     'foto',
     'resumen',
@@ -477,21 +484,6 @@ async function recorrerLaInscripcion(
 
 const inscripcionHasta = (destino: PasoDeInscripcion, opciones: { menor?: boolean; llenarElDestino?: boolean } = {}) =>
   conEsperaPorLimite((page) => recorrerLaInscripcion(page, destino, opciones));
-
-/** El resumen con el código de descuento sembrado aplicado: «Código VERANO10 aplicado.» y las líneas «Precio · Descuento · Total». */
-const resumenConCodigo = conEsperaPorLimite(async (page) => {
-  await recorrerLaInscripcion(page, 'resumen');
-  const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
-  await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
-  await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
-  const aplicado = seccion.getByText('Código VERANO10 aplicado.');
-  await aplicado
-    .or(page.getByText(MENSAJE_DE_LIMITE_DEL_FORMULARIO))
-    .first()
-    .waitFor({ state: 'visible', timeout: 15_000 });
-  if (!(await aplicado.isVisible())) throw new LimiteDePeticiones('límite de peticiones al aplicar el código');
-  await page.getByLabel('Descuento aplicado').first().waitFor({ state: 'visible', timeout: 5000 });
-});
 
 /** El primer paso con los campos vacíos y «Siguiente» pulsado: los mensajes de error junto a cada campo. */
 const datosConErrores = conEsperaPorLimite(async (page) => {
@@ -740,6 +732,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   },
   // La ficha de la alumna con fotos, uso de imagen, clases recuperables, asistencia y mensualidad sembradas (021b-2, criterios 73 y 85).
   { nombre: 'alumno-ficha', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}` },
+  { nombre: 'alumno-editar', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}/editar` },
   // Los diálogos de la ficha, abiertos por el nombre accesible de su botón y sin confirmar nada (no cambian datos).
   ...(
     [
@@ -764,14 +757,16 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId ?? d.alumnoId}`,
     preparar: abrirDialogoPorNombre(/^Renovar$/),
   },
-  // Un alumno sin recuperables, con el mes anterior habilitable: el diálogo «Habilitar».
+  // Un alumno sin recuperables, con el mes anterior habilitable: el diálogo «Pasar clases de <mes>».
   {
     nombre: 'alumno-ficha-habilitar-recuperables',
     rol: 'ADMIN',
     ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`,
-    preparar: abrirDialogoPorNombre(/^Habilitar$/),
+    preparar: abrirDialogoPorNombre(/^Pasar clases de /),
   },
   { nombre: 'mensualidades', rol: 'ADMIN', ruta: () => '/panel/mensualidades' },
+  // 045b: «Clases por completar».
+  { nombre: 'clases-por-completar', rol: 'ADMIN', ruta: () => '/panel/clases-por-completar' },
   // Clases particulares (021b-2, criterios 75 y 85): cada pestaña y sus diálogos, sin confirmar nada.
   { nombre: 'clases-particulares', rol: 'ADMIN', ruta: () => '/panel/clases-particulares' },
   {
@@ -859,6 +854,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'mi-carnet', rol: 'ALUMNO', ruta: () => '/panel/mi-carnet' },
   // «Mi asistencia» del alumno en el mes de la asistencia autorizada fuera de horario (021c).
   { nombre: 'mi-asistencia-autorizada', rol: 'ALUMNO', ruta: () => '/panel', preparar: verLaAutorizada },
+  { nombre: 'entrenador-mi-asistencia', rol: 'ENTRENADOR', ruta: () => '/panel/mi-asistencia' },
   { nombre: 'mi-horario', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario' },
   { nombre: 'mi-horario-semana', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario', preparar: irALaSemana },
   {
@@ -867,6 +863,7 @@ export const PANTALLAS: readonly Pantalla[] = [
     ruta: () => '/panel/mi-horario',
     preparar: desplegarUnaClase,
   },
+  { nombre: 'mis-alumnos', rol: 'ENTRENADOR', ruta: () => '/panel/mis-alumnos' },
   { nombre: 'mis-alumnos-ficha', rol: 'ENTRENADOR', ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}` },
   {
     nombre: 'mis-alumnos-ficha-recomendar-nivel',
@@ -901,12 +898,12 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: ingresoConError,
   },
   { nombre: 'inscripcion', rol: 'PUBLICO', ruta: (d) => `/a/${d.nombreCorto}/inscripcion` },
-  // Cada paso de la inscripción. «¿Desde cuándo?» solo existe con la ventana de renovación abierta (los últimos días del mes): fuera de ella la captura se omite.
+  // Cada paso de la inscripción.
   {
-    nombre: 'inscripcion-mes',
+    nombre: 'inscripcion-quien',
     rol: 'PUBLICO',
     ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
-    preparar: inscripcionHasta('mes', { llenarElDestino: true }),
+    preparar: inscripcionHasta('quien', { llenarElDestino: true }),
   },
   {
     nombre: 'inscripcion-datos',
@@ -950,12 +947,6 @@ export const PANTALLAS: readonly Pantalla[] = [
     rol: 'PUBLICO',
     ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
     preparar: inscripcionHasta('resumen'),
-  },
-  {
-    nombre: 'inscripcion-resumen-con-codigo',
-    rol: 'PUBLICO',
-    ruta: (d) => `/a/${d.nombreCorto}/inscripcion`,
-    preparar: resumenConCodigo,
   },
   {
     nombre: 'inscripcion-confirmacion',
@@ -1099,14 +1090,13 @@ export const PANTALLAS: readonly Pantalla[] = [
   { nombre: 'configuracion', rol: 'ADMIN', ruta: () => '/panel/configuracion' },
   { nombre: 'planes', rol: 'ADMIN', ruta: () => '/panel/planes' },
   { nombre: 'clases', rol: 'ADMIN', ruta: () => '/panel/clases' },
-  { nombre: 'descuentos', rol: 'ADMIN', ruta: () => '/panel/descuentos' },
   { nombre: 'cierres', rol: 'ADMIN', ruta: () => '/panel/cierres' },
   {
     nombre: 'cierre-detalle',
     rol: 'ADMIN',
     ruta: (d) => `/panel/cierres/${d.cierreId ?? '00000000-0000-4000-8000-000000000000'}`,
   },
-  { nombre: 'cambios-de-nivel', rol: 'ADMIN', ruta: () => '/panel/cambios-de-nivel' },
+  { nombre: 'aprobaciones', rol: 'ADMIN', ruta: () => '/panel/aprobaciones' },
   { nombre: 'pagos-entrenadores', rol: 'ADMIN', ruta: () => '/panel/pagos-entrenadores' },
 
   // Los diálogos y estados de estas pantallas (021e, criterio 204; criterio 198): abiertos por su nombre, sin enviar, solo la ventana.
@@ -1123,7 +1113,7 @@ export const PANTALLAS: readonly Pantalla[] = [
   dialogoEnLaVentana('planes-editar', 'ADMIN', () => '/panel/planes', abrirDialogoPorNombre(/^Editar el plan /)),
   dialogoEnLaVentana('clases-nueva', 'ADMIN', () => '/panel/clases', abrirDialogo('Nueva clase')),
   dialogoEnLaVentana('clases-editar', 'ADMIN', () => '/panel/clases', abrirUnaClase(/^Editar la clase/)),
-  dialogoEnLaVentana('clases-aforo-menor', 'ADMIN', () => '/panel/clases', abrirElAforoMenor),
+  dialogoEnLaVentana('configuracion-cupo-menor', 'ADMIN', () => '/panel/configuracion', abrirElCupoMenor),
   // La grilla a 360 px con otro día elegido (el selector de día solo existe en el celular).
   {
     nombre: 'clases-otro-dia',
@@ -1132,13 +1122,6 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: elegirOtroDiaDeLaGrilla,
     soloAnchos: [360],
   },
-  dialogoEnLaVentana('descuentos-nuevo', 'ADMIN', () => '/panel/descuentos', abrirDialogo('Nuevo código')),
-  dialogoEnLaVentana(
-    'descuentos-editar',
-    'ADMIN',
-    () => '/panel/descuentos',
-    abrirDialogoPorNombre(/^Editar el código /),
-  ),
   // La sección «Registrar un cierre» abierta (no es un diálogo: página completa).
   { nombre: 'cierres-registrar', rol: 'ADMIN', ruta: () => '/panel/cierres', preparar: abrirElFormularioDeCierre },
   dialogoEnLaVentana(
@@ -1154,9 +1137,9 @@ export const PANTALLAS: readonly Pantalla[] = [
     abrirDialogoPorNombre(/^(Asignar|Cambiar) recuperación de /),
   ),
   dialogoEnLaVentana(
-    'cambios-de-nivel-rechazar',
+    'aprobaciones-rechazar',
     'ADMIN',
-    () => '/panel/cambios-de-nivel',
+    () => '/panel/aprobaciones',
     abrirDialogoPorNombre(/^Rechazar el cambio de nivel de /),
   ),
   dialogoEnLaVentana(

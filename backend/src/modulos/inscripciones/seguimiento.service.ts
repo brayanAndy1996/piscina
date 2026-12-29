@@ -4,6 +4,7 @@ import {
   type ConfiguracionAcademia,
   type ConsultarSolicitud,
   type DatosDePago,
+  type DatosDePagoPublicos,
   type EstadoSolicitud,
   PATRON_CODIGO,
   PATRON_TOKEN,
@@ -12,6 +13,8 @@ import {
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aTextoMonto } from '../../comun/dinero';
+import { periodoDelCobro } from '../../comun/periodo';
+import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import {
   type AcademiaResuelta,
   BaseDatos,
@@ -21,10 +24,10 @@ import {
 } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { finDelMesEnLima } from '../matriculas';
-import { datosDelTotalDeLaFila, descuentoAplicadoDeLaFila, totalACobrar } from '../pagos/dominio/total';
+import { leerImagenDelQr, leerClaveDelQr, qrNoEncontrado } from '../configuracion/qr-yape.lectura';
+import { finDelMesEnLima, totalGuardadoDeLaFila } from '../matriculas';
 import { hashDeToken } from './dominio/codigos';
-import { estadoVisible, unirUltimoPago } from './estado-visible';
+import { estadoVisible, puedePagarse, unirCobroDeSolicitud, unirUltimoPago } from './estado-visible';
 import { solicitudNoEncontrada } from './errores';
 
 interface FilaVista {
@@ -38,17 +41,11 @@ interface FilaVista {
   plan: string;
   anio: number;
   mes: number;
+  meses: number;
   clases_totales: number;
   monto_ajustado: string | null;
   monto_calculado: string;
-  es_proporcional: boolean;
-  /** Los datos de la base que `totalACobrar` necesita con un descuento aplicado (015, criterio 13) y el código, si lo hay. */
-  precio_plan: string;
-  clases_por_mes_plan: number;
-  descuento_codigo: string | null;
-  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
-  descuento_valor: string | null;
-  /** El pago que cuenta de la matrícula (`unirUltimoPago`: el abierto y, si no hay, el último rechazado): todo nulo si no tiene. */
+  /** El pago que cuenta del cobro (`unirUltimoPago`: el abierto y, si no hay, el último rechazado): todo nulo si no tiene. */
   pago_metodo: 'EFECTIVO' | 'YAPE' | 'TRANSFERENCIA' | null;
   pago_estado: 'PENDIENTE_VERIFICACION' | 'CONFIRMADO' | 'RECHAZADO' | null;
   pago_monto: string | null;
@@ -76,6 +73,7 @@ export class SeguimientoService {
   constructor(
     private readonly baseDatos: BaseDatos,
     @Inject(RELOJ) private readonly reloj: Reloj,
+    @Inject(ALMACEN_ARCHIVOS) private readonly almacen: AlmacenArchivos,
     private readonly registro: PinoLogger,
   ) {
     this.registro.setContext(SeguimientoService.name);
@@ -94,12 +92,31 @@ export class SeguimientoService {
         academia: { nombre: academia.nombre, telefono: configuracion.telefono },
       };
       // Los datos de pago (007b, criterio 53) solo mientras la persona todavía puede pagar, y solo los que tienen valor.
-      if (vista.estado === 'PENDIENTE_PAGO' || vista.estado === 'PAGO_RECHAZADO') {
-        const datosDePago = datosDePagoDe(configuracion);
+      if (puedePagarse(vista.estado)) {
+        const datosDePago: DatosDePagoPublicos = datosDePagoDe(configuracion);
+        // El aviso del QR (037b, criterio 6.7): la clave solo existe con QR; la imagen se pide aparte, con el token.
+        if ((await leerClaveDelQr(tx)) !== null) datosDePago.qrYape = true;
         if (Object.keys(datosDePago).length > 0) respuesta.academia.datosDePago = datosDePago;
       }
       return respuesta;
     });
+  }
+
+  /**
+   * La imagen del QR de Yape para quien paga (037b, criterio 6.6; DT-6): solo con el token de una solicitud de la academia que puede pagarse en este instante, con la
+   * misma regla que los datos de pago. `token` es la cabecera cruda. Todo lo demás (token con otra forma, inexistente, de otra academia o que ya no puede pagarse, sin
+   * QR o con el archivo ilegible) es el mismo 404. Solo lee; el archivo se lee después de cerrar la transacción.
+   */
+  async imagenDelQr(academia: AcademiaResuelta, token: unknown): Promise<Buffer> {
+    const ahora = this.reloj.ahora();
+    const busqueda = typeof token === 'string' ? this.porToken(token) : null;
+    if (busqueda === null) throw qrNoEncontrado();
+    return leerImagenDelQr({ almacen: this.almacen, registro: this.registro }, academia.id, () =>
+      this.baseDatos.conAcademia(academia.id, async (tx) => {
+        const vista = await leerVistaDeSolicitud(tx, busqueda, ahora);
+        return vista && puedePagarse(vista.estado) ? leerClaveDelQr(tx) : null;
+      }),
+    );
   }
 
   /** El token solo se busca si tiene la forma exacta (43 caracteres base64url): cualquier otra cosa es "no encontrada". */
@@ -130,30 +147,24 @@ export async function leerVistaDeSolicitud(
   const filas = await tx.cliente.$queryRaw<FilaVista[]>`
         SELECT s.codigo, s.estado::text AS estado_solicitud, s.creado_en AS creada_en, m.estado::text AS estado_matricula,
                m.reserva_vence_en, a.nombres, (a.foto_clave IS NOT NULL) AS foto_cargada, p.nombre AS plan,
-               m.anio::int AS anio, m.mes::int AS mes, m.clases_totales::int AS clases_totales,
-               m.monto_ajustado::text AS monto_ajustado, m.monto_calculado::text AS monto_calculado, m.es_proporcional,
-               m.precio_plan::text AS precio_plan, m.clases_por_mes_plan::int AS clases_por_mes_plan, d.codigo AS descuento_codigo,
-               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
+               c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses, m.clases_totales::int AS clases_totales,
+               c.monto_ajustado::text AS monto_ajustado, c.monto_calculado::text AS monto_calculado,
                up.metodo::text AS pago_metodo, up.estado::text AS pago_estado, up.monto::text AS pago_monto,
                up.registrado_en AS pago_registrado_en, up.verificado_en AS pago_verificado_en,
                up.fecha_operacion::text AS pago_fecha_operacion, up.motivo_rechazo AS pago_motivo_rechazo,
                up.numero_ticket AS pago_numero_ticket, up.hay_pendiente AS hay_pago_pendiente,
-               (SELECT coalesce(jsonb_agg(jsonb_build_object('nivel', c.nivel::text, 'diaSemana', c.dia_semana::int,
-                                                             'horaInicio', to_char(c.hora_inicio, 'HH24:MI'),
-                                                             'horaFin', to_char(c.hora_fin, 'HH24:MI'))
-                                         ORDER BY c.dia_semana, c.hora_inicio), '[]'::jsonb)::text
-                  FROM matricula_clases mc
-                  JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-                 WHERE mc.academia_id = s.academia_id AND mc.matricula_id = m.id) AS clases
+               (SELECT coalesce(jsonb_agg(jsonb_build_object('nivel', h.nivel::text, 'diaSemana', h.dia_semana::int,
+                                                             'horaInicio', to_char(h.hora_inicio, 'HH24:MI'),
+                                                             'horaFin', to_char(h.hora_fin, 'HH24:MI'))
+                                         ORDER BY h.dia_semana, h.hora_inicio), '[]'::jsonb)::text
+                  FROM horarios_con_clase h
+                 WHERE h.academia_id = s.academia_id AND h.matricula_id = m.id) AS clases
           FROM solicitudes_inscripcion s
           JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
-          JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
-          JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
-          LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
+          ${unirCobroDeSolicitud}
+          JOIN planes p ON p.academia_id = c.academia_id AND p.id = c.plan_id
           ${unirUltimoPago}
-         WHERE s.academia_id = ${tx.academiaId}::uuid AND ${condicion}
-         ORDER BY m.creado_en DESC
-         LIMIT 1`;
+         WHERE s.academia_id = ${tx.academiaId}::uuid AND ${condicion}`;
   const fila = filas[0];
   return fila ? vistaDe(fila, ahora) : null;
 }
@@ -173,8 +184,8 @@ function datosDePagoDe(configuracion: ConfiguracionAcademia): DatosDePago {
  * (`PENDIENTE_PAGO`), tiene un comprobante en revisión (`EN_VERIFICACION`), se rechazó y todavía se puede pagar (`PAGO_RECHAZADO`) o ya se
  * confirmó (`CONFIRMADA`); reducida en `VENCIDA` y `CANCELADA`. La vigente del cliente es su única solicitud con otro estado visible, así
  * que "no es la vigente" coincide con esos dos estados. La vista reducida no lleva `nombres`, `fotoCargada` ni `reservaVenceEn`: las claves
- * no se crean (no se borran después de armarlas con datos), y el plan, las clases, el mes y el monto salen de la matrícula de esa solicitud,
- * nunca de otra del mismo alumno (DR-14). El monto es el total a cobrar (`totalACobrar`). Ninguna lleva el DNI, los apellidos, el número de
+ * no se crean (no se borran después de armarlas con datos), y el plan, las clases, el periodo y el monto salen del cobro de esa solicitud,
+ * nunca de otro del mismo alumno (DR-14). El monto es el total a cobrar (`totalGuardado`). Ninguna lleva el DNI, los apellidos, el número de
  * operación, el comprobante, quién verificó ni ids internos.
  */
 function vistaDe(fila: FilaVista, ahora: Date): VistaSolicitud {
@@ -190,20 +201,15 @@ function vistaDe(fila: FilaVista, ahora: Date): VistaSolicitud {
     },
     ahora,
   );
-  const mes = String(fila.mes).padStart(2, '0');
-  const total = totalACobrar(datosDelTotalDeLaFila(fila));
-  const descuento = descuentoAplicadoDeLaFila(fila);
+  const total = totalGuardadoDeLaFila(fila);
   const base = {
     codigo: fila.codigo,
     creadaEn: fila.creada_en.toISOString(),
     plan: { nombre: fila.plan },
     clases: JSON.parse(fila.clases) as VistaSolicitud['clases'],
-    mes: `${fila.anio}-${mes}`,
+    periodo: periodoDelCobro(fila),
     clasesTotales: fila.clases_totales,
     monto: aTextoMonto(total),
-    esProporcional: fila.es_proporcional,
-    // Sin descuento, la clave no existe (015, DT-6): las claves de hoy no cambian. Vale en todos los estados.
-    ...(descuento === undefined ? {} : { descuento }),
   };
   if (estado === 'VENCIDA' || estado === 'CANCELADA') return { ...base, estado };
   // El primer nombre de pila (DR-9, P2): nunca los demás nombres ni los apellidos.

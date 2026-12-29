@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
@@ -126,6 +127,8 @@ const TIPO_DE_COLUMNA_DE_ASISTENCIA: Readonly<Record<string, string>> = {
   matricula_id: 'uuid',
   clase_id: 'uuid',
   clase_particular_id: 'uuid',
+  nivel: 'nivel_natacion',
+  hora_inicio: 'time',
   fecha: 'date',
   llegada_en: 'timestamptz',
   registrado_en: 'timestamptz',

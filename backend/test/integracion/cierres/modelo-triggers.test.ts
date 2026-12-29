@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): los triggers de cierre comparan con la `hora_inicio` de la fila, también sin clase (antes solo miraban las filas con `clase_id`): las filas llevan nivel y hora y se suman los casos sin clase. No se quitó ni se cambió ninguna comprobación.
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo, type RolPruebas } from '../../utilidades/base-datos';
 import { crearCajaDePrueba } from '../../utilidades/caja';
@@ -329,18 +330,21 @@ describe.each(ROLES)('criterio 3: asistencias_fuera_de_cierre e inasistencias_fu
     usuarioId: e.secretariaA.id,
   });
 
+  /** Una fila de un horario sin clase a las 18:00 (038a, criterio 6). */
+  const SIN_CLASE = { clase_id: null, nivel: 'BASICO', hora_inicio: '18:00' } as const;
+
   const intentos = {
     asistencia: {
       trigger: 'asistencias_fuera_de_cierre',
-      insertar: (alumno: AlumnoDeAsistencia) =>
-        insertarAsistencia(rol, e.A.id, filaAsistenciaValida(padres(alumno), { fecha: LUNES })),
+      insertar: (alumno: AlumnoDeAsistencia, sobre: Record<string, unknown> = {}) =>
+        insertarAsistencia(rol, e.A.id, filaAsistenciaValida(padres(alumno), { fecha: LUNES, ...sobre })),
       cuantas: async (alumno: AlumnoDeAsistencia) =>
         (await leerAsistencias(e.A.id)).filter((fila) => fila.alumno_id === alumno.alumnoId).length,
     },
     falta: {
       trigger: 'inasistencias_fuera_de_cierre',
-      insertar: (alumno: AlumnoDeAsistencia) =>
-        insertarInasistencia(rol, e.A.id, filaInasistenciaValida(padres(alumno), { fecha: LUNES })),
+      insertar: (alumno: AlumnoDeAsistencia, sobre: Record<string, unknown> = {}) =>
+        insertarInasistencia(rol, e.A.id, filaInasistenciaValida(padres(alumno), { fecha: LUNES, ...sobre })),
       cuantas: async (alumno: AlumnoDeAsistencia) =>
         (await leerInasistencias(e.A.id)).filter((fila) => fila.alumno_id === alumno.alumnoId).length,
     },
@@ -387,6 +391,30 @@ describe.each(ROLES)('criterio 3: asistencias_fuera_de_cierre e inasistencias_fu
         const alumno = await alumnoNuevo();
 
         await insertar(alumno);
+
+        expect(await cuantas(alumno)).toBe(1);
+      });
+
+      it.each([
+        ['de 18:00 a 19:00', { horaInicio: '18:00', horaFin: '19:00' }],
+        ['de todo el día', { todoElDia: true }],
+      ])(
+        'sin clase (038a), con un cierre %s vigente también se rechaza con 23514 por el trigger',
+        async (_nombre, cierre) => {
+          await sembrarCierre({ e }, { fecha: LUNES, ...cierre });
+          const alumno = await alumnoNuevo();
+
+          await expect(insertar(alumno, SIN_CLASE)).rejects.toMatchObject({ code: '23514', constraint: trigger });
+
+          expect(await cuantas(alumno)).toBe(0);
+        },
+      );
+
+      it('sin clase (038a), con un cierre de 19:00 a 20:00 (empieza cuando termina su hora) se acepta', async () => {
+        await sembrarCierre({ e }, { fecha: LUNES, horaInicio: '19:00', horaFin: '20:00' });
+        const alumno = await alumnoNuevo();
+
+        await insertar(alumno, SIN_CLASE);
 
         expect(await cuantas(alumno)).toBe(1);
       });

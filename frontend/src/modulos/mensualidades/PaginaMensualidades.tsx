@@ -6,7 +6,6 @@ import {
   type FilaDelListadoMensualidades,
   NIVELES,
   type NivelNatacion,
-  NOMBRE_DIA,
   NOMBRE_NIVEL,
   nivelNatacionSchema,
 } from '@aquagestion/contratos';
@@ -28,8 +27,10 @@ import { formatearFechaCalendario, formatearMes, mesActualEnLima, mesAnterior } 
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { textoDeClase, textoDeHorario } from './campos';
 import { COLOR_ESTADO_MENSUALIDAD, ETIQUETA_ESTADO_MENSUALIDAD, textoDeClasesUsadas } from './etiquetas';
 import { useListadoMensualidades } from './hooks';
+import { ListasAparte } from './ListasAparte';
 
 /** Cuántos meses hacia atrás ofrece el filtro «Mes»: el mes en curso y los 11 anteriores. */
 const MESES_OFRECIDOS = 12;
@@ -85,9 +86,11 @@ function opcionesDelCatalogo(filas: readonly FilaDelListadoMensualidades[]) {
   const clases = new Map<string, { texto: string; dia: number; hora: string; niveles: Set<NivelNatacion> }>();
   for (const fila of filas) {
     planes.set(fila.mensualidad.plan.id, fila.mensualidad.plan.nombre);
+    // Una fila sin clase (038a) no es una clase por la que filtrar.
     for (const clase of fila.mensualidad.clases) {
+      if (clase.id === null) continue;
       const actual = clases.get(clase.id) ?? {
-        texto: `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`,
+        texto: textoDeHorario(clase),
         dia: clase.diaSemana,
         hora: clase.horaInicio,
         niveles: new Set<NivelNatacion>(),
@@ -241,6 +244,8 @@ function ContenidoMensualidades() {
             ))}
           </dl>
 
+          {filtros.mes === mesEnCurso ? <ListasAparte /> : null}
+
           {listado.hayMas ? (
             <Aviso>
               Hay más de 500 alumnos con estos filtros y se muestran los primeros 500. Usa los filtros para acotar la
@@ -324,13 +329,20 @@ function TarjetaDeMensualidad({ fila }: { fila: FilaDelListadoMensualidades }) {
         </span>
         {mensualidad.clases.length > 0 ? (
           <span className="mt-1 block text-sm tabular-nums text-pizarra">
-            {mensualidad.clases
-              .map((clase) => `${NOMBRE_DIA[clase.diaSemana]} ${clase.horaInicio} a ${clase.horaFin}`)
-              .join(' · ')}
+            {mensualidad.clases.map((clase) => textoDeClase(clase)).join(' · ')}
           </span>
         ) : null}
         {fila.siguiente ? (
           <span className="mt-1 block text-sm text-noche">Mes siguiente, {textoDeSiguiente(fila.siguiente)}</span>
+        ) : null}
+        {fila.pagadoHasta !== null || fila.proximoInicio !== null ? (
+          <span className="mt-1 block text-sm font-medium tabular-nums text-noche">
+            {fila.pagadoHasta !== null ? `Pagado hasta el ${formatearFechaCalendario(fila.pagadoHasta)}` : null}
+            {fila.pagadoHasta !== null && fila.proximoInicio !== null ? ' · ' : null}
+            {fila.proximoInicio !== null
+              ? `Próximo mes pagado desde el ${formatearFechaCalendario(fila.proximoInicio)}`
+              : null}
+          </span>
         ) : null}
       </span>
       <span className="mt-1 block text-sm font-semibold text-aqua-profundo lg:col-start-3 lg:row-start-2 lg:mt-0 lg:justify-self-end">

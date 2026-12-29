@@ -1,4 +1,10 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la lista exacta de `PRIVILEGIOS_APP` suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
+// Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta de `PRIVILEGIOS_APP` suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta de `PRIVILEGIOS_APP` suma `pagos` (SELECT, INSERT y UPDATE solo de `estado`, `verificado_por`, `verificado_en`, `motivo_rechazo`, `numero_ticket` y `actualizado_en`), `alumnos.estado`, `alumnos.usuario_id`, `matriculas.monto_ajustado` y `matriculas.motivo_ajuste`. No se quitó ni se cambió nada de lo anterior.
@@ -18,6 +24,11 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion` y con ella sus privilegios. No cambia nada más.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta de `PRIVILEGIOS_APP` suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
 // Pruebas unitarias de la ronda 3 del ataque sobre `scripts/lib/rol-app.mjs` (solo modulos `node:*`) y las sentencias del hook de
 // sesion:
 //  - Criterio 103, precision P-19: `problemasDeConfiguracionApp({ rolconfig, bases })` con `rolconfig: string[] | null` (de
@@ -32,6 +43,10 @@
 //    sentencias que fijan una contrasena (`sentenciaCrearRolApp` y `sentenciaCrearRol` del hook) la envian como verificador, nunca
 //    en claro: el texto no contiene la contrasena, ni escapada ni codificada como en la URL; con caracteres fuera de ASCII
 //    imprimible el paso falla nombrando la variable (DATABASE_URL_APP o DATABASE_URL) sin mostrar la contrasena.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -168,6 +183,8 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       // Historia 004, criterio 2: se suman los privilegios de `planes` y `clases` (no se quita nada de lo anterior).
       'planes|*|SELECT',
       'planes|*|INSERT',
+      // Lote 037a, criterio 7.3 (D-43, 18): un plan sin matrículas se elimina.
+      'planes|*|DELETE',
       'planes|nombre|UPDATE',
       'planes|veces_por_semana|UPDATE',
       'planes|clases_por_mes|UPDATE',
@@ -183,11 +200,16 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'clases|*|SELECT',
       'clases|*|INSERT',
       'clases|entrenador_id|UPDATE',
-      'clases|aforo|UPDATE',
       'clases|activo|UPDATE',
       'clases|actualizado_en|UPDATE',
       'clases|vigencia_inicio|UPDATE',
       'clases|vigencia_fin|UPDATE',
+      // Historia 038b, criterio 16: el cupo por hora (sin DELETE; `clases` pierde `aforo`).
+      'cupos_por_hora|*|SELECT',
+      'cupos_por_hora|*|INSERT',
+      'cupos_por_hora|cupo|UPDATE',
+      'cupos_por_hora|actualizado_por|UPDATE',
+      'cupos_por_hora|actualizado_en|UPDATE',
       // Historia 005, criterio 2: se suman los privilegios de las siete tablas de la inscripción (no se quita nada de lo anterior).
       // `apoderados` es la única tabla con DELETE. El rol no tiene UPDATE sobre `creado_en` de `apoderados` ni de `fichas_medicas` (P4).
       'alumnos|*|SELECT',
@@ -235,20 +257,29 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'solicitudes_inscripcion|*|INSERT',
       'solicitudes_inscripcion|estado|UPDATE',
       'solicitudes_inscripcion|actualizado_en|UPDATE',
+      // Historia 039b, criterio 15: el cobro (sin DELETE; solo cambian el ajuste, quién, cuándo y `actualizado_en`).
+      'cobros|*|SELECT',
+      'cobros|*|INSERT',
+      'cobros|monto_ajustado|UPDATE',
+      'cobros|motivo_ajuste|UPDATE',
+      'cobros|ajustado_por|UPDATE',
+      'cobros|ajustado_en|UPDATE',
+      'cobros|actualizado_en|UPDATE',
       'matriculas|*|SELECT',
       'matriculas|*|INSERT',
       'matriculas|estado|UPDATE',
       'matriculas|reserva_vence_en|UPDATE',
       'matriculas|actualizado_en|UPDATE',
-      // Historia 007, criterio 2: el ajuste del monto por el administrador.
-      'matriculas|monto_ajustado|UPDATE',
-      'matriculas|motivo_ajuste|UPDATE',
       // Historia 009, criterio 1: cada asistencia descuenta una clase de la matrícula.
       'matriculas|clases_usadas|UPDATE',
-      'matricula_clases|*|SELECT',
-      'matricula_clases|*|INSERT',
-      // Historia 010c, criterio 34 (A2): el cambio de horario borra las clases que salen.
-      'matricula_clases|*|DELETE',
+      'matricula_horarios|*|SELECT',
+      'matricula_horarios|*|INSERT',
+      // Historia 010c, criterio 34 (A2): el cambio de horario borra los días y horas que salen.
+      'matricula_horarios|*|DELETE',
+      'matricula_horarios|nivel|UPDATE',
+      'matricula_horarios|nivel_desde|UPDATE',
+      // Historia 038a, criterio 2: la vista con la clase unida (`security_invoker`): solo lectura.
+      'horarios_con_clase|*|SELECT',
       // Historia 006, criterio 2: se suman los privilegios de las tres tablas de la caja (no se quita nada de lo anterior).
       // `movimientos_caja` no tiene UPDATE (los movimientos no cambian) y ninguna de las tres tiene DELETE.
       'cajas|*|SELECT',
@@ -305,22 +336,10 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'multimedia|eliminada_por|UPDATE',
       'multimedia|archivos_borrados_en|UPDATE',
       'multimedia|actualizado_en|UPDATE',
-      // Historia 015, criterios 1 y 2: `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién la creó: UPDATE solo de sus campos editables y de `actualizado_en`; sin DELETE) y el UPDATE de las tres columnas del descuento aplicado de `matriculas`.
-      'descuentos|*|SELECT',
-      'descuentos|*|INSERT',
-      'descuentos|descripcion|UPDATE',
-      'descuentos|tipo|UPDATE',
-      'descuentos|valor|UPDATE',
-      'descuentos|fecha_inicio|UPDATE',
-      'descuentos|fecha_fin|UPDATE',
-      'descuentos|usos_maximos|UPDATE',
-      'descuentos|usos_por_alumno|UPDATE',
-      'descuentos|plan_ids|UPDATE',
-      'descuentos|activo|UPDATE',
-      'descuentos|actualizado_en|UPDATE',
-      'matriculas|descuento_id|UPDATE',
-      'matriculas|descuento_tipo|UPDATE',
-      'matriculas|descuento_valor|UPDATE',
+      // Historia 041b, criterio 36: quién aprobó o rechazó una foto, cuándo y por qué.
+      'multimedia|resuelta_por|UPDATE',
+      'multimedia|resuelta_en|UPDATE',
+      'multimedia|motivo_rechazo|UPDATE',
       // Historia 016, criterio 1: `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni su clave; sin DELETE).
       'clases_particulares|*|SELECT',
       'clases_particulares|*|INSERT',
@@ -384,12 +403,77 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'logos_academia|*|SELECT',
       'logos_academia|*|INSERT',
       'logos_academia|*|UPDATE',
-      // Historia 031b, criterio 14: `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE).
-      'aperturas_inscripcion|*|SELECT',
-      'aperturas_inscripcion|*|INSERT',
-      'aperturas_inscripcion|abre_el|UPDATE',
-      'aperturas_inscripcion|actualizado_por|UPDATE',
-      'aperturas_inscripcion|actualizado_en|UPDATE',
+      // Lote 037b, criterio 6.1: `qrs_yape_academia`, con los privilegios de `logos_academia`.
+      'qrs_yape_academia|*|SELECT',
+      'qrs_yape_academia|*|INSERT',
+      'qrs_yape_academia|*|UPDATE',
+      // Historia 042, criterio 1: el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta.
+      'alumnos|dni|UPDATE',
+      'usuarios|dni|UPDATE',
+      'usuarios|nombres|UPDATE',
+      'usuarios|apellidos|UPDATE',
+      // Historia 042, criterio 2: `cambios_datos_alumno` (INSERT, y SELECT solo de las columnas sin valores).
+      'cambios_datos_alumno|*|INSERT',
+      'cambios_datos_alumno|id|SELECT',
+      'cambios_datos_alumno|academia_id|SELECT',
+      'cambios_datos_alumno|auditoria_id|SELECT',
+      'cambios_datos_alumno|alumno_id|SELECT',
+      'cambios_datos_alumno|creado_en|SELECT',
+      // Historia 036b, criterio 22: las dos columnas calculadas sin datos de salud.
+      'cambios_datos_alumno|valores_antes_visibles|SELECT',
+      'cambios_datos_alumno|valores_despues_visibles|SELECT',
+      // Historia 041a, criterios 10 y 11: `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven; sin DELETE).
+      'propuestas_evaluacion|*|SELECT',
+      'propuestas_evaluacion|*|INSERT',
+      'propuestas_evaluacion|estado|UPDATE',
+      'propuestas_evaluacion|resuelta_por|UPDATE',
+      'propuestas_evaluacion|resuelta_en|UPDATE',
+      'propuestas_evaluacion|motivo_rechazo|UPDATE',
+      'propuestas_evaluacion|actualizado_en|UPDATE',
+      'comentarios_alumno|*|SELECT',
+      'comentarios_alumno|*|INSERT',
+      'comentarios_alumno|estado|UPDATE',
+      'comentarios_alumno|resuelta_por|UPDATE',
+      'comentarios_alumno|resuelta_en|UPDATE',
+      'comentarios_alumno|motivo_rechazo|UPDATE',
+      'comentarios_alumno|anulada_por|UPDATE',
+      'comentarios_alumno|anulada_en|UPDATE',
+      'comentarios_alumno|motivo_anulacion|UPDATE',
+      'comentarios_alumno|actualizado_en|UPDATE',
+      // Historia 043a, criterio 13: `bloqueos_cuenta` (se guarda y se cierra una vez; sin DELETE).
+      'bloqueos_cuenta|*|SELECT',
+      'bloqueos_cuenta|*|INSERT',
+      'bloqueos_cuenta|reactivada_en|UPDATE',
+      'bloqueos_cuenta|reactivada_por|UPDATE',
+      // Historia 043b, criterio 22: `permisos_sin_pago` y `asistencias_sin_pago` (sin DELETE).
+      'permisos_sin_pago|*|SELECT',
+      'permisos_sin_pago|*|INSERT',
+      'permisos_sin_pago|tope|UPDATE',
+      'permisos_sin_pago|usadas|UPDATE',
+      'permisos_sin_pago|concedido_por|UPDATE',
+      'permisos_sin_pago|concedido_en|UPDATE',
+      'permisos_sin_pago|retirado_por|UPDATE',
+      'permisos_sin_pago|retirado_en|UPDATE',
+      'permisos_sin_pago|actualizado_en|UPDATE',
+      'asistencias_sin_pago|*|SELECT',
+      'asistencias_sin_pago|*|INSERT',
+      'asistencias_sin_pago|avisado_por|UPDATE',
+      'asistencias_sin_pago|avisado_en|UPDATE',
+      'asistencias_sin_pago|matricula_id|UPDATE',
+      'asistencias_sin_pago|descontada_en|UPDATE',
+      // Historia 035a, criterio 1: `qr_entrenadores`, `asistencias_entrenador` y `faltas_entrenador` (sin DELETE).
+      'qr_entrenadores|*|SELECT',
+      'qr_entrenadores|*|INSERT',
+      'qr_entrenadores|token|UPDATE',
+      'qr_entrenadores|generado_en|UPDATE',
+      'qr_entrenadores|clave_idempotencia|UPDATE',
+      'asistencias_entrenador|*|SELECT',
+      'asistencias_entrenador|*|INSERT',
+      'asistencias_entrenador|anulada_en|UPDATE',
+      'asistencias_entrenador|anulada_por|UPDATE',
+      'asistencias_entrenador|motivo_anulacion|UPDATE',
+      'faltas_entrenador|*|SELECT',
+      'faltas_entrenador|*|INSERT',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

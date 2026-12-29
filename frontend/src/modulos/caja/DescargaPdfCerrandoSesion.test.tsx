@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, «Pruebas protegidas existentes que cambian»): el cierre de ejemplo suma el desglose, los declarados y diferencias de Yape y transferencia, la diferencia total y quién recibió. No se cambió nada más.
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -49,6 +50,25 @@ const CAJA = {
       egresos: { efectivo: CERO },
       esperado: { efectivo: '142.00', yape: CERO, transferencia: CERO },
       montoDeclarado: '142.00',
+      desglose: {
+        moneda010: 0,
+        moneda020: 0,
+        moneda050: 0,
+        moneda1: 0,
+        moneda2: 1,
+        moneda5: 0,
+        billete10: 0,
+        billete20: 2,
+        billete50: 0,
+        billete100: 1,
+        billete200: 0,
+      },
+      declaradoYape: CERO,
+      declaradoTransferencia: CERO,
+      diferenciaYape: '0.00',
+      diferenciaTransferencia: '0.00',
+      diferenciaTotal: '0.00',
+      recibidoPor: 'Nilda Quiñones',
       diferencia: CERO,
       resultado: 'CUADRA',
       observacion: null,

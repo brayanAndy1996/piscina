@@ -27,7 +27,7 @@ import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import { etiquetaDelEstado } from './estado';
 import { useHoyEnLima, useResumenDelDia } from './hooks';
-import { describirDiferencia } from './montos';
+import { describirCierre, describirSumaDeDiferencias, sinCorte } from './montos';
 
 /**
  * `/panel/cajas/dia`: las cajas de un día, una fila por caja y sus totales (030b, criterio 37; D-39 punto 4). Quien tiene
@@ -185,7 +185,9 @@ function FilaDeCaja({ caja, fecha, hoy, indice }: { caja: CajaDelDia; fecha: str
         <Dato titulo="Yape esperado">{formatearSoles(caja.esperado.yape)}</Dato>
         <Dato titulo="Transferencia esperada">{formatearSoles(caja.esperado.transferencia)}</Dato>
         <Dato titulo="Efectivo contado">{cierre ? formatearSoles(cierre.montoDeclarado) : '—'}</Dato>
-        <Dato titulo="Diferencia">{cierre ? describirDiferencia(cierre.diferencia) : '—'}</Dato>
+        <Dato titulo="Yape declarado">{cierre ? formatearSoles(cierre.declaradoYape) : '—'}</Dato>
+        <Dato titulo="Transferencia declarada">{cierre ? formatearSoles(cierre.declaradoTransferencia) : '—'}</Dato>
+        <Dato titulo="Diferencia">{cierre ? sinCorte(describirCierre(cierre)) : '—'}</Dato>
       </dl>
     </li>
   );
@@ -197,8 +199,10 @@ function textoDeCajas(abiertas: number, cerradas: number): string {
   return `${abierta} y ${cerrada}`;
 }
 
-/** La fila de totales: la suma exacta que calculó la API; el efectivo contado y la diferencia suman solo las cajas cerradas. */
+/** La fila de totales: la suma exacta que calculó la API; lo declarado y las diferencias suman solo las cajas cerradas. */
 function Totales({ totales }: { totales: TotalesDelDia }) {
+  // Con cajas que no cuadran, una suma en cero no es «Cuadra»: un sobrante de una no tapa el faltante de otra.
+  const todoCuadra = totales.cajasCerradas > 0 && totales.cajasConDiferencia === 0;
   return (
     <section aria-label="Totales del día" className="tarjeta destacada p-4 sm:p-5">
       <h2 className="titulo-tarjeta">Totales del día</h2>
@@ -209,9 +213,23 @@ function Totales({ totales }: { totales: TotalesDelDia }) {
         <Dato titulo="Yape esperado">{formatearSoles(totales.esperado.yape)}</Dato>
         <Dato titulo="Transferencia esperada">{formatearSoles(totales.esperado.transferencia)}</Dato>
         <Dato titulo="Efectivo contado">{formatearSoles(totales.declarado)}</Dato>
-        <Dato titulo="Diferencia">{describirDiferencia(totales.diferencia)}</Dato>
+        <Dato titulo="Yape declarado">{formatearSoles(totales.declaradoYape)}</Dato>
+        <Dato titulo="Transferencia declarada">{formatearSoles(totales.declaradoTransferencia)}</Dato>
+        <Dato titulo="Diferencia en efectivo">
+          {sinCorte(describirSumaDeDiferencias(totales.diferencia, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia de Yape">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaYape, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia de transferencia">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTransferencia, todoCuadra))}
+        </Dato>
+        <Dato titulo="Diferencia total">
+          {sinCorte(describirSumaDeDiferencias(totales.diferenciaTotal, todoCuadra))}
+        </Dato>
+        <Dato titulo="Cajas que no cuadran">{String(totales.cajasConDiferencia)}</Dato>
       </dl>
-      <p className="mt-3 text-sm text-pizarra">El efectivo contado y la diferencia suman solo las cajas ya cerradas.</p>
+      <p className="mt-3 text-sm text-pizarra">Lo declarado y las diferencias suman solo las cajas ya cerradas.</p>
     </section>
   );
 }

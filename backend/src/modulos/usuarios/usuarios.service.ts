@@ -7,14 +7,20 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { hashearClave } from '../../infraestructura/seguridad';
+import { crearQrDeEntrenador, PendientesService } from '../asistencia-entrenadores';
 import { AuditoriaService } from '../auditoria';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
 import { estaBloqueado } from '../academias/dominio/bloqueo';
+import { datosCambiaron } from '../alumnos/errores';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
 import {
   type ActorDeRestablecimiento,
   evaluarAlcanceDeRestablecimiento,
   ROLES_DEL_PERSONAL,
 } from './dominio/alcance-restablecimiento';
+
+/** Cuántas veces se repite un restablecimiento si el DNI de la cuenta cambió mientras se calculaba el hash (042, criterio 18). */
+const INTENTOS_DE_RESTABLECER = 3;
 
 /** Quien hace la operación, tal como se anota en la auditoría. */
 export interface ActorAuditoria {
@@ -92,6 +98,7 @@ export class UsuariosService {
     private readonly auditoria: AuditoriaService,
     @Inject(RELOJ) private readonly reloj: Reloj,
     private readonly registro: PinoLogger,
+    private readonly asistenciaDeEntrenadores: PendientesService,
   ) {
     this.registro.setContext(UsuariosService.name);
   }
@@ -120,6 +127,8 @@ export class UsuariosService {
                 intentos_fallidos, bloqueado_hasta, ultimo_acceso`;
     const fila = filas[0];
     if (!fila) throw dniEnUso();
+    // Cada entrenador recibe su QR en la misma transacción que su cuenta (035a, criterio 3).
+    if (datos.rol === 'ENTRENADOR') await crearQrDeEntrenador(tx, fila.id, ahora);
     const resumen = this.aResumen(fila, ahora);
     await this.auditoria.registrarEnAcademia(tx, {
       actorTipo: actor.tipo,
@@ -170,13 +179,13 @@ export class UsuariosService {
    */
   private async comprobarQueNoEsDeUnAlumno(tx: TransaccionAcademia, dni: string): Promise<void> {
     const ahora = this.reloj.ahora();
-    await tx.cliente.$executeRaw`
-      SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${dni}`}::text, 0))`;
+    await bloquearDnis(tx, [dni]);
     const filas = await tx.cliente.$queryRaw<{ estado: string; activa: boolean }[]>`
       SELECT a.estado::text AS estado,
              EXISTS (SELECT 1
                        FROM solicitudes_inscripcion s
-                       JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
+                       JOIN cobros c ON c.academia_id = s.academia_id AND c.solicitud_id = s.id
+                       JOIN matriculas m ON m.academia_id = c.academia_id AND m.cobro_id = c.id
                       WHERE s.academia_id = a.academia_id AND s.alumno_id = a.id AND s.estado = 'PENDIENTE_PAGO'::estado_solicitud
                         AND m.estado = 'RESERVADA'::estado_matricula
                         AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > ${ahora}::timestamptz)) AS activa
@@ -184,6 +193,25 @@ export class UsuariosService {
        WHERE a.academia_id = ${tx.academiaId}::uuid AND a.dni = ${dni}`;
     const alumno = filas[0];
     if (alumno && (alumno.estado !== 'CLIENTE' || alumno.activa)) throw dniEnUso();
+  }
+
+  /**
+   * El DNI y el nombre de la cuenta de un alumno (042, criterios 12 a 15): el único `UPDATE` de esas columnas. Con un DNI nuevo sube
+   * `version_token` (sus sesiones dejan de valer) y, si `exigirCambioDeClave` (la contraseña que eligió es el DNI nuevo), deberá cambiarla al
+   * entrar. No toca la contraseña, el estado, los intentos fallidos ni el bloqueo. Quien llama tiene la fila bloqueada y audita.
+   */
+  async identidadDelAlumno(
+    tx: TransaccionAcademia,
+    cuentaId: string,
+    datos: { dni: string; nombres: string; apellidos: string; exigirCambioDeClave: boolean; ahora: Date },
+  ): Promise<void> {
+    await tx.cliente.$executeRaw`
+      UPDATE usuarios
+         SET version_token = version_token + CASE WHEN dni = ${datos.dni} THEN 0 ELSE 1 END,
+             dni = ${datos.dni}, nombres = ${datos.nombres}, apellidos = ${datos.apellidos},
+             debe_cambiar_clave = debe_cambiar_clave OR ${datos.exigirCambioDeClave}::boolean,
+             actualizado_en = ${datos.ahora}::timestamptz
+       WHERE academia_id = ${tx.academiaId}::uuid AND id = ${cuentaId}::uuid`;
   }
 
   /** El personal de la academia (administradores, secretarias y entrenadores; también los inactivos), por apellidos y nombres. */
@@ -274,9 +302,30 @@ export class UsuariosService {
     id: string,
     ip: string | null,
   ): Promise<UsuarioResumen> {
-    // Transacción 1: quién es y si el actor puede tocarlo. El DNI no se puede cambiar con el rol de la API, así que sigue valiendo
-    // en la transacción 2. Un usuario que pide debe seguir vigente aquí también: un id que no existe responde 401, no 404, si quien
-    // pide ya dejó de valer (criterio 56).
+    // El DNI de un alumno se puede corregir (042) mientras se calcula el hash: si cambió, se vuelve a empezar con el de hoy.
+    for (let intento = 0; intento < INTENTOS_DE_RESTABLECER; intento++) {
+      const restablecida = await this.intentarRestablecer(academiaId, actor, id, ip);
+      if (restablecida !== null) {
+        const { fila, ahora } = restablecida;
+        this.registro.info(
+          { usuarioId: fila.id, academiaId, actorTipo: actor.tipo, actorId: actor.id, ip },
+          'Contraseña restablecida',
+        );
+        return this.aResumen(fila, ahora);
+      }
+    }
+    throw datosCambiaron();
+  }
+
+  /** Un intento de restablecer: `null`, sin escribir nada, si el DNI cambió entre las dos transacciones. */
+  private async intentarRestablecer(
+    academiaId: string,
+    actor: ActorQueRestablece,
+    id: string,
+    ip: string | null,
+  ): Promise<{ fila: FilaUsuario; ahora: Date } | null> {
+    // Transacción 1: quién es y si el actor puede tocarlo. Un usuario que pide debe seguir vigente aquí también: un id que no existe responde
+    // 401, no 404, si quien pide ya dejó de valer (criterio 56).
     const objetivo = await this.baseDatos.conAcademia(academiaId, async (tx) => {
       if (!PATRON_UUID.test(id)) throw noEncontrado();
       const fila = await this.leerObjetivoDeRestablecimiento(tx, actor, id, ip);
@@ -291,6 +340,8 @@ export class UsuariosService {
       const actual = await this.bloquearObjetivoDeRestablecimiento(tx, actor, objetivo.id, ip);
       if (!actual) throw noEncontrado();
       this.exigirAlcance(actor, actual);
+      // Con la fila bloqueada: la contraseña es el DNI que la cuenta tiene ahora, o no se escribe nada.
+      if (actual.dni !== objetivo.dni) return null;
       const filas = await tx.cliente.$queryRaw<FilaUsuario[]>`
         UPDATE usuarios
            SET clave_hash = ${claveHash}, debe_cambiar_clave = true, intentos_fallidos = 0, bloqueado_hasta = NULL,
@@ -310,11 +361,7 @@ export class UsuariosService {
       });
       return actualizada;
     });
-    this.registro.info(
-      { usuarioId: fila.id, academiaId, actorTipo: actor.tipo, actorId: actor.id, ip },
-      'Contraseña restablecida',
-    );
-    return this.aResumen(fila, ahora);
+    return fila === null ? null : { fila, ahora };
   }
 
   /** Transacción 1 de restablecer: solo lee al objetivo (con el actor bloqueado y vigente si es un usuario; el Superadmin no tiene fila). */
@@ -340,13 +387,13 @@ export class UsuariosService {
     actor: ActorQueRestablece,
     id: string,
     ip: string | null,
-  ): Promise<Pick<FilaUsuario, 'id' | 'rol'> | undefined> {
+  ): Promise<Pick<FilaUsuario, 'id' | 'dni' | 'rol'> | undefined> {
     if (actor.tipo === 'USUARIO') {
       const { objetivo } = await bloquearActorVigente(tx, actor, { objetivoId: id, registro: this.registro, ip });
       return objetivo;
     }
-    const filas = await tx.cliente.$queryRaw<Pick<FilaUsuario, 'id' | 'rol'>[]>`
-      SELECT id::text AS id, rol::text AS rol
+    const filas = await tx.cliente.$queryRaw<Pick<FilaUsuario, 'id' | 'dni' | 'rol'>[]>`
+      SELECT id::text AS id, dni, rol::text AS rol
         FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid FOR UPDATE`;
     return filas[0];
   }
@@ -364,16 +411,22 @@ export class UsuariosService {
    * ordenada por `id` y la auditoría en la misma transacción. Orden de las respuestas: id que no es UUID (404), sobre sí mismo
    * (409), actor ya no vigente (401), objetivo inexistente o no es del personal (404), ya en ese estado (409).
    */
-  private cambiarEstado(
+  private async cambiarEstado(
     actor: ActorQueCambiaEstado,
     id: string,
     ip: string | null,
     nuevo: 'ACTIVO' | 'INACTIVO',
   ): Promise<UsuarioResumen> {
     const accion = nuevo === 'INACTIVO' ? 'USUARIO_DESACTIVADO' : 'USUARIO_REACTIVADO';
-    if (!PATRON_UUID.test(id)) return Promise.reject(noEncontrado());
+    if (!PATRON_UUID.test(id)) throw noEncontrado();
     // Sobre sí mismo se decide antes que "ya activo" o "ya inactivo", al desactivar y al reactivar (criterios 31 y 55).
-    if (id.toLowerCase() === actor.id.toLowerCase()) return Promise.reject(sobreSiMismo());
+    if (id.toLowerCase() === actor.id.toLowerCase()) throw sobreSiMismo();
+    // 035a (criterio 18): antes de desactivar a un entrenador se guardan sus seguidas y faltas ya terminadas, y la de su sesión en curso, en una transacción aparte (DT-7).
+    if (nuevo === 'INACTIVO' && (await this.esEntrenadorActivo(actor.academiaId, id))) {
+      await this.asistenciaDeEntrenadores.registrarAntesDeUnCambio(actor.academiaId, {
+        entrenadorId: id.toLowerCase(),
+      });
+    }
     return this.baseDatos.conAcademia(actor.academiaId, async (tx) => {
       const { objetivo: actual } = await bloquearActorVigente(tx, actor, {
         objetivoId: id,
@@ -411,6 +464,16 @@ export class UsuariosService {
         ip,
       });
       return this.aResumen(fila, ahora);
+    });
+  }
+
+  /** ¿Es un entrenador activo de la academia? Sin bloquear: solo decide si antes hay algo que registrar. */
+  private async esEntrenadorActivo(academiaId: string, id: string): Promise<boolean> {
+    return this.baseDatos.conAcademia(academiaId, async (tx) => {
+      const filas = await tx.cliente.$queryRaw<{ activo: boolean }[]>`
+        SELECT (rol = 'ENTRENADOR'::rol_usuario AND estado = 'ACTIVO'::estado_usuario) AS activo
+          FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
+      return filas[0]?.activo === true;
     });
   }
 

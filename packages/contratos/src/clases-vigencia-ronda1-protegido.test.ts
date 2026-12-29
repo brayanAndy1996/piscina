@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cuerpos de ejemplo van sin `aforo`.
 import { describe, expect, it } from 'vitest';
 import { actualizarClaseSchema, crearClaseSchema, crearClasesLoteSchema } from './clases';
 
@@ -8,8 +9,8 @@ import { actualizarClaseSchema, crearClaseSchema, crearClasesLoteSchema } from '
 
 const MENSAJE_ANIO = 'El mes debe ser de un año entre 2000 y 2100.';
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
-const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
-const LOTE = { nivel: 'BASICO', diasSemana: [1, 3], horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
+const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR };
+const LOTE = { nivel: 'BASICO', diasSemana: [1, 3], horaInicio: '08:00', entrenadorId: ENTRENADOR };
 
 const FUERA_DEL_RANGO = ['1999-12', '0099-02', '0000-01', '2101-01'] as const;
 const DENTRO_DEL_RANGO = ['2000-01', '2100-12'] as const;

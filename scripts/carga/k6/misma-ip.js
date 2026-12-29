@@ -120,7 +120,7 @@ function corridaDirecta() {
   ingresosConClaveEquivocada('D2', 1, (i) => ipDistinta(i));
   envios('D3', 14, null);
   for (let i = 0; i < 70; i += 1) {
-    const respuesta = llamar('GET', `/api/a/${academia}/inscripcion/meses`, {
+    const respuesta = llamar('GET', `/api/a/${academia}/inscripcion`, {
       tipo: 'ingreso',
       academia,
       endpoint: 'lectura-publica',

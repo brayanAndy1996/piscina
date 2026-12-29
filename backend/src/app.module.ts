@@ -12,20 +12,24 @@ import { crearOpcionesRegistro } from './infraestructura/registro';
 import { RelojModule } from './infraestructura/reloj';
 import { AcademiasModule } from './modulos/academias';
 import { AlumnosModule } from './modulos/alumnos';
+import { AprobacionesModule } from './modulos/aprobaciones';
 import { AsistenciaModule, TareasAsistenciaModule } from './modulos/asistencia';
+import { AsistenciaEntrenadoresModule } from './modulos/asistencia-entrenadores';
 import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
 import { CajaModule } from './modulos/caja';
 import { ClasesModule } from './modulos/clases';
 import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
+import { ComentariosModule } from './modulos/comentarios';
 import { ConfiguracionModule } from './modulos/configuracion';
+import { ConsultaAuditoriaModule } from './modulos/consulta-auditoria';
+import { CuentasModule } from './modulos/cuentas';
 import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
 import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
-import { DescuentosModule } from './modulos/descuentos';
 import { PagosEntrenadoresModule } from './modulos/pagos-entrenadores';
 import { PagosModule } from './modulos/pagos';
 import { PanelAlumnoModule } from './modulos/panel-alumno';
@@ -69,7 +73,6 @@ export class AppModule {
         ConfiguracionModule,
         PlanesModule,
         ClasesModule,
-        DescuentosModule,
         InscripcionesModule,
         CajaModule,
         PagosModule,
@@ -78,14 +81,19 @@ export class AppModule {
         CierresModule,
         RecuperablesModule,
         AlumnosModule,
+        CuentasModule,
         AsistenciaModule,
+        AsistenciaEntrenadoresModule,
         MensualidadesModule,
         PanelAlumnoModule,
         PanelEntrenadorModule,
         EvaluacionesModule,
+        ComentariosModule,
+        AprobacionesModule,
         MultimediaModule,
         DashboardModule,
         ReportesModule,
+        ConsultaAuditoriaModule,
         SaludModule,
         // Las tareas programadas (las faltas de la 009b, el cierre de mes de la 010b y la limpieza de multimedia de la 014) solo se cargan con `TAREAS_PROGRAMADAS=activas`; las pruebas las apagan (criterio 33).
         ...(entorno.TAREAS_PROGRAMADAS === 'activas'

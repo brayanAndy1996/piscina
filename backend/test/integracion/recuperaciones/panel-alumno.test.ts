@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -170,7 +171,7 @@ describe('los cierres y recuperaciones que ve el alumno (criterio 36)', () => {
     it('si el alumno entró a la clase después de la ocurrencia cerrada (agregada_en), no la ve', async () => {
       await ejecutarComo(
         'propietario',
-        'UPDATE matricula_clases SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+        'UPDATE matricula_horarios SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
         [esc.e.A.id, alumno.matriculaId, enLima(LUNES_7_DIC, '19:30')],
         { academiaId: esc.e.A.id },
       );

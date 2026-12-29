@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -49,12 +50,16 @@ describe('las recuperaciones agendadas en las clases del entrenador (criterio 37
   beforeEach(async () => {
     esc = await prepararEscenarioDe018b(ctx);
     entrenador2 = await crearEntrenadorDePrueba(esc.e.A.id, { nombres: 'Rafael', apellidos: 'Montes' });
-    viernes17 = await crearClaseDePrueba(esc.e.A.id, entrenador2.id, {
-      nivel: 'BASICO',
-      dia_semana: 5,
-      hora_inicio: '17:00',
-      aforo: 20,
-    });
+    viernes17 = await crearClaseDePrueba(
+      esc.e.A.id,
+      entrenador2.id,
+      {
+        nivel: 'BASICO',
+        dia_semana: 5,
+        hora_inicio: '17:00',
+      },
+      { cupo: 20 },
+    );
     alumno = await crearAlumnoDeAgenda(ctx, esc, {
       habilitacion: { cantidad: 4 },
       nombres: 'Lucia',

@@ -2,7 +2,7 @@ import { ErrorNegocio } from '../../comun/errores';
 import type { EstadoSolicitud } from '@aquagestion/contratos';
 
 export { claveYaUsada } from '../caja/errores';
-export { noEncontrado, sinCupo } from '../inscripciones/errores';
+export { noEncontrado } from '../inscripciones/errores';
 
 /**
  * Los errores de negocio de los pagos (spec 007, «Códigos de error nuevos»). Cada uno lleva siempre el mismo mensaje y, si lo tiene, los

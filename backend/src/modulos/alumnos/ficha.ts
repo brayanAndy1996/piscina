@@ -1,9 +1,9 @@
-import { type FichaMedicaVisible, tieneAvisoMedico } from '@aquagestion/contratos';
+import { type FichaMedicaDelEntrenador, type FichaMedicaVisible, tieneAvisoMedico } from '@aquagestion/contratos';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
 
 /**
  * Lecturas de la ficha del alumno (spec 012; RN-21, DR-1, DR-6), sin Nest, con la `tx` de quien llama: filas crudas que cada servicio recorta a su esquema. Solo lectura, sin
- * bloqueos. Quien llama ya comprobó que el alumno se puede mostrar (`leerAlumnoDelEntrenador` o la ficha de recepción).
+ * bloqueos. Quien llama ya comprobó que el alumno se puede mostrar (`leerAlumnoVisible` o la ficha de recepción).
  */
 
 /** La fila de `apoderados` con todo lo que guarda la inscripción; el servicio elige qué muestra. */
@@ -26,7 +26,7 @@ interface FilaDeFichaMedica {
   contacto_telefono: string | null;
 }
 
-/** La ficha médica del alumno tal como la ven el entrenador y recepción, o `null` si no tiene (el alumno sin ficha de una inscripción anterior). */
+/** La ficha médica del alumno tal como la ve recepción, o `null` si no tiene (el alumno sin ficha de una inscripción anterior). */
 export async function leerFichaMedica(tx: TransaccionAcademia, alumnoId: string): Promise<FichaMedicaVisible | null> {
   const filas = await tx.cliente.$queryRaw<FilaDeFichaMedica[]>`
     SELECT tipo_sangre::text AS tipo_sangre, alergias, enfermedades, medicamentos, seguro,
@@ -47,6 +47,30 @@ export async function leerFichaMedica(tx: TransaccionAcademia, alumnoId: string)
         ? { nombre: fila.contacto_nombre, telefono: fila.contacto_telefono }
         : null,
   };
+}
+
+/** Lo único de la ficha médica que ve el entrenador (041a, criterio 3): la base ni siquiera lee el tipo de sangre, el seguro o el contacto. */
+export async function leerDatosMedicosDelEntrenador(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+): Promise<FichaMedicaDelEntrenador | null> {
+  const filas = await tx.cliente.$queryRaw<FichaMedicaDelEntrenador[]>`
+    SELECT alergias, enfermedades, medicamentos
+      FROM fichas_medicas
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid`;
+  return filas[0] ?? null;
+}
+
+/** Del apoderado, solo el nombre (041a, criterio 3): ni teléfono, parentesco, DNI o correo. */
+export async function leerNombreDelApoderado(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+): Promise<{ readonly nombres: string; readonly apellidos: string } | null> {
+  const filas = await tx.cliente.$queryRaw<{ nombres: string; apellidos: string }[]>`
+    SELECT nombres, apellidos
+      FROM apoderados
+     WHERE academia_id = ${tx.academiaId}::uuid AND alumno_id = ${alumnoId}::uuid`;
+  return filas[0] ?? null;
 }
 
 /** El apoderado del alumno (solo los menores lo tienen), o `null`. */

@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): los totales exactos del día suman los declarados y diferencias de Yape y transferencia, la diferencia total y las cajas que no cuadran. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AYER,
@@ -152,6 +153,12 @@ describe('el resumen del día: alcance, aislamiento y permisos (criterios 34 y 3
     esperado: { efectivo: '505.50', yape: '88.00', transferencia: '120.00' },
     declarado: '250.00',
     diferencia: '-2.00',
+    declaradoYape: '88.00',
+    declaradoTransferencia: '120.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '-2.00',
+    cajasConDiferencia: 1,
     cajasAbiertas: 3,
     cajasCerradas: 3,
   };
@@ -162,6 +169,12 @@ describe('el resumen del día: alcance, aislamiento y permisos (criterios 34 y 3
     esperado: { efectivo: '390.50', yape: '88.00', transferencia: '0.00' },
     declarado: '180.00',
     diferencia: '-2.00',
+    declaradoYape: '88.00',
+    declaradoTransferencia: '0.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '-2.00',
+    cajasConDiferencia: 1,
     cajasAbiertas: 1,
     cajasCerradas: 2,
   };
@@ -172,6 +185,12 @@ describe('el resumen del día: alcance, aislamiento y permisos (criterios 34 y 3
     esperado: { efectivo: '135.00', yape: '88.00', transferencia: '120.00' },
     declarado: '120.00',
     diferencia: '0.00',
+    declaradoYape: '88.00',
+    declaradoTransferencia: '120.00',
+    diferenciaYape: '0.00',
+    diferenciaTransferencia: '0.00',
+    diferenciaTotal: '0.00',
+    cajasConDiferencia: 0,
     cajasAbiertas: 1,
     cajasCerradas: 2,
   };

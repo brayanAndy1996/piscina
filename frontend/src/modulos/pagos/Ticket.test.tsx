@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, mostrar, sesionDe, simularApi } from '../../pruebas-api';
@@ -20,7 +21,7 @@ function ticket(extra: Record<string, unknown> = {}) {
     alumno: { nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe' },
     concepto: 'INSCRIPCION',
     plan: { nombre: 'Plan 3 veces' },
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     metodo: 'EFECTIVO',
     numeroOperacion: null,
     monto: '88.00',
@@ -108,5 +109,19 @@ describe('/panel/pagos/{id}/ticket (criterios 26 y 27)', () => {
     mostrar(`/panel/pagos/${PAGO}/ticket`);
     expect(await screen.findByText('No tienes permiso para ver esta página')).toBeInTheDocument();
     expect(api.mock.calls.filter(([url]) => String(url).includes('/ticket'))).toHaveLength(0);
+  });
+});
+
+describe('el ticket de un pago de tres meses (039b, criterio 26)', () => {
+  it('dice el plan con sus meses y el total, sin una fila de un solo mes', async () => {
+    servidor(() => ({
+      estado: 200,
+      cuerpo: { ticket: ticket({ periodo: periodoDeMeses('2027-01', 3), monto: '300.00' }) },
+    }));
+    mostrar(`/panel/pagos/${PAGO}/ticket`);
+    const impreso = await screen.findByRole('article', { name: 'Ticket de pago' });
+    expect(within(impreso).getByText('Plan 3 veces · enero a marzo de 2027 (3 meses)')).toBeInTheDocument();
+    expect(within(impreso).getByText('S/ 300.00')).toBeInTheDocument();
+    expect(within(impreso).queryByText('Mes')).not.toBeInTheDocument();
   });
 });

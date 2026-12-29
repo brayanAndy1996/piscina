@@ -1,11 +1,17 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 16): cambiar el plan de una matrícula sembrada cambia también el de su cobro, en la misma sentencia; y las matrículas de una solicitud se eligen por `cobro_id`.
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento). `montoEsperado` y `cotizacionEsperada` son de precio fijo y sin `esProporcional`.
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
 // después la pasan a su estado final (mismas columnas y valores que antes).
 // Actualizada por la 007 (spec 007-pagos, criterio 7): `TIPO_DE_COLUMNA` suma `registrada_por` (uuid) para escribir esa columna de `solicitudes_inscripcion`. No se quitó ni se cambió nada más.
 // Actualizada por la 010a (spec 010-mensualidades, criterio 1: `CHECK matriculas_renovacion_sin_vencimiento`, una matrícula sin solicitud nunca tiene `reserva_vence_en`): `filaValida('matriculas')` queda sin vencimiento
 // (la fila ya no tiene solicitud, así que no puede tener reserva) y `sqlLlenarClase`, cuando llena con matrículas `RESERVADA` con vencimiento, siembra también la solicitud de cada una. No cambia lo que comprueban las pruebas
 // que usan estas utilidades.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -29,6 +35,10 @@ import {
 } from './planes-clases';
 import { AHORA_PRUEBAS, crearAppConReloj, crearEscenario, dniInventado, type Escenario } from './usuarios';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
+import { insertarHorariosDeClases } from './horarios';
+import { horarioDeClases } from './cupos-por-hora';
+import { esColumnaDelCobro, sqlInsertarMatriculaConCobro, sqlMatriculasConCobro } from './cobros-sql';
+import { periodoDe, type Periodo } from './periodo';
 
 /**
  * Utilidades de las pruebas protegidas de la historia 005a (spec.md, "Contrato" y "Cambios al modelo de datos"): un escenario con
@@ -118,18 +128,27 @@ export function clasesRestantesEsperadas(
   return cuenta;
 }
 
-/** `precio × totales ÷ clasesPorMes` redondeado hacia arriba al sol entero, con enteros (céntimos), como texto con dos decimales. */
-export function montoEsperado(precio: string, clasesPorMes: number, clasesTotales: number): string {
+/** El precio fijo de un mes (039, criterio 1): el precio hacia arriba al sol entero, con enteros (céntimos), como texto con dos decimales. */
+export function montoEsperado(precio: string): string {
   const [enteros = '0', decimales = ''] = precio.split('.');
   const centimos = BigInt(enteros) * 100n + BigInt(decimales.padEnd(2, '0').slice(0, 2));
-  const numerador = centimos * BigInt(clasesTotales);
-  const denominador = BigInt(clasesPorMes) * 100n;
-  const soles = (numerador + denominador - 1n) / denominador;
-  return `${soles}.00`;
+  return `${(centimos + 99n) / 100n}.00`;
+}
+
+/**
+ * El precio que guarda la matrícula sembrada: con precio fijo, `monto_calculado` es el precio del plan hacia arriba. Si la prueba pide un monto
+ * que no sale de `precioPlan`, la matrícula guarda ese monto también como precio, para que las dos columnas cuadren.
+ */
+export function preciosDeSiembra(precioPlan: string | undefined, monto: string | undefined) {
+  const precio = precioPlan ?? monto ?? '120.00';
+  const calculado = monto ?? montoEsperado(precio);
+  return montoEsperado(precio) === aDosDecimales(calculado)
+    ? { precio_plan: precio, monto_calculado: calculado }
+    : { precio_plan: calculado, monto_calculado: calculado };
 }
 
 export interface CotizacionEsperada {
-  mes: string;
+  periodo: Periodo;
   fechaInicio: string;
   fechaFin: string;
   clasesRestantes: number;
@@ -137,7 +156,6 @@ export interface CotizacionEsperada {
   clasesPorMes: number;
   precioPlan: string;
   monto: string;
-  esProporcional: boolean;
 }
 
 /** La cotización que debe dar la API para un plan y unas clases en un instante. */
@@ -148,17 +166,15 @@ export function cotizacionEsperada(
 ): CotizacionEsperada {
   const hoy = fechaEnLima(ahora);
   const restantes = clasesRestantesEsperadas(clases, ahora);
-  const totales = Math.min(restantes, plan.clases_por_mes);
   return {
-    mes: hoy.mesTexto,
+    periodo: periodoDe(hoy.mesTexto),
     fechaInicio: hoy.texto,
     fechaFin: `${hoy.mesTexto}-${String(hoy.ultimoDia).padStart(2, '0')}`,
     clasesRestantes: restantes,
-    clasesTotales: totales,
+    clasesTotales: plan.clases_por_mes,
     clasesPorMes: plan.clases_por_mes,
     precioPlan: aDosDecimales(plan.precio),
-    monto: totales > 0 ? montoEsperado(plan.precio, plan.clases_por_mes, totales) : '0.00',
-    esProporcional: restantes < plan.clases_por_mes,
+    monto: montoEsperado(plan.precio),
   };
 }
 
@@ -282,18 +298,30 @@ const TABLAS_005 = [
   'consentimientos',
   'solicitudes_inscripcion',
   'matriculas',
-  'matricula_clases',
+  'matricula_horarios',
 ] as const;
 export type Tabla005 = (typeof TABLAS_005)[number];
 export { TABLAS_005 };
 
 /** Falla con un mensaje claro si la migración de la 005a todavía no creó las siete tablas. */
 export async function exigirTablasDeInscripcion(): Promise<void> {
+  await exigirTablas(TABLAS_005);
+}
+
+/**
+ * Como la anterior, sin `matricula_horarios` (038a): para los escenarios comunes, de modo que una prueba que no toca horarios no
+ * dependa de esa tabla; la que siembra una matrícula con clases falla en la siembra, nombrando la tabla.
+ */
+export async function exigirTablasDeInscripcionSinHorarios(): Promise<void> {
+  await exigirTablas(TABLAS_005.filter((tabla) => tabla !== 'matricula_horarios'));
+}
+
+async function exigirTablas(tablas: readonly Tabla005[]): Promise<void> {
   const { rows } = await ejecutarComo(
     'propietario',
     `SELECT t.nombre, pg_catalog.to_regclass('public.' || t.nombre) IS NOT NULL AS existe
        FROM unnest($1::text[]) AS t(nombre) ORDER BY t.nombre`,
-    [[...TABLAS_005]],
+    [[...tablas]],
   );
   const faltan = (rows as { nombre: string; existe: boolean }[]).filter((fila) => !fila.existe).map((f) => f.nombre);
   expect(faltan, 'Falta la funcionalidad de la 005a: la migración de las siete tablas no está aplicada').toEqual([]);
@@ -306,7 +334,7 @@ export async function exigirTablasDeInscripcion(): Promise<void> {
 export interface EscenarioInscripcion extends Escenario {
   /** Plan de A: 3 veces por semana, 12 clases por mes, S/ 120.00; lunes, miércoles y viernes; 17:00, 18:00 y 19:00; los tres niveles. */
   plan: PlanDePrueba;
-  /** Clases BASICO de A, aforo 20, a las 18:00. */
+  /** Clases BASICO de A a las 18:00. */
   lunes: ClaseDePrueba;
   miercoles: ClaseDePrueba;
   viernes: ClaseDePrueba;
@@ -342,7 +370,7 @@ export async function crearEscenarioInscripcion(): Promise<EscenarioInscripcion>
   const entrenador2 = await crearEntrenadorDePrueba(e.A.id);
   const entrenadorB = await crearEntrenadorDePrueba(e.B.id);
   const clase = (academiaId: string, entrenadorId: string, dia: number, hora: string, nivel = 'BASICO') =>
-    crearClaseDePrueba(academiaId, entrenadorId, { nivel, dia_semana: dia, hora_inicio: hora, aforo: 20 });
+    crearClaseDePrueba(academiaId, entrenadorId, { nivel, dia_semana: dia, hora_inicio: hora }, { cupo: 20 });
   return {
     ...e,
     plan,
@@ -424,8 +452,9 @@ export async function cuerpoInscripcion(e: EscenarioInscripcion, opciones: Opcio
     },
     inscripcion: {
       planId: plan.id,
-      claseIds: clases.map((clase) => clase.id),
-      mes: cotizacion.mes,
+      horario: clases.map((clase) => ({ diaSemana: clase.dia_semana, horaInicio: clase.hora_inicio })),
+      mes: cotizacion.periodo.desde,
+      meses: 1,
       montoMostrado: cotizacion.monto,
     },
     consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
@@ -454,7 +483,7 @@ export async function cuerpoInscripcionMenor(e: EscenarioInscripcion, opciones: 
   });
 }
 
-/** El cuerpo de la cotización (`cotizarInscripcionSchema`). */
+/** El cuerpo de la cotización (`cotizarInscripcionSchema`). Recibe ids de clase y los traduce a `horario` (038b, criterio 23). */
 export function cuerpoCotizacion(
   e: EscenarioInscripcion,
   opciones: { planId?: string; nivel?: string; claseIds?: string[] } = {},
@@ -462,7 +491,8 @@ export function cuerpoCotizacion(
   return {
     planId: opciones.planId ?? e.plan.id,
     nivel: opciones.nivel ?? 'BASICO',
-    claseIds: opciones.claseIds ?? [e.lunes.id, e.miercoles.id, e.viernes.id],
+    horario: horarioDeClases(opciones.claseIds ?? [e.lunes.id, e.miercoles.id, e.viernes.id]),
+    meses: 1,
   };
 }
 
@@ -517,6 +547,7 @@ export interface ClienteInscripciones {
   post(ruta: string, cuerpo?: unknown, opciones?: OpcionesPeticion): Promise<RespuestaApi>;
   patch(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
   cerrar(): Promise<void>;
+  put(ruta: string, cookie: string, cuerpo?: unknown): Promise<RespuestaApi>;
 }
 
 function leerJson(texto: string): Objeto | null {
@@ -567,6 +598,7 @@ async function crearCliente(app: NestExpressApplication, error?: Error): Promise
     get: (ruta, opciones) => enviar('GET', ruta, undefined, opciones),
     post: (ruta, cuerpo, opciones) => enviar('POST', ruta, cuerpo, opciones),
     patch: (ruta, cookie, cuerpo) => enviar('PATCH', ruta, cuerpo, { cookie }),
+    put: (ruta, cookie, cuerpo) => enviar('PUT', ruta, cuerpo, { cookie }),
     cerrar: () => escuchando.cerrar(),
   };
 }
@@ -759,12 +791,13 @@ export interface FilaMatricula {
   fecha_fin: string;
   clases_totales: number;
   clases_usadas: number;
-  es_proporcional: boolean;
   precio_plan: string;
-  clases_por_mes_plan: number;
   monto_calculado: string;
   monto_ajustado: string | null;
   motivo_ajuste: string | null;
+  ajustado_por: string | null;
+  ajustado_en: Date | null;
+  cobro_id: string;
   estado: string;
   reserva_vence_en: Date | null;
   creado_en: Date;
@@ -803,21 +836,30 @@ const PROYECCION: Record<Tabla005, { columnas: string; orden: string }> = {
     orden: 'creado_en, id',
   },
   matriculas: {
-    columnas: `id, academia_id, alumno_id, plan_id, solicitud_id, anio::int AS anio, mes::int AS mes,
-      to_char(fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
-      clases_totales::int AS clases_totales, clases_usadas::int AS clases_usadas, es_proporcional, precio_plan::text AS precio_plan,
-      clases_por_mes_plan::int AS clases_por_mes_plan, monto_calculado::text AS monto_calculado,
-      monto_ajustado::text AS monto_ajustado, motivo_ajuste, estado::text AS estado, reserva_vence_en, creado_en, actualizado_en`,
-    orden: 'creado_en, id',
+    // 039b: el dinero y la solicitud son del cobro; aquí se unen para que las pruebas los sigan leyendo con la matrícula.
+    columnas: `m.id, m.academia_id, m.alumno_id, m.plan_id, c.solicitud_id, m.cobro_id, m.anio::int AS anio, m.mes::int AS mes,
+      to_char(m.fecha_inicio, 'YYYY-MM-DD') AS fecha_inicio, to_char(m.fecha_fin, 'YYYY-MM-DD') AS fecha_fin,
+      m.clases_totales::int AS clases_totales, m.clases_usadas::int AS clases_usadas, c.precio_plan::text AS precio_plan,
+      c.monto_calculado::text AS monto_calculado, c.monto_ajustado::text AS monto_ajustado, c.motivo_ajuste, c.ajustado_por,
+      c.ajustado_en, m.estado::text AS estado, m.reserva_vence_en, m.creado_en, m.actualizado_en`,
+    orden: 'm.creado_en, m.id',
   },
-  matricula_clases: { columnas: 'academia_id, matricula_id, clase_id', orden: 'matricula_id, clase_id' },
+  matricula_horarios: {
+    columnas: `academia_id, matricula_id, dia_semana::int AS dia_semana, to_char(hora_inicio, 'HH24:MI') AS hora_inicio,
+      nivel::text AS nivel, agregada_en`,
+    orden: 'matricula_id, dia_semana, hora_inicio',
+  },
 };
 
 async function leerTabla<T>(tabla: Tabla005, academiaId: string): Promise<T[]> {
   const { columnas, orden } = PROYECCION[tabla];
+  const desde =
+    tabla === 'matriculas'
+      ? 'matriculas m JOIN cobros c ON c.academia_id = m.academia_id AND c.id = m.cobro_id WHERE m.academia_id'
+      : `${tabla} WHERE academia_id`;
   const { rows } = await ejecutarComo(
     'propietario',
-    `SELECT ${columnas} FROM ${tabla} WHERE academia_id = $1::uuid ORDER BY ${orden}`,
+    `SELECT ${columnas} FROM ${desde} = $1::uuid ORDER BY ${orden}`,
     [academiaId],
     { academiaId },
   );
@@ -830,8 +872,19 @@ export const leerFichas = (academiaId: string) => leerTabla<FilaFicha>('fichas_m
 export const leerConsentimientos = (academiaId: string) => leerTabla<FilaConsentimiento>('consentimientos', academiaId);
 export const leerSolicitudes = (academiaId: string) => leerTabla<FilaSolicitud>('solicitudes_inscripcion', academiaId);
 export const leerMatriculas = (academiaId: string) => leerTabla<FilaMatricula>('matriculas', academiaId);
-export const leerMatriculaClases = (academiaId: string) =>
-  leerTabla<FilaMatriculaClase>('matricula_clases', academiaId);
+/**
+ * La clase unida a cada fila del horario (038a, criterio 2: la vista `horarios_con_clase`), con la forma que tenía `matricula_clases`;
+ * `clase_id` es `null` en una fila sin clase (nunca en las que siembran estas utilidades con una clase activa y vigente).
+ */
+export async function leerMatriculaClases(academiaId: string): Promise<FilaMatriculaClase[]> {
+  const { rows } = await ejecutarComo(
+    'propietario',
+    `SELECT academia_id, matricula_id, clase_id FROM horarios_con_clase WHERE academia_id = $1::uuid ORDER BY matricula_id, clase_id`,
+    [academiaId],
+    { academiaId },
+  );
+  return rows as FilaMatriculaClase[];
+}
 
 export async function leerAlumnoPorDni(academiaId: string, dni: string): Promise<FilaAlumno | undefined> {
   return (await leerAlumnos(academiaId)).find((fila) => fila.dni === dni);
@@ -876,7 +929,7 @@ export async function ocupacionDeClase(
   const { rows } = await ejecutarComo(
     'propietario',
     `SELECT count(*)::int AS n
-       FROM matricula_clases mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+       FROM horarios_con_clase mc JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
       WHERE mc.academia_id = $1::uuid AND mc.clase_id = $2::uuid AND m.anio = $3 AND m.mes = $4
         AND (m.estado = 'VIGENTE' OR (m.estado = 'RESERVADA' AND (m.reserva_vence_en IS NULL OR m.reserva_vence_en > $5::timestamptz)))`,
     [academiaId, claseId, mes.anio, mes.mes, ahora],
@@ -896,7 +949,11 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   solicitud_id: 'uuid',
   plan_id: 'uuid',
   matricula_id: 'uuid',
+  cobro_id: 'uuid',
   clase_id: 'uuid',
+  dia_semana: 'smallint',
+  hora_inicio: 'time',
+  agregada_en: 'timestamptz',
   usuario_id: 'uuid',
   registrada_por: 'uuid',
   clave_idempotencia: 'uuid',
@@ -933,12 +990,12 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   fecha_fin: 'date',
   clases_totales: 'smallint',
   clases_usadas: 'smallint',
-  es_proporcional: 'boolean',
   precio_plan: 'numeric',
-  clases_por_mes_plan: 'smallint',
   monto_calculado: 'numeric',
   monto_ajustado: 'numeric',
   motivo_ajuste: 'text',
+  ajustado_por: 'uuid',
+  ajustado_en: 'timestamptz',
   reserva_vence_en: 'timestamptz',
   creado_en: 'timestamptz',
   actualizado_en: 'timestamptz',
@@ -981,6 +1038,12 @@ export async function insertarFila(
   opciones: OpcionesDeEscritura = {},
 ): Promise<void> {
   const todas: Libre = { academia_id: academiaId, ...columnas };
+  // 039b: una matrícula nace con su cobro de un mes, en la misma sentencia.
+  if (tabla === 'matriculas') {
+    const { sql, valores } = sqlInsertarMatriculaConCobro(todas, (columna) => tipoDe(tabla, columna));
+    await ejecutarComo(rol, sql, valores, contextoDe(academiaId, opciones));
+    return;
+  }
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(tabla, nombre)}`);
   await ejecutarComo(
@@ -1003,12 +1066,33 @@ export async function actualizarFilas(
   const columnas = Object.keys(cambios);
   const condiciones = Object.keys(donde);
   const asignaciones = columnas.map((columna, i) => `${columna} = $${i + 1}::${tipoDe(tabla, columna)}`);
-  const filtros = condiciones.map(
-    (columna, i) => `${columna} = $${columnas.length + i + 1}::${tipoDe(tabla, columna)}`,
+  const filtros = condiciones.map((columna, i) => {
+    const marca = `$${columnas.length + i + 1}::${tipoDe(tabla, columna)}`;
+    // 039b: la solicitud es del cobro: sus matrículas se eligen por `cobro_id`.
+    return tabla === 'matriculas' && columna === 'solicitud_id'
+      ? `cobro_id IN (SELECT id FROM cobros WHERE solicitud_id = ${marca})`
+      : `${columna} = ${marca}`;
+  });
+  let sql = `UPDATE ${tabla} SET ${asignaciones.join(', ')} WHERE ${filtros.join(' AND ')}`;
+  // 039b: el dinero se cambia en el cobro; el plan y el mes de una matrícula de un cobro de un mes, en los dos (la llave compuesta los ata).
+  const esDelMes = (columna: string) => columna === 'anio' || columna === 'mes';
+  const delCobro = asignaciones.filter(
+    (_, i) => esColumnaDelCobro(columnas[i] as string) || esDelMes(columnas[i] as string) || columnas[i] === 'plan_id',
   );
+  if (tabla === 'matriculas' && delCobro.length > 0) {
+    const deLaMatricula = asignaciones.filter((_, i) => !esColumnaDelCobro(columnas[i] as string));
+    const actualizaCobro = `UPDATE cobros SET ${delCobro.join(', ')} WHERE id IN`;
+    const unMes = columnas.some(esDelMes) ? ' AND meses = 1' : '';
+    sql =
+      deLaMatricula.length === 0
+        ? `${actualizaCobro} (SELECT cobro_id FROM matriculas WHERE ${filtros.join(' AND ')})${unMes}`
+        : `WITH m AS (UPDATE matriculas SET ${deLaMatricula.join(', ')} WHERE ${filtros.join(' AND ')} RETURNING cobro_id),
+                c AS (${actualizaCobro} (SELECT cobro_id FROM m)${unMes} RETURNING id)
+           SELECT 1 FROM m`;
+  }
   const resultado = await ejecutarComo(
     rol,
-    `UPDATE ${tabla} SET ${asignaciones.join(', ')} WHERE ${filtros.join(' AND ')}`,
+    sql,
     [...Object.values(cambios), ...Object.values(donde)],
     contextoDe(academiaId, opciones),
   );
@@ -1090,9 +1174,7 @@ export async function filaValida(tabla: Tabla005, padres: Partial<PadresDeFila>)
         fecha_fin: '2026-11-30',
         clases_totales: 10,
         clases_usadas: 0,
-        es_proporcional: true,
-        precio_plan: '120.00',
-        clases_por_mes_plan: 12,
+        precio_plan: '100.00',
         monto_calculado: '100.00',
         estado: 'RESERVADA',
         // Sin solicitud no hay reserva de 24 horas (010a, criterio 1): una `RESERVADA` sin vencimiento es un pago en verificación.
@@ -1100,8 +1182,9 @@ export async function filaValida(tabla: Tabla005, padres: Partial<PadresDeFila>)
         creado_en: ahora,
         actualizado_en: ahora,
       };
-    case 'matricula_clases':
-      return { matricula_id: padres.matriculaId, clase_id: padres.claseId };
+    case 'matricula_horarios':
+      // Un día y una hora que no usan las clases por defecto de los escenarios, para no repetir la clave de la fila sembrada.
+      return { matricula_id: padres.matriculaId, dia_semana: 4, hora_inicio: '11:00', nivel: 'BASICO' };
   }
 }
 
@@ -1230,19 +1313,14 @@ export async function sembrarSolicitud(academiaId: string, opciones: OpcionesSem
     fecha_fin: `${mes.anio}-${dos(mes.mes)}-${dos(ultimo)}`,
     clases_totales: opciones.clasesTotales ?? 12,
     clases_usadas: 0,
-    es_proporcional: (opciones.clasesTotales ?? 12) < (opciones.clasesPorMesPlan ?? 12),
-    precio_plan: opciones.precioPlan ?? '120.00',
-    clases_por_mes_plan: opciones.clasesPorMesPlan ?? 12,
-    monto_calculado: opciones.monto ?? '120.00',
+    ...preciosDeSiembra(opciones.precioPlan, opciones.monto),
     // 010c (criterio 34): las clases de una matrícula cerrada no se insertan; la cancelada se siembra `VIGENTE` y se cancela después de sus clases.
     estado: reservada ? 'RESERVADA' : 'VIGENTE',
     reserva_vence_en: vence,
     creado_en: creada,
     actualizado_en: creada,
   });
-  for (const claseId of opciones.claseIds) {
-    await insertarFila('propietario', 'matricula_clases', academiaId, { matricula_id: matriculaId, clase_id: claseId });
-  }
+  await insertarHorariosDeClases(academiaId, matriculaId, opciones.claseIds);
   if (!reservada) {
     await ejecutarComo(
       'propietario',
@@ -1303,6 +1381,13 @@ export function sqlLlenarClase(
     estado,
   ];
   if (!conReserva) {
+    const sinReserva = sqlMatriculasConCobro(
+      `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, a.id AS alumno_id, $3::uuid AS plan_id, NULL::uuid AS solicitud_id,
+              $4::smallint AS anio, $5::smallint AS mes, $6::date AS fecha_inicio, $7::date AS fecha_fin, 12 AS clases_totales,
+              0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $8::estado_matricula AS estado,
+              NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+         FROM a`,
+    );
     return {
       sql: `WITH a AS (
             INSERT INTO alumnos (id, academia_id, dni, nombres, apellidos, fecha_nacimiento, telefono, nivel, estado, creado_en, actualizado_en)
@@ -1310,22 +1395,23 @@ export function sqlLlenarClase(
                    'CLIENTE'::estado_alumno, now(), now()
               FROM unnest($2::text[]) AS d
             RETURNING id),
-          m AS (
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                    es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en,
-                                    creado_en, actualizado_en)
-            SELECT gen_random_uuid(), $1::uuid, a.id, $3::uuid, $4::smallint, $5::smallint, $6::date, $7::date, 12, 0,
-                   false, 120.00, 12, 120.00, $8::estado_matricula, NULL, now(), now()
-              FROM a
-            RETURNING id)
-          INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-          SELECT $1::uuid, m.id, $9::uuid FROM m`,
+          ${sinReserva.ctes},
+          m AS (${sinReserva.insertar})
+          INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+          SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
       parametros: [...comunes, claseId],
     };
   }
   // 010a: una matrícula `RESERVADA` con vencimiento solo existe con su solicitud (`matriculas_renovacion_sin_vencimiento`): se siembra una por cada una.
   const codigos = dnis.map(() => codigoAleatorio());
   const hashes = dnis.map(() => sha256(tokenAleatorio()).toString('hex'));
+  const conSolicitud = sqlMatriculasConCobro(
+    `SELECT gen_random_uuid() AS id, $1::uuid AS academia_id, f.alumno_id, $3::uuid AS plan_id, f.solicitud_id, $4::smallint AS anio,
+            $5::smallint AS mes, $6::date AS fecha_inicio, $7::date AS fecha_fin, 12 AS clases_totales, 0 AS clases_usadas,
+            120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado, $8::estado_matricula AS estado,
+            $12::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM f`,
+  );
   return {
     sql: `WITH f AS (
             SELECT gen_random_uuid() AS alumno_id, gen_random_uuid() AS solicitud_id, d.dni, d.codigo, d.hash
@@ -1343,16 +1429,10 @@ export function sqlLlenarClase(
                    'PENDIENTE_PAGO'::estado_solicitud, '198.51.100.9'::inet, now(), now()
               FROM f
             RETURNING id),
-          m AS (
-            INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                                    clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                                    reserva_vence_en, creado_en, actualizado_en)
-            SELECT gen_random_uuid(), $1::uuid, f.alumno_id, $3::uuid, f.solicitud_id, $4::smallint, $5::smallint, $6::date, $7::date,
-                   12, 0, false, 120.00, 12, 120.00, $8::estado_matricula, $12::timestamptz, now(), now()
-              FROM f
-            RETURNING id)
-          INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-          SELECT $1::uuid, m.id, $9::uuid FROM m`,
+          ${conSolicitud.ctes},
+          m AS (${conSolicitud.insertar})
+          INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+          SELECT $1::uuid, m.id, c.dia_semana, c.hora_inicio, c.nivel FROM m JOIN clases c ON c.academia_id = $1::uuid AND c.id = $9::uuid`,
     parametros: [...comunes, claseId, codigos, hashes, opciones.reservaVenceEn],
   };
 }
@@ -1438,9 +1518,23 @@ export async function conRetencion<T>(opciones: {
   }
 }
 
-/** Retiene con `SELECT … FOR UPDATE` (una sola sentencia, en el orden de `id`) las clases indicadas. */
+/**
+ * Retiene con `SELECT … FOR UPDATE` lo que esperan las operaciones sobre estas clases: las filas de cupo de sus horas (038b, criterio
+ * 20: el cupo se bloquea por hora) y las filas de las propias clases (la agenda, el otro horario, el marcado y el `PATCH`).
+ */
 export function retenerClases(claseIds: readonly string[], academiaId: string) {
   return async (retenedor: Retenedor): Promise<void> => {
+    const [tabla] = await retenedor.consultar(
+      `SELECT pg_catalog.to_regclass('public.cupos_por_hora') IS NOT NULL AS existe`,
+    );
+    if (tabla?.['existe'] === true) {
+      await retenedor.consultar(
+        `SELECT hora_inicio FROM cupos_por_hora WHERE academia_id = $1::uuid
+            AND hora_inicio IN (SELECT hora_inicio FROM clases WHERE academia_id = $1::uuid AND id = ANY($2::uuid[]))
+          ORDER BY hora_inicio FOR UPDATE`,
+        [academiaId, [...claseIds]],
+      );
+    }
     await retenedor.consultar(
       'SELECT id FROM clases WHERE academia_id = $1::uuid AND id = ANY($2::uuid[]) ORDER BY id FOR UPDATE',
       [academiaId, [...claseIds]],
@@ -1472,7 +1566,7 @@ export interface PlanYClaseSabado {
   clase: ClaseDePrueba;
 }
 
-/** Un plan de 1 vez por semana, 4 clases, S/ 40.00, solo los sábados a las 18:00, y la clase BASICO del sábado a las 18:00 (aforo 20). */
+/** Un plan de 1 vez por semana, 4 clases, S/ 40.00, solo los sábados a las 18:00, y la clase BASICO del sábado a las 18:00. */
 export async function crearPlanYClaseSabado(e: EscenarioInscripcion): Promise<PlanYClaseSabado> {
   const plan = await crearPlanDePrueba(e.A.id, {
     nombre: 'Plan de los sábados',
@@ -1483,12 +1577,16 @@ export async function crearPlanYClaseSabado(e: EscenarioInscripcion): Promise<Pl
     franjas_permitidas: ['18:00'],
     niveles_aplicables: ['BASICO', 'INTERMEDIO', 'AVANZADO'],
   });
-  const clase = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-    nivel: 'BASICO',
-    dia_semana: 6,
-    hora_inicio: '18:00',
-    aforo: 20,
-  });
+  const clase = await crearClaseDePrueba(
+    e.A.id,
+    e.entrenadorA.id,
+    {
+      nivel: 'BASICO',
+      dia_semana: 6,
+      hora_inicio: '18:00',
+    },
+    { cupo: 20 },
+  );
   return { plan, clase };
 }
 

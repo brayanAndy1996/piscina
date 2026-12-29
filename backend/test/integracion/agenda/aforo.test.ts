@@ -1,6 +1,8 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
-// A4/A5 aprobado por Bryan el 06/12/2026 (montaje de la caja; la clase llena fuera del formulario y detalles.clasesSinCupo de la 005).
+// A4/A5 aprobado por Bryan el 06/12/2026 (montaje de la caja; la clase llena fuera del formulario y detalles.horas de la 005).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 29 y 38; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo es el de la hora: `SIN_CUPO` informa `detalles.horas`, la grilla da `clases` y `horas`, y bajar el aforo pasa a ser bajar el cupo (`CUPO_MENOR_QUE_INSCRITOS`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, enLima, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -43,7 +45,7 @@ import {
   llenarClase,
   type RespuestaApi,
 } from '../../utilidades/inscripciones';
-import { actualizarFila, type ClaseDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { type ClaseDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
 
 // Criterio 21 (crítico, HU-36, RN-11, D-06): la recuperación cuenta para el aforo, en los dos sentidos. Nunca hay más alumnos que el aforo en una clase un día. Agendar en C el día D exige `aforo − matrículas que ocupan cupo en el mes de D − agendadas de C en D ≥ 1`, restando además, si D es de M+1, las
 // reservas de prioridad de C (D-06). `contarOcupacion` suma a cada clase sus recuperaciones del mes (el mayor número de agendadas `AGENDADA` de la clase en un mismo día del mes con fecha ≥ hoy; las de días pasados no ocupan) y `contarInscritos` hace lo mismo con cada mes: así lo usan, sin otro cambio, la oferta y el envío
@@ -102,7 +104,7 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
     enviarPublico(ctx, await cuerpoInscripcion(esc.e, { plan, clases: [clase], ahora: AHORA_AGENDA_DEL_MES }));
 
   describe('contarOcupacion: la oferta y el envío de la inscripción pública', () => {
-    it('con 19 matrículas del mes, una agendada del 14/11 deja 0 cupos en la oferta y el envío responde 409 SIN_CUPO con la clase en detalles.clasesSinCupo, sin escribir', async () => {
+    it('con 19 matrículas del mes, una agendada del 14/11 deja 0 cupos en la oferta y el envío responde 409 SIN_CUPO con la clase en detalles.horas, sin escribir', async () => {
       await llenar(19);
       await agendada(SABADO_14);
       const antes = (await leerAgendadas(A())).length;
@@ -112,7 +114,7 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
 
       expect(cupos, 'la oferta resta la agendada').toBe(0);
       expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([clase.id]);
+      expect(detallesDe(respuesta)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(await ocupacionDelDia(A(), clase.id, SABADO_14, AHORA_AGENDA_DEL_MES)).toBe(20);
       expect(await leerAgendadas(A())).toHaveLength(antes);
     });
@@ -181,7 +183,7 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
       const otroDia = await agendarApi(ctx, cookies.secretaria, delOtroDia.h.id, cuerpoAgendar(clase.id, SABADO_21));
 
       expect(resumen(mismoDia), mismoDia.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(mismoDia)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(mismoDia)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(agendadaDe(otroDia).fecha).toBe(SABADO_21);
       expect(await ocupacionDelDia(A(), clase.id, SABADO_14, AHORA_AGENDA_DEL_MES)).toBe(20);
       expect(await ocupacionDelDia(A(), clase.id, SABADO_21, AHORA_AGENDA_DEL_MES)).toBe(20);
@@ -228,7 +230,7 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
       const conCupo = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [clase.id]);
 
       expect(resumen(sinCupo), sinCupo.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(sinCupo)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(sinCupo)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(sigue).toEqual([esc.sabado17.id]);
       expect(conCupo.status, conCupo.texto).toBe(200);
       expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([clase.id]);
@@ -260,14 +262,28 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
     const grilla = async (): Promise<{ inscritos: number; cuposRestantes: number }> => {
       const respuesta = await ctx.http.get('/api/clases/ocupacion', { cookie: cookies.admin });
       expect(respuesta.status, respuesta.texto).toBe(200);
-      const fila = (
-        respuesta.body?.['ocupacion'] as { claseId: string; inscritos: number; cuposRestantes: number }[]
-      ).find((x) => x.claseId === clase.id);
+      // 038b (criterio 38): `inscritos` es de la clase; los lugares que quedan son los de su hora ese día.
+      const fila = (respuesta.body?.['clases'] as { claseId: string; inscritos: number }[]).find(
+        (x) => x.claseId === clase.id,
+      );
       expect(fila, 'la clase está en la grilla').toBeDefined();
-      return { inscritos: fila?.inscritos ?? -1, cuposRestantes: fila?.cuposRestantes ?? -1 };
+      const { diaSemana, horaInicio } = diaYHoraDeClase(clase.id);
+      const hora = (respuesta.body?.['horas'] as { diaSemana: number; horaInicio: string; libres: number }[]).find(
+        (h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio,
+      );
+      return { inscritos: fila?.inscritos ?? -1, cuposRestantes: hora?.libres ?? -1 };
     };
     const cambiarClase = (cuerpo: Record<string, unknown>): Promise<RespuestaApi> =>
       ctx.http.enviar('PATCH', `/api/clases/${clase.id}`, { cookie: cookies.admin, cuerpo });
+    const horaDeLaClase = () => diaYHoraDeClase(clase.id).horaInicio;
+    const cambiarCupo = (cupo: number, confirmarCupoMenor?: boolean): Promise<RespuestaApi> =>
+      ctx.http.enviar('PUT', '/api/configuracion/cupos-por-hora', {
+        cookie: cookies.admin,
+        cuerpo: {
+          cupos: [{ horaInicio: horaDeLaClase(), cupo }],
+          confirmarCupoMenor,
+        },
+      });
 
     it('la grilla suma la agendada del mes: con 19 matrículas y una agendada del 14/11, inscritos 20 y 0 cupos restantes; cancelada, 19 y 1', async () => {
       await llenar(19);
@@ -292,32 +308,32 @@ describe('la agendada ocupa un lugar en la clase solo ese día, en todas las ope
       expect(conDiciembre).toEqual({ inscritos: 20, cuposRestantes: 1 });
     });
 
-    describe('con el aforo de la clase en 30 para poder bajarlo (el mínimo es 20)', () => {
+    describe('con el cupo de la hora en 30 para poder bajarlo (038b, criterio 19)', () => {
       beforeEach(async () => {
-        await actualizarFila('propietario', 'clases', A(), clase.id, { aforo: 30 });
+        await ponerCupo(A(), horaDeLaClase(), 30);
       });
 
-      it('con 20 matrículas y una agendada, bajar el aforo a 20 sin confirmar responde 409 AFORO_MENOR_QUE_INSCRITOS con detalles.inscritos 21 y no audita; con la agendada cancelada se guarda (200) y audita una vez', async () => {
+      it('con 20 matrículas y una agendada, bajar el cupo a 20 sin confirmar responde 409 CUPO_MENOR_QUE_INSCRITOS con 21 inscritos y no audita; con la agendada cancelada se guarda (200) y audita una vez', async () => {
         await llenar(20);
         const x = await agendada(SABADO_14);
 
-        const rechazada = await cambiarClase({ aforo: 20 });
-        const auditadasAntes = await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA');
+        const rechazada = await cambiarCupo(20);
+        const auditadasAntes = await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS');
         await cancelarAgendadaApi(ctx, cookies.secretaria, x.id);
-        const guardada = await cambiarClase({ aforo: 20 });
+        const guardada = await cambiarCupo(20);
 
-        expect(resumen(rechazada), rechazada.texto).toEqual([409, 'AFORO_MENOR_QUE_INSCRITOS']);
-        expect(detallesDe(rechazada)['inscritos']).toBe(21);
+        expect(resumen(rechazada), rechazada.texto).toEqual([409, 'CUPO_MENOR_QUE_INSCRITOS']);
+        expect(detallesDe(rechazada)['horas']).toEqual([{ horaInicio: horaDeLaClase(), inscritos: 21 }]);
         expect(auditadasAntes).toHaveLength(0);
         expect(guardada.status, guardada.texto).toBe(200);
-        expect(await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA')).toHaveLength(1);
+        expect(await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS')).toHaveLength(1);
       });
 
-      it('con la confirmación se guarda aunque haya una agendada: la agendada sigue AGENDADA, nadie pierde su lugar y la clase no recibe inscripciones nuevas (SIN_CUPO)', async () => {
+      it('con la confirmación se guarda aunque haya una agendada: la agendada sigue AGENDADA, nadie pierde su lugar y la hora no recibe inscripciones nuevas (SIN_CUPO)', async () => {
         await llenar(20);
         const x = await agendada(SABADO_14);
 
-        const guardada = await cambiarClase({ aforo: 20, confirmarAforoMenor: true });
+        const guardada = await cambiarCupo(20, true);
         const envio = await inscribir();
 
         expect(guardada.status, guardada.texto).toBe(200);

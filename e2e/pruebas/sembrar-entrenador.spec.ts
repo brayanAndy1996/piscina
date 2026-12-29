@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import { sembrarPanelDelEntrenador } from '../utilidades/sembrar-entrenador';
@@ -37,7 +38,7 @@ async function leerLoSembrado(nombreCorto: string): Promise<FilaSembrada[]> {
               to_char(a.fecha, 'YYYY-MM') AS asistencia_mes
          FROM alumnos al
          JOIN matriculas m ON m.academia_id = al.academia_id AND m.alumno_id = al.id
-         JOIN matricula_clases mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
+         JOIN horarios_con_clase mc ON mc.academia_id = m.academia_id AND mc.matricula_id = m.id
          JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
          JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
          LEFT JOIN asistencias a ON a.academia_id = m.academia_id AND a.matricula_id = m.id AND a.clase_id = c.id

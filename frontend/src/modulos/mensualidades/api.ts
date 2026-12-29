@@ -5,11 +5,14 @@ import {
   type CambiarHorario,
   type DatosRenovacionComprobante,
   horarioDelAlumnoSchema,
+  type LiberarMeses,
   listadoMensualidadesSchema,
+  mensualidadesAparteSchema,
   ofertaRenovacionSchema,
   type RenovarEnEfectivo,
   respuestaCambioHorarioSchema,
   respuestaCotizacionRenovacionSchema,
+  respuestaLiberarMesesSchema,
   respuestaRenovacionSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirJson, subirArchivoConRespuesta } from '../../api/cliente';
@@ -19,9 +22,12 @@ import { jsonParaCabecera } from '../../lib/cabecera-json';
 
 const base = (alumnoId: string) => `/api/alumnos/${encodeURIComponent(alumnoId)}/renovacion`;
 
-/** La oferta (criterio 2). Sin `mes`, la API elige el mes en curso si el alumno no lo tiene registrado; si ya lo tiene, el siguiente si se permite; si no, el mes en curso (031b, criterio 20 b). */
-export async function obtenerOferta(alumnoId: string, mes?: string) {
-  const ruta = mes === undefined ? base(alumnoId) : `${base(alumnoId)}?mes=${encodeURIComponent(mes)}`;
+/**
+ * La oferta (criterio 2; 039, criterios 37 y 39). Sin `mes`, la API propone el primer mes sin registrar desde el mes en curso; `meses` es cuántos
+ * meses seguidos se quieren pagar, y los planes y las horas son los de todos ellos.
+ */
+export async function obtenerOferta(alumnoId: string, mes?: string, meses = 1) {
+  const ruta = mes === undefined ? base(alumnoId) : `${base(alumnoId)}?mes=${encodeURIComponent(mes)}&meses=${meses}`;
   return (await pedirJson(ruta, ofertaRenovacionSchema)).datos;
 }
 
@@ -34,7 +40,6 @@ export async function cotizarRenovacion(alumnoId: string, datos: CotizarRenovaci
     respuestaCotizacionRenovacionSchema,
     [200],
   );
-  // La cotización y, si el pedido llevó un código que aplica, el descuento (015, criterio 24).
   return respuesta.datos;
 }
 
@@ -73,6 +78,11 @@ export async function listarMensualidades(filtro: ConsultaListadoMensualidades) 
     .datos;
 }
 
+/** `GET /api/mensualidades/aparte` (043a, criterio 19): «Por empezar» y «Por reactivar». No lleva filtros. */
+export async function obtenerMensualidadesAparte() {
+  return (await pedirJson('/api/mensualidades/aparte', mensualidadesAparteSchema)).datos;
+}
+
 /** `GET /api/alumnos/{id}/horario` (010c, criterio 46): las matrículas que se pueden cambiar, con sus clases y los cupos. Lo calcula la API. */
 export async function obtenerHorario(alumnoId: string) {
   return (await pedirJson(`/api/alumnos/${encodeURIComponent(alumnoId)}/horario`, horarioDelAlumnoSchema)).datos;
@@ -89,4 +99,10 @@ export async function cambiarHorario(matriculaId: string, datos: CambiarHorario)
       [200],
     )
   ).datos;
+}
+
+/** `POST /api/alumnos/{id}/meses-pagados/liberacion` (039, criterio 45): solo el administrador. No devuelve dinero ni cambia la caja. */
+export async function liberarMeses(alumnoId: string, datos: LiberarMeses) {
+  const ruta = `/api/alumnos/${encodeURIComponent(alumnoId)}/meses-pagados/liberacion`;
+  return (await enviarJson('POST', ruta, datos, respuestaLiberarMesesSchema, [200])).datos;
 }

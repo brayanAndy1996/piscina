@@ -3,6 +3,7 @@ import type {
   ConsultaListadoMensualidades,
   CotizarRenovacion,
   DatosRenovacionComprobante,
+  LiberarMeses,
   RenovarEnEfectivo,
 } from '@aquagestion/contratos';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,9 +12,11 @@ import { useClavesCaja } from '../caja/hooks';
 import { useClavesCarnet } from '../carnet/hooks';
 import { useClavesClases } from '../clases/hooks';
 import { useClavesPagos } from '../pagos/hooks';
+import { useClavesClasesExtra } from '../recuperables/claves';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
+import { claveDeHorario } from '../horario/horario';
 
 /** Las claves llevan la identidad de la sesión: lo de otra academia o de otra persona nunca se reutiliza (criterio 20). */
 export function useClavesMensualidades() {
@@ -36,26 +39,26 @@ export function useClavesMensualidades() {
       ] as const,
     estadoDe: (alumnoId: string) => [...base, alumnoId, 'estado'] as const,
     horarioDe: (alumnoId: string) => [...base, alumnoId, 'horario'] as const,
-    oferta: (alumnoId: string, mes: string | null) => [...base, alumnoId, 'oferta', mes] as const,
+    oferta: (alumnoId: string, mes: string | null, meses: number) => [...base, alumnoId, 'oferta', mes, meses] as const,
     cotizacion: (alumnoId: string, datos: CotizarRenovacion) =>
       [
         ...base,
         alumnoId,
         'cotizacion',
         datos.mes,
+        datos.meses,
         datos.planId,
-        [...datos.claseIds].sort(),
-        datos.codigoDescuento ?? null,
+        datos.horario.map(claveDeHorario).sort(),
       ] as const,
   };
 }
 
 /** La oferta de renovación de un alumno (criterio 2). Siempre se vuelve a pedir al entrar (los cupos cambian); no se reintenta. */
-export function useOfertaRenovacion(alumnoId: string, mes: string | null) {
+export function useOfertaRenovacion(alumnoId: string, mes: string | null, meses = 1) {
   const claves = useClavesMensualidades();
   return useQuery({
-    queryKey: claves.oferta(alumnoId, mes),
-    queryFn: () => api.obtenerOferta(alumnoId, mes ?? undefined),
+    queryKey: claves.oferta(alumnoId, mes, meses),
+    queryFn: () => api.obtenerOferta(alumnoId, mes ?? undefined, meses),
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
@@ -87,6 +90,22 @@ export function useListadoMensualidades(filtro: ConsultaListadoMensualidades) {
     queryKey: claves.listado(filtro),
     queryFn: () => api.listarMensualidades(filtro),
     placeholderData: keepPreviousData,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/**
+ * «Por empezar» y «Por reactivar» (043a, criterio 19). La clave cuelga de los listados: renovar, liberar meses o reactivar la vuelven a pedir. Solo se
+ * pide cuando `activa` (el mes en curso).
+ */
+export function useMensualidadesAparte(activa: boolean) {
+  const claves = useClavesMensualidades();
+  return useQuery({
+    queryKey: [...claves.listados, 'aparte'],
+    queryFn: api.obtenerMensualidadesAparte,
+    enabled: activa,
     retry: false,
     refetchOnMount: 'always',
     refetchOnWindowFocus: false,
@@ -126,6 +145,7 @@ function useRefrescarTrasRenovar(alumnoId: string) {
   const clavesClases = useClavesClases();
   const clavesCaja = useClavesCaja();
   const clavesPagos = useClavesPagos();
+  const clavesExtras = useClavesClasesExtra();
   return () =>
     Promise.all([
       cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
@@ -137,6 +157,7 @@ function useRefrescarTrasRenovar(alumnoId: string) {
       cliente.invalidateQueries({ queryKey: clavesCaja.historialTodos }),
       cliente.invalidateQueries({ queryKey: clavesCaja.detalleTodos }),
       cliente.invalidateQueries({ queryKey: clavesPagos.pendientes }),
+      cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
     ]);
 }
 
@@ -192,6 +213,7 @@ export function useCambiarHorario(alumnoId: string) {
   const clavesCarnet = useClavesCarnet();
   const clavesAsistencia = useClavesAsistenciaDelMes();
   const clavesClases = useClavesClases();
+  const clavesExtras = useClavesClasesExtra();
   const confirmarSesion = useConfirmarSesion();
   return useMutation({
     mutationFn: async ({ matriculaId, datos }: { matriculaId: string; datos: CambiarHorario }) => {
@@ -205,6 +227,34 @@ export function useCambiarHorario(alumnoId: string) {
         cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesAsistencia.de(alumnoId) }),
         cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
+      ]),
+  });
+}
+
+/**
+ * «Liberar meses» (039, criterio 45). Antes confirma que la sesión sigue siendo la de la página. Pase lo que pase vuelve a pedir lo que cambia:
+ * la oferta, el horario, el estado y los listados, el carnet y la ocupación de las clases. El dinero y la caja no cambian.
+ */
+export function useLiberarMeses(alumnoId: string) {
+  const cliente = useQueryClient();
+  const claves = useClavesMensualidades();
+  const clavesCarnet = useClavesCarnet();
+  const clavesClases = useClavesClases();
+  const clavesExtras = useClavesClasesExtra();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (datos: LiberarMeses) => {
+      await confirmarSesion();
+      return api.liberarMeses(alumnoId, datos);
+    },
+    onSettled: () =>
+      Promise.all([
+        cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: claves.listados }),
+        cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),
+        cliente.invalidateQueries({ queryKey: clavesClases.ocupacion }),
+        cliente.invalidateQueries({ queryKey: clavesExtras.de(alumnoId) }),
       ]),
   });
 }

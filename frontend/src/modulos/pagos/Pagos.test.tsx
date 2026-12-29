@@ -1,4 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -34,7 +35,7 @@ function pendiente(extra: Record<string, unknown> = {}) {
     enviadoEn: '2026-11-24T14:30:00.000Z',
     solicitud: { id: S1, codigo: 'AQ-7F3K9X' },
     cliente: { nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe', dni: '45678912' },
-    mes: '2026-11',
+    periodo: periodoDeMeses('2026-11'),
     mesTerminado: false,
     ...extra,
   };
@@ -48,7 +49,7 @@ const TERMINADO = pendiente({
   fechaOperacion: '2026-10-30',
   solicitud: { id: S2, codigo: 'AQ-2B4C6D' },
   cliente: { nombres: 'Mario', apellidos: 'Rojas Díaz', dni: '71234567' },
-  mes: '2026-10',
+  periodo: periodoDeMeses('2026-10'),
   mesTerminado: true,
 });
 
@@ -168,7 +169,7 @@ describe('la bandeja de pagos (criterio 56)', () => {
   it('un pago de la inscripción al mes siguiente dice el mes y desde qué día empieza (010d, criterio 18)', async () => {
     servidor({
       pagos: [
-        pendiente({ mes: '2026-12' }),
+        pendiente({ periodo: periodoDeMeses('2026-12') }),
         pendiente({
           id: P2,
           solicitud: { id: S2, codigo: 'AQ-2B4C6D' },
@@ -413,7 +414,7 @@ describe('el panel de solicitudes con los estados nuevos (criterio 54)', () => {
           horaFin: '19:00',
         },
       ],
-      mes: '2026-11',
+      periodo: periodoDeMeses('2026-11'),
       clasesTotales: 5,
       monto: '88.00',
       ajuste: null,
@@ -461,5 +462,32 @@ describe('el panel de solicitudes con los estados nuevos (criterio 54)', () => {
     await userEvent.setup({ advanceTimers: vi.advanceTimersByTime }).click(enlace);
     expect(await screen.findByRole('heading', { level: 1, name: 'Pagos por verificar' })).toBeInTheDocument();
     expect(rutaActual()).toBe('/panel/pagos');
+  });
+});
+
+describe('la bandeja con un pago de tres meses (039b, criterio 18)', () => {
+  const TRES = periodoDeMeses('2026-12', 3);
+
+  it('la inscripción dice el periodo que cruza el año y el total', async () => {
+    servidor({ pagos: [pendiente({ periodo: TRES, monto: '300.00' })] });
+    mostrar('/panel/pagos');
+    const pago = await tarjeta('AQ-7F3K9X');
+    expect(within(pago).getByText('Meses')).toBeInTheDocument();
+    expect(within(pago).getByText('Diciembre de 2026 a febrero de 2027, desde el 1/12')).toBeInTheDocument();
+    expect(within(pago).getByText('S/ 300.00')).toBeInTheDocument();
+  });
+
+  it('la renovación se nombra con el periodo y, si el primer mes ya pasó, lo dice así', async () => {
+    servidor({ pagos: [pendiente({ solicitud: null, periodo: periodoDeMeses('2026-10', 3), mesTerminado: true })] });
+    mostrar('/panel/pagos');
+    const pago = await screen.findByRole('article', {
+      name: /^Pago de la renovación de octubre a diciembre de 2026 de/,
+    });
+    expect(within(pago).getByText('Renovación de octubre a diciembre de 2026')).toBeInTheDocument();
+    expect(
+      within(pago).getByText(
+        'Es de octubre a diciembre de 2026 y el primer mes ya terminó. Se puede aprobar o rechazar.',
+      ),
+    ).toBeInTheDocument();
   });
 });

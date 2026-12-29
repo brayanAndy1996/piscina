@@ -1,4 +1,5 @@
 // spec: 008-carnet-qr (pruebas protegidas)
+// Actualizada por la 042 (la app edita el DNI de un alumno, spec 042-edicion-datos-alumno, criterio 1; D-43 punto 14): la lista exacta de columnas de `alumnos` con UPDATE suma `dni`. No se quitó ni se cambió nada más.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -75,7 +76,7 @@ describe('criterio 1: las columnas, el índice y los privilegios existen', () =>
     ]);
   });
 
-  it('criterio 1: aquagestion_app puede hacer UPDATE de las tres columnas del QR y de las doce que ya tenía, y de ninguna otra (ni el DNI, ni la academia, ni el id)', async () => {
+  it('criterio 1: aquagestion_app puede hacer UPDATE de las tres columnas del QR, de las doce que ya tenía y, desde la 042, del DNI, y de ninguna otra (ni la academia, ni el id)', async () => {
     const { rows } = await ejecutarComo(
       'propietario',
       `SELECT a.attname::text AS columna
@@ -90,6 +91,7 @@ describe('criterio 1: las columnas, el índice y los privilegios existen', () =>
       'apellidos',
       'correo',
       'direccion',
+      'dni',
       'estado',
       'fecha_nacimiento',
       'foto_clave',

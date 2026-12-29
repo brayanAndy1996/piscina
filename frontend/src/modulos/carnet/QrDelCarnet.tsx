@@ -7,6 +7,10 @@ interface Propiedades {
   contenido: string;
   /** Medidas de Tailwind del lado. Por defecto 224 px en el celular y 288 px desde `sm`. */
   className?: string;
+  /** El texto alternativo de la imagen (nunca lleva el token). El QR de un entrenador dice de quién es la pantalla (spec 035a). */
+  alt?: string;
+  /** Qué hacer si no se pudo dibujar. */
+  mensajeDeError?: string;
 }
 
 /** El SVG como dirección `data:` (solo ASCII, así que `btoa` basta): se muestra con `<img>`, sin `dangerouslySetInnerHTML`. */
@@ -19,7 +23,12 @@ function direccionDelSvg(svg: string): string {
  * el mismo texto da el mismo QR en pantalla y en papel. Es una imagen cuadrada de al menos 224 px, con su margen blanco (la zona de silencio),
  * para que el lector del celular lo vea bien. El texto alternativo no lleva el token.
  */
-export function QrDelCarnet({ contenido, className = 'w-56 sm:w-72' }: Propiedades) {
+export function QrDelCarnet({
+  contenido,
+  className = 'w-56 sm:w-72',
+  alt = 'Código QR del carnet',
+  mensajeDeError = 'No pudimos dibujar el QR. Descarga el PDF del carnet.',
+}: Propiedades) {
   const [dibujo, setDibujo] = useState<{ para: string; resultado: { url: string } | { error: true } } | null>(null);
   useEffect(() => {
     let vigente = true;
@@ -41,7 +50,7 @@ export function QrDelCarnet({ contenido, className = 'w-56 sm:w-72' }: Propiedad
   if (actual && 'error' in actual) {
     return (
       <p role="alert" className="text-sm font-medium text-error">
-        No pudimos dibujar el QR. Descarga el PDF del carnet.
+        {mensajeDeError}
       </p>
     );
   }
@@ -51,7 +60,7 @@ export function QrDelCarnet({ contenido, className = 'w-56 sm:w-72' }: Propiedad
   return (
     <img
       src={actual.url}
-      alt="Código QR del carnet"
+      alt={alt}
       className={`${className} aspect-square max-w-full rounded-control border border-borde-suave bg-superficie`}
     />
   );

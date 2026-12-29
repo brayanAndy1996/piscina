@@ -1,6 +1,8 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { hash } from '@node-rs/argon2';
 import sharp from 'sharp';
 import { dniInventado } from '../ayudas-caja';
+import { sembrarCupos } from './sembrar-cupos';
 import { conLaAcademia, type DatosDeLasEvaluaciones, sembrarEvaluaciones } from './sembrar-evaluaciones';
 
 // Sembrador y ayudas de la E2E de las fotos, el consentimiento y la galería (historia 014a, criterio 31; DT-19 de 013). Escribe por SQL, como dueño de
@@ -37,6 +39,9 @@ export async function sembrarMultimedia(hoy?: string): Promise<DatosDeLasFotos> 
        VALUES ($1::uuid, $2, $3, $4, 'ADMIN'::rol_usuario, $5, true)`,
       [base.academiaId, administrador.dni, administrador.nombres, administrador.apellidos, claveHash],
     );
+    // Todas las horas abiertas: sin cupo escrito, nadie podría inscribirse, renovar ni cambiar de horario (038b, criterio 16).
+    const horas = Array.from({ length: 15 }, (_, posicion) => `${String(posicion + 6).padStart(2, '0')}:00`);
+    await sembrarCupos(cliente, base.academiaId, horas);
   });
   return { ...base, administrador };
 }

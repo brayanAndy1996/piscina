@@ -46,6 +46,8 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'usuarios', columna: 'actualizado_en', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: null, privilegio: 'SELECT' },
     { tabla: 'planes', columna: null, privilegio: 'INSERT' },
+    // Lote 037a (criterio 7.3, D-43): un plan sin matrículas se elimina.
+    { tabla: 'planes', columna: null, privilegio: 'DELETE' },
     { tabla: 'planes', columna: 'nombre', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: 'veces_por_semana', privilegio: 'UPDATE' },
     { tabla: 'planes', columna: 'clases_por_mes', privilegio: 'UPDATE' },
@@ -61,13 +63,12 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'clases', columna: null, privilegio: 'SELECT' },
     { tabla: 'clases', columna: null, privilegio: 'INSERT' },
     { tabla: 'clases', columna: 'entrenador_id', privilegio: 'UPDATE' },
-    { tabla: 'clases', columna: 'aforo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'activo', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'actualizado_en', privilegio: 'UPDATE' },
     // Historia 031a (criterio 1, D-40): la vigencia de la clase (se dicta desde y hasta un mes).
     { tabla: 'clases', columna: 'vigencia_inicio', privilegio: 'UPDATE' },
     { tabla: 'clases', columna: 'vigencia_fin', privilegio: 'UPDATE' },
-    // Historia 005 (criterio 2): las siete tablas de la inscripción. `apoderados` es la única con DELETE.
+    // Historia 005 (criterio 2): las siete tablas de la inscripción. `apoderados` es la única de ellas con DELETE.
     { tabla: 'alumnos', columna: null, privilegio: 'SELECT' },
     { tabla: 'alumnos', columna: null, privilegio: 'INSERT' },
     { tabla: 'alumnos', columna: 'nombres', privilegio: 'UPDATE' },
@@ -117,14 +118,16 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'matriculas', columna: 'estado', privilegio: 'UPDATE' },
     { tabla: 'matriculas', columna: 'reserva_vence_en', privilegio: 'UPDATE' },
     { tabla: 'matriculas', columna: 'actualizado_en', privilegio: 'UPDATE' },
-    { tabla: 'matriculas', columna: 'monto_ajustado', privilegio: 'UPDATE' },
-    { tabla: 'matriculas', columna: 'motivo_ajuste', privilegio: 'UPDATE' },
     // Historia 009 (criterio 1): cada asistencia descuenta una clase de la matrícula.
     { tabla: 'matriculas', columna: 'clases_usadas', privilegio: 'UPDATE' },
-    { tabla: 'matricula_clases', columna: null, privilegio: 'SELECT' },
-    { tabla: 'matricula_clases', columna: null, privilegio: 'INSERT' },
-    // Historia 010c (criterio 34): el cambio de horario borra las clases que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
-    { tabla: 'matricula_clases', columna: null, privilegio: 'DELETE' },
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'SELECT' },
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'INSERT' },
+    // Historia 010c (criterio 34): el cambio de horario borra los días y horas que salen (segunda excepción a «sin DELETE», junto a `apoderados`).
+    { tabla: 'matricula_horarios', columna: null, privilegio: 'DELETE' },
+    // Historia 038a (criterios 1 y 2): la app cambia solo el nivel de una fila del horario (y `nivel_desde`, criterio 13 b), y lee la vista con la clase unida (`security_invoker`).
+    { tabla: 'matricula_horarios', columna: 'nivel', privilegio: 'UPDATE' },
+    { tabla: 'matricula_horarios', columna: 'nivel_desde', privilegio: 'UPDATE' },
+    { tabla: 'horarios_con_clase', columna: null, privilegio: 'SELECT' },
     // Historia 006 (criterio 2): las tres tablas de la caja. Nada se borra y los movimientos no cambian (sin UPDATE). En `cajas` solo
     // cambian el estado y `actualizado_en`; en `cierres_caja`, nada (ningún monto de un cierre cambia y, desde la 030, tampoco se registra una reapertura).
     { tabla: 'cajas', columna: null, privilegio: 'SELECT' },
@@ -137,8 +140,7 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'cierres_caja', columna: null, privilegio: 'INSERT' },
     // Historia 030 (criterio 1; D-39): sin UPDATE de la reapertura; las columnas se quedan con su historia, la app ya no las cambia.
     // Historia 007 (criterio 2): `pagos` (sin DELETE; solo cambian al resolverse el estado, quién y cuándo, el motivo y el ticket). La
-    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`) y el ajuste del administrador cambia
-    // `matriculas.monto_ajustado` y `motivo_ajuste`.
+    // confirmación pasa al alumno a `ALUMNO_ACTIVO` con su cuenta (`alumnos.estado` y `usuario_id`).
     { tabla: 'pagos', columna: null, privilegio: 'SELECT' },
     { tabla: 'pagos', columna: null, privilegio: 'INSERT' },
     { tabla: 'pagos', columna: 'estado', privilegio: 'UPDATE' },
@@ -187,27 +189,19 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
       columna,
       privilegio: 'UPDATE',
     })),
-    // Historia 015 (criterios 1 y 2): `descuentos` (se crea y se edita sin cambiar su texto, su academia ni quién lo creó: `UPDATE` solo de sus campos editables y de `actualizado_en`; sin
-    // `DELETE`: un código se desactiva, no se borra) y el `UPDATE` de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la
-    // solicitud no está pagada).
-    { tabla: 'descuentos', columna: null, privilegio: 'SELECT' },
-    { tabla: 'descuentos', columna: null, privilegio: 'INSERT' },
-    ...[
-      'descripcion',
-      'tipo',
-      'valor',
-      'fecha_inicio',
-      'fecha_fin',
-      'usos_maximos',
-      'usos_por_alumno',
-      'plan_ids',
-      'activo',
-      'actualizado_en',
-    ].map((columna) => ({ tabla: 'descuentos', columna, privilegio: 'UPDATE' })),
-    ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((columna) => ({
-      tabla: 'matriculas',
+    // Historia 041b (criterios 36 y 37): aprobar y rechazar una foto escribe quién, cuándo y el motivo.
+    ...['resuelta_por', 'resuelta_en', 'motivo_rechazo'].map((columna) => ({
+      tabla: 'multimedia',
       columna,
       privilegio: 'UPDATE',
+    })),
+    // Historia 039b (criterio 15): `cobros` (se crea y después solo cambia el ajuste del monto y `actualizado_en`; sin `DELETE`). El dinero salió de `matriculas`.
+    { tabla: 'cobros', columna: null, privilegio: 'SELECT' },
+    { tabla: 'cobros', columna: null, privilegio: 'INSERT' },
+    ...['monto_ajustado', 'motivo_ajuste', 'ajustado_por', 'ajustado_en', 'actualizado_en'].map((columna) => ({
+      tabla: 'cobros',
+      columna,
+      privilegio: 'UPDATE' as const,
     })),
     // Historia 016 (criterio 1): `clases_particulares` (se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, sin cambiar su academia, quién la creó, cuándo ni
     // su clave de idempotencia: `SELECT`, `INSERT` y `UPDATE` solo de las columnas editables y de `actualizado_en`; sin `DELETE`: una clase se cancela, no se borra). Los privilegios de
@@ -280,15 +274,87 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'logos_academia', columna: null, privilegio: 'SELECT' },
     { tabla: 'logos_academia', columna: null, privilegio: 'INSERT' },
     { tabla: 'logos_academia', columna: null, privilegio: 'UPDATE' },
-    // Historia 031b (criterio 14, D-40): `aperturas_inscripcion` (una fila por academia y mes con la fecha de apertura del mes siguiente; se crea y se cambia su apertura, sin cambiar su academia, su mes ni su
-    // creación, y la app no la borra: `SELECT`, `INSERT` y `UPDATE` solo de `abre_el`, `actualizado_por` y `actualizado_en`; sin `DELETE`).
-    { tabla: 'aperturas_inscripcion', columna: null, privilegio: 'SELECT' },
-    { tabla: 'aperturas_inscripcion', columna: null, privilegio: 'INSERT' },
-    ...['abre_el', 'actualizado_por', 'actualizado_en'].map((columna) => ({
-      tabla: 'aperturas_inscripcion',
+    // Lote 037b (criterio 6.1): `qrs_yape_academia`, con los mismos privilegios que el logo (sin `DELETE`).
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'SELECT' },
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'INSERT' },
+    { tabla: 'qrs_yape_academia', columna: null, privilegio: 'UPDATE' },
+    // Historia 038b (criterio 16): `cupos_por_hora` (una fila por academia y hora con el cupo, que también es el bloqueo del cupo; se crea y se cambia su cupo, sin cambiar su academia, su hora ni su creación, y
+    // la app no la borra: `SELECT`, `INSERT` y `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; sin `DELETE`). `clases` perdió la columna `aforo`.
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'SELECT' },
+    { tabla: 'cupos_por_hora', columna: null, privilegio: 'INSERT' },
+    ...['cupo', 'actualizado_por', 'actualizado_en'].map((columna) => ({
+      tabla: 'cupos_por_hora',
       columna,
       privilegio: 'UPDATE',
     })),
+    // Historia 042 (edición de los datos del alumno; criterios 1 y 2): el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta (dos triggers
+    // los limitan) y `cambios_datos_alumno` (la app agrega filas y lee las columnas sin valores; los valores anteriores y nuevos completos no los puede leer).
+    { tabla: 'alumnos', columna: 'dni', privilegio: 'UPDATE' },
+    ...['dni', 'nombres', 'apellidos'].map((columna) => ({ tabla: 'usuarios', columna, privilegio: 'UPDATE' })),
+    { tabla: 'cambios_datos_alumno', columna: null, privilegio: 'INSERT' },
+    ...['id', 'academia_id', 'auditoria_id', 'alumno_id', 'creado_en'].map((columna) => ({
+      tabla: 'cambios_datos_alumno',
+      columna,
+      privilegio: 'SELECT',
+    })),
+    // Historia 036b (criterio 22): las dos columnas que calcula la base con esos valores sin los datos de salud.
+    ...['valores_antes_visibles', 'valores_despues_visibles'].map((columna) => ({
+      tabla: 'cambios_datos_alumno',
+      columna,
+      privilegio: 'SELECT',
+    })),
+    // Historia 041a (criterios 10 y 11): `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven: `UPDATE` solo del estado, la resolución, la anulación del comentario y
+    // `actualizado_en`; el contenido no cambia; sin `DELETE`).
+    { tabla: 'propuestas_evaluacion', columna: null, privilegio: 'SELECT' },
+    { tabla: 'propuestas_evaluacion', columna: null, privilegio: 'INSERT' },
+    ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((columna) => ({
+      tabla: 'propuestas_evaluacion',
+      columna,
+      privilegio: 'UPDATE',
+    })),
+    { tabla: 'comentarios_alumno', columna: null, privilegio: 'SELECT' },
+    { tabla: 'comentarios_alumno', columna: null, privilegio: 'INSERT' },
+    ...[
+      'estado',
+      'resuelta_por',
+      'resuelta_en',
+      'motivo_rechazo',
+      'anulada_por',
+      'anulada_en',
+      'motivo_anulacion',
+      'actualizado_en',
+    ].map((columna) => ({ tabla: 'comentarios_alumno', columna, privilegio: 'UPDATE' })),
+    // Historia 043a (criterio 13): `bloqueos_cuenta` (un bloqueo se guarda cuando alguien bloqueado paga y se cierra una vez: `UPDATE` solo de las columnas del cierre; sin `DELETE`).
+    { tabla: 'bloqueos_cuenta', columna: null, privilegio: 'SELECT' },
+    { tabla: 'bloqueos_cuenta', columna: null, privilegio: 'INSERT' },
+    { tabla: 'bloqueos_cuenta', columna: 'reactivada_en', privilegio: 'UPDATE' },
+    { tabla: 'bloqueos_cuenta', columna: 'reactivada_por', privilegio: 'UPDATE' },
+    // Historia 043b (criterio 22): `permisos_sin_pago` (cambian el tope, lo usado, quién lo concedió o retiró y cuándo; nunca el alumno ni el mes) y `asistencias_sin_pago` (solo el aviso y el descuento). Sin `DELETE`.
+    { tabla: 'permisos_sin_pago', columna: null, privilegio: 'SELECT' },
+    { tabla: 'permisos_sin_pago', columna: null, privilegio: 'INSERT' },
+    ...['tope', 'usadas', 'concedido_por', 'concedido_en', 'retirado_por', 'retirado_en', 'actualizado_en'].map(
+      (columna) => ({ tabla: 'permisos_sin_pago', columna, privilegio: 'UPDATE' }),
+    ),
+    { tabla: 'asistencias_sin_pago', columna: null, privilegio: 'SELECT' },
+    { tabla: 'asistencias_sin_pago', columna: null, privilegio: 'INSERT' },
+    ...['avisado_por', 'avisado_en', 'matricula_id', 'descontada_en'].map((columna) => ({
+      tabla: 'asistencias_sin_pago',
+      columna,
+      privilegio: 'UPDATE' as const,
+    })),
+    // Historia 035a (criterio 1): `qr_entrenadores` (solo se regenera el token), `asistencias_entrenador` (solo se anula) y `faltas_entrenador` (solo se inserta). Sin `DELETE`.
+    { tabla: 'qr_entrenadores', columna: null, privilegio: 'SELECT' },
+    { tabla: 'qr_entrenadores', columna: null, privilegio: 'INSERT' },
+    { tabla: 'qr_entrenadores', columna: 'token', privilegio: 'UPDATE' },
+    { tabla: 'qr_entrenadores', columna: 'generado_en', privilegio: 'UPDATE' },
+    { tabla: 'qr_entrenadores', columna: 'clave_idempotencia', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: null, privilegio: 'SELECT' },
+    { tabla: 'asistencias_entrenador', columna: null, privilegio: 'INSERT' },
+    { tabla: 'asistencias_entrenador', columna: 'anulada_en', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: 'anulada_por', privilegio: 'UPDATE' },
+    { tabla: 'asistencias_entrenador', columna: 'motivo_anulacion', privilegio: 'UPDATE' },
+    { tabla: 'faltas_entrenador', columna: null, privilegio: 'SELECT' },
+    { tabla: 'faltas_entrenador', columna: null, privilegio: 'INSERT' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

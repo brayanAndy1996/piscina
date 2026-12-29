@@ -37,6 +37,8 @@ const PANEL = {
       hasta: '2026-11-30',
     },
     siguiente: null,
+    pagadoHasta: null,
+    proximoInicio: null,
   },
   mesesDeAsistencia: ['2026-11'],
 };

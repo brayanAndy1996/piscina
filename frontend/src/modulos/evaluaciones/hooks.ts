@@ -1,12 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useClavesCarnet } from '../carnet/hooks';
 import { useUsuario } from '../sesion/contexto';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
 
 /**
  * Las claves llevan la academia y la persona de la sesión: el progreso o la bandeja de otra persona o de otra academia nunca se reutilizan
- * (spec 013, criterio 27; regla de 003). `todas` cubre todo lo de evaluaciones y cambios de nivel de esta sesión.
+ * (spec 013, criterio 27; regla de 003). `todas` cubre todo lo de evaluaciones de esta sesión.
  */
 export function useClavesEvaluaciones() {
   const usuario = useUsuario();
@@ -16,7 +15,6 @@ export function useClavesEvaluaciones() {
     delEntrenador: (alumnoId: string) => [...base, 'entrenador', alumnoId] as const,
     delPersonal: (alumnoId: string) => [...base, 'personal', alumnoId] as const,
     mio: [...base, 'mio'] as const,
-    bandeja: [...base, 'bandeja'] as const,
   };
 }
 
@@ -53,19 +51,7 @@ export function useMiProgreso() {
   });
 }
 
-/** La bandeja de cambios de nivel. Se vuelve a pedir al entrar y al volver a la ventana (otra persona pudo resolver una); no se reintenta. */
-export function useCambiosDeNivel() {
-  const claves = useClavesEvaluaciones();
-  return useQuery({
-    queryKey: claves.bandeja,
-    queryFn: api.listarCambiosDeNivel,
-    retry: false,
-    refetchOnMount: 'always',
-    refetchOnWindowFocus: true,
-  });
-}
-
-/** Vuelve a pedir lo de evaluaciones y cambios de nivel de esta sesión. */
+/** Vuelve a pedir lo de evaluaciones de esta sesión. */
 function useRefrescarEvaluaciones() {
   const cliente = useQueryClient();
   const claves = useClavesEvaluaciones();
@@ -93,44 +79,6 @@ export function useRecomendarNivel() {
     mutationFn: async (entrada: Parameters<typeof api.recomendarNivel>[0]) => {
       await confirmarSesion();
       return api.recomendarNivel(entrada);
-    },
-    onSettled: refrescar,
-  });
-}
-
-/** Vuelve a pedir lo que muestra el nivel del alumno al aprobar: la bandeja, el progreso y el carnet. */
-function useRefrescarTrasResolver() {
-  const cliente = useQueryClient();
-  const claves = useClavesEvaluaciones();
-  const clavesCarnet = useClavesCarnet();
-  return () =>
-    Promise.all([
-      cliente.invalidateQueries({ queryKey: claves.todas }),
-      cliente.invalidateQueries({ queryKey: clavesCarnet.todas }),
-    ]);
-}
-
-/** Aprueba una recomendación (criterio 17). */
-export function useAprobarCambioDeNivel() {
-  const confirmarSesion = useConfirmarSesion();
-  const refrescar = useRefrescarTrasResolver();
-  return useMutation({
-    mutationFn: async (id: string) => {
-      await confirmarSesion();
-      return api.aprobarCambioDeNivel(id);
-    },
-    onSettled: refrescar,
-  });
-}
-
-/** Rechaza una recomendación con un motivo (criterio 18). */
-export function useRechazarCambioDeNivel() {
-  const confirmarSesion = useConfirmarSesion();
-  const refrescar = useRefrescarTrasResolver();
-  return useMutation({
-    mutationFn: async (entrada: Parameters<typeof api.rechazarCambioDeNivel>[0]) => {
-      await confirmarSesion();
-      return api.rechazarCambioDeNivel(entrada);
     },
     onSettled: refrescar,
   });

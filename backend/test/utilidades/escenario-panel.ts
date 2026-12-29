@@ -1,10 +1,14 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 039c (spec 039-cobro, criterio 46; D-43 punto 20, aprobada por Bryan el 23/12/2026): la mensualidad del panel suma `pagadoHasta` y `proximoInicio`.
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import pg from 'pg';
 import { expect } from 'vitest';
 import { ejecutarComo, tablasDelNegocio } from './base-datos';
+import { sqlCobroDeMatricula } from './cobros-sql';
 import type { AppCarnet } from './escenario-carnet';
 import {
   type AlumnoDeAsistencia,
@@ -16,6 +20,7 @@ import { prepararEscenarioDe009b } from './escenario-faltas';
 import { filaPagoValida, insertarPago } from './pagos';
 import { filaValida, insertarFila, type Objeto } from './inscripciones';
 import { rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 011 (panel del alumno y del apoderado). Solo usan SQL, HTTP y los contratos públicos: no importan nada de la
@@ -66,7 +71,13 @@ const ordenadas = (claves: readonly string[]): string[] => [...claves].sort();
 
 export const CLAVES_DEL_PANEL = ordenadas(['hoy', 'mesEnCurso', 'alumno', 'mensualidad', 'mesesDeAsistencia']);
 export const CLAVES_DEL_ALUMNO_DEL_PANEL = ordenadas(['nombres', 'apellidos', 'dni', 'nivel', 'edad', 'estado']);
-export const CLAVES_DE_LA_MENSUALIDAD_DEL_PANEL = ordenadas(['estado', 'actual', 'siguiente']);
+export const CLAVES_DE_LA_MENSUALIDAD_DEL_PANEL = ordenadas([
+  'estado',
+  'actual',
+  'siguiente',
+  'pagadoHasta',
+  'proximoInicio',
+]);
 export const CLAVES_DE_UNA_MENSUALIDAD_DEL_PANEL = ordenadas([
   'mes',
   'plan',
@@ -420,11 +431,11 @@ export async function sembrarDatosSensibles(
   const motivoDelAjuste = `MOTIVO-AJUSTE-UNICO-${n}`;
   await ejecutarComo(
     'propietario',
-    `UPDATE matriculas SET monto_ajustado = 88.50, motivo_ajuste = $3 WHERE academia_id = $1::uuid AND id = $2::uuid`,
+    `UPDATE cobros SET monto_ajustado = 88517, motivo_ajuste = $3, ajustado_por = (SELECT id FROM usuarios WHERE academia_id = $1::uuid AND rol = 'ADMIN' ORDER BY creado_en, id LIMIT 1), ajustado_en = now() WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
     [academiaId, alumno.matriculaId, motivoDelAjuste],
     contexto,
   );
-  textos.push(motivoDelAjuste, '88.5');
+  textos.push(motivoDelAjuste, '88517');
 
   // Una asistencia posterior con su motivo y quién la registró.
   const motivoPosterior = `MOTIVO-POSTERIOR-UNICO-${n}`;
@@ -464,19 +475,14 @@ export async function sembrarDatosSensibles(
       fecha_fin: '2026-12-31',
       clases_totales: 12,
       clases_usadas: 0,
-      es_proporcional: false,
       precio_plan: '120.00',
-      clases_por_mes_plan: 12,
       monto_calculado: '120.00',
       estado: diciembre === 'PAGADA' ? 'VIGENTE' : 'RESERVADA',
       reserva_vence_en: null,
       creado_en: new Date('2026-11-11T15:00:00.000Z'),
       actualizado_en: new Date('2026-11-11T15:00:00.000Z'),
     });
-    await insertarFila('propietario', 'matricula_clases', academiaId, {
-      matricula_id: matriculaId,
-      clase_id: opciones.claseId ?? alumno.claseId,
-    });
+    await insertarHorariosDeClases(academiaId, matriculaId, [opciones.claseId ?? alumno.claseId]);
     identificadores.push(matriculaId);
     if (diciembre === 'EN_VERIFICACION') {
       const motivoDelRechazo = `MOTIVO-RECHAZO-UNICO-${n}`;

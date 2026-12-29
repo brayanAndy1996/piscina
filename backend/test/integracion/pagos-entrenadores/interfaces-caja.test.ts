@@ -1,6 +1,7 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 17 y 18 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el egreso y el pago desde caja son de la caja de quien los hace (el administrador que paga), así que la caja de las pruebas la abre y la
 // cierra el administrador y los ingresos sembrados los registra él. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): los egresos de las interfaces van de diez en diez céntimos, así que "100.01" pasa a "100.10". El borde del efectivo disponible se sigue probando.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { codigoDeErrorDeBase } from '../../../src/infraestructura/prisma';
@@ -629,11 +630,11 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
     });
 
     describe('el efectivo disponible', () => {
-      it('criterio 16 b: un egreso de "100.01" con S/ 100.00 de efectivo lanza 409 EFECTIVO_INSUFICIENTE con { disponible: "100.00" } y no escribe; uno de "100.00" se acepta y deja el esperado en "0.00"', async () => {
+      it('criterio 16 b: un egreso de "100.10" con S/ 100.00 de efectivo lanza 409 EFECTIVO_INSUFICIENTE con { disponible: "100.00" } y no escribe; uno de "100.00" se acepta y deja el esperado en "0.00"', async () => {
         await conCaja({ monto_inicial: '100.00' });
         const antes = await filas();
 
-        const rechazado = await egresarEnLaAbierta(sinCajaId(egresoDe({ monto: decimal('100.01') })));
+        const rechazado = await egresarEnLaAbierta(sinCajaId(egresoDe({ monto: decimal('100.10') })));
 
         expect(rechazado.ok).toBe(false);
         if (!rechazado.ok) {
@@ -650,7 +651,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
         expect(totales.egresosEfectivo).toBe('100.00');
       });
 
-      it('criterio 16 b: los ingresos por Yape no cuentan como efectivo disponible: con S/ 100.00 de efectivo y S/ 500.00 por Yape, un egreso de "100.01" lanza EFECTIVO_INSUFICIENTE con { disponible: "100.00" }', async () => {
+      it('criterio 16 b: los ingresos por Yape no cuentan como efectivo disponible: con S/ 100.00 de efectivo y S/ 500.00 por Yape, un egreso de "100.10" lanza EFECTIVO_INSUFICIENTE con { disponible: "100.00" }', async () => {
         await conCaja({ monto_inicial: '100.00' });
         const alumno = await crearAlumnoDeCaja(A());
         await crearIngresoDePrueba(A(), laCaja().id, x.e.adminA.id, alumno.id, {
@@ -658,7 +659,7 @@ describe('interfaz de la caja para la 019 (criterio 16)', () => {
           monto: '500.00',
         });
 
-        const resultado = await egresarEnLaAbierta(sinCajaId(egresoDe({ monto: decimal('100.01') })));
+        const resultado = await egresarEnLaAbierta(sinCajaId(egresoDe({ monto: decimal('100.10') })));
 
         expect(resultado.ok).toBe(false);
         if (resultado.ok) return;

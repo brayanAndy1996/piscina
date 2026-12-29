@@ -25,6 +25,8 @@ interface FilaDeAsistenciaDelMes {
   /** El mes (año y mes) de la matrícula de origen si la asistencia es de una recuperación agendada (018b); nulos si no. */
   anio_origen: number | null;
   mes_origen: number | null;
+  /** `true` si es de una clase extra (045a). */
+  clase_extra: boolean;
 }
 
 interface FilaDeFaltaDelMes {
@@ -34,11 +36,12 @@ interface FilaDeFaltaDelMes {
   fecha_cerrada: string | null;
   anio_origen: number | null;
   mes_origen: number | null;
+  clase_extra: boolean;
 }
 
 /**
  * La asistencia de un alumno en un mes (spec 009b, criterio 31; D-08, D-23): las clases de su matrícula del mes (`VIGENTE` o `FINALIZADA`), cada asistencia
- * con su hora, estado y método, y cada falta sin cubrir, de la más antigua a la más nueva. Una falta cubierta aparece solo como su asistencia
+ * con su hora, estado y método, y cada falta sin cubrir, de la más antigua a la más nueva. Las horas son las guardadas con cada fila (038a), también sin clase. Una falta cubierta aparece solo como su asistencia
  * (`faltaCubierta`). Sin DNI, sin motivo y sin quién registró. Una sola transacción de la academia de la sesión, sin bloqueos, sin escribir y sin auditar. Todo lo
  * que no se puede mostrar (un id que no es UUID, que no existe, de otra academia o de un `CLIENTE`) es el mismo 404 de la 008.
  */
@@ -98,17 +101,33 @@ export class ConsultaDeAsistenciaService {
       academiaId,
       async (tx) => {
         const alumno = await leerAlumnoDelEntrenador(tx, entrenadorId, alumnoId, ahora);
-        return leerDelMes(tx, alumno.id, pedido, { claseIds: alumno.claseIdsDelEntrenador });
+        // El entrenador no ve si la asistencia fue sin pago: es un dato de cobranza.
+        return leerDelMes(tx, alumno.id, pedido, { claseIds: alumno.claseIdsDelEntrenador, sinMarcaDeSinPago: true });
       },
       { aislamiento: 'RepeatableRead' },
     );
   }
 
   private mesPedido(mes: string | undefined): MesPedido {
-    const { anio, mes: numeroDeMes } = mes === undefined ? anioYMesEnLima(this.reloj.ahora()) : partesDelMes(mes);
-    const texto = `${String(anio).padStart(4, '0')}-${String(numeroDeMes).padStart(2, '0')}`;
-    return { anio, mes: numeroDeMes, texto, desde: `${texto}-01` };
+    return pedidoDelMes(mes === undefined ? anioYMesEnLima(this.reloj.ahora()) : partesDelMes(mes));
   }
+}
+
+function pedidoDelMes({ anio, mes }: { anio: number; mes: number }): MesPedido {
+  const texto = `${String(anio).padStart(4, '0')}-${String(mes).padStart(2, '0')}`;
+  return { anio, mes, texto, desde: `${texto}-01` };
+}
+
+/**
+ * La asistencia de un alumno ya comprobado en un mes `AAAA-MM`, dentro de la transacción de quien llama (la 034 la reutiliza en R5, DT-8): exactamente el cuerpo de `delMes` de
+ * la 009b, de modo que R5, la ficha y el panel del alumno no puedan separarse (criterio 20). No comprueba al alumno: quien llama ya lo hizo en la misma transacción.
+ */
+export function leerAsistenciaDelMes(
+  tx: TransaccionAcademia,
+  alumnoId: string,
+  mes: string,
+): Promise<AsistenciaDelMes> {
+  return leerDelMes(tx, alumnoId, pedidoDelMes(partesDelMes(mes)));
 }
 
 interface MesPedido {
@@ -123,6 +142,8 @@ interface MesPedido {
 /** Opciones de `leerDelMes`: con `claseIds`, solo las asistencias y faltas de esas clases (spec 012, DT-9); sin él, todas (009b y 011). */
 interface OpcionesDeLectura {
   readonly claseIds?: readonly string[];
+  /** Con `true`, las asistencias sin pago no llevan la marca `sinPago` (043b). */
+  readonly sinMarcaDeSinPago?: boolean;
 }
 
 /**
@@ -145,41 +166,40 @@ async function leerDelMes(
          ORDER BY (estado = 'VIGENTE') DESC, creado_en DESC, id
          LIMIT 1`;
   const asistencias = await tx.cliente.$queryRaw<FilaDeAsistenciaDelMes[]>`
-        SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
-               to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
-               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen, s.llegada_en, s.estado_llegada::text AS estado_llegada, s.metodo::text AS metodo, s.registro_posterior, s.tipo::text AS tipo,
+        SELECT to_char(s.fecha, 'YYYY-MM-DD') AS fecha, to_char(s.hora_inicio, 'HH24:MI') AS hora_inicio,
+               to_char(s.hora_inicio + INTERVAL '1 hour', 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
+               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen, (ra.matricula_id IS NOT NULL) AS clase_extra, s.llegada_en, s.estado_llegada::text AS estado_llegada, s.metodo::text AS metodo, s.registro_posterior, s.tipo::text AS tipo,
                EXISTS (SELECT 1 FROM inasistencias i
                         WHERE i.academia_id = s.academia_id AND i.asistencia_id = s.id) AS falta_cubierta
           FROM asistencias s
-          JOIN clases c ON c.academia_id = s.academia_id AND c.id = s.clase_id
           LEFT JOIN recuperaciones_cierre r
             ON s.tipo = 'RECUPERACION'::tipo_asistencia AND r.academia_id = s.academia_id AND r.clase_id = s.clase_id AND r.fecha = s.fecha AND r.vigente
           LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
-          LEFT JOIN (recuperaciones_agendadas ra
-                     JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
-                     JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id)
-            ON ra.academia_id = s.academia_id AND ra.asistencia_id = s.id
-         WHERE s.academia_id = ${tx.academiaId}::uuid AND s.alumno_id = ${alumnoId}::uuid
+          LEFT JOIN recuperaciones_agendadas ra ON ra.academia_id = s.academia_id AND ra.asistencia_id = s.id
+          LEFT JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
+          LEFT JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
+         WHERE s.academia_id = ${tx.academiaId}::uuid AND s.alumno_id = ${alumnoId}::uuid AND s.clase_particular_id IS NULL
            AND s.fecha >= ${desde}::date AND s.fecha < (${desde}::date + INTERVAL '1 month')
            AND (${claseIds}::uuid[] IS NULL OR s.clase_id = ANY(${claseIds}::uuid[]))
-         ORDER BY s.fecha, COALESCE(r.hora_inicio, c.hora_inicio), s.llegada_en, s.id`;
+         ORDER BY s.fecha, s.hora_inicio, s.llegada_en, s.id`;
   const faltas = await tx.cliente.$queryRaw<FilaDeFaltaDelMes[]>`
-        SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(COALESCE(r.hora_inicio, c.hora_inicio), 'HH24:MI') AS hora_inicio,
-               to_char(COALESCE(r.hora_fin, c.hora_fin), 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
-               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen
+        SELECT to_char(i.fecha, 'YYYY-MM-DD') AS fecha, to_char(i.hora_inicio, 'HH24:MI') AS hora_inicio,
+               to_char(i.hora_inicio + INTERVAL '1 hour', 'HH24:MI') AS hora_fin, to_char(z.fecha, 'YYYY-MM-DD') AS fecha_cerrada,
+               mo.anio::int AS anio_origen, mo.mes::int AS mes_origen, (ra.matricula_id IS NOT NULL) AS clase_extra
           FROM inasistencias i
-          JOIN clases c ON c.academia_id = i.academia_id AND c.id = i.clase_id
           LEFT JOIN recuperaciones_cierre r ON r.academia_id = i.academia_id AND r.clase_id = i.clase_id AND r.fecha = i.fecha AND r.vigente
           LEFT JOIN cierres z ON z.academia_id = r.academia_id AND z.id = r.cierre_id
-          LEFT JOIN (recuperaciones_agendadas ra
-                     JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
-                     JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id)
+          LEFT JOIN recuperaciones_agendadas ra
             ON ra.academia_id = i.academia_id AND ra.alumno_id = i.alumno_id AND ra.clase_id = i.clase_id AND ra.fecha = i.fecha
-           AND ra.estado = 'AGENDADA'::estado_recuperacion_agendada AND ra.asistencia_id IS NULL AND h.matricula_origen_id = i.matricula_id
+           AND ra.estado = 'AGENDADA'::estado_recuperacion_agendada AND ra.asistencia_id IS NULL
+           AND COALESCE(ra.matricula_id, (SELECT x.matricula_origen_id FROM clases_recuperables x
+                                           WHERE x.academia_id = ra.academia_id AND x.id = ra.clase_recuperable_id)) = i.matricula_id
+          LEFT JOIN clases_recuperables h ON h.academia_id = ra.academia_id AND h.id = ra.clase_recuperable_id
+          LEFT JOIN matriculas mo ON mo.academia_id = h.academia_id AND mo.id = h.matricula_origen_id
          WHERE i.academia_id = ${tx.academiaId}::uuid AND i.alumno_id = ${alumnoId}::uuid AND i.asistencia_id IS NULL
            AND i.fecha >= ${desde}::date AND i.fecha < (${desde}::date + INTERVAL '1 month')
            AND (${claseIds}::uuid[] IS NULL OR i.clase_id = ANY(${claseIds}::uuid[]))
-         ORDER BY i.fecha, COALESCE(r.hora_inicio, c.hora_inicio), i.id`;
+         ORDER BY i.fecha, i.hora_inicio, i.id`;
 
   const registros = [
     ...asistencias.map((fila) => ({
@@ -195,8 +215,11 @@ async function leerDelMes(
         faltaCubierta: fila.falta_cubierta,
         ...(fila.fecha_cerrada === null ? {} : { recuperacion: { fechaCerrada: fila.fecha_cerrada } }),
         ...marcaDeLaAgendada(fila),
+        ...marcaDeExtra(fila),
         // 020 (criterio 28): una autorizada en otro horario lo dice, sin quién la autorizó ni el motivo; las demás no llevan la clave.
         ...(fila.tipo === 'FUERA_HORARIO' ? { fueraDeHorario: true as const } : {}),
+        // 043b (criterio 37): asistida sin pagar, también después de pagar el mes.
+        ...(fila.tipo === 'SIN_PAGO' && opciones.sinMarcaDeSinPago !== true ? { sinPago: true as const } : {}),
       },
     })),
     ...faltas.map((fila) => ({
@@ -207,6 +230,7 @@ async function leerDelMes(
         clase: { horaInicio: fila.hora_inicio, horaFin: fila.hora_fin },
         ...(fila.fecha_cerrada === null ? {} : { recuperacion: { fechaCerrada: fila.fecha_cerrada } }),
         ...marcaDeLaAgendada(fila),
+        ...marcaDeExtra(fila),
       },
     })),
   ]
@@ -239,4 +263,9 @@ function marcaDeLaAgendada(fila: {
 }): { recuperacionAgendada: { mesOrigen: string } } | Record<string, never> {
   if (fila.anio_origen === null || fila.mes_origen === null) return {};
   return { recuperacionAgendada: { mesOrigen: textoDelMes({ anio: fila.anio_origen, mes: fila.mes_origen }) } };
+}
+
+/** La clave `claseExtra` de una asistencia o falta de una clase extra (045a, criterio 23). */
+function marcaDeExtra(fila: { clase_extra: boolean }): { claseExtra: true } | Record<string, never> {
+  return fila.clase_extra ? { claseExtra: true } : {};
 }

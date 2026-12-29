@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): no hay recuperaciones ni particulares en domingo: las del domingo 13/12 pasan al sábado 19/12. No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -123,7 +124,7 @@ describe('las recuperaciones a la vez con el marcado, las faltas, las particular
   });
 
   describe('el cambio de la recuperación y el marcado en el borde de su inicio', () => {
-    const cambio = () => cuerpoCambioDeRecuperacion({ fecha: '2026-12-13', horaInicio: '10:00' });
+    const cambio = () => cuerpoCambioDeRecuperacion({ fecha: '2026-12-19', horaInicio: '10:00' });
 
     it('un instante antes del inicio, con el cambio primero: el cambio responde 200 y el marcado FUERA_DE_HORARIO; no queda ninguna asistencia', async () => {
       const { cierre } = await delLunes();
@@ -138,7 +139,7 @@ describe('las recuperaciones a la vez con el marcado, las faltas, las particular
       expect(respuestas[0]?.status, respuestas[0]?.texto.slice(0, 300)).toBe(200);
       rechazoDe(respuestas[1] as RespuestaApi, 'FUERA_DE_HORARIO', 'AMARILLA');
       expect(await asistenciasDe(A(), alumno.alumnoId)).toEqual([]);
-      expect((await leerRecuperaciones(A()))[0]).toMatchObject({ fecha: '2026-12-13', hora_inicio: '10:00' });
+      expect((await leerRecuperaciones(A()))[0]).toMatchObject({ fecha: '2026-12-19', hora_inicio: '10:00' });
     });
 
     it.each([
@@ -305,7 +306,7 @@ describe('las recuperaciones a la vez con el marcado, las faltas, las particular
             esc.cookies.admin2,
             cierre.id,
             esc.lunes19.id,
-            cuerpoRecuperacion({ fecha: '2026-12-13', horaInicio: '10:00' }),
+            cuerpoRecuperacion({ fecha: '2026-12-19', horaInicio: '10:00' }),
           ),
       ]);
 

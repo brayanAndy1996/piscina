@@ -1,3 +1,5 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las particulares van de 06:00 a 21:00 (antes de 08:00 a 20:00).
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -55,6 +57,10 @@ describe('contratos de las clases particulares (spec 016, criterio 37)', () => {
       ['19:30', 30],
       ['19:00', 60],
       ['18:00', 120],
+      ['06:00', 60],
+      ['07:45', 60],
+      ['20:00', 60],
+      ['20:30', 30],
     ])('%s con %i minutos se acepta', (hora, duracion) => {
       expect(horarioClaseParticularSchema.safeParse({ horaInicio: hora, duracionMinutos: duracion }).success).toBe(
         true,
@@ -63,8 +69,8 @@ describe('contratos de las clases particulares (spec 016, criterio 37)', () => {
     });
 
     it.each([
-      ['19:15', 60, 'duracionMinutos'],
-      ['07:45', 60, 'horaInicio'],
+      ['20:15', 60, 'duracionMinutos'],
+      ['05:45', 60, 'horaInicio'],
       ['10:10', 60, 'horaInicio'],
       ['10:00:00', 60, 'horaInicio'],
       ['10:00', 135, 'duracionMinutos'],
@@ -119,8 +125,8 @@ describe('contratos de las clases particulares (spec 016, criterio 37)', () => {
       expect(camposConError(resultado)).toContain(campo);
     });
 
-    it('una clase que termina después de las 20:00 se rechaza', () => {
-      const resultado = crearClaseParticularSchema.safeParse({ ...alta(), horaInicio: '19:15', duracionMinutos: 60 });
+    it('una clase que termina después de las 21:00 se rechaza', () => {
+      const resultado = crearClaseParticularSchema.safeParse({ ...alta(), horaInicio: '20:15', duracionMinutos: 60 });
 
       expect(resultado.success).toBe(false);
     });
@@ -218,7 +224,7 @@ describe('contratos de las clases particulares (spec 016, criterio 37)', () => {
       enviadoEn: '2026-11-11T14:40:00.000Z',
       solicitud: null,
       cliente: { nombres: 'Rocío', apellidos: 'Vega Díaz', dni: '12345678' },
-      mes: '2026-12',
+      periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
       mesTerminado: false,
     });
     const delaClase = () => ({
@@ -264,16 +270,32 @@ describe('contratos de las clases particulares (spec 016, criterio 37)', () => {
       expect(ticketSchema.safeParse(ticket({ concepto: 'CLASE_PARTICULAR' })).success).toBe(false);
       expect(
         ticketSchema.safeParse(
-          ticket({ concepto: 'CLASE_PARTICULAR', claseParticular: clase, plan: { nombre: 'Plan' }, mes: '2026-12' }),
+          ticket({
+            concepto: 'CLASE_PARTICULAR',
+            claseParticular: clase,
+            plan: { nombre: 'Plan' },
+            periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
+          }),
         ).success,
       ).toBe(false);
       expect(
-        ticketSchema.safeParse(ticket({ concepto: 'MENSUALIDAD', plan: { nombre: 'Plan' }, mes: '2026-12' })).success,
+        ticketSchema.safeParse(
+          ticket({
+            concepto: 'MENSUALIDAD',
+            plan: { nombre: 'Plan' },
+            periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
+          }),
+        ).success,
       ).toBe(true);
       expect(ticketSchema.safeParse(ticket({ concepto: 'MENSUALIDAD' })).success).toBe(false);
       expect(
         ticketSchema.safeParse(
-          ticket({ concepto: 'MENSUALIDAD', plan: { nombre: 'Plan' }, mes: '2026-12', claseParticular: clase }),
+          ticket({
+            concepto: 'MENSUALIDAD',
+            plan: { nombre: 'Plan' },
+            periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
+            claseParticular: clase,
+          }),
         ).success,
       ).toBe(false);
     });

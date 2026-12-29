@@ -1,9 +1,10 @@
 import type { PagoDeReporte, RespuestaPagosYapeTransferencia } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
-import { formatearFechaCalendario, formatearFechaHora, formatearMesCorto } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
+import { CeldaDePeriodo } from './CeldaDePeriodo';
 import { ETIQUETA_DE_CONCEPTO, ETIQUETA_DE_ESTADO_DE_PAGO } from './formato';
 import { type Columna, Tabla } from './Tabla';
 
@@ -27,7 +28,7 @@ const COLUMNAS_DE_PAGO: readonly Columna<PagoDeReporte>[] = [
   { titulo: 'Monto', numerica: true, celda: (pago) => <strong>{formatearSoles(pago.monto)}</strong> },
   { titulo: 'Alumno o cliente', celda: (pago) => nombreDe(pago.persona) },
   { titulo: 'Concepto', celda: (pago) => ETIQUETA_DE_CONCEPTO[pago.concepto] },
-  { titulo: 'Mes', celda: (pago) => (pago.mes === null ? SIN_VALOR : formatearMesCorto(pago.mes)) },
+  { titulo: 'Mes', celda: (pago) => <CeldaDePeriodo periodo={pago.periodo} /> },
   { titulo: 'N.º de operación', celda: (pago) => pago.numeroOperacion ?? SIN_VALOR },
   {
     titulo: 'Fecha de la operación',

@@ -104,6 +104,7 @@ export function DialogoEgreso({ caja, alCerrar, alRegistrar, alFallar }: Propied
             inputMode="decimal"
             autoComplete="off"
             placeholder="0.00"
+            ayuda="En efectivo no hay monedas de menos de S/ 0.10."
             error={formState.errors.monto?.message}
             {...register('monto', { onChange: () => clearErrors('monto') })}
           />

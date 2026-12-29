@@ -1,21 +1,39 @@
-import type { MatriculaDelHorario, NivelNatacion, RespuestaCambioHorario } from '@aquagestion/contratos';
+import type {
+  Bloque,
+  DiaSemana,
+  HoraDeLaOferta,
+  MatriculaDelHorario,
+  NivelNatacion,
+  RespuestaCambioHorario,
+} from '@aquagestion/contratos';
+import { horaFinDe } from '@aquagestion/contratos';
 import { anioYMesEnLima } from '../../comun/fechas';
+import { sinCupoEnHoras } from '../../comun/errores';
 import type { TransaccionAcademia } from '../../infraestructura/prisma';
-import { clasesFueraDeVigencia } from '../clases';
-import { ordenDeClases } from '../clases/dominio/clase';
-import { type ErrorDeSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesVigentes, leerPlan } from '../inscripciones/lectura';
-import { type ClaseElegida, clasesRestantes } from '../matriculas';
+import { leerHorasAbiertas } from '../clases';
+import { leerPlan } from '../inscripciones/lectura';
+import {
+  type ClaseElegida,
+  claveDeDiaYHora,
+  clasesRestantes,
+  type DiaYHoraDelHorario,
+  leerHorarioDeLaMatricula,
+} from '../matriculas';
 import { cuposDelHorario } from './cupo-del-horario';
-import { type DiferenciaDeClases, sePuedeCambiarElHorario } from './dominio/horario';
+import { sePuedeCambiarElHorario } from './dominio/horario';
+import { indiceDeMes } from './dominio/meses';
 import { inicioDelMesEnLima, textoDelMes } from './dominio/ventana';
-import { sinCupoParaRenovar } from './errores';
-import { leerClasesDeLaMatricula, leerMatriculasParaElCambio, type MatriculaParaElCambio } from './lectura';
+import {
+  aClaseDeMensualidad,
+  leerClasesDeLaMatricula,
+  leerMatriculasParaElCambio,
+  type MatriculaParaElCambio,
+} from './lectura';
 
 /**
- * Lo que el cambio de horario de una matrícula (010c) y el cambio de nivel directo con clases (029, criterio 2.6) comparten: la lectura de las matrículas modificables con su
- * oferta, el cupo de las clases que entran, las escrituras de `matricula_clases` y la respuesta. Una sola cuenta de cupo y una sola escritura, para que las dos rutas no puedan
- * diverger (RN-11). Nada de aquí toma bloqueos: quien llama ya los tomó, en el orden de bloqueos del criterio 39 de 010.
+ * Lo que el cambio de horario de una matrícula (010c) y el cambio de nivel directo con horario (029, criterio 2.6) comparten: la lectura de las matrículas modificables con su oferta, el cupo de los días y
+ * horas que entran, la escritura del horario (`matricula_horarios`) y la respuesta. Una sola cuenta de cupo y una sola escritura, para que las dos rutas no puedan diverger. Nada de aquí toma bloqueos:
+ * quien llama ya los tomó, en el orden de bloqueos del criterio 39 de 010.
  */
 
 export const ACCION_HORARIO_CAMBIADO = 'MATRICULA_HORARIO_CAMBIADO';
@@ -27,45 +45,41 @@ export function exigir<T>(valor: T | undefined, descripcion: string): T {
 }
 
 /**
- * Los errores de la selección sin la posición de la clase: el cuerpo de un rechazo no distingue una clase que no existe de una de otra academia ni cuál de
- * las pedidas falló (criterio 41), así que cada mensaje sale una sola vez, en el campo de la lista. La excepción es una clase de la academia que no se dicta
- * en el mes de la matrícula (031a, criterio 7): se ve y se encuentra con sus propios ids, así que conserva su posición (`claseIds.N`, en `conPosicion`).
+ * Las horas abiertas en los días y franjas del plan, por día y hora: lo que se puede elegir al renovar o cambiar el horario (criterio 27). La hora de la clase no importa.
  */
-export function erroresUniformes(
-  errores: readonly ErrorDeSeleccion[],
-  conPosicion: ReadonlySet<string> = new Set(),
-): ErrorDeSeleccion[] {
-  const vistos = new Set<string>();
-  const salida: ErrorDeSeleccion[] = [];
-  for (const error of errores) {
-    if (conPosicion.has(error.campo)) {
-      salida.push(error);
-    } else if (!vistos.has(error.mensaje)) {
-      vistos.add(error.mensaje);
-      salida.push({ campo: 'claseIds', mensaje: error.mensaje });
-    }
-  }
-  return salida;
+export function horarioDelPlan(
+  plan: { readonly diasPermitidos: readonly number[]; readonly franjasPermitidas: readonly string[] },
+  abiertas: ReadonlyMap<string, number>,
+): { diaSemana: DiaSemana; horaInicio: Bloque }[] {
+  const dias = [...plan.diasPermitidos].sort((a, b) => a - b);
+  const horas = [...abiertas.keys()].filter((hora) => plan.franjasPermitidas.includes(hora)).sort();
+  return dias.flatMap((diaSemana) =>
+    horas.map((hora) => ({ diaSemana: diaSemana as DiaSemana, horaInicio: hora as Bloque })),
+  );
 }
 
-/**
- * Las clases que entran al cambio, ya bloqueadas, con `activo: false` las que no se dictan en el mes de la matrícula (031a, criterio 7, DT-3 y DT-7), y las posiciones
- * (`claseIds.N`, según `pedidas`) de esas clases, que el rechazo conserva (`erroresUniformes`). La vigencia se lee de las filas ya bloqueadas.
- */
-export async function clasesDelCambioConVigencia<T extends { id: string; activo: boolean }>(
-  tx: TransaccionAcademia,
-  bloqueadas: readonly T[],
-  pedidas: readonly string[],
-  mes: { anio: number; mes: number },
-): Promise<{ disponibles: T[]; conPosicion: Set<string> }> {
-  const fuera = await clasesFueraDeVigencia(
-    tx,
-    bloqueadas.map((clase) => clase.id),
-    mes,
-  );
-  const disponibles = bloqueadas.map((clase) => (fuera.has(clase.id) ? { ...clase, activo: false } : clase));
-  const conPosicion = new Set(pedidas.flatMap((id, posicion) => (fuera.has(id) ? [`claseIds.${posicion}`] : [])));
-  return { disponibles, conPosicion };
+/** Une días y horas sin repetir, por día y hora (la oferta de varios planes). */
+export function unirHorarios(
+  listas: readonly (readonly { diaSemana: DiaSemana; horaInicio: Bloque }[])[],
+): { diaSemana: DiaSemana; horaInicio: Bloque }[] {
+  const vistos = new Map<string, { diaSemana: DiaSemana; horaInicio: Bloque }>();
+  for (const fila of listas.flat()) vistos.set(claveDeDiaYHora(fila.diaSemana, fila.horaInicio), fila);
+  return [...vistos.values()].sort((a, b) => a.diaSemana - b.diaSemana || a.horaInicio.localeCompare(b.horaInicio));
+}
+
+/** La forma de «Cambiar horario» de un día y una hora en el mes de una matrícula: el cupo libre (nunca negativo) y si el lugar le está apartado. */
+function aHoraDeLaOferta(
+  fila: { readonly diaSemana: DiaSemana; readonly horaInicio: Bloque },
+  libre: number,
+  conPrioridad: boolean,
+): HoraDeLaOferta {
+  return {
+    diaSemana: fila.diaSemana,
+    horaInicio: fila.horaInicio,
+    horaFin: horaFinDe(fila.horaInicio),
+    cuposRestantes: Math.max(0, libre),
+    conPrioridad,
+  };
 }
 
 export interface MatriculaConOferta {
@@ -75,9 +89,9 @@ export interface MatriculaConOferta {
 }
 
 /**
- * Las matrículas del alumno que `sePuedeCambiarElHorario` acepta con el «ahora» dado, por mes; de cada una, el plan tal como está hoy y las clases activas del `nivel`
- * pedido que ese plan deja elegir (día y franja), con el cupo de `cuposDelHorario` recortado a 0 (criterio 46 de 010). Con `vaciarSiElPlanNoAplica`, un plan que no
- * se ofrece para el `nivel` deja `clasesDelPlan` vacío (criterio 2.1 de 029). Sin bloquear, sin escribir y sin auditar.
+ * Las matrículas del alumno que `sePuedeCambiarElHorario` acepta con el «ahora» dado (de M en adelante, 039c), por mes; de cada una, el plan tal como está hoy y las horas abiertas en sus días y franjas, con el
+ * cupo de su mes (`cuposDelHorario`, una sola vez para todos los meses) recortado a 0 (criterio 46 de 010; 038b, criterio 27). Con `vaciarSiElPlanNoAplica`, un plan que no se ofrece para el `nivel` deja
+ * `horasDelPlan` vacío (criterio 2.1 de 029). Sin bloquear, sin escribir y sin auditar.
  */
 export async function leerMatriculasConOferta(
   tx: TransaccionAcademia,
@@ -93,120 +107,116 @@ export async function leerMatriculasConOferta(
   const matriculas = (await leerMatriculasParaElCambio(tx, alumnoId)).filter((matricula) =>
     sePuedeCambiarElHorario(matricula, mesEnCurso),
   );
+  if (matriculas.length === 0) return [];
+  const abiertas = await leerHorasAbiertas(tx);
 
-  const salida: MatriculaConOferta[] = [];
+  const datos = [];
   for (const matricula of matriculas) {
     // El plan de una matrícula existe siempre: la llave foránea compuesta (academia_id, plan_id) lo garantiza.
     const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
     const planAplica = plan.nivelesAplicables.includes(nivel);
-    const clases = await leerClasesDeLaMatricula(tx, matricula.id);
-    // Las clases vigentes en el mes de esta matrícula (031a, criterio 7): cada matrícula tiene su mes.
-    const activas = (await leerClasesVigentes(tx, { anio: matricula.anio, mes: matricula.mes }))
-      .filter((clase) => clase.nivel === nivel)
-      .sort(ordenDeClases);
-    const delPlan =
-      entrada.vaciarSiElPlanNoAplica && !planAplica
-        ? []
-        : activas.filter(
-            (clase) =>
-              plan.diasPermitidos.includes(clase.diaSemana) && plan.franjasPermitidas.includes(clase.horaInicio),
-          );
-    const { cupoLibrePorClase, esMesSiguiente, titulares } = await cuposDelHorario(tx, {
-      alumnoId,
-      mesDeLaMatricula: { anio: matricula.anio, mes: matricula.mes },
-      mesEnCurso,
-      ahora,
-      clases: delPlan,
-      propias: new Set(clases.map((clase) => clase.id)),
-    });
-    salida.push({
-      planAplica,
-      matricula: {
-        id: matricula.id,
-        mes: textoDelMes(matricula),
-        estado: matricula.estado === 'VIGENTE' ? 'VIGENTE' : 'EN_VERIFICACION',
-        plan: {
-          id: plan.id,
-          nombre: plan.nombre,
-          vecesPorSemana: plan.vecesPorSemana,
-          diasPermitidos: [...plan.diasPermitidos],
-          franjasPermitidas: [...plan.franjasPermitidas],
-        },
-        clases,
-        clasesTotales: matricula.clasesTotales,
-        clasesUsadas: matricula.clasesUsadas,
-        clasesDelPlan: delPlan.map((clase) => ({
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana,
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-          cuposRestantes: Math.max(0, exigir(cupoLibrePorClase.get(clase.id), 'el cupo de una clase del plan')),
-          conPrioridad: esMesSiguiente && titulares.has(clase.id),
-        })),
-      },
-    });
+    const horario = await leerHorarioDeLaMatricula(tx, matricula.id);
+    // Con `vaciarSiElPlanNoAplica`, un plan que no vale para el nivel no ofrece nada.
+    const delPlan = entrada.vaciarSiElPlanNoAplica && !planAplica ? [] : horarioDelPlan(plan, abiertas);
+    datos.push({ matricula, plan, planAplica, horario, delPlan });
   }
-  return salida;
+  const { libres, titulares } = await cuposDelHorario(tx, {
+    renovacion: false,
+    alumnoId,
+    meses: datos.map(({ matricula }) => ({ anio: matricula.anio, mes: matricula.mes })),
+    mesEnCurso,
+    ahora,
+    horario: unirHorarios(datos.map(({ delPlan }) => delPlan)),
+    cupos: abiertas,
+    propias: new Map(
+      datos.map(({ matricula, horario }) => [
+        indiceDeMes(matricula),
+        new Set(horario.map((fila) => claveDeDiaYHora(fila.diaSemana, fila.horaInicio))),
+      ]),
+    ),
+  });
+
+  return datos.map(({ matricula, plan, planAplica, horario, delPlan }, i) => ({
+    planAplica,
+    matricula: {
+      id: matricula.id,
+      mes: textoDelMes(matricula),
+      estado: matricula.estado === 'VIGENTE' ? 'VIGENTE' : 'EN_VERIFICACION',
+      plan: {
+        id: plan.id,
+        nombre: plan.nombre,
+        vecesPorSemana: plan.vecesPorSemana,
+        diasPermitidos: [...plan.diasPermitidos],
+        franjasPermitidas: [...plan.franjasPermitidas],
+      },
+      clases: horario.map(aClaseDeMensualidad),
+      clasesTotales: matricula.clasesTotales,
+      clasesUsadas: matricula.clasesUsadas,
+      horasDelPlan: delPlan.map((fila) => {
+        const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
+        return aHoraDeLaOferta(
+          fila,
+          exigir(libres.get(clave)?.[i], 'el cupo de un día y hora de la oferta'),
+          titulares[i]?.has(clave) === true,
+        );
+      }),
+    },
+  }));
+}
+
+/** Lo que entra en el horario de la matrícula de un mes. */
+export interface CambioDeUnMes {
+  readonly matricula: Pick<MatriculaParaElCambio, 'anio' | 'mes'>;
+  readonly entran: readonly DiaYHoraDelHorario[];
+  /** Las claves que la matrícula ya tiene: su propio lugar no cuenta. */
+  readonly propias: ReadonlySet<string>;
 }
 
 /**
- * El cupo de cada clase que entra, para este alumno y en el mes de la matrícula (criterio 36 de 010); las que se quedan no se vuelven a comprobar. La misma cuenta que
- * la lectura (`leerMatriculasConOferta`). `SIN_CUPO` con las clases sin lugar si alguna no tiene cupo libre de 1 o más. Las clases deben estar bloqueadas con
- * `bloquearClasesParaCupo` (`aforos` es el aforo leído con ese bloqueo).
+ * El cupo de cada día y hora que entra, para este alumno y en el mes de cada matrícula (criterio 36 de 010; 038b, criterio 27; 039c, criterio 42): los que se quedan no se vuelven a comprobar, aunque su hora esté
+ * cerrada o pasada de cupo. La misma cuenta que la lectura (`leerMatriculasConOferta`), de todos los meses a la vez. Todo o nada: `SIN_CUPO` con los días y horas sin lugar, en el orden pedido, y, con `conMeses`,
+ * los meses de cada uno. Las horas deben estar bloqueadas (`cupos` son los de ese bloqueo).
  */
 export async function exigirCupoDeLasQueEntran(
   tx: TransaccionAcademia,
   entrada: {
     readonly alumnoId: string;
-    readonly matricula: MatriculaParaElCambio;
     readonly mesEnCurso: { anio: number; mes: number };
     readonly ahora: Date;
-    readonly entran: readonly string[];
-    readonly aforos: ReadonlyMap<string, number>;
-    readonly propias: ReadonlySet<string>;
+    readonly cupos: ReadonlyMap<string, number>;
+    readonly cambios: readonly CambioDeUnMes[];
+    readonly conMeses: boolean;
   },
 ): Promise<void> {
-  if (entrada.entran.length === 0) return;
-  const { cupoLibrePorClase } = await cuposDelHorario(tx, {
+  const entran = new Map(
+    entrada.cambios
+      .flatMap((cambio) => cambio.entran)
+      .map((fila) => [claveDeDiaYHora(fila.diaSemana, fila.horaInicio), fila]),
+  );
+  if (entran.size === 0) return;
+  const meses = entrada.cambios.map(({ matricula }) => ({ anio: matricula.anio, mes: matricula.mes }));
+  const { libres } = await cuposDelHorario(tx, {
+    renovacion: false,
     alumnoId: entrada.alumnoId,
-    mesDeLaMatricula: { anio: entrada.matricula.anio, mes: entrada.matricula.mes },
+    meses,
     mesEnCurso: entrada.mesEnCurso,
     ahora: entrada.ahora,
-    clases: entrada.entran.map((id) => ({
-      id,
-      aforo: exigir(entrada.aforos.get(id), 'una clase que entra, ya validada'),
-    })),
-    propias: entrada.propias,
+    horario: [...entran.values()],
+    cupos: entrada.cupos,
+    propias: new Map(entrada.cambios.map((cambio) => [indiceDeMes(cambio.matricula), cambio.propias])),
   });
-  const sinLugar = entrada.entran.filter(
-    (id) => exigir(cupoLibrePorClase.get(id), 'el cupo de una clase que entra') < 1,
-  );
-  if (sinLugar.length > 0) throw sinCupoParaRenovar(sinLugar);
+  const sinLugar = [...entran].flatMap(([clave, fila]) => {
+    const llenos = entrada.cambios.flatMap((cambio, i) => {
+      const entra = cambio.entran.some((f) => claveDeDiaYHora(f.diaSemana, f.horaInicio) === clave);
+      const libre = entra ? exigir(libres.get(clave)?.[i], 'el cupo de lo que entra') : 1;
+      return libre < 1 ? [textoDelMes(cambio.matricula)] : [];
+    });
+    return llenos.length === 0 ? [] : [{ ...fila, ...(entrada.conMeses ? { meses: llenos } : {}) }];
+  });
+  if (sinLugar.length > 0) throw sinCupoEnHoras(sinLugar);
 }
 
-/** Escribe el cambio: las filas de las clases que salen se borran y las que entran se insertan con `agregada_en` = «ahora»; las que se quedan no cambian (criterio 37 de 010). */
-export async function escribirCambioDeClases(
-  tx: TransaccionAcademia,
-  matriculaId: string,
-  diferencia: DiferenciaDeClases,
-  ahora: Date,
-): Promise<void> {
-  if (diferencia.salen.length > 0) {
-    await tx.cliente.$executeRaw`
-      DELETE FROM matricula_clases
-       WHERE academia_id = ${tx.academiaId}::uuid AND matricula_id = ${matriculaId}::uuid
-         AND clase_id = ANY(${[...diferencia.salen]}::uuid[])`;
-  }
-  if (diferencia.entran.length > 0) {
-    await tx.cliente.$executeRaw`
-      INSERT INTO matricula_clases (academia_id, matricula_id, clase_id, agregada_en)
-      SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, clase.id, ${ahora}::timestamptz
-        FROM unnest(${[...diferencia.entran]}::uuid[]) AS clase(id)`;
-  }
-}
-
-/** La matrícula tal como queda (criterio 35 de 010): sus clases, las que le quedan por usar sin cambios y las ocurrencias del nuevo horario que faltan. */
+/** La matrícula tal como queda (criterio 35 de 010): su horario, las clases que le quedan por usar sin cambios y las ocurrencias del nuevo horario que faltan. */
 export async function responderMatricula(
   tx: TransaccionAcademia,
   matricula: MatriculaParaElCambio,
@@ -214,11 +224,12 @@ export async function responderMatricula(
   ahora: Date,
 ): Promise<RespuestaCambioHorario['matricula']> {
   const clases = await leerClasesDeLaMatricula(tx, matricula.id);
+  // También los días sin clase cuentan: el alumno asiste igual (P4).
   const elegidas: ClaseElegida[] = clases.map((clase) => ({
     diaSemana: clase.diaSemana,
     horaInicio: clase.horaInicio,
   }));
-  // Del mes en curso se cuenta desde «ahora» (la clase de hoy cuenta si todavía no empezó); del siguiente, desde las 00:00 de Lima del día 1 (DT-6).
+  // Del mes en curso se cuenta desde «ahora» (la clase de hoy cuenta si todavía no empezó); de un mes futuro, desde las 00:00 de Lima del día 1 (DT-6).
   const esDelMesEnCurso = matricula.anio === mesEnCurso.anio && matricula.mes === mesEnCurso.mes;
   const desde = esDelMesEnCurso ? ahora : inicioDelMesEnLima({ anio: matricula.anio, mes: matricula.mes });
   return {

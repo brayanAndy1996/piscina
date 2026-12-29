@@ -37,7 +37,6 @@ describe('el horario del entrenador y su orden (criterio 10)', () => {
       nivel: 'AVANZADO',
       dia_semana: dia,
       hora_inicio: hora,
-      aforo: 20,
       activo,
     });
 
@@ -133,7 +132,6 @@ describe('el horario del entrenador y su orden (criterio 10)', () => {
       nivel: 'AVANZADO',
       dia_semana: 5,
       hora_inicio: '18:00',
-      aforo: 20,
       activo: false,
     });
 

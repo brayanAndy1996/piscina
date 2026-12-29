@@ -1,4 +1,5 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
+import { periodoDeMeses } from '@aquagestion/contratos';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { olvidarVersionesDeLogo } from '../../lib/logo';
 import { mostrar, sesionDe, simularApi } from '../../pruebas-api';
@@ -30,7 +31,7 @@ beforeEach(() => {
           alumno: { nombres: 'Lucía Fernanda', apellidos: 'Prado Quispe' },
           concepto: 'INSCRIPCION',
           plan: { nombre: 'Plan 3 veces' },
-          mes: '2026-11',
+          periodo: periodoDeMeses('2026-11'),
           metodo: 'EFECTIVO',
           numeroOperacion: null,
           monto: '88.00',

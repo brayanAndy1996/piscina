@@ -7,7 +7,7 @@ import {
   APELLIDOS_MATERNOS_POR_ACADEMIA,
   cantidadDeEntrenadores,
   clasesDelMes,
-  clasesQuePasanSuAforo,
+  horasQuePasanSuCupo,
   diaDeCobro,
   diasDelMes,
   diaIso,
@@ -119,7 +119,7 @@ describe('criterio 13: contenido por academia', () => {
     expect(cantidadDeEntrenadores(701)).toBe(15);
   });
 
-  it('el horario cubre lunes a sábado, de 08:00 a 19:00, con los tres niveles y aforos de 20 a 50', () => {
+  it('el horario cubre lunes a sábado, de 08:00 a 19:00, con los tres niveles y un cupo por hora de 60 a 150', () => {
     const academia = siembra().academias[0]!;
     expect(academia.clases).toHaveLength(6 * 12 * 3);
     expect(new Set(academia.clases.map((c) => c.diaSemana))).toEqual(new Set([1, 2, 3, 4, 5, 6]));
@@ -127,9 +127,12 @@ describe('criterio 13: contenido por academia', () => {
       new Set([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]),
     );
     expect(new Set(academia.clases.map((c) => c.nivel))).toEqual(new Set(NIVELES));
-    for (const clase of siembra().academias.flatMap((a) => a.clases)) {
-      expect(clase.aforo).toBeGreaterThanOrEqual(20);
-      expect(clase.aforo).toBeLessThanOrEqual(50);
+    for (const { cupos } of siembra().academias) {
+      expect(cupos.map((fila) => fila.hora)).toEqual([8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]);
+      for (const { cupo } of cupos) {
+        expect(cupo).toBeGreaterThanOrEqual(60);
+        expect(cupo).toBeLessThanOrEqual(150);
+      }
     }
   });
 
@@ -179,7 +182,7 @@ describe('criterio 13: contenido por academia', () => {
     expect(proporcion).toBeLessThan(0.13);
   });
 
-  it('ninguna clase pasa su aforo, con distintos tamaños y semillas', () => {
+  it('ninguna hora pasa su cupo, con distintos tamaños y semillas', () => {
     for (const cambios of [
       {},
       { alumnos: 100, academias: 3 },
@@ -188,7 +191,7 @@ describe('criterio 13: contenido por academia', () => {
       { alumnos: 1500, academias: 4, semilla: 99 },
     ]) {
       for (const academia of siembra(cambios).academias) {
-        expect(clasesQuePasanSuAforo(academia), `${JSON.stringify(cambios)} ${academia.nombreCorto}`).toEqual([]);
+        expect(horasQuePasanSuCupo(academia), `${JSON.stringify(cambios)} ${academia.nombreCorto}`).toEqual([]);
       }
     }
   });
@@ -312,7 +315,7 @@ describe('criterio 15: franja pico', () => {
     expect(franjaPicoDe(new Date(instante))).toBeNull();
   });
 
-  it('cada academia tiene en la franja pico sus 3 clases con el 15 % de sus alumnos, sin pasar el aforo, y todos vigentes', () => {
+  it('cada academia tiene en la franja pico sus 3 clases con el 15 % de sus alumnos, sin pasar el cupo, y todos vigentes', () => {
     const s = siembra();
     expect(s.franjaPico).toEqual({ diaSemana: 4, hora: 17, fecha: '2026-12-10' });
     for (const academia of s.academias) {
@@ -324,13 +327,11 @@ describe('criterio 15: franja pico', () => {
         expect(alumno.hora).toBe(17);
         expect(alumno.dias).toContain(4);
       }
+      const cupo = academia.cupos.find((fila) => fila.hora === 17)!.cupo;
+      expect(cupo).toBe(150);
+      expect(academia.alumnos.filter((a) => a.hora === 17 && a.dias.includes(4)).length).toBeLessThanOrEqual(cupo);
       for (const nivel of NIVELES) {
-        const clase = academia.clases.find((c) => c.nivel === nivel && c.diaSemana === 4 && c.hora === 17)!;
-        expect(clase.aforo).toBe(50);
-        const inscritos = academia.alumnos.filter(
-          (a) => a.hora === 17 && a.nivel === nivel && a.dias.includes(4),
-        ).length;
-        expect(inscritos).toBeLessThanOrEqual(clase.aforo);
+        expect(academia.clases.find((c) => c.nivel === nivel && c.diaSemana === 4 && c.hora === 17)).toBeDefined();
         expect(pico.filter((a) => a.nivel === nivel).length).toBeGreaterThan(0);
       }
     }

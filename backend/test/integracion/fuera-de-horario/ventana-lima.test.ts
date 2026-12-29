@@ -1,5 +1,7 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` (antes `claseIds`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { crearAlumnoDeAsistencia, en } from '../../utilidades/escenario-asistencia';
 import { INSTANTES_DEL_14 } from '../../utilidades/escenario-agenda';
 import type { AppCarnet } from '../../utilidades/escenario-carnet';
@@ -156,7 +158,7 @@ describe.each(PAREJAS)(
 
         expect(primera.status, primera.texto.slice(0, 300)).toBe(201);
         expect(resumen(segunda), segunda.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDe(segunda)).toEqual({ claseIds: [C()] });
+        expect(detallesDe(segunda)).toEqual({ horas: horarioDeClases([C()]) });
       });
     });
   },

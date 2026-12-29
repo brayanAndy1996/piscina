@@ -1,8 +1,12 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
+import { diaDeClase, SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E del panel del entrenador (historia 012, criterio 27; DT-19). Como `sembrar-panel.ts` (011), escribe por SQL, como dueño de las
 // tablas, en la base de pruebas (nunca la de desarrollo): una academia propia con nombre único por corrida, dos entrenadores con su cuenta (clave
@@ -97,16 +101,19 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
   const contactoDeEmergencia = { nombre: 'Marta Rojas', telefono: '987654321' };
   const apoderado = { nombres: 'Marta', apellidos: 'Rojas Vega', telefono: '912345678', dni: dniUnico() };
 
-  // El día 1 no hay un día pasado dentro del mes en curso: la asistencia va en el mes anterior (con su matrícula `FINALIZADA`).
-  const asistenciaEnElMesAnterior = diaDeHoy === 1;
+  // Sin un día pasado con clases dentro del mes en curso (el día 1, o el 2 si el 1 fue domingo), la asistencia va en el mes anterior
+  // (con su matrícula `FINALIZADA`). La asistencia nunca es de un domingo (038a, criterio 14).
+  const diaPasado = diaIso(anio, mes, diaDeHoy - 1) === 7 ? diaDeHoy - 2 : diaDeHoy - 1;
+  const asistenciaEnElMesAnterior = diaPasado < 1;
   const [anioAsistencia, mesAsistencia] = asistenciaEnElMesAnterior
     ? mes === 1
       ? [anio - 1, 12]
       : [anio, mes - 1]
     : [anio, mes];
-  const diaAsistencia = asistenciaEnElMesAnterior ? 15 : diaDeHoy - 1;
+  const quince = diaIso(anioAsistencia, mesAsistencia, 15) === 7 ? 14 : 15;
+  const diaAsistencia = asistenciaEnElMesAnterior ? quince : diaPasado;
   const fechaAsistencia = fechaTexto(anioAsistencia, mesAsistencia, diaAsistencia);
-  const diaDeHoyIso = diaIso(anio, mes, diaDeHoy);
+  const diaDeHoyIso = diaDeClase(diaIso(anio, mes, diaDeHoy));
   const diaDeLaAsistenciaIso = diaIso(anioAsistencia, mesAsistencia, diaAsistencia);
   const horaDeLlegada = '19:05';
 
@@ -143,7 +150,7 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
 
     const plan = await cliente.query<{ id: string }>(
       `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
-       VALUES ($1::uuid, 'Plan E2E 2 veces', 2, 8, 80.00, ARRAY[1,2,3,4,5,6,7]::smallint[],
+       VALUES ($1::uuid, 'Plan E2E 2 veces', 2, 8, 80.00, ARRAY[1,2,3,4,5,6]::smallint[],
                ARRAY['17:00','18:00','19:00']::time(0)[], ARRAY['BASICO']::nivel_natacion[])
        RETURNING id::text AS id`,
       [academiaId],
@@ -153,8 +160,8 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
     const crearClase = async (dia: number, inicio: string, fin: string, entrenadorDeLaClase: string) =>
       (
         await cliente.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, $3::time, $4::time, $5::uuid, 20) RETURNING id::text AS id`,
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, $3::time, $4::time, $5::uuid) RETURNING id::text AS id`,
           [academiaId, dia, inicio, fin, entrenadorDeLaClase],
         )
       ).rows[0]?.id as string;
@@ -172,19 +179,25 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
     ) {
       const id = (
         await cliente.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, $8, false, 80.00, 8, 80.00, 'VIGENTE')
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '8',
+            clasesUsadas: '$8',
+            monto: '80.00',
+            estado: "'VIGENTE'",
+          })}`,
           [academiaId, alumnoId, planId, a, m, fechaTexto(a, m, 1), fechaTexto(a, m, ultimoDia(a, m)), usadas],
         )
       ).rows[0]?.id as string;
       // Las clases de una matrícula solo cambian mientras está abierta: se agregan antes de finalizarla.
       for (const claseId of clases) {
-        await cliente.query(
-          'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-          [academiaId, id, claseId],
-        );
+        await cliente.query(SQL_HORARIO_DE_LA_CLASE, [academiaId, id, claseId]);
       }
       if (estado === 'FINALIZADA') {
         await cliente.query(
@@ -243,9 +256,10 @@ export async function sembrarPanelDelEntrenador(hoy: string = hoyEnLima()): Prom
     );
     await cliente.query(
       `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                registrado_por, clave_idempotencia)
+                                registrado_por, clave_idempotencia, nivel, hora_inicio)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + $6::time) AT TIME ZONE 'America/Lima'),
-               (($5::date + $6::time) AT TIME ZONE 'America/Lima'), 'QR', 'PUNTUAL', $7::uuid, $8::uuid)`,
+               (($5::date + $6::time) AT TIME ZONE 'America/Lima'), 'QR', 'PUNTUAL', $7::uuid, $8::uuid,
+               (SELECT nivel FROM clases WHERE id = $4::uuid), (SELECT hora_inicio FROM clases WHERE id = $4::uuid))`,
       [
         academiaId,
         ids.valentina,

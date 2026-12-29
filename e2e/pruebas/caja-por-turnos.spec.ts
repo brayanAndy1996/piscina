@@ -1,9 +1,10 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 22 y 23): «Efectivo contado» ya no es un campo: se cuenta por denominación, se declaran el Yape y la transferencia y se escribe quién recibió el efectivo. No se cambió nada más.
 import { randomBytes } from 'node:crypto';
-import { type Browser, expect, type Page, test } from '@playwright/test';
+import { type Browser, expect, type Locator, type Page, test } from '@playwright/test';
 import { dniInventado, ingresarYCambiarClave, verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { inscribir } from '../capturas/sembrar';
-import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
+import { sembrarAcademiaDeCobro } from '../utilidades/sembrar-academia-de-cobro';
 
 // Historia 030a, criterio 33 (D-39): la caja de cada persona de punta a punta, con dos personas cobrando a la vez y el ajuste del administrador.
 //   1. S1 (la secretaria de la academia) abre su caja y cobra una inscripción en efectivo.
@@ -11,7 +12,7 @@ import { sembrarDescuentos } from '../utilidades/sembrar-descuentos';
 //   3. S1 cierra la suya: el cierre incluye su cobro y no el egreso de S2. Después de cerrar ofrece «Abrir otra caja», nunca «Reabrir caja».
 //   4. El administrador abre su caja y registra un ajuste de ingreso que corrige la caja cerrada de S1: el ajuste queda en su caja, con su motivo y la caja que corrige.
 //   5. Desde el historial, el administrador cierra la caja que S2 dejó abierta (el mismo diálogo de cierre); ninguna pantalla ofrece «Reabrir».
-// Cada corrida siembra su propia academia (`sembrarDescuentos`): no depende de la semilla ni de lo que dejaron otras corridas.
+// Cada corrida siembra su propia academia (`sembrarAcademiaDeCobro`): no depende de la semilla ni de lo que dejaron otras corridas.
 
 const clave = () => `Clave-nueva-${randomBytes(4).toString('hex')}`;
 
@@ -54,12 +55,39 @@ async function montoDeLaSolicitud(pagina: Page, codigo: string): Promise<string>
   return (solicitud as { monto: string }).monto;
 }
 
+/**
+ * Cuenta `monto` (soles enteros) con billetes y monedas en el diálogo «Cerrar caja», declara S/ 0 de Yape y de transferencia y escribe quién recibe.
+ */
+async function contarYRecibir(dialogo: Locator, monto: string) {
+  let resto = Number(monto);
+  expect(Number.isInteger(resto), `el monto ${monto} son soles enteros`).toBe(true);
+  for (const [tipo, valor] of [
+    ['billetes', 100],
+    ['billetes', 50],
+    ['billetes', 20],
+    ['billetes', 10],
+    ['monedas', 5],
+    ['monedas', 2],
+    ['monedas', 1],
+  ] as const) {
+    const cantidad = Math.floor(resto / valor);
+    resto -= cantidad * valor;
+    if (cantidad > 0) {
+      await dialogo.getByLabel(new RegExp(`^Cantidad de ${tipo} de S/ ${valor}(\\.00)?$`)).fill(String(cantidad));
+    }
+  }
+  await expect(dialogo.getByRole('textbox', { name: /^Efectivo contado/ })).toHaveCount(0);
+  await dialogo.getByLabel(/^Yape declarado/).fill('0');
+  await dialogo.getByLabel(/^Transferencia declarada/).fill('0');
+  await dialogo.getByLabel(/^Nombre de quien recibe el efectivo/).fill('Rosa Alvarez');
+}
+
 test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador ajusta una caja cerrada y cierra la que quedó abierta; nadie reabre', async ({
   browser,
 }) => {
   // Tres ingresos (el administrador y las dos secretarias): si la corrida ya gastó los del minuto, `pulsarIngresar` espera.
   test.setTimeout(300_000);
-  const datos = await sembrarDescuentos();
+  const datos = await sembrarAcademiaDeCobro();
   const hoy = hoyEnLima();
   const segunda = { dni: dniInventado(), nombres: 'Lucía', apellidos: 'Benites Rojas' };
   while (segunda.dni === datos.administrador.dni || segunda.dni === datos.secretaria.dni) segunda.dni = dniInventado();
@@ -129,7 +157,7 @@ test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador
   await s1.getByRole('button', { name: 'Cerrar caja' }).click();
   const cierreDeS1 = s1.getByRole('dialog', { name: 'Cerrar caja' });
   await expect(cierreDeS1).toContainText(`S/ ${esperadoDeS1}`);
-  await cierreDeS1.getByLabel('Efectivo contado (S/)').fill(esperadoDeS1);
+  await contarYRecibir(cierreDeS1, esperadoDeS1);
   await cierreDeS1.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(s1.getByRole('dialog')).toHaveCount(0);
   const resultadoDeS1 = s1.getByRole('region', { name: 'Resultado del cierre' });
@@ -178,7 +206,7 @@ test('dos personas cobran a la vez, cada cobro entra a su caja; el administrador
   await administrador.getByRole('button', { name: 'Cerrar caja' }).click();
   const cierreDeLaOtra = administrador.getByRole('dialog', { name: 'Cerrar caja' });
   await expect(cierreDeLaOtra).toContainText('S/ 40.00');
-  await cierreDeLaOtra.getByLabel('Efectivo contado (S/)').fill('40');
+  await contarYRecibir(cierreDeLaOtra, '40');
   await cierreDeLaOtra.getByRole('button', { name: 'Cerrar caja' }).click();
   await expect(administrador.getByRole('dialog')).toHaveCount(0);
   await expect(administrador.getByText('Caja cerrada. Este es el resultado del cierre.')).toBeVisible();

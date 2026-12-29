@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { urlAppPruebas } from '../../utilidades/base-datos';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -19,6 +20,7 @@ import { leerMatriculas } from '../../utilidades/inscripciones';
 import { AlmacenDeFallosDePrueba, archivosBajo, existeArchivoDeClave } from '../../utilidades/inscripciones-005b';
 import { leerPagos } from '../../utilidades/pagos';
 import { conUrlDeAppEnElProxy, INSERTA_PAGO, type ModoDeCorte, ProxyPostgres } from '../../utilidades/proxy-postgres';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 7, parte de la confirmación incierta (crítico, HU-08, RN-28; criterios 61 y 64 de 005, criterio 40 de 007): la transacción de escritura del comprobante de la renovación puede fallar con el `COMMIT` ya aplicado en la base (la conexión se corta
 // después de que PostgreSQL confirma y antes de que la respuesta llegue a la API). El servicio no borra el archivo nuevo sin mirar: relee `comprobante_clave` del pago con `FOR SHARE` y espera máxima de 5 s, y decide con lo que ve. Invariante: después de
@@ -107,7 +109,10 @@ describe('la confirmación incierta del comprobante de la renovación (criterio 
 
     expect(banco().proxy.cortes, 'el proxy debía cortar una vez en el COMMIT').toBe(1);
     expect(respuesta.status, respuesta.texto).toBe(201);
-    expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({ mes: '2026-12', estado: 'EN_VERIFICACION' });
+    expect(renovacionDe(respuesta, 201).renovacion).toMatchObject({
+      periodo: periodoDe('2026-12'),
+      estado: 'EN_VERIFICACION',
+    });
     const pagos = (await leerPagos(esc.e.A.id)).filter((p) => p.estado === 'PENDIENTE_VERIFICACION');
     expect(pagos).toHaveLength(1);
     expect(await cuantasDelMes(esc.e.A.id, alumno.alumnoId, DICIEMBRE)).toBe(1);

@@ -1,11 +1,18 @@
-import { Controller, Get, Header } from '@nestjs/common';
-import type {
-  AsistenciaDeHoy,
-  CierresDelEntrenador,
-  MiHorario,
-  MisClasesParticulares,
-  RecuperacionesDelEntrenador,
+import { Controller, Get, Header, Req } from '@nestjs/common';
+import {
+  type AsistenciaDeHoy,
+  type CierresDelEntrenador,
+  consultaMiAsistenciaSchema,
+  type MiAsistenciaDeEntrenador,
+  type MiHorario,
+  type MiQrDeEntrenador,
+  type MisClasesParticulares,
+  type RecuperacionesDelEntrenador,
 } from '@aquagestion/contratos';
+import type { Request } from 'express';
+import { consultaCruda } from '../../comun/http/parametro-crudo';
+import { ValidarCon } from '../../comun/validacion';
+import { MiAsistenciaService, QrEntrenadorService } from '../asistencia-entrenadores';
 import { Permiso } from '../autenticacion/permiso.decorator';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
@@ -18,7 +25,7 @@ import { MisRecuperacionesService } from './mis-recuperaciones.service';
 
 /**
  * El horario del entrenador (spec 012, criterio 10; HU-18): `GET /api/mi-horario` sin ningún id. El entrenador sale solo de la sesión: un `?entrenadorId=`, `?usuarioId=`,
- * `?academiaId=`, `?claseId=`, un cuerpo o una cabecera se ignoran (criterio 3). `VER_FICHA_ALUMNO` con alcance `SUS_ALUMNOS`. Orden de las comprobaciones (el de 002): sesión → academia
+ * `?academiaId=`, `?claseId=`, un cuerpo o una cabecera se ignoran (criterio 3). `VER_FICHA_ALUMNO` con alcance `DATOS_LIMITADOS`. Orden de las comprobaciones (el de 002): sesión → academia
  * activa → cambio obligatorio → permiso → alcance. Respuesta con `Cache-Control: no-store` (DT-14). Solo `GET`: otros métodos son una ruta inexistente (404) y `HEAD` también
  * (`/mi-horario` está en `PREFIJOS_SIN_HEAD`).
  */
@@ -30,6 +37,8 @@ export class MiHorarioController {
     private readonly cierres: MisCierresService,
     private readonly recuperaciones: MisRecuperacionesService,
     private readonly asistenciaDeHoyDelEntrenador: AsistenciaDeHoyService,
+    private readonly qrDeEntrenador: QrEntrenadorService,
+    private readonly miAsistenciaDelEntrenador: MiAsistenciaService,
   ) {}
 
   @Get()
@@ -42,7 +51,7 @@ export class MiHorarioController {
 
   /**
    * `GET /api/mi-horario/clases-particulares` (spec 016b, criterio 36; DR-10, DT-19): las clases particulares del entrenador de la sesión, de hoy en adelante. El mismo permiso y el
-   * mismo alcance que `GET /api/mi-horario`: `VER_FICHA_ALUMNO` con `SUS_ALUMNOS`; el administrador y la secretaria reciben 403. Un `?entrenadorId=` se ignora: el entrenador sale de
+   * mismo alcance que `GET /api/mi-horario`: `VER_FICHA_ALUMNO` con `DATOS_LIMITADOS`; el administrador y la secretaria reciben 403. Un `?entrenadorId=` se ignora: el entrenador sale de
    * la sesión. `Cache-Control: no-store`.
    */
   @Get('clases-particulares')
@@ -69,6 +78,31 @@ export class MiHorarioController {
   recuperacionesDelEntrenador(@SesionActual() sesion: SesionVerificada): Promise<RecuperacionesDelEntrenador> {
     exigirAlcanceDelEntrenador(sesion, 'VER_FICHA_ALUMNO');
     return this.recuperaciones.leer(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/qr` (spec 035a, criterio 4): el nombre y el QR del entrenador de la sesión, o `qr: null`. El mismo permiso y alcance que la asistencia de hoy (`VER_REPORTES_ASISTENCIA`, `SUS_CLASES`): el
+   * administrador, la secretaria y el alumno reciben 403. Ningún parámetro lo cambia por el de otro. No escribe.
+   */
+  @Get('qr')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  miQr(@SesionActual() sesion: SesionVerificada): Promise<MiQrDeEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
+    return this.qrDeEntrenador.miQr(sesion.usuario.academiaId, sesion.usuario.id);
+  }
+
+  /**
+   * `GET /api/mi-horario/mi-asistencia?mes=` (spec 035b, criterio 28; P-7): los registros y totales del entrenador de la sesión en el mes en curso o el anterior (otro, 400). Mismo permiso y alcance que «Mi QR»; los
+   * parámetros se validan después del alcance (el 403 va antes que el 400) y uno de más, como `?entrenadorId=`, se ignora. Solo lectura.
+   */
+  @Get('mi-asistencia')
+  @Permiso('VER_REPORTES_ASISTENCIA')
+  @Header('Cache-Control', 'no-store')
+  miAsistencia(@SesionActual() sesion: SesionVerificada, @Req() solicitud: Request): Promise<MiAsistenciaDeEntrenador> {
+    exigirAlcanceDelEntrenador(sesion, 'VER_REPORTES_ASISTENCIA');
+    const { mes } = new ValidarCon(consultaMiAsistenciaSchema).transform(consultaCruda(solicitud));
+    return this.miAsistenciaDelEntrenador.leer(sesion.usuario.academiaId, sesion.usuario.id, mes);
   }
 
   /**

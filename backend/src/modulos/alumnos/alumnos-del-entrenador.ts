@@ -8,8 +8,8 @@ import { alumnoNoEncontrado } from './errores';
  * entrenador deciden con estas funciones y con ninguna consulta aparte; las historias que dejen al entrenador leer o escribir algo de un alumno (013, 014) también.
  *
  * - **Clases del entrenador:** las de la academia de `tx` con `entrenador_id` igual al entrenador y `activo`, tal como están ahora (no hay historial de asignaciones).
- * - **Alumno del entrenador:** un alumno de la academia, que no es `CLIENTE` ni `INACTIVO`, con una matrícula `VIGENTE` del mes pedido (M, de Lima) cuyas clases incluyen al
- *   menos una de las clases del entrenador. No lo es quien tiene la matrícula `RESERVADA` (reserva de 24 horas o pago en verificación), `CANCELADA` o `FINALIZADA`, ni quien solo
+ * - **Alumno del entrenador:** un alumno de la academia, que no es `CLIENTE` ni `INACTIVO`, con una matrícula `VIGENTE` del mes pedido (M, de Lima) con al menos una fila de su
+ *   horario unida a una clase del entrenador (vista `horarios_con_clase`, 038a: un horario sin clase no es de ningún entrenador). No lo es quien tiene la matrícula `RESERVADA` (reserva de 24 horas o pago en verificación), `CANCELADA` o `FINALIZADA`, ni quien solo
  *   tiene otro mes. M sale de «ahora», no de `alumnos.estado`.
  *
  * Dos capas, como pide la D-23: el `WHERE` filtra la academia de la transacción y el entrenador que recibe quien llama (la sesión), y la RLS de las cuatro tablas vuelve a
@@ -97,11 +97,11 @@ function leerFilas(
            to_char(a.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
            c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
            to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin
-      FROM clases c
-      JOIN matricula_clases mc ON mc.academia_id = c.academia_id AND mc.clase_id = c.id
-      JOIN matriculas m        ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
+      FROM horarios_con_clase h
+      JOIN clases c            ON c.academia_id = h.academia_id AND c.id = h.clase_id
+      JOIN matriculas m        ON m.academia_id = h.academia_id AND m.id = h.matricula_id
       JOIN alumnos a           ON a.academia_id = m.academia_id AND a.id = m.alumno_id
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND c.entrenador_id = ${entrenadorId}::uuid AND c.activo
+     WHERE h.academia_id = ${tx.academiaId}::uuid AND h.entrenador_id = ${entrenadorId}::uuid
        AND m.anio = ${mes.anio}::smallint AND m.mes = ${mes.mes}::smallint AND m.estado = 'VIGENTE'
        AND a.estado NOT IN ('CLIENTE', 'INACTIVO')
        AND (${alumnoId}::uuid IS NULL OR a.id = ${alumnoId}::uuid)

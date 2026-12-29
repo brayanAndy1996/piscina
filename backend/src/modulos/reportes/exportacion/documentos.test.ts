@@ -32,7 +32,7 @@ const ingresos = (cambios: Partial<RespuestaIngresos> = {}): RespuestaIngresos =
   porDia: [{ fecha: '2026-11-01', ...CERO }],
   porSemana: [{ desde: '2026-11-01', hasta: '2026-11-01', ...CERO }],
   porMes: [{ mes: '2026-11', desde: '2026-11-01', hasta: '2026-11-01', ...CERO }],
-  descuentos: { cantidad: 0, totalSinDescuento: '0.00', montoDescontado: '0.00', totalCobrado: '0.00' },
+  ajustes: { cantidad: 0, montoCalculado: '0.00', rebajas: '0.00', recargos: '0.00', montoCobrado: '0.00' },
   egresos: { total: '0.00', porConcepto: [] },
   neto: '0.00',
   ...cambios,
@@ -57,10 +57,10 @@ describe('el documento de R1', () => {
     );
   });
 
-  it('los filtros van en palabras: el método y el concepto del filtro, y el plan, la persona y el código leídos en la misma lectura; uno que no existe dice «No se encontró»', () => {
+  it('los filtros van en palabras: el método y el concepto del filtro, y el plan y la persona leídos en la misma lectura; uno que no existe dice «No se encontró»', () => {
     const documento = documentoDeIngresos(ingresos({ filtros: { metodo: 'YAPE', concepto: 'MENSUALIDAD' } }), {
       ...CONTEXTO,
-      etiquetas: { plan: 'Intermedio', persona: null, codigo: 'VERANO26' },
+      etiquetas: { plan: 'Intermedio', persona: null },
     });
 
     expect(documento.filtros).toEqual([
@@ -68,7 +68,6 @@ describe('el documento de R1', () => {
       { etiqueta: 'Concepto', valor: 'Mensualidad' },
       { etiqueta: 'Plan', valor: 'Intermedio' },
       { etiqueta: 'Persona', valor: 'No se encontró' },
-      { etiqueta: 'Código', valor: 'VERANO26' },
     ]);
   });
 
@@ -78,7 +77,7 @@ describe('el documento de R1', () => {
     const tablas = documento.hojas[0]?.tablas ?? [];
     expect(tablas.map((tabla) => tabla.titulo)).toEqual([
       'Ingresos por concepto',
-      'Descuentos otorgados',
+      'Ajustes de monto',
       'Egresos',
       'Neto',
     ]);
@@ -140,7 +139,7 @@ describe('el documento de R2 y el de R3', () => {
           monto: '40.00',
           alumno: { nombres: '=HYPERLINK("x")', apellidos: 'Del cobro' },
           plan: 'Intermedio',
-          mes: '2026-11',
+          periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
           numeroOperacion: '123456',
           detalle: null,
         },
@@ -162,7 +161,7 @@ describe('el documento de R2 y el de R3', () => {
       '=HYPERLINK("x")',
       'Del cobro',
       'Intermedio',
-      '2026-11',
+      'Noviembre de 2026',
       '123456',
       null,
       '40.00',
@@ -173,7 +172,7 @@ describe('el documento de R2 y el de R3', () => {
     expect(vacio.hojas[0]?.tablas[0]).toMatchObject({ filas: [], total: null, vacia: 'Sin datos en el periodo' });
   });
 
-  it('R3: «Cajas»; una caja abierta sale con «Abierta» y sin cierre, y el total lleva la diferencia con signo', () => {
+  it('R3: «Cajas» y «Cierres»; una caja abierta sale con «Abierta» y sin cierre, y el total lleva la diferencia con signo', () => {
     const respuesta: RespuestaCierresCaja = {
       reporte: 'CIERRES_CAJA',
       ...CABECERA,
@@ -203,12 +202,19 @@ describe('el documento de R2 y el de R3', () => {
         esperado: { efectivo: '100.50', yape: '2.00', transferencia: '3.00' },
         declarado: '0.00',
         diferencia: '0.00',
+        declaradoYape: '0.00',
+        declaradoTransferencia: '0.00',
+        diferenciaYape: '0.00',
+        diferenciaTransferencia: '0.00',
+        diferenciaTotal: '0.00',
+        cajasConDiferencia: 0,
       },
     };
 
     const documento = documentoDeCierresDeCaja(respuesta, CONTEXTO);
 
-    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Cajas']);
+    expect(documento.hojas.map((hoja) => hoja.nombre)).toEqual(['Cajas', 'Cierres']);
+    expect(documento.hojas[1]?.tablas[0]?.filas).toEqual([]);
     const fila = documento.hojas[0]?.tablas[0]?.filas[0] ?? [];
     expect(fila.slice(0, 5)).toEqual(['2026-11-10', 'Rosa Alvarez', 'Abierta', '08:00', '100.00']);
     expect(fila.slice(12)).toEqual([null, null, null, null, null, null, null]);

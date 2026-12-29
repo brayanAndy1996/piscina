@@ -1,38 +1,38 @@
 import { Inject, Injectable } from '@nestjs/common';
-import type {
-  CotizarRenovacion,
-  OfertaRenovacion,
-  RenovarEnEfectivo,
-  RespuestaCotizacionRenovacion,
+import {
+  type CotizarRenovacion,
+  horaFinDe,
+  type OfertaRenovacion,
+  type RenovarEnEfectivo,
+  type RespuestaCotizacionRenovacion,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { aDecimal } from '../../comun/dinero';
 import { hoyEnLima } from '../../comun/fechas';
-import { BaseDatos, restriccionDeUnicidadViolada, type TransaccionAcademia } from '../../infraestructura/prisma';
+import {
+  BaseDatos,
+  restriccionDeLlaveForaneaViolada,
+  restriccionDeUnicidadViolada,
+  type TransaccionAcademia,
+} from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { actorDeSesion } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { ordenDeClases } from '../clases/dominio/clase';
-import { leerConfiguracion } from '../configuracion/lectura';
-import { cotizarDescuento } from '../descuentos/aplicacion';
-import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesPorIds, leerClasesVigentes, leerPlan, leerPlanes } from '../inscripciones/lectura';
-import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
-import { descuentoAplicadoDe } from '../pagos';
-import { compararPlanes, estadoDelPlan } from '../planes/dominio/plan';
+import { leerHorasAbiertas } from '../clases';
+import { validarHorario, validarTotalDeLaRacha } from '../inscripciones/dominio/seleccion';
+import { leerPlan, leerPlanes } from '../inscripciones/lectura';
+import { claveDeDiaYHora, leerHorarioDeLaMatricula, LLAVE_DEL_PLAN } from '../matriculas';
+import { compararPlanes } from '../planes/dominio/plan';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { cotizarRenovacion } from './dominio/cotizacion';
-import { cuposParaMostrar } from './dominio/cupo';
 import {
-  inicioInscripcionMesSiguiente,
-  mesDeTexto,
-  mesesPermitidos,
-  mesSiguiente,
-  primerDiaDelMes,
-  textoDelMes,
-  ventanaDeRenovacion,
-} from './dominio/ventana';
+  coberturaPagada,
+  estaEnElRango,
+  mesesDelRango,
+  mesesElegibles,
+  mesesSinPlan,
+  rachaDeMeses,
+} from './dominio/meses';
+import { mesDeTexto, mesEnCurso, textoDelMes } from './dominio/ventana';
 import {
   claveYaUsada,
   mensualidadYaRegistrada,
@@ -41,14 +41,12 @@ import {
   seleccionNoValida,
   sinClasesEnElMes,
 } from './errores';
-import {
-  clasesDeLaTitularidad,
-  leerAlumno,
-  leerClasesDeLaMatricula,
-  leerMatriculasDelAlumno,
-  registraElMes,
-} from './lectura';
-import { registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
+import { aClaseDeMensualidad, leerAlumno, leerMatriculasDelAlumno, registraElMes } from './lectura';
+import { horarioDelPlan, unirHorarios } from './cambio-de-clases';
+import { cuposDelHorario, mesesSinLugar } from './cupo-del-horario';
+import { asistioSinPagar } from './sin-pago-por-cobrar';
+import { leerMesesPagados } from './lectura-de-estado';
+import { exigirPermisoDeAjuste, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
 
 /** El orden del español para ordenar los planes por nombre. */
 const COMPARADOR = new Intl.Collator('es');
@@ -62,8 +60,12 @@ export const RESTRICCIONES_DE_CARRERA: readonly string[] = [
   'matriculas_alumno_mes_ocupa_cupo_key',
 ];
 
-/** El 409 que corresponde a una restricción única que sigue chocando después de decidir otra vez. */
+/**
+ * El 409 que corresponde a una restricción de la base: la única que sigue chocando después de decidir otra vez, o la llave de la matrícula
+ * hacia su plan, que choca si el plan se eliminó mientras se registraba la renovación (037, criterio 7.4).
+ */
 export function errorDeRestriccion(error: unknown): Error | null {
+  if (restriccionDeLlaveForaneaViolada(error) === LLAVE_DEL_PLAN) return planNoDisponible();
   const restriccion = restriccionDeUnicidadViolada(error);
   if (restriccion === 'matriculas_alumno_mes_ocupa_cupo_key') return mensualidadYaRegistrada();
   if (restriccion === 'pagos_academia_id_clave_idempotencia_key') return claveYaUsada();
@@ -87,38 +89,41 @@ export class RenovacionService {
   }
 
   // -------------------------------------------------------------------------------------------------------------------------------
-  // GET /api/alumnos/{id}/renovacion?mes= (criterio 2)
+  // GET /api/alumnos/{id}/renovacion?mes=&meses= (criterio 2; 039c, criterios 37, 39 y 46)
   // -------------------------------------------------------------------------------------------------------------------------------
 
-  async oferta(academiaId: string, alumnoIdPedido: string, mesPedido: string | undefined): Promise<OfertaRenovacion> {
+  /**
+   * Los meses que se pueden renovar son los de M a M+12 sin los ya registrados; el `mes` propuesto es el primero de ellos. Los planes son los elegibles en toda la racha pedida para el nivel del alumno y las
+   * horas traen el menor cupo libre de la racha y los meses sin lugar.
+   */
+  async oferta(
+    academiaId: string,
+    alumnoIdPedido: string,
+    mesPedido: string | undefined,
+    mesesPedidos = 1,
+  ): Promise<OfertaRenovacion> {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       const alumno = await leerAlumno(tx, alumnoIdPedido);
       const ahora = this.reloj.ahora();
       const hoy = hoyEnLima(ahora);
-      const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const ventana = ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion);
+      const enCurso = mesEnCurso(ahora);
       const matriculas = await leerMatriculasDelAlumno(tx, alumno.id);
       const registrados = new Set(matriculas.filter(registraElMes).map((m) => textoDelMes(m)));
-      // La apertura anticipada de M+1 (031b, criterio 20): con ella el mes siguiente se puede renovar desde su inicio de inscripción, no solo en la ventana.
-      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura).filter(
-        (mes) => !registrados.has(mes),
-      );
-      const enCurso = textoDelMes(ventana.mes);
-      const siguiente = textoDelMes(mesSiguiente(ventana.mes));
-      // Sin `mes` (031b, criterio 20 b): M si el alumno no lo tiene registrado (está en `permitidos`); si no, M+1 si se permite; si no, M.
-      const mes =
-        mesPedido ?? (permitidos.includes(enCurso) ? enCurso : permitidos.includes(siguiente) ? siguiente : enCurso);
+      const permitidos = mesesDelRango(ahora).filter((mes) => !registrados.has(mes));
+      const mes = mesPedido ?? permitidos[0] ?? enCurso;
+      const pagados = await leerMesesPagados(tx, mesDeTexto(enCurso), alumno.id);
+      const cobertura = coberturaPagada(pagados.get(alumno.id) ?? [], hoy);
 
       const actual = matriculas.find((m) => textoDelMes(m) === enCurso && registraElMes(m)) ?? null;
       const planActual = actual === null ? null : await leerPlan(tx, actual.planId);
+      const horarioActual = actual === null ? [] : await leerHorarioDeLaMatricula(tx, actual.id);
       const mensualidadActual =
         actual === null || planActual === null
           ? null
           : {
               mes: enCurso,
               plan: { id: planActual.id, nombre: planActual.nombre },
-              clases: await leerClasesDeLaMatricula(tx, actual.id),
+              clases: horarioActual.map(aClaseDeMensualidad),
             };
 
       const base = {
@@ -131,30 +136,30 @@ export class RenovacionService {
         },
         mesesPermitidos: permitidos,
         mes,
-        // `desde` es el inicio de la inscripción de M+1 (DT-12 de 031): el menor entre la apertura y el primer día de la ventana; sin apertura, el de la ventana.
-        ventana: {
-          desde: inicioInscripcionMesSiguiente(ahora, configuracion.diasPrioridadRenovacion, apertura),
-          hasta: ventana.hasta,
-        },
+        pagadoHasta: cobertura.pagadoHasta,
+        proximoInicio: cobertura.proximoInicio,
         mensualidadActual,
       };
-      if (!permitidos.includes(mes)) return { ...base, planes: [], clases: [] };
+      if (!permitidos.includes(mes)) return { ...base, planes: [], horas: [] };
 
-      const esMesSiguiente = mes !== enCurso;
-      const fechaInicio = esMesSiguiente ? primerDiaDelMes(mesDeTexto(mes)) : hoy;
+      const racha = rachaDeMeses(mes, mesesPedidos);
+      const textos = racha.map(textoDelMes);
       const planes = (await leerPlanes(tx))
-        .filter((plan) => estadoDelPlan(plan, fechaInicio) === 'VIGENTE' && planAplicaAlNivel(plan, alumno.nivel))
+        .filter((plan) => mesesSinPlan(plan, alumno.nivel, textos, ahora)?.length === 0)
         .sort((a, b) => compararPlanes(a, b, COMPARADOR));
-      // Las clases vigentes en el mes de la renovación (031a, criterio 7).
-      const clases = (await leerClasesVigentes(tx, mesDeTexto(mes)))
-        .filter((clase) => clase.nivel === alumno.nivel)
-        .sort(ordenDeClases);
-      const ids = clases.map((clase) => clase.id);
-      const ocupacion = await contarOcupacion(tx, ids, mesDeTexto(mes), ahora);
-      const reservas = esMesSiguiente
-        ? await contarReservasDePrioridad(tx, ids, ventana.mes, ahora)
-        : new Map<string, number>();
-      const titulares = new Set(esMesSiguiente ? await clasesDeLaTitularidad(tx, alumno.id, ventana.mes) : []);
+      // Las horas abiertas en los días y franjas de algún plan de la oferta (038b, criterio 27).
+      const abiertas = await leerHorasAbiertas(tx);
+      const horario = unirHorarios(planes.map((plan) => horarioDelPlan(plan, abiertas)));
+      const { libres, titulares } = await cuposDelHorario(tx, {
+        renovacion: true,
+        alumnoId: alumno.id,
+        meses: racha,
+        mesEnCurso: mesDeTexto(enCurso),
+        ahora,
+        horario,
+        cupos: abiertas,
+        propias: new Map(),
+      });
       return {
         ...base,
         planes: planes.map((plan) => ({
@@ -167,22 +172,20 @@ export class RenovacionService {
           diasPermitidos: plan.diasPermitidos,
           franjasPermitidas: plan.franjasPermitidas,
           nivelesAplicables: plan.nivelesAplicables,
+          meses: mesesElegibles(plan, ahora),
         })),
-        clases: clases.map((clase) => ({
-          id: clase.id,
-          nivel: clase.nivel,
-          diaSemana: clase.diaSemana,
-          horaInicio: clase.horaInicio,
-          horaFin: clase.horaFin,
-          cuposRestantes: cuposParaMostrar({
-            aforo: clase.aforo,
-            ocupacion: ocupacion.get(clase.id) ?? 0,
-            reservas: reservas.get(clase.id) ?? 0,
-            esTitular: titulares.has(clase.id),
-            esMesSiguiente,
-          }),
-          conPrioridad: titulares.has(clase.id),
-        })),
+        horas: horario.map((fila) => {
+          const clave = claveDeDiaYHora(fila.diaSemana, fila.horaInicio);
+          const porMes = libres.get(clave) ?? [];
+          return {
+            diaSemana: fila.diaSemana,
+            horaInicio: fila.horaInicio,
+            horaFin: horaFinDe(fila.horaInicio),
+            cuposRestantes: Math.max(0, Math.min(...porMes)),
+            conPrioridad: titulares.some((delMes) => delMes.has(clave)),
+            mesesSinCupo: mesesSinLugar(porMes, racha),
+          };
+        }),
       };
     });
   }
@@ -203,53 +206,28 @@ export class RenovacionService {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       const alumno = await leerAlumno(tx, alumnoIdPedido);
       const ahora = this.reloj.ahora();
-      const hoy = hoyEnLima(ahora);
-      const configuracion = await leerConfiguracion(tx, { registro: this.registro });
-      const registrados = new Set(
-        (await leerMatriculasDelAlumno(tx, alumno.id)).filter(registraElMes).map((m) => textoDelMes(m)),
-      );
-      const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-      const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
-      if (!permitidos.includes(datos.mes)) throw mesNoPermitido(permitidos.filter((mes) => !registrados.has(mes)));
-
-      const esMesSiguiente =
-        datos.mes !== textoDelMes(ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion).mes);
-      const fechaInicio = esMesSiguiente ? primerDiaDelMes(mesDeTexto(datos.mes)) : hoy;
-      const plan = await leerPlan(tx, datos.planId);
-      if (!plan || estadoDelPlan(plan, fechaInicio) !== 'VIGENTE' || !planAplicaAlNivel(plan, alumno.nivel)) {
-        throw planNoDisponible();
+      if (!estaEnElRango(datos.mes, ahora)) {
+        const registrados = new Set(
+          (await leerMatriculasDelAlumno(tx, alumno.id)).filter(registraElMes).map((m) => textoDelMes(m)),
+        );
+        throw mesNoPermitido(mesesDelRango(ahora).filter((mes) => !registrados.has(mes)));
       }
-      const clases = await leerClasesPorIds(tx, datos.claseIds, mesDeTexto(datos.mes));
-      const errores = validarSeleccion(plan, alumno.nivel, clases, datos.claseIds, 'claseIds');
+      const textos = rachaDeMeses(datos.mes, datos.meses).map(textoDelMes);
+      const plan = await leerPlan(tx, datos.planId);
+      const faltan = mesesSinPlan(plan, alumno.nivel, textos, ahora);
+      if (plan === null || faltan === null) throw planNoDisponible();
+      if (faltan.length > 0) throw planNoDisponible(datos.meses >= 2 ? faltan : undefined);
+      const cotizacion = cotizarRenovacion(plan, datos.horario, datos.mes, ahora, datos.meses);
+      const errores = [
+        ...validarHorario(plan, datos.horario, 'horario'),
+        ...validarTotalDeLaRacha(cotizacion.monto, datos.meses, 'meses'),
+      ];
       if (errores.length > 0) throw seleccionNoValida(errores);
-      const porId = new Map(clases.map((clase) => [clase.id, clase]));
-      const elegidas: ClaseElegida[] = datos.claseIds.flatMap((id) => {
-        const clase = porId.get(id.toLowerCase());
-        return clase ? [{ diaSemana: clase.diaSemana, horaInicio: clase.horaInicio }] : [];
-      });
-      const cotizacion = cotizarRenovacion(plan, elegidas, datos.mes, ahora);
-      if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
-      if (datos.codigoDescuento === undefined) return { cotizacion };
-      // El código (015, criterio 24): sin bloquear ni escribir, y con `LIMITE_DEL_ALUMNO` porque aquí se conoce al alumno.
-      const descuento = await cotizarDescuento(tx, {
-        texto: datos.codigoDescuento,
-        planId: plan.id,
-        alumnoId: alumno.id,
-        ahora,
-      });
-      const aplicado = descuentoAplicadoDe(
-        {
-          montoCalculado: aDecimal(cotizacion.monto),
-          montoAjustado: null,
-          descuento: { tipo: descuento.tipo, valor: descuento.valor },
-          precioPlan: aDecimal(plan.precio),
-          clasesPorMesPlan: plan.clasesPorMes,
-          clasesTotales: cotizacion.clasesTotales,
-        },
-        descuento.codigo,
-      );
-      if (aplicado === undefined) throw new Error('El descuento de la cotización no se pudo calcular.');
-      return { cotizacion, descuento: aplicado };
+      // Como en el registro: quien ya asistió sin pagar este mes puede pagar aunque no le queden fechas (043b, criterio 35).
+      if (cotizacion.clasesRestantes === 0 && !(await asistioSinPagar(tx, alumno.id, datos.mes, ahora))) {
+        throw sinClasesEnElMes();
+      }
+      return { cotizacion };
     });
   }
 
@@ -259,7 +237,8 @@ export class RenovacionService {
 
   /**
    * 201 con la renovación cobrada o 200 con la misma respuesta si repite la clave. Con una carrera por la clave o por el mes que otra transacción
-   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409.
+   * ya tomó, se vuelve a decidir una vez con lo confirmado (como la 007a); si la restricción sigue chocando, su 409. Con `ajuste` (039, criterio 10) exige además
+   * `AJUSTAR_MONTO_COBRO`.
    */
   async registrarEnEfectivo(
     sesion: SesionVerificada,
@@ -268,6 +247,7 @@ export class RenovacionService {
     ip: string | null,
   ): Promise<ResultadoDelRegistro> {
     const actor = actorDeSesion(sesion);
+    exigirPermisoDeAjuste(sesion.usuario.rol, datos.ajuste);
     for (let intento = 0; ; intento++) {
       try {
         return await this.baseDatos.conAcademia(actor.academiaId, (tx) =>
@@ -296,10 +276,11 @@ export class RenovacionService {
         ip,
         alumnoIdPedido,
         mes: datos.mes,
+        meses: datos.meses,
         planId: datos.planId,
-        claseIds: datos.claseIds,
+        horario: datos.horario,
         via: { tipo: 'EFECTIVO', claveIdempotencia: datos.claveIdempotencia, montoMostrado: datos.montoMostrado },
-        ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
+        ...(datos.ajuste === undefined ? {} : { ajuste: datos.ajuste }),
       },
     );
   }

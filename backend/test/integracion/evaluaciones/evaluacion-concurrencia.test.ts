@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 12 y 13; D-43, P6): el `PUT` escribe en `propuestas_evaluacion` (la segunda versión reemplaza a la primera) y el cambio de horario ya no lo convierte en 404; ese límite pasa a la baja del alumno (`INACTIVO`) a la vez que el `PUT`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { asistenciasDe, enLima, marcarManual } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -21,6 +22,7 @@ import {
   cuerpoEvaluacion,
   evaluacionesDe,
   exigirFuncionalidadDe013,
+  propuestasDe,
   rutaEvaluacion,
 } from '../../utilidades/escenario-evaluaciones';
 import { cambiarHorario } from '../../utilidades/escenario-horario';
@@ -29,12 +31,12 @@ import { conRetencion, type RespuestaApi } from '../../utilidades/inscripciones'
 import { lineasJson } from '../../utilidades/inscripciones-005b';
 import { crearDestinoDeRegistro } from '../../utilidades/modulos';
 
-// Criterio 10 (crítico, RN-18, «Escrituras de usuarios de la academia» de 002): el `PUT` de la evaluación sigue el orden de DT-6 del plan (`bloquearActorVigente` → la fila del alumno con `FOR SHARE` → «ahora» y M → `leerAlumnoDelEntrenador` → escritura). Pruebas deterministas, sin `40P01` ni 500:
-//   - dos `PUT` del mismo entrenador para el mismo alumno a la vez: queda una sola fila, con el contenido de uno de los dos;
-//   - un `PUT` a la vez que un cambio de horario (010c) que saca al alumno de la única clase de E1: si el cambio se confirma primero, el `PUT` responde 404 y no escribe; si no, el `PUT` se guarda y el cambio sigue;
+// Criterio 10 (crítico, RN-18, «Escrituras de usuarios de la academia» de 002): el `PUT` de la evaluación sigue el orden del plan (desde la 041a: `bloquearActorVigente` → la fila del alumno con `FOR UPDATE` → «ahora» y M → `leerAlumnoVisible` → escritura de la propuesta). Pruebas deterministas, sin `40P01` ni 500:
+//   - dos `PUT` del mismo entrenador para el mismo alumno a la vez: queda una sola `PENDIENTE`, con el contenido de uno de los dos;
+//   - un `PUT` a la vez que un cambio de horario (010c) que saca al alumno de la única clase de E1: los dos terminan bien en los dos órdenes (sigue visible); y a la vez que su baja (`INACTIVO`): 404 sin escribir;
 //   - un `PUT` a la vez que el marcado de asistencia del mismo alumno (009) y que el cierre de mes (010b): los dos terminan.
 // Cómo se prueba (como el criterio 39 de la 010c): la prueba retiene la fila del alumno (`SELECT … FOR UPDATE`), envía las dos operaciones en los dos órdenes de llegada (cada una cuando la anterior ya quedó esperando), comprueba con `pg_locks` que las dos esperan y recién entonces suelta. Una implementación que bloquee en otro orden
-// (por ejemplo, las matrículas o las clases antes que el alumno, o el alumno con `FOR UPDATE` en el `PUT`) forma un ciclo con la otra operación en alguno de los dos órdenes y termina en `40P01` (500), o hace que el `PUT` guarde después de que el cambio de horario ya lo sacó de las clases de E1.
+// (por ejemplo, las matrículas o las clases antes que el alumno, ) forma un ciclo con la otra operación en alguno de los dos órdenes y termina en `40P01` (500).
 // Lecturas estrictas elegidas: (1) «sin `40P01`» es: ninguna respuesta 5xx, ningún texto con `40P01`, `deadlock` o `interbloqueo` (ni en las respuestas ni en el registro técnico) y ninguna línea de error en el registro; (2) en los dos `PUT` a la vez, ambos responden 200 y la fila final es el contenido completo de uno de los dos (no una mezcla); (3) el marcado
 // se hace el lunes 16/11/2026 a las 18:05 de Lima (la clase de 18:00 de E1): 201 en los dos órdenes, y el `PUT` de noviembre 200; (4) el cierre corre el 1/12 a las 08:00 de Lima con `RELOJ` en ese instante: el alumno tiene noviembre y diciembre `VIGENTE` en c1, el `PUT` es de diciembre (200) y el cierre finaliza la matrícula de noviembre, en los dos órdenes.
 
@@ -100,7 +102,7 @@ describe('el PUT de la evaluación y las demás operaciones del alumno no se int
   }
 
   describe.each(ORDENES)('%s', (orden) => {
-    it('dos PUT del mismo entrenador para el mismo alumno a la vez: los dos responden 200 y queda una sola fila, con el contenido completo de uno de los dos', async () => {
+    it('dos PUT del mismo entrenador para el mismo alumno a la vez: los dos responden 200 y queda una sola PENDIENTE, con el contenido completo de uno de los dos', async () => {
       const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'DosPutZq' });
       const uno = cuerpoEvaluacion({
         crol: 'BASICO',
@@ -131,14 +133,15 @@ describe('el PUT de la evaluación y las demás operaciones del alumno no se int
       for (const respuesta of resultados) expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
       expect(lineas.join('\n')).not.toMatch(INTERBLOQUEO);
       expect(errores()).toEqual([]);
-      const filas = await evaluacionesDe(A(), alumno.alumnoId);
-      expect(filas, 'una sola fila').toHaveLength(1);
+      const filas = await propuestasDe(A(), alumno.alumnoId);
+      expect(filas.map((fila) => fila.estado).sort()).toEqual(['PENDIENTE', 'REEMPLAZADA']);
       expect([camposDelCuerpo(uno), camposDelCuerpo(dos)], 'el contenido de uno de los dos, completo').toContainEqual(
-        contenidoDeLaFila(filas[0]!),
+        contenidoDeLaFila(filas.find((fila) => fila.estado === 'PENDIENTE')!),
       );
+      expect(await evaluacionesDe(A(), alumno.alumnoId), 'nada confirmado').toEqual([]);
     });
 
-    it('el PUT y el cambio de horario (010c) que saca al alumno de la única clase de E1: si el cambio se confirma primero el PUT responde 404 y no escribe; si no, el PUT se guarda y el cambio sigue (200)', async () => {
+    it('el PUT y el cambio de horario (010c) que saca al alumno de la única clase de E1: en los dos órdenes el PUT responde 200 (sigue visible) y el cambio también', async () => {
       const alumno = await crearAlumnoDe012(esc, {
         claseIds: [esc.c1.id],
         plan: esc.planUno,
@@ -155,14 +158,9 @@ describe('el PUT de la evaluación y las demás operaciones del alumno no se int
       );
 
       expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
-      const filas = await evaluacionesDe(A(), alumno.alumnoId);
-      if (orden === 'el PUT llega primero') {
-        expect(put.status, put.texto.slice(0, 300)).toBe(200);
-        expect(filas.map((fila) => fila.entrenador_id)).toEqual([esc.E1.id]);
-      } else {
-        expect([put.status, put.body?.['codigo']], put.texto.slice(0, 300)).toEqual([404, 'NO_ENCONTRADO']);
-        expect(filas, 'el PUT no escribió: el alumno ya no era de E1').toEqual([]);
-      }
+      expect(put.status, put.texto.slice(0, 300)).toBe(200);
+      const filas = await propuestasDe(A(), alumno.alumnoId);
+      expect(filas.map((fila) => [fila.entrenador_id, fila.estado])).toEqual([[esc.E1.id, 'PENDIENTE']]);
     });
 
     it('el PUT y el marcado de asistencia (009) del mismo alumno terminan sin 40P01: el PUT responde 200 y el marcado 201', async () => {
@@ -183,7 +181,7 @@ describe('el PUT de la evaluación y las demás operaciones del alumno no se int
       expect(put.status, put.texto.slice(0, 300)).toBe(200);
       expect(marcado.status, marcado.texto.slice(0, 300)).toBe(201);
       expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
-      expect(await evaluacionesDe(A(), alumno.alumnoId)).toHaveLength(1);
+      expect(await propuestasDe(A(), alumno.alumnoId)).toHaveLength(1);
     });
 
     it('el PUT de diciembre y el cierre de mes (010b) a la vez terminan sin 40P01: el PUT responde 200 y el cierre finaliza la matrícula de noviembre', async () => {
@@ -207,7 +205,34 @@ describe('el PUT de la evaluación y las demás operaciones del alumno no se int
 
       expect(put.status, put.texto.slice(0, 300)).toBe(200);
       expect(await estadoDeLaMatricula(A(), alumno.alumnoId, NOVIEMBRE)).toBe('FINALIZADA');
-      expect(await evaluacionesDe(A(), alumno.alumnoId, 2026, 12)).toHaveLength(1);
+      expect(await propuestasDe(A(), alumno.alumnoId, 2026, 12)).toHaveLength(1);
+    });
+  });
+
+  describe('la baja del alumno a la vez que el PUT (041a)', () => {
+    it('si la baja (INACTIVO) se confirma primero, el PUT que esperaba responde 404 y no escribe', async () => {
+      const alumno = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Fina', apellidos: 'BajaZq' });
+
+      const { resultados, todasEsperaron } = await conRetencion<Respuesta>({
+        academiaId: A(),
+        retener: async (retenedor) => {
+          await retenedor.consultar(
+            `UPDATE alumnos SET estado = 'INACTIVO' WHERE academia_id = $1::uuid AND id = $2::uuid`,
+            [A(), alumno.alumnoId],
+          );
+        },
+        enviar: [guardar(alumno.alumnoId, sesiones.e1, cuerpoEvaluacion())],
+        liberar: 'COMMIT',
+      });
+
+      expect(todasEsperaron, 'el PUT debía quedar esperando la fila del alumno').toBe(true);
+      sinErroresDelServidor(resultados);
+      const [respuesta] = resultados as [Respuesta];
+      expect([respuesta.status, respuesta.body?.['codigo']], respuesta.texto.slice(0, 300)).toEqual([
+        404,
+        'NO_ENCONTRADO',
+      ]);
+      expect(await propuestasDe(A(), alumno.alumnoId)).toEqual([]);
     });
   });
 });

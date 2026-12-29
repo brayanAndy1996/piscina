@@ -29,6 +29,15 @@ describe('/a/{nombreCorto}/ingresar (criterio 46)', () => {
     expect(screen.getByText('¿Olvidaste tu contraseña? Pide en recepción que la restablezcan.')).toBeInTheDocument();
   });
 
+  it('bajo la ayuda ofrece «Inscripción» a quien todavía no es alumno (lote 037, criterio 1.1)', async () => {
+    simularApi(conAcademia);
+    mostrar('/a/delfines/ingresar');
+    const enlace = await screen.findByRole('link', { name: 'Inscripción' });
+    expect(enlace).toHaveAttribute('href', '/a/delfines/inscripcion');
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+    expect(screen.getByText('¿Todavía no eres alumno?')).toBeInTheDocument();
+  });
+
   it('valida el DNI y la contraseña con el esquema compartido antes de enviar', async () => {
     const api = simularApi(conAcademia);
     mostrar('/a/delfines/ingresar');
@@ -95,6 +104,7 @@ describe('/a/{nombreCorto}/ingresar (criterio 46)', () => {
     mostrar('/a/delfines/ingresar');
     expect(await screen.findByRole('alert')).toHaveTextContent('Academia no disponible por el momento.');
     expect(screen.queryByLabelText('DNI')).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Inscripción' })).not.toBeInTheDocument();
   });
 
   it('una academia inexistente lo dice y no muestra el formulario', async () => {

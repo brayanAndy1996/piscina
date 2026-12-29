@@ -24,6 +24,7 @@ import { MisCierres } from './MisCierres';
 import { MisRecuperables } from './MisRecuperables';
 import { MisRecuperaciones } from './MisRecuperaciones';
 import { useFocoEnLaSeccion } from './foco';
+import { AvisoDeClasesPorProgramar } from './AvisoDeClasesPorProgramar';
 import { TarjetaDelCarnet } from './TarjetaDelCarnet';
 
 /** Las secciones del inicio entran escalonadas (criterio 87): el `indice` es su posición, de la que sale el retraso (hasta 6). */
@@ -40,6 +41,20 @@ function Seccion({ titulo, indice, children }: { titulo: string; indice: number;
       </h2>
       {children}
     </section>
+  );
+}
+
+/** «Pagado hasta» y desde cuándo vuelve a tener un mes pagado (039, criterio 46): las dos fechas las da la API. */
+function PagadoHasta({ mensualidad }: { mensualidad: MiPanel['mensualidad'] }) {
+  const { pagadoHasta, proximoInicio, siguiente } = mensualidad;
+  // El próximo inicio que ya dice «Tu mensualidad empieza el…» no se repite.
+  const proximo = proximoInicio !== null && siguiente?.desde !== proximoInicio ? proximoInicio : null;
+  if (pagadoHasta === null && proximo === null) return null;
+  return (
+    <p className="font-medium text-noche tabular-nums">
+      {pagadoHasta !== null ? `Pagado hasta el ${formatearFechaCalendario(pagadoHasta)}.` : null}{' '}
+      {proximo !== null ? `Tu próximo mes pagado empieza el ${formatearFechaCalendario(proximo)}.` : null}
+    </p>
   );
 }
 
@@ -86,6 +101,7 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
             {estado === 'VENCIDO' ? 'Venció el' : 'Vence el'} {formatearFechaCalendario(actual.hasta)}
           </p>
           {siguiente ? <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p> : null}
+          <PagadoHasta mensualidad={mensualidad} />
           {estado === 'POR_VENCER' || estado === 'VENCIDO' ? <p className="text-noche">{TEXTO_PARA_RENOVAR}</p> : null}
         </div>
       </div>
@@ -98,15 +114,21 @@ function MiMensualidad({ panel }: { panel: MiPanel }) {
         <p className="font-medium text-noche">Tu mensualidad empieza el {formatearFechaCalendario(siguiente.desde)}.</p>
         <Detalle mensualidad={siguiente} />
         <p className="text-noche">{textoDelSiguiente(siguiente.mes, siguiente.estado)}</p>
+        <PagadoHasta mensualidad={mensualidad} />
       </>
     );
   }
 
-  return <p className="text-noche">{TEXTO_SIN_MENSUALIDAD}</p>;
+  return (
+    <>
+      <p className="text-noche">{TEXTO_SIN_MENSUALIDAD}</p>
+      <PagadoHasta mensualidad={mensualidad} />
+    </>
+  );
 }
 
 /**
- * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): sus datos, su mensualidad, sus clases recuperables (018a), su progreso (013), sus fotos (014a) y su asistencia. Solo lectura: no
+ * El panel del alumno y de su apoderado en `/panel` (spec 011, HU-06, D-08, D-14): el aviso de las clases que faltan programar (045b), sus datos, su mensualidad, sus clases recuperables (018a), su progreso (013), sus fotos (014a) y su asistencia. Solo lectura: no
  * tiene campos ni acciones de edición; la contraseña y «Mi carnet» están en el inicio. No pide ningún id (la API usa la sesión) y no usa el
  * reloj del navegador: el mes en curso y los meses salen de la API (DT-7).
  */
@@ -139,6 +161,8 @@ export function PanelDelAlumno() {
       {consulta.isError && !esErrorDeApi(consulta.error, 401) ? (
         <Alerta>No pudimos actualizar tu panel. Lo que ves puede estar desactualizado.</Alerta>
       ) : null}
+
+      <AvisoDeClasesPorProgramar />
 
       <TarjetaDelCarnet />
 

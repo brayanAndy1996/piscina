@@ -9,7 +9,7 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
  *   (la tarea, después de su `pg_try_advisory_xact_lock`) y antes de cualquier otra fila. Dos transacciones con el compartido no se esperan; una con el exclusivo espera a todas las que ya
  *   lo tienen y las que llegan después esperan a esta.
  *
- * Orden general: `usuarios` → consultivo de cierres → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `clases_particulares` → `pagos` → `clases` → `descuentos` → la caja.
+ * Orden general: `usuarios` → consultivo de cierres → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `clases_particulares` → `pagos` → `clases` → la caja.
  * Los cobros, las renovaciones, los cambios de horario y las cajas no lo toman. Es un bloqueo de transacción: se suelta solo al confirmar o revertir.
  */
 

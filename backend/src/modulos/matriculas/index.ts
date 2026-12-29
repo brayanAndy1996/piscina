@@ -1,34 +1,56 @@
-// Contrato público del módulo de matrículas para las historias siguientes (spec 005, "Interfaces del backend"):
+// Contrato público del módulo de matrículas para las historias siguientes (spec 005, "Interfaces del backend"; 038b, la ocupación por día y hora):
 //   contarOcupacion(tx, claseIds, { anio, mes }, ahora)  cuántas matrículas que ocupan cupo en ese mes incluye cada clase, más el mayor número de recuperaciones agendadas y de asistencias autorizadas en otro horario en un mismo día de ese mes desde hoy (018b, DT-7; 020, criterio 22).
 //   contarInscritos(tx, claseIds, ahora)                  la mayor ocupación de cada clase entre el mes en curso y los siguientes (DR-5 de 004), con la misma regla por mes.
 //   mesesConOcupacion(tx, claseId, ahora)                 los meses (AAAA-MM, en orden, desde el mes en curso) en los que la clase tiene ocupación (031a): con la misma cuenta por mes que `contarInscritos`.
-//   contarMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  solo las matrículas (la parte de la ocupación que usa la agenda para el cupo de un día).
+//   contarMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  solo las matrículas.
 //   leerMatriculasQueOcupan(tx, claseIds, { anio, mes }, ahora)  las personas detrás de ese conteo, una fila por (clase, persona), con el mismo fragmento SQL (025b, DT-7).
-//   contarOcupacionDelDia(tx, claseIds, fecha, ahora)     la ocupación de cada clase en una fecha: matrículas del mes de esa fecha + agendadas + autorizadas en otro horario de ese día (020, criterio 4 paso i).
-//   contarAgendadasDelDia(tx, claseIds, fecha)            las recuperaciones agendadas de cada clase en una fecha (018b, criterio 21).
-//   cuposParaInscripcionNueva(tx, clases, { anio, mes }, ahora)  el cupo libre de cada clase para una inscripción nueva en ese mes (010d, DT-8): con las reservas de prioridad si es M+1.
-//   contarReservasDePrioridad(tx, claseIds, mesEnCurso, ahora)  los titulares de prioridad de cada clase: sus lugares apartados para el mes siguiente (010a, D-06).
-// Cuentan sin bloquear: quien llama ya bloqueó las clases con `bloquearClasesParaCupo`. Sin Nest, como `leerConfiguracion`.
-// El cobro (`clasesRestantes`, `montoProporcional`, `calcularTotal`) está en `dominio/cobro.ts`.
+//   leerMatriculasQueOcupanElBloque(tx, { nivel, diaSemana, horaInicio }, mes, ahora)  las personas de un día y una hora, tengan clase o no.
+//   Por día y hora (`ocupacion-por-hora.ts`, el cupo de la piscina): leerOcupacionDeMeses, leerOcupacionDeUnMes, leerOcupacionDelDia y contarOcupacionDeLaHoraElDia (matrículas, reservas y extras de uno o varios meses en una sola sentencia), cuposParaInscripcionNueva y contarInscritosPorHora;
+//   `titularesDelMesSql` (la única definición de titular de prioridad de todo mes futuro, 039c) y `leerTitularidadDelAlumno`;
+//   leerOcupacionDeLaSemana (`ocupacion-semana.ts`) es la lectura única del dashboard, R11 y la ocupación de la semana.
+//   leerHorarioDeLaMatricula(tx, matriculaId), leerDiasYHorasDeMatriculas, insertarHorario y reemplazarHorario  el horario (día, hora y nivel) de una matrícula (038a, `horario.ts`).
+// Cuentan sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo` (de `clases/`). Sin Nest, como `leerConfiguracion`.
+// El cobro (`clasesRestantes`, `totalDelCobro` y `totalGuardado`) está en `dominio/cobro.ts`.
 export {
-  contarAgendadasDelDia,
   contarInscritos,
   contarMatriculasQueOcupan,
   contarOcupacion,
-  contarOcupacionDelDia,
-  contarReservasDePrioridad,
   leerMatriculasQueOcupan,
+  leerMatriculasQueOcupanElBloque,
   mesesConOcupacion,
   type MatriculaQueOcupa,
 } from './ocupacion';
 export {
-  baseProporcional,
-  calcularTotal,
+  claveDeDiaYHora,
+  contarInscritosPorHora,
+  contarOcupacionDeLaHoraElDia,
+  cuposParaInscripcionNueva,
+  type CuposPorMes,
+  type DiaYHoraDeCupo,
+  leerOcupacionDelDia,
+  leerOcupacionDeDias,
+  leerOcupacionDeMeses,
+  leerOcupacionDeUnMes,
+  leerTitularidadDelAlumno,
+  type LugaresDelDia,
+  type OcupacionDeUnMes,
+  ocupadosDe,
+  ocupadosSinCierresDe,
+  titularesDelMesSql,
+} from './ocupacion-por-hora';
+export {
+  type HoraDeLaSemana,
+  type HorarioSinClaseDelMes,
+  leerHorariosSinClase,
+  leerOcupacionDeLaSemana,
+} from './ocupacion-semana';
+export {
   clasesRestantes,
-  montoProporcional,
+  totalDelCobro,
+  totalGuardado,
+  totalGuardadoDeLaFila,
   type ClaseElegida,
-  type Descuento,
-  type Racional,
+  type DatosDelCobro,
 } from './dominio/cobro';
 export {
   finDelMesEnLima,
@@ -36,4 +58,17 @@ export {
   vencimientoDeReserva,
   vencimientoDeReservaDelMes,
 } from './dominio/reserva';
-export { cuposParaInscripcionNueva } from './cupo-para-nuevos';
+export { insertarMatriculasDelCobro, type MatriculasDelCobro } from './matriculas-del-cobro';
+export {
+  insertarHorario,
+  leerDiasYHorasDeMatriculas,
+  leerHorariosPorMatricula,
+  leerHorarioDeLaMatricula,
+  pasarElNivelALosMesesFuturos,
+  reemplazarHorario,
+  type DiaYHoraDelHorario,
+  type FilaDelHorario,
+} from './horario';
+// Desde la 034b (039b): `leerCobrosAjustados(tx, ids)` el cobro (primer mes, plan, persona y monto calculado) de cada ajuste de monto del reporte R13; sin bloquear.
+export { leerCobrosAjustados, type CobroAjustado } from './lectura-reportes';
+export { LLAVE_DEL_PLAN } from './restricciones';

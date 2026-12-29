@@ -14,6 +14,7 @@ import {
   sembrarClasesParticulares,
 } from '../utilidades/sembrar-clases-particulares';
 import { hoyEnLima } from '../utilidades/sembrar-panel';
+import { fueraDeDomingo } from '../utilidades/horarios';
 
 // Historia 016, criterio 42 (parte 016a): el flujo de la clase particular de punta a punta. Siembra su propia academia por SQL
 // (`utilidades/sembrar-clases-particulares.ts`: un administrador, una secretaria, un entrenador y una persona ya registrada como cliente, DR-1) y no depende
@@ -49,7 +50,7 @@ test('el administrador crea y autoriza una clase particular, la secretaria la co
   const datos = await sembrarClasesParticulares();
   const administrador = await nuevaSesion(browser);
   const secretaria = await nuevaSesion(browser);
-  const manana = hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000));
+  const manana = fueraDeDomingo(hoyEnLima(new Date(Date.now() + 24 * 60 * 60 * 1000)), 1);
   const fecha = diaMesAnio(manana);
   const persona = `${datos.persona.nombres} ${datos.persona.apellidos}`;
   const entrenador = `${datos.entrenador.nombres} ${datos.entrenador.apellidos}`;
@@ -217,8 +218,8 @@ test('la secretaria registra con motivo la asistencia de una clase particular pa
   const datos = await sembrarClasesParticulares();
   // Las dos fechas salen de un solo instante: ayer siempre ha terminado y mañana nunca ha empezado, a cualquier hora de Lima.
   const ahora = Date.now();
-  const ayer = hoyEnLima(new Date(ahora - 24 * 60 * 60 * 1000));
-  const manana = hoyEnLima(new Date(ahora + 24 * 60 * 60 * 1000));
+  const ayer = fueraDeDomingo(hoyEnLima(new Date(ahora - 24 * 60 * 60 * 1000)), -1);
+  const manana = fueraDeDomingo(hoyEnLima(new Date(ahora + 24 * 60 * 60 * 1000)), 1);
   await sembrarClasePagada(datos, { fecha: ayer, horaInicio: '08:00', duracionMinutos: 60 });
   const persona = `${datos.persona.nombres} ${datos.persona.apellidos}`;
   const fechaDeAyer = diaMesAnio(ayer);

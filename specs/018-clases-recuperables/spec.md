@@ -404,7 +404,8 @@ cierre, sesiones del alumno el día D). Además:
     llegaron después de agendar), son dos sesiones: las dos se marcan, cada una descuenta de lo suyo (la normal de la
     matrícula, la agendada de la habilitación) y cada una a la que no va es una falta. A la misma hora vale P-1 de la 017
     (criterio 41 de 017), con este orden: la clase normal incluida, después las recuperaciones de cierre y después las
-    agendadas (por `agendada_en` e `id`); a esa hora, una sola asistencia y como mucho una falta. Prueba por la API con
+    agendadas (por `agendada_en` e `id`; con el plan completo, la agendada va antes que las otras dos:
+    criterio 14 de 045); a esa hora, una sola asistencia y como mucho una falta. Prueba por la API con
     `RELOJ` fijo y `TZ=Asia/Tokyo`: el 1/12/2026 se agenda el miércoles 9/12 a las 10:00; el 2/12 un cambio de horario
     (010c) le da la clase de los miércoles de las 18:00. El 9/12 a las 10:05, 201 con `recuperacionAgendada`; a las 18:05,
     201 sin ella; `usadas` y `clases_usadas` suben 1 cada una; si no va a ninguna, dos faltas. Si en cambio el cambio de
@@ -794,3 +795,9 @@ quedó descartada.
 - **Orden de bloqueos (DT-8):** `usuarios` → consultivo de cierres → `alumnos` → `solicitudes_inscripcion` → `matriculas`
   → `clases_recuperables` → `recuperaciones_agendadas` → `clases_particulares` → `pagos` → `clases` → `descuentos` → la caja.
 - **Fase 3 (reportes):** el R13 lee `clases_recuperables` y `recuperaciones_agendadas` con su auditoría.
+
+## Cambios de la 045a y la 045b (impacto)
+
+- **DR-9 (018b):** «ese día» pasa a «esa hora»: `ALUMNO_CON_SESION_ESE_DIA` pasa a `ALUMNO_CON_SESION_A_ESA_HORA` (045a, criterio 22 f).
+- **DR-2 (P-1) y DR-5 (018a):** quién pasa las clases y hasta cuándo valen. Cambian en la 045b (criterios 25 y 27).
+- **Agenda:** las clases extra de la 045a son filas de `recuperaciones_agendadas` con `matricula_id` (045a, criterio 2). Ver la [045](../045-clases-extra/spec.md).

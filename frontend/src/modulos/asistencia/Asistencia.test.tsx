@@ -118,7 +118,8 @@ describe('el inicio y el permiso (criterio 19)', () => {
     async (rol) => {
       servidor({}, rol);
       mostrar('/panel');
-      const opcion = await screen.findByRole('link', { name: /Asistencia/ });
+      // Con su nombre completo: el menú también tiene «Asistencias sin pago» (043b).
+      const opcion = await screen.findByRole('link', { name: 'Asistencia' });
       expect(opcion).toHaveAttribute('href', '/panel/asistencia');
       await userEvent.setup().click(opcion);
       expect(await screen.findByRole('heading', { level: 1, name: 'Asistencia' })).toBeInTheDocument();
@@ -132,7 +133,8 @@ describe('el inicio y el permiso (criterio 19)', () => {
       servidor({}, rol);
       const { unmount } = mostrar('/panel');
       expect(await screen.findByRole('heading', { level: 1, name: 'Rosa Quispe Mamani' })).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: /Asistencia/ })).not.toBeInTheDocument();
+      // Solo la opción de recepción, «Asistencia»: el entrenador sí tiene «Asistencia de mis clases» (034, criterio 38).
+      expect(screen.queryByRole('link', { name: 'Asistencia' })).not.toBeInTheDocument();
       unmount();
       const api = servidor({}, rol);
       mostrar('/panel/asistencia');
@@ -334,7 +336,7 @@ describe('el resultado amarillo (criterios 7 y 19)', () => {
     await screen.findByRole('textbox', { name: 'Lectora de QR' });
     await leerConLectora(CONTENIDO);
     const resultado = await screen.findByRole('article', { name: 'Resultado: Atención' });
-    expect(within(resultado).getByText('Ya registró su asistencia de hoy.')).toBeInTheDocument();
+    expect(within(resultado).getByText('Ya registró su asistencia.')).toBeInTheDocument();
     expect(within(resultado).getByText('Marcó a las 18:12 (Tarde, de forma manual).')).toBeInTheDocument();
   });
 

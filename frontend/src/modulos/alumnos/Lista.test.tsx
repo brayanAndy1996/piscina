@@ -476,7 +476,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     );
   });
 
-  it('la secretaria no ve «Fotos» (solo el administrador); «Agregar foto» o «Cambiar foto» según la foto; un inactivo no ve «Renovar»', async () => {
+  it('la secretaria ve «Fotos» (041b); «Agregar foto» o «Cambiar foto» según la foto; un inactivo no ve «Renovar»', async () => {
     servidor('SECRETARIA');
     mostrar('/panel/alumnos');
     await screen.findByRole('list', { name: 'Alumnos encontrados' });
@@ -484,7 +484,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
     let textos = within(fila)
       .getAllByRole('menuitem')
       .map((opcion) => opcion.textContent);
-    expect(textos).toEqual(TODAS.filter((texto) => texto !== 'Fotos'));
+    expect(textos).toEqual(TODAS);
     await usuario.keyboard('{Escape}');
 
     ({ usuario, fila } = await abrirMenu('Rojas Díaz'));
@@ -518,6 +518,7 @@ describe('menú «Acciones» por fila (criterio 18)', () => {
       'Cambiar nivel',
       'Ficha',
       'Progreso',
+      'Fotos',
       'Clases recuperables',
       'Asistencia',
     ]);
@@ -634,10 +635,11 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: [],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
     });
@@ -667,13 +669,14 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: ['2026-11'],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
-      [`${RUTA_OFERTA}?mes=2026-11`]: () => ({
+      [`${RUTA_OFERTA}?mes=2026-11&meses=1`]: () => ({
         estado: 200,
         cuerpo: {
           alumno: {
@@ -685,10 +688,11 @@ describe('los diálogos (criterio 19)', () => {
           },
           mesesPermitidos: ['2026-11'],
           mes: '2026-11',
-          ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+          pagadoHasta: null,
+          proximoInicio: null,
           mensualidadActual: null,
           planes: [],
-          clases: [],
+          horas: [],
         },
       }),
     });
@@ -697,7 +701,7 @@ describe('los diálogos (criterio 19)', () => {
     const { usuario, fila } = await abrirMenu('Prado Quispe');
     await usuario.click(within(fila).getByRole('menuitem', { name: 'Renovar' }));
     const dialogo = await screen.findByRole('dialog', { name: 'Renovar la mensualidad' });
-    expect(await within(dialogo).findByLabelText('Mes a renovar')).toBeInTheDocument();
+    expect(await within(dialogo).findByLabelText('¿Desde qué mes?')).toBeInTheDocument();
   });
 
   function horario() {
@@ -718,25 +722,9 @@ describe('los diálogos (criterio 19)', () => {
           clases: [{ id: CLASE_LUN, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
           clasesTotales: 4,
           clasesUsadas: 0,
-          clasesDelPlan: [
-            {
-              id: CLASE_LUN,
-              nivel: 'INTERMEDIO',
-              diaSemana: 1,
-              horaInicio: '18:00',
-              horaFin: '19:00',
-              cuposRestantes: 2,
-              conPrioridad: false,
-            },
-            {
-              id: CLASE_VIE,
-              nivel: 'INTERMEDIO',
-              diaSemana: 5,
-              horaInicio: '18:00',
-              horaFin: '19:00',
-              cuposRestantes: 5,
-              conPrioridad: false,
-            },
+          horasDelPlan: [
+            { diaSemana: 1, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 2, conPrioridad: false },
+            { diaSemana: 5, horaInicio: '18:00', horaFin: '19:00', cuposRestantes: 5, conPrioridad: false },
           ],
         },
       ],
@@ -846,10 +834,8 @@ describe('los diálogos (criterio 19)', () => {
     await usuario.click(await screen.findByRole('button', { name: 'Cambiar horario de diciembre de 2026' }));
     const cambio = await screen.findByRole('dialog', { name: 'Cambiar horario' });
     // Ya estaba marcada la del lunes: se pasa al viernes.
-    const casillas = within(cambio).getAllByRole('checkbox');
-    const viernes = casillas[casillas.length - 1]!;
-    if ((casillas[0] as HTMLInputElement).checked) await usuario.click(casillas[0]!);
-    await usuario.click(viernes);
+    await usuario.click(within(cambio).getByRole('checkbox', { name: 'Lunes' }));
+    await usuario.click(within(cambio).getByRole('checkbox', { name: 'Viernes' }));
     await usuario.type(within(cambio).getByLabelText('Motivo'), 'Cambió de turno');
     const antes = llamadas(api, RUTA_LISTA).length;
     await usuario.click(within(cambio).getByRole('button', { name: 'Cambiar horario' }));

@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 1 y «Pruebas protegidas existentes que cambian»: 010c, criterio 38; D-43 punto 15, aprobada por Bryan el 26/12/2026): quien ya marcó hoy en su hora anterior puede marcar en la nueva; descuenta otra clase y no genera falta. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -24,7 +25,7 @@ import {
 } from '../../utilidades/escenario-horario';
 
 // Criterio 38 (crítico, RN-14, RN-16, D-16, D-08): una ocurrencia de una clase agregada está incluida en la mensualidad solo si empieza después de `matriculas.creado_en` y de `agregada_en` (amplía DT-14 de 009). Con `RELOJ` fijo, un cambio a las 15:00 de un martes a la clase de ese martes a las 10:00: el marcado de ese día responde `CLASE_NO_INCLUIDA`, la tarea de faltas
-// no registra falta por ella y el registro posterior de ese día responde `CLASE_NO_INCLUIDA`; la del martes siguiente se marca y descuenta. Una clase quitada ya no se marca (`FUERA_DE_HORARIO`) ni genera faltas desde el cambio. Si ya marcó hoy en la clase anterior, la nueva de hoy responde `ASISTENCIA_YA_REGISTRADA`.
+// no registra falta por ella y el registro posterior de ese día responde `CLASE_NO_INCLUIDA`; la del martes siguiente se marca y descuenta. Una clase quitada ya no se marca (`FUERA_DE_HORARIO`) ni genera faltas desde el cambio. Si ya marcó hoy en la clase anterior, la nueva de hoy, a otra hora, se marca (045a: desde la 045 la asistencia es una por hora).
 // Lecturas estrictas elegidas: (1) el ejemplo de la spec se prueba con un plan de una clase por semana: el alumno tiene la clase del miércoles a las 10:00 y el martes 17/11/2026 a las 15:00 la cambia por la del martes a las 10:00; (2) con un cambio a las 15:00 el marcado de las 10:00 ya no es posible (la ventana de la clase pasó: `FUERA_DE_HORARIO`, que va antes que `CLASE_NO_INCLUIDA` en el orden del
 // criterio 7 de 009), así que «el marcado de ese día responde `CLASE_NO_INCLUIDA`» se prueba con el cambio hecho durante la misma clase (a las 10:30, marcado a las 10:45): ahí la ventana está abierta y lo único que falla es la inclusión; (3) «después de» es estricto: un cambio a las 10:00:00.000 deja fuera la ocurrencia de las 10:00 y uno a las 09:59:59.999 la deja dentro;
 // (4) la tarea de faltas solo registra faltas a quien tiene un pago confirmado (criterio 24 de 009): los alumnos de estas pruebas pagan en efectivo por la API el 11/11, y un alumno que no cambió de horario sirve de control de que la tarea sí registra en ese instante; (5) el registro posterior del martes 17/11 se hace a las 15:05, con la clase ya terminada;
@@ -202,7 +203,7 @@ describe('la asistencia y las faltas después de un cambio de horario (criterio 
   });
 
   describe('la clase de hoy y la que ya marcó', () => {
-    it('criterio 38: si ya marcó hoy en la clase anterior (la del lunes de las 17:00), la nueva de hoy (la de las 19:00) responde 409 ASISTENCIA_YA_REGISTRADA, sin descontar otra clase ni registrar falta', async () => {
+    it('criterio 38 (045a): si ya marcó hoy en la clase anterior (la del lunes de las 17:00), la nueva de hoy (la de las 19:00) se marca (201), descuenta otra clase y no queda ninguna falta', async () => {
       const alumno = await crearAlumnoPagadoDeHorario(ctx, esc, {
         plan: esc.planUnDia,
         claseIds: [esc.e.lunes17.id],
@@ -217,10 +218,9 @@ describe('la asistencia y las faltas después de un cambio de horario (criterio 
 
       const segunda = await marcarManual(ctx, secretariaEn(HORARIOS.lunes23a19_05), alumno.alumnoId);
 
-      const rechazo = rechazoDe(segunda, 'ASISTENCIA_YA_REGISTRADA', 'AMARILLA');
-      expect(rechazo.asistenciaDeHoy, 'la primera asistencia del día').toBeTruthy();
-      expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(1);
-      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
+      expect(resultadoDe(segunda, 201).clase.id).toBe(esc.lunes19.id);
+      expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(2);
+      expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
       await ejecutarFaltas(ctx, HORARIOS.lunes23a20_05);
       expect(await inasistenciasDe(A(), alumno.alumnoId)).toEqual([]);
     });

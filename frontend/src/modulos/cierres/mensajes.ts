@@ -137,6 +137,9 @@ export function errorDeCampoDeLaRecuperacion(
   }
   if (esErrorDeApi(error, 409, 'HORARIO_NO_PERMITIDO')) {
     const motivo = detallesDeCierre(error).motivo;
+    if (motivo === 'DOMINGO') {
+      return { campo: 'fecha', mensaje: 'No hay clases en domingo: elige un día de lunes a sábado.' };
+    }
     if (motivo === 'OTRO_MES') {
       return {
         campo: 'fecha',
@@ -159,6 +162,13 @@ export function errorDeCampoDeLaRecuperacion(
     return {
       campo: 'horaInicio',
       mensaje: `La piscina está cerrada a esa hora${cierre ? ` (${cierre})` : ''}. Elige otra fecha u hora.`,
+    };
+  }
+  // La recuperación ocupa cupo de la hora a la que se mueve (038b, criterio 30; P-1): solo cabe donde caben todos sus alumnos.
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) {
+    return {
+      campo: 'horaInicio',
+      mensaje: 'A esa hora no hay cupo ese día para todos los alumnos de la clase. Elige otra fecha u hora.',
     };
   }
   if (esErrorDeApi(error, 409, 'ENTRENADOR_OCUPADO')) {

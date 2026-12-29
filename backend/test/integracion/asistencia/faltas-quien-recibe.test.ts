@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 6 a 8 y P4; D-43 punto 9, aprobada por Bryan el 22/12/2026): con la clase desactivada, el horario del alumno sigue y la falta se registra sin clase (antes no había falta). No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -210,13 +211,13 @@ describe('a quién se le registra una falta (criterio 24)', () => {
       expect(faltas.map((falta) => falta.clase_id)).toEqual([esc.e.lunes.id]);
     });
 
-    it('criterio 24: la clase desactivada no cuenta como clase del día', async () => {
+    it('criterio 24 (038a P4): con la clase desactivada su horario sigue: la falta se registra sin clase', async () => {
       const alumno = await crearAlumnoDeAsistencia(ctx, esc, { claseIds: [esc.lunes19.id] });
       await desactivarClase(A(), esc.lunes19.id);
 
       await ejecutarFaltas(ctx, enLima(LUNES, '20:00:00.000'));
 
-      expect(await faltasDe(alumno)).toEqual([]);
+      expect((await faltasDe(alumno)).map((falta) => [falta.clase_id, falta.fecha])).toEqual([[null, LUNES]]);
     });
 
     it('criterio 24: la clase de otro día de la semana no da falta hoy: con el lunes y el martes de 08:00, el lunes a las 19:00 solo hay falta del lunes', async () => {

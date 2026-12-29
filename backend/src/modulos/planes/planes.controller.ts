@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Patch, Post, Req } from '@nestjs/common';
 import {
   type ActualizarPlan,
   actualizarPlanSchema,
@@ -16,8 +16,8 @@ import { PlanesService } from './planes.service';
 
 /**
  * Planes de la academia (spec 004, HU-19). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la consulta o
- * el cuerpo, y los esquemas son estrictos. Solo el administrador (sección 2.1): las seis rutas de planes y clases usan el mismo permiso.
- * No hay ruta para borrar: los planes se desactivan. El Superadmin no tiene ruta aquí (D-29).
+ * el cuerpo, y los esquemas son estrictos. Solo el administrador (sección 2.1): las rutas de planes y clases usan el mismo permiso.
+ * Un plan que nunca tuvo matrículas se elimina (037, D-43); con matrículas, se desactiva. El Superadmin no tiene ruta aquí (D-29).
  */
 @Controller('planes')
 export class PlanesController {
@@ -53,5 +53,18 @@ export class PlanesController {
     @Req() solicitud: Request,
   ): Promise<RespuestaPlan> {
     return { plan: await this.servicio.actualizar(sesion, id, datos, solicitud.ip ?? null) };
+  }
+
+  /** Sin cuerpo (037, criterio 7.1): uno que venga se ignora. El `id` lo decide el servicio, como en `PATCH`. */
+  @Delete(':id')
+  @HttpCode(204)
+  @Permiso('CONFIGURAR_PLANES_HORARIOS_AFORO')
+  @Header('Cache-Control', 'no-store')
+  async eliminar(
+    @SesionActual() sesion: SesionVerificada,
+    @Param('id') id: string,
+    @Req() solicitud: Request,
+  ): Promise<void> {
+    await this.servicio.eliminar(sesion, id, solicitud.ip ?? null);
   }
 }

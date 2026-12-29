@@ -5,9 +5,9 @@ import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, IconoResultado, Modal } from '../../componentes/ui';
 import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
-import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
+import { formatearFechaCalendario, formatearPeriodo } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
+import { CuentaTrasAprobar } from '../cuenta/CuentaTrasElPago';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useAprobarPago, useCajaDeHoyAbierta } from './hooks';
 import {
@@ -78,9 +78,13 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             {clase
               ? 'La clase quedó pagada y el ingreso quedó en tu caja de hoy. La persona sigue como estaba: no se crea ningún usuario.'
               : renovacion
-                ? `La mensualidad de ${formatearMes(pago.mes)} ya está vigente y el ingreso quedó en tu caja de hoy.`
+                ? pago.periodo.cantidad > 1
+                  ? `Las mensualidades de ${formatearPeriodo(pago.periodo)} ya están vigentes y el ingreso quedó en tu caja de hoy.`
+                  : `La mensualidad de ${formatearPeriodo(pago.periodo)} ya está vigente y el ingreso quedó en tu caja de hoy.`
                 : 'Ya es alumno de la academia y el ingreso quedó en tu caja de hoy. Entra con su DNI como usuario y contraseña inicial, y el sistema le pide cambiarla al ingresar.'}
           </p>
+          {/* Pagar no reactiva una cuenta bloqueada (043a, criterio 20 b). Solo una renovación tiene cuenta desde antes. */}
+          {renovacion && !clase ? <CuentaTrasAprobar pagoId={pago.id} dni={pago.cliente.dni} /> : null}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
               Cerrar
@@ -115,12 +119,11 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             Entra a tu caja de hoy como {ETIQUETA_METODO[pago.metodo]}.
           </span>
         </p>
-        {pago.descuento ? <LineasDeDescuento descuento={pago.descuento} className="tarjeta p-3" /> : null}
         <p className="text-sm text-pizarra">
           {clase
             ? 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la clase particular queda pagada. No se crea ningún usuario ni se cambia el estado de la persona.'
             : renovacion
-              ? `Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la renovación de ${formatearMes(pago.mes)} queda vigente. El usuario y el carnet del alumno no cambian.`
+              ? `Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la renovación de ${formatearPeriodo(pago.periodo)} queda vigente. El usuario y el carnet del alumno no cambian.`
               : 'Antes de aprobar, comprueba en tu Yape o en el estado de cuenta que el dinero llegó. Al aprobar, la persona pasa a alumno y se le crea su usuario.'}
         </p>
         {pago.mesTerminado ? (
@@ -128,8 +131,9 @@ export function DialogoAprobarPago({ pago, alCerrar }: Propiedades) {
             role="status"
             className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion"
           >
-            Este pago es de {formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar: la{' '}
-            {renovacion ? 'mensualidad' : 'inscripción'} queda en ese mes.
+            {pago.periodo.cantidad > 1
+              ? `Este pago es de ${formatearPeriodo(pago.periodo)} y el primer mes ya terminó. Se puede aprobar: la ${renovacion ? 'renovación' : 'inscripción'} queda en esos meses.`
+              : `Este pago es de ${formatearPeriodo(pago.periodo)}, un mes que ya terminó. Se puede aprobar: la ${renovacion ? 'mensualidad' : 'inscripción'} queda en ese mes.`}
           </p>
         ) : null}
 

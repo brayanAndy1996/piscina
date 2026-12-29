@@ -8,16 +8,17 @@ import {
   metodoPagoSchema,
   resultadoCierreSchema,
 } from './caja';
-import { normalizarCodigoDescuento, tipoDescuentoSchema } from './descuentos';
 import { montoConSignoSchema, montoDeLecturaSchema } from './dinero';
 import { esBisiesto, fechaSchema } from './horario';
 import { mesSchema } from './inscripcion';
+import { periodoSchema } from './periodo';
 
 /**
  * Reportes de dinero (spec 033, entrega 033a: R1 «Ingresos y finanzas», R2 «Ingresos diarios», R3 «Cierres de caja» y las opciones de filtro; entrega 033b: R8 «Pagos por
- * Yape y transferencia», R9 «Uso de descuentos» y R14 «Pagos a entrenadores»). Los esquemas son
+ * Yape y transferencia», R9 «Ajustes de monto» (039) y R14 «Pagos a entrenadores»). Los esquemas son
  * estrictos en todos los niveles: una consulta con un parámetro de más (también `academiaId`), repetido o con forma inválida es un 400 (criterio 4), y una respuesta
- * solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado.
+ * solo lleva lo que dice la sección «Contrato» (criterio 9): de una persona, nombres y apellidos; nunca el DNI, datos de contacto, médicos ni del apoderado. La única
+ * excepción es «Inscripciones en línea» (spec 044, D-43), que lleva el DNI del alumno, un celular y el nombre del apoderado (ver su sección).
  * Los montos viajan como texto con dos decimales y se suman con `Decimal` en la API: nunca con coma flotante.
  */
 
@@ -25,14 +26,15 @@ import { mesSchema } from './inscripcion';
 // Comunes
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Los seis reportes de dinero, en el orden de la tabla del criterio 1 (la 033a trae los tres primeros y la 033b, los tres últimos). */
+/** Los reportes de dinero: los seis de la 033 en el orden de la tabla de su criterio 1 (la 033a, los tres primeros; la 033b, los tres siguientes) y, al final, el de la 044. */
 export const NOMBRES_DE_REPORTE = [
   'INGRESOS',
   'INGRESOS_DIARIOS',
   'CIERRES_CAJA',
   'PAGOS_YAPE_TRANSFERENCIA',
-  'DESCUENTOS',
+  'AJUSTES_DE_MONTO',
   'PAGOS_ENTRENADORES',
+  'INSCRIPCIONES_EN_LINEA',
 ] as const;
 export const nombreDeReporteSchema = z.enum(NOMBRES_DE_REPORTE);
 export type NombreDeReporte = z.infer<typeof nombreDeReporteSchema>;
@@ -41,6 +43,13 @@ export type NombreDeReporte = z.infer<typeof nombreDeReporteSchema>;
 export const TOPE_DE_FILAS_DE_REPORTE = 5000;
 export const MENSAJE_REPORTE_DEMASIADO_GRANDE =
   'El reporte tiene más de 5 000 filas. Elige un periodo más corto o descárgalo en partes.';
+
+/**
+ * El tope de inscripciones de **un archivo** del reporte «Inscripciones en línea» (044, criterio 12; DT-4): lleva dos imágenes por fila. La pantalla admite
+ * `TOPE_DE_FILAS_DE_REPORTE`; con más de 200, la descarga responde 422 `REPORTE_DEMASIADO_GRANDE` con `detalles.tope`.
+ */
+export const TOPE_DE_INSCRIPCIONES_POR_ARCHIVO = 200;
+export const MENSAJE_DEMASIADAS_INSCRIPCIONES_PARA_UN_ARCHIVO = `Hay más de ${TOPE_DE_INSCRIPCIONES_POR_ARCHIVO} inscripciones en estas fechas y no caben en un archivo. Elige un periodo más corto.`;
 
 /** El alcance con el que se lee un reporte (criterio 1): el administrador, `TODO`; la secretaria, `SU_CAJA`. */
 export const ALCANCES_DE_REPORTE = ['TODO', 'SU_CAJA'] as const;
@@ -180,19 +189,6 @@ function comprobarElRango(filtro: ConRango, contexto: z.core.$RefinementCtx): vo
 // Las consultas (estrictas): R1, R2, R3 y las opciones
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** El código de un filtro: se normaliza como en la 015 (mayúsculas, sin espacios); uno que no cumple `A`–`Z` y `0`–`9` de 4 a 20 es un error en `codigo` (criterio 22). */
-export const codigoDeReporteSchema = z.string('El código debe ser un texto.').transform((texto, contexto) => {
-  const normalizado = normalizarCodigoDescuento(texto);
-  if (normalizado === null) {
-    contexto.addIssue({
-      code: 'custom',
-      message: 'El código debe tener de 4 a 20 letras o números, sin tildes ni símbolos.',
-    });
-    return z.NEVER;
-  }
-  return normalizado;
-});
-
 const personaIdSchema = z.uuid('La persona no es válida.');
 
 /** `GET /api/reportes/ingresos` (R1, criterios 4, 10, 16 y 22). */
@@ -204,7 +200,6 @@ export const consultaIngresosSchema = z
     concepto: conceptoMovimientoSchema.optional(),
     planId: z.uuid('El plan no es válido.').optional(),
     personaId: personaIdSchema.optional(),
-    codigo: codigoDeReporteSchema.optional(),
   })
   .superRefine(comprobarElRango);
 export type ConsultaIngresos = z.infer<typeof consultaIngresosSchema>;
@@ -236,15 +231,15 @@ export const consultaPagosYapeTransferenciaSchema = z
   .superRefine(comprobarElRango);
 export type ConsultaPagosYapeTransferencia = z.infer<typeof consultaPagosYapeTransferenciaSchema>;
 
-/** `GET /api/reportes/descuentos` (R9, criterios 4, 10, 22 y 29): el rango de días y el código opcional, normalizado como en la 015. */
-export const consultaDescuentosSchema = z
+/** `GET /api/reportes/ajustes-de-monto` (R9; 033, criterios 4 y 10, y 039, criterio 12): el rango de días y quién ajustó, opcional. */
+export const consultaAjustesDeMontoSchema = z
   .strictObject({
     desde: fechaDeReporteSchema.optional(),
     hasta: fechaDeReporteSchema.optional(),
-    codigo: codigoDeReporteSchema.optional(),
+    ajustadoPorId: personaIdSchema.optional(),
   })
   .superRefine(comprobarElRango);
-export type ConsultaDescuentos = z.infer<typeof consultaDescuentosSchema>;
+export type ConsultaAjustesDeMonto = z.infer<typeof consultaAjustesDeMontoSchema>;
 
 /** Si los dos meses vienen y son válidos, comprueba el rango de meses (error en `desde`). Con uno solo, el otro sale del valor por omisión y lo comprueba la API con el reloj. */
 function comprobarElRangoDeMeses(filtro: ConRango, contexto: z.core.$RefinementCtx): void {
@@ -263,6 +258,15 @@ export const consultaPagosEntrenadoresSchema = z
   })
   .superRefine(comprobarElRangoDeMeses);
 export type ConsultaPagosEntrenadores = z.infer<typeof consultaPagosEntrenadoresSchema>;
+
+/** `GET /api/reportes/inscripciones-en-linea` y `…/xlsx` (044, criterios 3 y 6): solo el rango de días. */
+export const consultaInscripcionesEnLineaSchema = z
+  .strictObject({
+    desde: fechaDeReporteSchema.optional(),
+    hasta: fechaDeReporteSchema.optional(),
+  })
+  .superRefine(comprobarElRango);
+export type ConsultaInscripcionesEnLinea = z.infer<typeof consultaInscripcionesEnLineaSchema>;
 
 /** `GET /api/reportes/opciones` no recibe ningún parámetro (criterio 40): cualquiera, también repetido o vacío, es un 400. */
 export const consultaOpcionesSchema = z.strictObject({});
@@ -317,11 +321,24 @@ const filtrosDeIngresosSchema = z.strictObject({
   concepto: conceptoMovimientoSchema.optional(),
   planId: z.uuid().optional(),
   personaId: z.uuid().optional(),
-  codigo: z.string().optional(),
 });
 const filtrosDeCajasSchema = z.strictObject({ personaId: z.uuid().optional() });
 export type FiltrosDeIngresos = z.infer<typeof filtrosDeIngresosSchema>;
 export type FiltrosDeCajas = z.infer<typeof filtrosDeCajasSchema>;
+
+/**
+ * Los totales de los cobros con el monto ajustado (039, criterios 12 y 13): cuántos son, lo que se había calculado, las rebajas y los recargos (los dos en positivo) y lo
+ * cobrado. Son los de R9 y el bloque `ajustes` de R1.
+ */
+const FORMA_DE_TOTALES_DE_AJUSTES = {
+  cantidad: cantidadSchema,
+  montoCalculado: montoDeLecturaSchema,
+  rebajas: montoDeLecturaSchema,
+  recargos: montoDeLecturaSchema,
+  montoCobrado: montoDeLecturaSchema,
+} as const;
+export const totalesDeAjustesSchema = z.strictObject(FORMA_DE_TOTALES_DE_AJUSTES);
+export type TotalesDeAjustes = z.infer<typeof totalesDeAjustesSchema>;
 
 /** R1 · Ingresos y finanzas (criterios 16 a 22). */
 export const respuestaIngresosSchema = z.strictObject({
@@ -333,12 +350,7 @@ export const respuestaIngresosSchema = z.strictObject({
   porDia: z.array(z.strictObject({ fecha: fechaSchema, ...FORMA_DE_MONTOS })),
   porSemana: z.array(z.strictObject({ desde: fechaSchema, hasta: fechaSchema, ...FORMA_DE_MONTOS })),
   porMes: z.array(z.strictObject({ mes: mesSchema, desde: fechaSchema, hasta: fechaSchema, ...FORMA_DE_MONTOS })),
-  descuentos: z.strictObject({
-    cantidad: cantidadSchema,
-    totalSinDescuento: montoDeLecturaSchema,
-    montoDescontado: montoDeLecturaSchema,
-    totalCobrado: montoDeLecturaSchema,
-  }),
+  ajustes: totalesDeAjustesSchema,
   /** `null` si el filtro hace que los egresos no apliquen (criterio 20). */
   egresos: z
     .strictObject({
@@ -367,7 +379,7 @@ export const cobroDeReporteSchema = z.strictObject({
   monto: montoDeLecturaSchema,
   alumno: personaDeReporteSchema.nullable(),
   plan: z.string().nullable(),
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
   numeroOperacion: z.string().nullable(),
   detalle: z.string().nullable(),
 });
@@ -385,6 +397,12 @@ export type RespuestaIngresosDiarios = z.infer<typeof respuestaIngresosDiariosSc
 export const cierreDeReporteSchema = z.strictObject({
   montoDeclarado: montoDeLecturaSchema,
   diferencia: montoConSignoSchema,
+  declaradoYape: montoDeLecturaSchema,
+  declaradoTransferencia: montoDeLecturaSchema,
+  diferenciaYape: montoConSignoSchema,
+  diferenciaTransferencia: montoConSignoSchema,
+  diferenciaTotal: montoConSignoSchema,
+  recibidoPor: z.string(),
   resultado: resultadoCierreSchema,
   tardio: z.boolean(),
   cerradoPor: personaDeReporteSchema,
@@ -421,6 +439,12 @@ export const respuestaCierresCajaSchema = z.strictObject({
     esperado: tresMetodosSchema,
     declarado: montoDeLecturaSchema,
     diferencia: montoConSignoSchema,
+    declaradoYape: montoDeLecturaSchema,
+    declaradoTransferencia: montoDeLecturaSchema,
+    diferenciaYape: montoConSignoSchema,
+    diferenciaTransferencia: montoConSignoSchema,
+    diferenciaTotal: montoConSignoSchema,
+    cajasConDiferencia: cantidadSchema,
   }),
 });
 export type RespuestaCierresCaja = z.infer<typeof respuestaCierresCajaSchema>;
@@ -438,7 +462,7 @@ export const pagoDeReporteSchema = z.strictObject({
   /** El alumno o cliente que pagó: solo nombres y apellidos (D-35). */
   persona: personaDeReporteSchema,
   concepto: conceptoDePagoDeReporteSchema,
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
   /** El que escribió la persona, nunca su forma normalizada. */
   numeroOperacion: z.string().nullable(),
   fechaOperacion: fechaSchema.nullable(),
@@ -458,41 +482,36 @@ export const respuestaPagosYapeTransferenciaSchema = z.strictObject({
 });
 export type RespuestaPagosYapeTransferencia = z.infer<typeof respuestaPagosYapeTransferenciaSchema>;
 
-/** R9 · Uso de descuentos (criterios 29 y 30). */
-const SUMAS_DE_DESCUENTO = {
-  totalSinDescuento: montoDeLecturaSchema,
-  montoDescontado: montoDeLecturaSchema,
-  totalCobrado: montoDeLecturaSchema,
-} as const;
-
-export const usoDeDescuentoDeReporteSchema = z.strictObject({
+/** R9 · Ajustes de monto (039, criterio 12): un cobro con ajuste cuyo pago está confirmado, con la fecha de la caja en que entró. */
+export const cobroAjustadoDeReporteSchema = z.strictObject({
   fecha: fechaSchema,
-  codigo: z.string(),
   alumno: personaDeReporteSchema,
   plan: z.string().nullable(),
-  mes: mesSchema.nullable(),
+  periodo: periodoSchema.nullable(),
+  concepto: conceptoDeIngresoDeReporteSchema,
   metodo: metodoPagoSchema,
-  ...SUMAS_DE_DESCUENTO,
+  montoCalculado: montoDeLecturaSchema,
+  montoCobrado: montoDeLecturaSchema,
+  /** Cobrado menos calculado, con signo: negativo es una rebaja. */
+  diferencia: montoConSignoSchema,
+  motivo: z.string(),
+  ajustadoPor: personaDeReporteSchema,
 });
-export type UsoDeDescuentoDeReporte = z.infer<typeof usoDeDescuentoDeReporteSchema>;
+export type CobroAjustadoDeReporte = z.infer<typeof cobroAjustadoDeReporteSchema>;
 
-export const codigoDeDescuentoDeReporteSchema = z.strictObject({
-  codigo: z.string(),
-  tipo: tipoDescuentoSchema,
-  /** El valor del código como en la 015 (`"15.00"`: un porcentaje o un monto en soles según el tipo). */
-  valor: z.string(),
-  usos: cantidadSchema,
-  ...SUMAS_DE_DESCUENTO,
+export const ajustesPorPersonaDeReporteSchema = z.strictObject({
+  ajustadoPor: personaDeReporteSchema,
+  ...FORMA_DE_TOTALES_DE_AJUSTES,
 });
-export type CodigoDeDescuentoDeReporte = z.infer<typeof codigoDeDescuentoDeReporteSchema>;
+export type AjustesPorPersonaDeReporte = z.infer<typeof ajustesPorPersonaDeReporteSchema>;
 
-export const respuestaUsoDeDescuentosSchema = z.strictObject({
-  ...cabeceraDe('DESCUENTOS', z.strictObject({ codigo: z.string().optional() })),
-  codigos: z.array(codigoDeDescuentoDeReporteSchema),
-  usos: z.array(usoDeDescuentoDeReporteSchema),
-  totales: z.strictObject({ usos: cantidadSchema, ...SUMAS_DE_DESCUENTO }),
+export const respuestaAjustesDeMontoSchema = z.strictObject({
+  ...cabeceraDe('AJUSTES_DE_MONTO', z.strictObject({ ajustadoPorId: z.uuid().optional() })),
+  cobros: z.array(cobroAjustadoDeReporteSchema),
+  porPersona: z.array(ajustesPorPersonaDeReporteSchema),
+  totales: totalesDeAjustesSchema,
 });
-export type RespuestaUsoDeDescuentos = z.infer<typeof respuestaUsoDeDescuentosSchema>;
+export type RespuestaAjustesDeMonto = z.infer<typeof respuestaAjustesDeMontoSchema>;
 
 /** R14 · Pagos a entrenadores (criterio 31). `desde` y `hasta` son meses `AAAA-MM`. */
 export const pagoAEntrenadorDeReporteSchema = z.strictObject({
@@ -523,12 +542,71 @@ export const respuestaPagosEntrenadoresSchema = z.strictObject({
 });
 export type RespuestaPagosEntrenadores = z.infer<typeof respuestaPagosEntrenadoresSchema>;
 
+/**
+ * «Inscripciones en línea» (044, criterios 5 a 12). Es el único reporte con DNI, un celular y el nombre del apoderado: solo lo lee quien tiene el alcance `TODO`
+ * y no lleva nada más (criterio 10): ni ficha médica, fecha de nacimiento, correo, dirección, ids ni claves de archivos, ni imágenes o enlaces (solo `conFoto`).
+ */
+export const COMPROBANTE_ENVIADO_POR = ['PERSONA', 'RECEPCION'] as const;
+export const comprobanteEnviadoPorSchema = z.enum(COMPROBANTE_ENVIADO_POR);
+export type ComprobanteEnviadoPor = z.infer<typeof comprobanteEnviadoPorSchema>;
+
+export const inscripcionEnLineaDeReporteSchema = z.strictObject({
+  /** La fecha de la caja en que entró el pago al aprobarse. */
+  fecha: fechaSchema,
+  /** Cuándo se envió el comprobante, ISO 8601. */
+  enviadoEn: z.iso.datetime(),
+  alumno: personaDeReporteSchema,
+  /** El DNI del alumno. */
+  dni: z.string(),
+  apoderado: personaDeReporteSchema.nullable(),
+  /** El del apoderado o, sin él, el del alumno. */
+  celular: z.string(),
+  plan: z.string(),
+  periodo: periodoSchema,
+  metodo: z.enum(['YAPE', 'TRANSFERENCIA']),
+  /** El que escribió la persona, nunca su forma normalizada. */
+  numeroOperacion: z.string(),
+  fechaOperacion: fechaSchema,
+  monto: montoDeLecturaSchema,
+  comprobantePor: comprobanteEnviadoPorSchema,
+  verificadoPor: personaDeReporteSchema,
+  conFoto: z.boolean(),
+});
+export type InscripcionEnLineaDeReporte = z.infer<typeof inscripcionEnLineaDeReporteSchema>;
+
+export const totalesDeInscripcionesEnLineaSchema = z.strictObject({
+  cantidad: cantidadSchema,
+  yape: montoDeLecturaSchema,
+  transferencia: montoDeLecturaSchema,
+  monto: montoDeLecturaSchema,
+});
+export type TotalesDeInscripcionesEnLinea = z.infer<typeof totalesDeInscripcionesEnLineaSchema>;
+
+/** Una parte descargable del rango pedido (criterio 12). Con `cantidad` mayor que el tope (un solo día con demasiadas), esa parte no cabe en un archivo. */
+export const archivoDeInscripcionesSchema = z.strictObject({
+  desde: fechaSchema,
+  hasta: fechaSchema,
+  cantidad: cantidadSchema,
+});
+export type ArchivoDeInscripciones = z.infer<typeof archivoDeInscripcionesSchema>;
+
+export const respuestaInscripcionesEnLineaSchema = z.strictObject({
+  ...cabeceraDe('INSCRIPCIONES_EN_LINEA', z.never()),
+  /** Este reporte no tiene filtros. */
+  filtros: z.null(),
+  inscripciones: z.array(inscripcionEnLineaDeReporteSchema),
+  totales: totalesDeInscripcionesEnLineaSchema,
+  archivos: z.array(archivoDeInscripcionesSchema),
+});
+export type RespuestaInscripcionesEnLinea = z.infer<typeof respuestaInscripcionesEnLineaSchema>;
+
 /** `GET /api/reportes/opciones` (criterio 40): lo que cada alcance puede elegir en los filtros. Sin DNI. */
 export const respuestaOpcionesDeReportesSchema = z.strictObject({
   reportes: z.array(nombreDeReporteSchema),
   personas: z.array(z.strictObject({ id: z.uuid(), nombres: z.string(), apellidos: z.string() })),
   planes: z.array(z.strictObject({ id: z.uuid(), nombre: z.string(), activo: z.boolean() })),
   entrenadores: z.array(z.strictObject({ id: z.uuid(), nombres: z.string(), apellidos: z.string() })),
-  codigos: z.array(z.string()),
+  /** Quienes hicieron algún ajuste de monto (039, criterio 13); vacío para la secretaria. */
+  ajustadores: z.array(z.strictObject({ id: z.uuid(), nombres: z.string(), apellidos: z.string() })),
 });
 export type RespuestaOpcionesDeReportes = z.infer<typeof respuestaOpcionesDeReportesSchema>;

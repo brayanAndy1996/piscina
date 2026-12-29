@@ -328,15 +328,30 @@ describe('los esquemas de respuesta son estrictos (criterio 26)', () => {
       mesEnCurso: '2026-11',
       alumno,
       estilos,
-      miEvaluacionDelMes: evaluacionGuardada,
+      miEvaluacionDelMes: { ...evaluacionGuardada, estado: 'RECHAZADA', motivoRechazo: 'Revisar la respiración' },
       evaluaciones: [{ ...evaluacionGuardada, entrenador, esMia: true }],
-      recomendacion: { ...recomendacion, esMia: false },
+      recomendacion: { ...recomendacion, esMia: true },
+      pendienteDeOtro: { nivelPropuesto: 'BASICO' },
     };
 
     expect(progresoDelEntrenadorSchema.safeParse(progreso).success).toBe(true);
     expect(
-      progresoDelEntrenadorSchema.safeParse({ ...progreso, miEvaluacionDelMes: null, recomendacion: null }).success,
+      progresoDelEntrenadorSchema.safeParse({
+        ...progreso,
+        miEvaluacionDelMes: null,
+        recomendacion: null,
+        pendienteDeOtro: null,
+      }).success,
     ).toBe(true);
+    expect(
+      progresoDelEntrenadorSchema.safeParse({
+        ...progreso,
+        pendienteDeOtro: { nivelPropuesto: 'BASICO', motivo: 'De otro entrenador' },
+      }).success,
+    ).toBe(false);
+    expect(progresoDelEntrenadorSchema.safeParse({ ...progreso, miEvaluacionDelMes: evaluacionGuardada }).success).toBe(
+      false,
+    );
     expect(progresoDelEntrenadorSchema.safeParse({ ...progreso, alumno: { ...alumno, dni: '12345678' } }).success).toBe(
       false,
     );

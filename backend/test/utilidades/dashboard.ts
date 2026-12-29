@@ -231,16 +231,28 @@ export interface MontosEsperados {
   total: string;
 }
 
-export interface ClaseEsperada {
-  id: string;
-  nivel: string;
+/** Una hora de la ocupación del dashboard (038b, criterio 35): por día y hora, sin clases ni entrenadores. */
+export interface HoraEsperada {
   diaSemana: number;
   horaInicio: string;
   horaFin: string;
-  aforo: number;
+  cupo: number;
   ocupados: number;
   libres: number;
-  entrenador: { nombres: string; apellidos: string };
+}
+
+/**
+ * Las horas abiertas (lunes a sábado, por día y hora) de una academia con el cupo de siembra (20): `ocupadas` dice cuántos hay en
+ * cada `día@HH:MM` (0 en las demás).
+ */
+function horasEsperadas(abiertas: readonly string[], ocupadas: Readonly<Record<string, number>>): HoraEsperada[] {
+  return [1, 2, 3, 4, 5, 6].flatMap((diaSemana) =>
+    [...abiertas].sort().map((horaInicio) => {
+      const ocupados = ocupadas[`${diaSemana}@${horaInicio}`] ?? 0;
+      const horaFin = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
+      return { diaSemana, horaInicio, horaFin, cupo: 20, ocupados, libres: 20 - ocupados };
+    }),
+  );
 }
 
 export interface DashboardEsperado {
@@ -250,7 +262,7 @@ export interface DashboardEsperado {
   ingresos: { dia: MontosEsperados; mes: MontosEsperados };
   alumnos: { activos: number; porVencer: number; porVencerDesde: string };
   pagosPorVerificar: { cantidad: number; monto: string; masAntiguoEn: string };
-  ocupacion: { clases: ClaseEsperada[] };
+  ocupacion: { horas: HoraEsperada[] };
 }
 
 /**
@@ -331,8 +343,8 @@ interface PendienteSembrado {
  * (criterio 4). Con «ahora» = viernes 27/11/2026 10:00 de Lima:
  *
  * A: ingresos de hoy 15.15 / 20.20 / 30.30 (efectivo, Yape, transferencia) y del mes 115.15 / 60.20 / 37.30; 4 alumnos activos, 2 por vencer, 2 pagos por
- *    verificar (S/ 200.00); las 7 clases de A, las de los lunes, miércoles y viernes de las 18:00 con 6 ocupados de 20.
- * B: ingresos de hoy 41.00 / 52.00 / 63.00 y del mes 48.00 / 66.00 / 72.00; 2 activos, 1 por vencer, 3 pagos por verificar (S/ 60.00); las 3 clases de B
+ *    verificar (S/ 200.00); las horas de A (08:00, 17:00 y 18:00, los seis días), con 6 ocupados de 20 los lunes, miércoles y viernes a las 18:00.
+ * B: ingresos de hoy 41.00 / 52.00 / 63.00 y del mes 48.00 / 66.00 / 72.00; 2 activos, 1 por vencer, 3 pagos por verificar (S/ 60.00); la hora de las 18:00 de B (5 ocupados lunes, miércoles y viernes)
  *    (lunes, miércoles y viernes de las 18:00) con 5 ocupados de 20.
  *
  * Además, cajas fuera de las cuentas: una del último día del mes anterior con S/ 999.00 (no cuenta en el mes), egresos, un pago rechazado y un alumno vencido.
@@ -609,35 +621,9 @@ export async function sembrarDashboard(e: EscenarioPagos): Promise<DashboardSemb
   );
 
   // ------------------------------------------------------------------------------------------------ Lo esperado
-  const clase = (
-    c: { id: string; nivel: string; dia_semana: number; hora_inicio: string; hora_fin: string; aforo: number },
-    ocupados: number,
-    entrenador: { nombres: string; apellidos: string },
-  ): ClaseEsperada => ({
-    id: c.id,
-    nivel: c.nivel,
-    diaSemana: c.dia_semana,
-    horaInicio: c.hora_inicio,
-    horaFin: c.hora_fin,
-    aforo: c.aforo,
-    ocupados,
-    libres: Math.max(0, c.aforo - ocupados),
-    entrenador,
-  });
-  const mario = { nombres: 'Mario', apellidos: 'Castro' };
-  const teresa = { nombres: 'Teresa', apellidos: 'Uribe Paredes' };
-  const bernardo = { nombres: 'Bernardo', apellidos: 'Zavaleta Ponce' };
-  // Orden de la grilla: día, hora de inicio, nivel e id. El lunes de las 18:00 de A y el intermedio comparten día y hora: BASICO antes que INTERMEDIO.
-  const clasesA = [
-    clase(e.lunes08, 0, mario),
-    clase(e.lunes17, 0, mario),
-    clase(e.lunes, 6, mario),
-    clase(e.intermedioLunes, 0, teresa),
-    clase(e.martes, 0, mario),
-    clase(e.miercoles, 6, mario),
-    clase(e.viernes, 6, mario),
-  ];
-  const clasesB = [clase(e.lunesB, 5, bernardo), clase(e.miercolesB, 5, bernardo), clase(e.viernesB, 5, bernardo)];
+  // 038b: las horas abiertas son las de las clases del escenario (cupo 20), los seis días; la ocupación es por día y hora.
+  const horasA = horasEsperadas(['08:00', '17:00', '18:00'], { '1@18:00': 6, '3@18:00': 6, '5@18:00': 6 });
+  const horasB = horasEsperadas(['18:00'], { '1@18:00': 5, '3@18:00': 5, '5@18:00': 5 });
   const generadoEn = AHORA_032.toISOString();
 
   const A: AcademiaSembrada = {
@@ -656,7 +642,7 @@ export async function sembrarDashboard(e: EscenarioPagos): Promise<DashboardSemb
         monto: '200.00',
         masAntiguoEn: pendientesA.masAntiguo.toISOString(),
       },
-      ocupacion: { clases: clasesA },
+      ocupacion: { horas: horasA },
     },
     datosPrivados: [
       ...cajasA.ids,
@@ -687,7 +673,7 @@ export async function sembrarDashboard(e: EscenarioPagos): Promise<DashboardSemb
         monto: '60.00',
         masAntiguoEn: pendientesB.masAntiguo.toISOString(),
       },
-      ocupacion: { clases: clasesB },
+      ocupacion: { horas: horasB },
     },
     datosPrivados: [...cajasB.ids, ...alumnosB, ...pendientesB.ids, e.adminB.id, e.adminB.dni],
     cajaDeHoy: cajasB.cajaDeHoy,
@@ -743,7 +729,6 @@ export async function agregarMovimientoEnB(
     nivel: 'BASICO',
     dia_semana: 2,
     hora_inicio: '10:00',
-    aforo: 20,
   });
   return { claseNueva: nueva.id, alumnos: [alumno.alumnoId, activo.alumnoId] };
 }

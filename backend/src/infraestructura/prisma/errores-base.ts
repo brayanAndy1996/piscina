@@ -4,6 +4,7 @@
  */
 
 const UNICIDAD = '23505';
+const LLAVE_FORANEA = '23503';
 
 /** Un SQLSTATE: cinco caracteres de clase conocida. Descarta los códigos de Prisma (`P2002`) y de Node (`EPERM`). */
 const PATRON_SQLSTATE = /^(?:[0-5][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/;
@@ -66,7 +67,18 @@ function nombreDeRestriccion(valor: unknown): string | null {
  * `constraint` en el error del adaptador. `null` si el error no es una violación de unicidad o no trae el nombre.
  */
 export function restriccionDeUnicidadViolada(error: unknown): string | null {
-  if (!esViolacionDeUnicidad(error)) return null;
+  return esViolacionDeUnicidad(error) ? restriccionDelError(error) : null;
+}
+
+/**
+ * El nombre de la llave foránea que violó el error (SQLSTATE `23503`), leído como el de una restricción única. `null` si el error no es
+ * de una llave foránea o no trae el nombre.
+ */
+export function restriccionDeLlaveForaneaViolada(error: unknown): string | null {
+  return codigoDeErrorDeBase(error) === LLAVE_FORANEA ? restriccionDelError(error) : null;
+}
+
+function restriccionDelError(error: unknown): string | null {
   const causa = leerSeguro(error, 'cause');
   const causaDelAdaptador = leerSeguro(leerSeguro(leerSeguro(error, 'meta'), 'driverAdapterError'), 'cause');
   for (const lugar of [causaDelAdaptador, causa, error]) {

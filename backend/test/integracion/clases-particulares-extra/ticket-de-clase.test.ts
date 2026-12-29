@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { respuestaTicketSchema } from '@aquagestion/contratos';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -15,6 +16,7 @@ import {
   sembrarPagoDeClase,
   sembrarPersona,
 } from '../../utilidades/escenario-clases-particulares';
+import { periodoDe, type Periodo } from '../../utilidades/periodo';
 
 // Spec 016, criterio 27 (prueba obligatoria, no protegida): `GET /api/pagos/{id}/ticket` de un pago confirmado de una clase particular responde el ticket con concepto `CLASE_PARTICULAR`, la persona, el monto (el
 // precio), el método, el número de operación (Yape o transferencia), quién cobró, la leyenda y `claseParticular: { fecha, horaInicio, horaFin, entrenador: { nombres, apellidos } }`, sin `plan` ni `mes` (DT-9). El
@@ -33,7 +35,7 @@ interface TicketApi {
     entrenador: { nombres: string; apellidos: string };
   };
   plan?: { nombre: string };
-  mes?: string;
+  periodo?: Periodo;
   metodo: string;
   numeroOperacion: string | null;
   monto: string;
@@ -123,6 +125,7 @@ describe('el ticket de una clase particular (criterio 27)', () => {
     const ticket = respuesta.body?.['ticket'] as TicketApi;
     expect(ticket).not.toHaveProperty('plan');
     expect(ticket).not.toHaveProperty('mes');
+    expect(ticket).not.toHaveProperty('periodo');
     expect(ticket).not.toHaveProperty('descuento');
     expect(respuesta.texto).not.toContain('"dni"');
     expect(respuesta.texto).not.toContain(clase.alumnoId);
@@ -204,7 +207,8 @@ describe('el ticket de una clase particular (criterio 27)', () => {
       expect(ticket.numero).toBe(2);
       expect(ticket).not.toHaveProperty('claseParticular');
       expect(ticket.plan).toEqual({ nombre: expect.any(String) as string });
-      expect(ticket.mes).toMatch(/^[0-9]{4}-(0[1-9]|1[0-2])$/);
+      expect(ticket.periodo).toEqual(periodoDe(ticket.periodo?.desde ?? ''));
+      expect(ticket.periodo?.desde).toMatch(/^[0-9]{4}-(0[1-9]|1[0-2])$/);
       expect(Object.keys(ticket).sort()).toEqual([
         'academia',
         'alumno',
@@ -212,11 +216,11 @@ describe('el ticket de una clase particular (criterio 27)', () => {
         'concepto',
         'fechaHora',
         'leyenda',
-        'mes',
         'metodo',
         'monto',
         'numero',
         'numeroOperacion',
+        'periodo',
         'plan',
       ]);
     });

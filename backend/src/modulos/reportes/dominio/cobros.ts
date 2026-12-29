@@ -1,4 +1,4 @@
-import type { CobroDeReporte, RespuestaIngresosDiarios } from '@aquagestion/contratos';
+import { type CobroDeReporte, periodoDeMeses, type RespuestaIngresosDiarios } from '@aquagestion/contratos';
 import type { FilaDeCobro } from '../../caja';
 import { acumularMonto, type MontosAcumulados, montosEnCero, montosParaLaRespuesta } from './montos';
 import { diasDelRango } from './periodos';
@@ -21,7 +21,7 @@ export function cobroDeLaFila(fila: FilaDeCobro): CobroDeReporte {
         ? null
         : { nombres: fila.alumno_nombres, apellidos: fila.alumno_apellidos },
     plan: fila.plan,
-    mes: fila.mes,
+    periodo: fila.mes === null || fila.meses === null ? null : periodoDeMeses(fila.mes, fila.meses),
     numeroOperacion: fila.numero_operacion,
     detalle: fila.detalle,
   };

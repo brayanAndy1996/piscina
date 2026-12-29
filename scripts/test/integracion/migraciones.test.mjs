@@ -1,3 +1,8 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): se suma la tabla `cupos_por_hora`. No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterio 15, aprobada por Bryan): suma `cobros`. No se quitó ni se cambió nada más.
+import { mkdtempSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   borrarBases,
@@ -14,13 +19,14 @@ const servidor = servidorDePruebas();
 
 // Tablas de `public` después de aplicar todas las migraciones (la 000 no creaba ninguna; la 001 crea cinco, la 002, `usuarios`, la 004,
 // `planes` y `clases` y la 005, siete: `alumnos`, `apoderados`, `fichas_medicas`, `consentimientos`, `solicitudes_inscripcion`,
-// `matriculas` y `matricula_clases`) y la 006, tres: `cajas`, `movimientos_caja` y `cierres_caja`. Cada historia con tablas nuevas agrega
+// `matriculas` y `matricula_clases`, que la 038a reemplaza por `matricula_horarios`) y la 006, tres: `cajas`, `movimientos_caja` y `cierres_caja`. Cada historia con tablas nuevas agrega
 // las suyas aquí. Actualizada por la 007 (spec 007-pagos, criterio 1): suma `pagos`.
 // Actualizada por la 009 (spec 009-asistencia, criterio 1): suma `asistencias`. No se quitó ni se cambió nada más.
 // Actualizada por la 009b (spec 009-asistencia, criterio 22): suma `inasistencias`. No se quitó ni se cambió nada más.
 // Actualizada por la 013 (spec 013-evaluaciones-nivel, criterios 1 y 2 y A2, aprobado por Bryan el 29/11/2026): suma `evaluaciones` y `solicitudes_cambio_nivel`. No se quitó ni se cambió nada más.
 // Actualizada por la 014 (spec 014-multimedia, criterios 1 y 2 y A2, aprobado por Bryan el 30/11/2026): suma `multimedia`. No se quitó ni se cambió nada más.
 // Actualizada por la 015 (spec 015-codigos-descuento, criterios 1 y 2 y A1, aprobado por Bryan el 30/11/2026): suma `descuentos`. No se quitó ni se cambió nada más.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): sale la tabla `descuentos`.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 1 y A1, aprobado por Bryan el 30/11/2026): suma `clases_particulares`. No se quitó ni se cambió nada más.
 // Actualizada por la 017a (spec 017-dias-cierre-recuperacion, criterio 1 y A1, aprobado por Bryan el 04/12/2026): suma `cierres`. `recuperaciones_cierre` entra con la 017b, que crea esa tabla. No se quitó ni se cambió nada más.
 // Actualizada por la 017b (spec 017-dias-cierre-recuperacion, criterio 23 y A1, aprobado por Bryan el 04/12/2026): suma `recuperaciones_cierre`. No se quitó ni se cambió nada más.
@@ -29,43 +35,74 @@ const servidor = servidorDePruebas();
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): suma `pagos_entrenadores`. No se quitó ni se cambió nada más.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): suma `logos_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): suma `aperturas_inscripcion`. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion`. No cambia nada más.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): suma `qrs_yape_academia`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases` y se suma la vista `horarios_con_clase` (`information_schema.tables` también la lista). No se quitó ni se cambió nada más.
+// Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterio 2; D-43 punto 14): suma `cambios_datos_alumno`. No se quitó ni se cambió nada más.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): suma `propuestas_evaluacion` y `comentarios_alumno`. No se quitó ni se cambió nada más.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `bloqueos_cuenta`. No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `permisos_sin_pago` y `asistencias_sin_pago`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
   'alumnos',
-  'aperturas_inscripcion',
   'apoderados',
   'asistencias',
   'auditoria',
   'auditoria_plataforma',
   'cajas',
+  'cambios_datos_alumno',
   'cierres',
   'cierres_caja',
   'clases',
   'clases_particulares',
   'clases_recuperables',
+  // Historia 039b, criterio 15.
+  'cobros',
   'configuraciones',
   'consentimientos',
-  'descuentos',
+  'cupos_por_hora',
   'evaluaciones',
   'fichas_medicas',
   'inasistencias',
   'logos_academia',
-  'matricula_clases',
+  'horarios_con_clase',
+  'matricula_horarios',
   'matriculas',
   'movimientos_caja',
   'multimedia',
   'pagos',
   'pagos_entrenadores',
   'planes',
+  'qrs_yape_academia',
   'recuperaciones_agendadas',
   'recuperaciones_cierre',
   'solicitudes_cambio_nivel',
   'solicitudes_inscripcion',
   'superadmins',
   'usuarios',
+  // Historia 041a, criterios 10 y 11.
+  'comentarios_alumno',
+  'propuestas_evaluacion',
+  // Historia 043a, criterio 13.
+  'bloqueos_cuenta',
+  // Historia 043b, criterio 22.
+  'permisos_sin_pago',
+  'asistencias_sin_pago',
+  // Historia 035a, criterio 1.
+  'qr_entrenadores',
+  'asistencias_entrenador',
+  'faltas_entrenador',
 ].sort();
 const creadas = [];
+const almacenes = [];
+
+/** Un almacén propio para la semilla: las pruebas no escriben en el de desarrollo (spec 005, criterio 63). */
+function almacenTemporal() {
+  const carpeta = mkdtempSync(path.join(os.tmpdir(), 'aqua-almacen-'));
+  almacenes.push(carpeta);
+  return carpeta;
+}
 
 function prepararEntorno() {
   const nombres = nombresTemporales();
@@ -83,6 +120,7 @@ function prepararEntorno() {
 }
 
 afterEach(async () => {
+  for (const carpeta of almacenes.splice(0)) rmSync(carpeta, { recursive: true, force: true });
   await borrarBases(servidor, creadas.splice(0));
 });
 
@@ -138,7 +176,8 @@ describe('db:migrar y db:migrar:pruebas (scripts/prisma.mjs)', () => {
 
 describe('db:preparar (scripts/preparar-bases.mjs)', () => {
   it('crea las bases, migra desarrollo y pruebas, y ejecuta la semilla, en ese orden', async () => {
-    const { nombres, variables } = prepararEntorno();
+    const { nombres, variables: basicas } = prepararEntorno();
+    const variables = { ...basicas, ALMACEN_DIRECTORIO: almacenTemporal() };
 
     const resultado = ejecutarScript(['preparar-bases.mjs'], variables);
 

@@ -1,7 +1,9 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): la fila `REABRIR_CAJA` de la matriz pasa a ser `AJUSTAR_CAJA` (mismo número de filas, 28). No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { MATRIZ_PERMISOS, puede } from '@aquagestion/contratos';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -107,7 +109,7 @@ describe('criterio 5: permisos de planes y clases', () => {
       nombre: 'PATCH /api/clases/{id}',
       metodo: 'patch',
       ruta: () => `/api/clases/${clase.id}`,
-      cuerpo: () => ({ aforo: 40 }),
+      cuerpo: () => ({ activo: false }),
       exito: 200,
       escribe: true,
     },
@@ -363,12 +365,14 @@ describe('criterio 5: permisos de planes y clases', () => {
   });
 
   describe('la matriz de permisos', () => {
-    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz sigue con 28 filas (REABRIR_CAJA de la 006 pasó a ser AJUSTAR_CAJA en la 030)', () => {
+    it('criterio 5: CONFIGURAR_PLANES_HORARIOS_AFORO sigue solo con ADMIN: TODO y la matriz tiene 30 filas (REABRIR_CAJA de la 006 pasó a ser AJUSTAR_CAJA en la 030)', () => {
       expect(MATRIZ_PERMISOS['CONFIGURAR_PLANES_HORARIOS_AFORO']).toEqual({ ADMIN: 'TODO' });
       // Historia 006 (DT-1): la matriz suma la fila REABRIR_CAJA (de 24 a 25); historia 007 (DT-12): suma AJUSTAR_MONTO_COBRO (de 25 a 26).
       // Historia 018a (A2): suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
       // Historia 030 (D-39): REABRIR_CAJA se reemplaza por AJUSTAR_CAJA (la matriz sigue con 28 filas).
-      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(28);
+      // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
+      // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
+      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(30);
       expect(puede('ADMIN', 'CONFIGURAR_PLANES_HORARIOS_AFORO')).toBe(true);
       for (const rol of ['SECRETARIA', 'ENTRENADOR', 'ALUMNO']) {
         expect(puede(rol, 'CONFIGURAR_PLANES_HORARIOS_AFORO'), rol).toBe(false);

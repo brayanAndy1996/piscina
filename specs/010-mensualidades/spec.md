@@ -788,3 +788,7 @@ Decisiones del responsable. Bryan aprobó la propuesta de cada pregunta el 26/11
 - **Descuentos (015):** se aplican también a la renovación, sobre el monto proporcional y antes del redondeo (D-03).
 - **Recuperables (018):** parten de una matrícula `FINALIZADA` y de sus clases no usadas (RN-23, HU-35).
 - **Panel del alumno (011):** muestra el estado de la mensualidad con `estadoDeMensualidad`, en solo lectura.
+
+## Cambios de la 045a (impacto)
+
+- **Criterio 38 (010c):** quien ya marcó hoy en su hora anterior puede marcar en la nueva, como una segunda clase del día (045a, criterios 11 y 13). Ver la [045](../045-clases-extra/spec.md).

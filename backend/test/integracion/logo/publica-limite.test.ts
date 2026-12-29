@@ -1,4 +1,6 @@
 // spec: 022-logo-academia (pruebas protegidas)
+// Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.6; D-43 punto 12, aprobado por Bryan el 22/12/2026): la lista de las demás reglas suma `qr-yape`. No se quitó ni se cambió nada más.
+// Actualizada por la 039c (spec 039-cobro, criterio 41): `GET …/inscripcion/meses` ya no existe, así que las reglas `lectura` de la lista pasan de tres a dos.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIMITES_PUBLICOS } from '../../../src/modulos/academias/limite-inicio-sesion';
 import {
@@ -206,12 +208,12 @@ describe('criterio 18: la regla en LIMITES_PUBLICOS', () => {
     expect(otras).toEqual([
       { nombre: 'lectura', metodo: 'GET', ttl: 60_000, limite: 60 },
       { nombre: 'lectura', metodo: 'GET', ttl: 60_000, limite: 60 },
-      { nombre: 'lectura', metodo: 'GET', ttl: 60_000, limite: 60 },
       { nombre: 'cotizacion', metodo: 'POST', ttl: 60_000, limite: 30 },
       { nombre: 'envio', metodo: 'POST', ttl: 3_600_000, limite: 10 },
       { nombre: 'consulta', metodo: 'POST', ttl: 60_000, limite: 10 },
       { nombre: 'foto', metodo: 'PUT', ttl: 3_600_000, limite: 10 },
       { nombre: 'comprobante', metodo: 'PUT', ttl: 3_600_000, limite: 10 },
+      { nombre: 'qr-yape', metodo: 'GET', ttl: 60_000, limite: 30 },
     ]);
   });
 });

@@ -1,4 +1,5 @@
 // spec: 002-autenticacion-roles (pruebas protegidas)
+// Actualizada por la 042 (la app edita los datos de las cuentas de alumno, spec 042-edicion-datos-alumno, criterio 1; D-43 punto 14): `COLUMNAS_UPDATE_DE_LA_APP` suma `apellidos`, `dni` y `nombres`, y los intentos de cambiarlos en una secretaria pasan de 42501 a 23514 (un trigger los limita a las cuentas `ALUMNO`). No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
@@ -14,11 +15,14 @@ import { crearUsuarioDePrueba, dniInventado, hashDeClave, leerUsuario } from '..
 
 const COLUMNAS_UPDATE_DE_LA_APP = [
   'actualizado_en',
+  'apellidos',
   'bloqueado_hasta',
   'clave_hash',
   'debe_cambiar_clave',
+  'dni',
   'estado',
   'intentos_fallidos',
+  'nombres',
   'ultimo_acceso',
   'version_token',
 ];
@@ -270,7 +274,7 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre usuarios', ()
     ]);
   });
 
-  it('criterio 2: UPDATE solo de clave_hash, debe_cambiar_clave, estado, version_token, intentos_fallidos, bloqueado_hasta, ultimo_acceso y actualizado_en', async () => {
+  it('criterio 2: UPDATE solo de clave_hash, debe_cambiar_clave, estado, version_token, intentos_fallidos, bloqueado_hasta, ultimo_acceso, actualizado_en y, desde la 042, dni, nombres y apellidos', async () => {
     await exigirTabla();
 
     const { rows } = await ejecutarComo(
@@ -289,7 +293,7 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre usuarios', ()
     expect(filas.filter((fila) => fila.referencia)).toEqual([]);
   });
 
-  it('criterio 2: no puede cambiar el dni, el rol, los nombres ni la academia_id, ni borrar filas (42501)', async () => {
+  it('criterio 2: no puede cambiar el rol ni la academia_id, ni borrar filas (42501), ni el dni, los nombres o los apellidos de una secretaria (23514, 042)', async () => {
     await exigirTabla();
     await limpiarBase();
     const A = await crearAcademiaDePrueba();
@@ -297,10 +301,7 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre usuarios', ()
     const usuario = await crearUsuarioDePrueba({ academiaId: A.id, rol: 'SECRETARIA' });
 
     const intentos: [string, string, unknown[]][] = [
-      ['dni', 'UPDATE usuarios SET dni = $2 WHERE id = $1::uuid', [usuario.id, dniInventado()]],
       ['rol', "UPDATE usuarios SET rol = 'ADMIN' WHERE id = $1::uuid", [usuario.id]],
-      ['nombres', "UPDATE usuarios SET nombres = 'Otro' WHERE id = $1::uuid", [usuario.id]],
-      ['apellidos', "UPDATE usuarios SET apellidos = 'Otro' WHERE id = $1::uuid", [usuario.id]],
       ['academia_id', 'UPDATE usuarios SET academia_id = $2::uuid WHERE id = $1::uuid', [usuario.id, B.id]],
       ['id', 'UPDATE usuarios SET id = gen_random_uuid() WHERE id = $1::uuid', [usuario.id]],
       ['creado_en', 'UPDATE usuarios SET creado_en = now() WHERE id = $1::uuid', [usuario.id]],
@@ -312,7 +313,27 @@ describe('criterio 2: privilegios exactos de aquagestion_app sobre usuarios', ()
         code: '42501',
       });
     }
-    expect(await leerUsuario(A.id, usuario.id)).toMatchObject({ dni: usuario.dni, rol: 'SECRETARIA' });
+    // 042: la app ya tiene UPDATE de estas columnas, pero un trigger solo deja usarlo sobre una cuenta `ALUMNO`.
+    const soloDeAlumno: [string, string, unknown[]][] = [
+      [
+        'dni',
+        'UPDATE usuarios SET dni = $2, version_token = version_token + 1 WHERE id = $1::uuid',
+        [usuario.id, dniInventado()],
+      ],
+      ['nombres', "UPDATE usuarios SET nombres = 'Otro' WHERE id = $1::uuid", [usuario.id]],
+      ['apellidos', "UPDATE usuarios SET apellidos = 'Otro' WHERE id = $1::uuid", [usuario.id]],
+    ];
+    for (const [nombre, sql, parametros] of soloDeAlumno) {
+      await expect(ejecutarComo('app', sql, parametros, { academiaId: A.id }), nombre).rejects.toMatchObject({
+        code: '23514',
+      });
+    }
+    expect(await leerUsuario(A.id, usuario.id)).toMatchObject({
+      dni: usuario.dni,
+      nombres: usuario.nombres,
+      apellidos: usuario.apellidos,
+      rol: 'SECRETARIA',
+    });
   });
 
   it('criterio 2: sí puede cambiar las columnas permitidas y crear usuarios de su academia', async () => {

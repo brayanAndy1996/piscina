@@ -146,7 +146,7 @@ export function DialogoRecuperacion({ cierre, clase, alCerrar, alTerminar }: Pro
               type="date"
               min={hoy > `${mes}-01` ? hoy : `${mes}-01`}
               max={ultimoDiaDelMes(mes)}
-              ayuda="Del mismo mes que la clase cerrada y otro día de la semana."
+              ayuda="Del mismo mes que la clase cerrada y otro día de la semana, de lunes a sábado."
               error={formState.errors.fecha?.message}
               {...register('fecha', { onChange: alEditar })}
             />

@@ -1,4 +1,5 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterio 36; D-43): suma los estados `PENDIENTE` y `RECHAZADA`, las columnas `resuelta_por`, `resuelta_en` y `motivo_rechazo` (con su llave compuesta y su `UPDATE` por columna) y las transiciones nuevas; una `VISIBLE` lleva quién y cuándo la aprobó. No se quitó ninguna comprobación.
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -7,9 +8,12 @@ import {
   actualizarMultimedia,
   clavesNuevas,
   type Columnas,
+  type EstadoFoto,
+  exigirModeloDe041b,
   exigirTablasDe014,
   fotoPorId,
   filaMultimediaValida,
+  hayModeloDe041b,
   insertarMultimedia,
   leerMultimedia,
   type PadresDeLaFoto,
@@ -86,18 +90,32 @@ describe.each(ROLES)('criterio 1: CHECK, únicos, trigger y llaves de multimedia
     expect(await leida(p, id), 'la foto no cambia').toEqual(antes);
   }
 
-  /** Una foto ya sembrada en el estado pedido (siempre pasando por `SUBIENDO`). */
-  async function sembrada(
-    p: PadresDeLaFoto,
-    estado: 'SUBIENDO' | 'VISIBLE' | 'ELIMINADA' | 'DESCARTADA',
-    sobre: Columnas = {},
-  ): Promise<string> {
+  /** Quién y cuándo aprobó o rechazó, para una foto de A (041b). */
+  const resolucion = (p: PadresDeLaFoto): Columnas => ({ resuelta_por: p.subidoPor, resuelta_en: AHORA });
+  const aVisible = (p: PadresDeLaFoto): Columnas => ({ estado: 'VISIBLE', ...resolucion(p), actualizado_en: AHORA });
+  const aRechazada = (p: PadresDeLaFoto): Columnas => ({
+    estado: 'RECHAZADA',
+    ...resolucion(p),
+    motivo_rechazo: 'La foto salió movida',
+    actualizado_en: AHORA,
+  });
+
+  /** Una foto ya sembrada en el estado pedido (siempre pasando por `SUBIENDO`; `RECHAZADA`, además, por `PENDIENTE`). Con la 041b, una `VISIBLE` lleva quién y cuándo. */
+  async function sembrada(p: PadresDeLaFoto, estado: EstadoFoto, sobre: Columnas = {}): Promise<string> {
     const datos = filaMultimediaValida(p, sobre);
     const id = datos['id'] as string;
     await insertarMultimedia('propietario', p.academiaId, datos);
     if (estado === 'VISIBLE' || estado === 'ELIMINADA') {
-      await actualizarMultimedia('propietario', p.academiaId, id, { estado: 'VISIBLE', actualizado_en: AHORA });
+      await actualizarMultimedia('propietario', p.academiaId, id, {
+        estado: 'VISIBLE',
+        ...((await hayModeloDe041b()) ? resolucion(p) : {}),
+        actualizado_en: AHORA,
+      });
     }
+    if (estado === 'PENDIENTE' || estado === 'RECHAZADA') {
+      await actualizarMultimedia('propietario', p.academiaId, id, { estado: 'PENDIENTE', actualizado_en: AHORA });
+    }
+    if (estado === 'RECHAZADA') await actualizarMultimedia('propietario', p.academiaId, id, aRechazada(p));
     if (estado === 'ELIMINADA') {
       await actualizarMultimedia('propietario', p.academiaId, id, {
         estado: 'ELIMINADA',
@@ -291,7 +309,7 @@ describe.each(ROLES)('criterio 1: CHECK, únicos, trigger y llaves de multimedia
       const p = await padresNuevos();
       const id = await sembrada(p, 'SUBIENDO');
 
-      expect(await actualizar(p, id, { estado: 'VISIBLE', actualizado_en: AHORA })).toBe(1);
+      expect(await actualizar(p, id, aVisible(p))).toBe(1);
       expect((await leida(p, id))?.estado).toBe('VISIBLE');
       expect(
         await actualizar(p, id, {
@@ -403,6 +421,175 @@ describe.each(ROLES)('criterio 1: CHECK, únicos, trigger y llaves de multimedia
       const esperado = rol === 'app' ? '42501' : '23514';
 
       for (const cambio of cambios) await actualizacionRechazada(p, id, cambio, esperado);
+    });
+  });
+
+  describe('041b, criterio 36: estados PENDIENTE y RECHAZADA y la resolución', () => {
+    beforeEach(exigirModeloDe041b);
+
+    const AHORA_DESPUES = new Date('2026-11-16T15:00:00.000Z');
+    const eliminacion = (p: PadresDeLaFoto): Columnas => ({
+      estado: 'ELIMINADA',
+      eliminada_en: AHORA,
+      eliminada_por: p.subidoPor,
+      actualizado_en: AHORA,
+    });
+
+    it('041b, criterio 36: SUBIENDO pasa a PENDIENTE, y PENDIENTE a VISIBLE (con quién y cuándo), que sigue pudiendo pasar a ELIMINADA', async () => {
+      const p = await padresNuevos();
+      const id = await sembrada(p, 'SUBIENDO');
+
+      expect(await actualizar(p, id, { estado: 'PENDIENTE', actualizado_en: AHORA })).toBe(1);
+      expect(await leida(p, id)).toMatchObject({ estado: 'PENDIENTE', resuelta_por: null, resuelta_en: null });
+      expect(await actualizar(p, id, aVisible(p))).toBe(1);
+      expect(await leida(p, id)).toMatchObject({ estado: 'VISIBLE', resuelta_por: p.subidoPor });
+      expect(await actualizar(p, id, eliminacion(p))).toBe(1);
+
+      expect(await leida(p, id)).toMatchObject({ estado: 'ELIMINADA', resuelta_por: p.subidoPor });
+    });
+
+    it('041b, criterio 36: PENDIENTE pasa a RECHAZADA con quién, cuándo y motivo, y a ELIMINADA', async () => {
+      const p = await padresNuevos();
+      const rechazada = await sembrada(p, 'PENDIENTE');
+      const borrada = await sembrada(p, 'PENDIENTE');
+
+      expect(await actualizar(p, rechazada, aRechazada(p))).toBe(1);
+      expect(await actualizar(p, borrada, eliminacion(p))).toBe(1);
+
+      expect(await leida(p, rechazada)).toMatchObject({
+        estado: 'RECHAZADA',
+        resuelta_por: p.subidoPor,
+        motivo_rechazo: 'La foto salió movida',
+      });
+      expect((await leida(p, borrada))?.estado).toBe('ELIMINADA');
+    });
+
+    it.each([
+      ['nace PENDIENTE', { estado: 'PENDIENTE' }],
+      ['nace RECHAZADA', { estado: 'RECHAZADA', resuelta_en: AHORA, motivo_rechazo: 'La foto salió movida' }],
+      ['nace SUBIENDO con resuelta_en', { resuelta_en: AHORA }],
+      ['nace SUBIENDO con motivo_rechazo', { motivo_rechazo: 'La foto salió movida' }],
+    ])('041b, criterio 36: una fila que %s falla con 23514', async (_nombre, sobre) => {
+      const p = await padresNuevos();
+
+      await filaRechazada(p, filaMultimediaValida(p, sobre), '23514');
+    });
+
+    it('041b, criterio 36: una fila que nace SUBIENDO con resuelta_por falla con 23514', async () => {
+      const p = await padresNuevos();
+
+      await filaRechazada(p, filaMultimediaValida(p, { resuelta_por: p.subidoPor }), '23514');
+    });
+
+    it.each(['SUBIENDO', 'PENDIENTE'] as const)(
+      '041b, criterio 36: desde %s, quedar VISIBLE sin quién, sin cuándo o sin ninguno de los dos falla con 23514',
+      async (desde) => {
+        const p = await padresNuevos();
+        const id = await sembrada(p, desde);
+
+        for (const cambio of [
+          { estado: 'VISIBLE', actualizado_en: AHORA },
+          { estado: 'VISIBLE', resuelta_por: p.subidoPor, actualizado_en: AHORA },
+          { estado: 'VISIBLE', resuelta_en: AHORA, actualizado_en: AHORA },
+        ]) {
+          await actualizacionRechazada(p, id, cambio, '23514');
+        }
+      },
+    );
+
+    it('041b, criterio 36: RECHAZADA sin motivo, sin quién o sin cuándo falla con 23514', async () => {
+      const p = await padresNuevos();
+      const id = await sembrada(p, 'PENDIENTE');
+
+      for (const cambio of [
+        { estado: 'RECHAZADA', ...resolucion(p), actualizado_en: AHORA },
+        { estado: 'RECHAZADA', resuelta_en: AHORA, motivo_rechazo: 'La foto salió movida' },
+        { estado: 'RECHAZADA', resuelta_por: p.subidoPor, motivo_rechazo: 'La foto salió movida' },
+      ]) {
+        await actualizacionRechazada(p, id, cambio, '23514');
+      }
+    });
+
+    it.each(['VISIBLE', 'RECHAZADA', 'ELIMINADA', 'DESCARTADA'] as const)(
+      '041b, criterio 36: desde %s no se vuelve a PENDIENTE (23514)',
+      async (desde) => {
+        const p = await padresNuevos();
+        const id = await sembrada(p, desde);
+
+        await actualizacionRechazada(p, id, { estado: 'PENDIENTE', actualizado_en: AHORA_DESPUES }, '23514');
+      },
+    );
+
+    it.each([
+      ['de PENDIENTE a SUBIENDO', 'PENDIENTE', 'SUBIENDO'],
+      ['de PENDIENTE a DESCARTADA', 'PENDIENTE', 'DESCARTADA'],
+      ['de SUBIENDO a RECHAZADA', 'SUBIENDO', 'RECHAZADA'],
+      ['de VISIBLE a RECHAZADA', 'VISIBLE', 'RECHAZADA'],
+      ['de RECHAZADA a VISIBLE', 'RECHAZADA', 'VISIBLE'],
+      ['de RECHAZADA a ELIMINADA', 'RECHAZADA', 'ELIMINADA'],
+      ['de RECHAZADA a DESCARTADA', 'RECHAZADA', 'DESCARTADA'],
+      ['de ELIMINADA a RECHAZADA', 'ELIMINADA', 'RECHAZADA'],
+      ['de DESCARTADA a RECHAZADA', 'DESCARTADA', 'RECHAZADA'],
+    ] as const)('041b, criterio 36: pasar %s falla con 23514', async (_nombre, desde, hacia) => {
+      const p = await padresNuevos();
+      const id = await sembrada(p, desde);
+      const cambios: Record<typeof hacia, Columnas> = {
+        SUBIENDO: { estado: 'SUBIENDO' },
+        DESCARTADA: { estado: 'DESCARTADA' },
+        VISIBLE: aVisible(p),
+        RECHAZADA: aRechazada(p),
+        ELIMINADA: eliminacion(p),
+      };
+
+      await actualizacionRechazada(p, id, cambios[hacia], '23514');
+    });
+
+    it('041b, criterio 36: resolver dos veces (cambiar quién, cuándo o el motivo de algo resuelto) y resolver una PENDIENTE sin cambiar su estado fallan con 23514', async () => {
+      const p = await padresNuevos();
+      const visible = await sembrada(p, 'VISIBLE');
+      const rechazada = await sembrada(p, 'RECHAZADA');
+      const pendiente = await sembrada(p, 'PENDIENTE');
+
+      await actualizacionRechazada(p, visible, { resuelta_por: e.adminA.id }, '23514');
+      await actualizacionRechazada(p, visible, { resuelta_en: AHORA_DESPUES }, '23514');
+      await actualizacionRechazada(p, visible, { resuelta_por: e.adminA.id, resuelta_en: AHORA_DESPUES }, '23514');
+      await actualizacionRechazada(p, rechazada, { motivo_rechazo: 'Otro motivo distinto' }, '23514');
+      await actualizacionRechazada(p, rechazada, { resuelta_por: e.adminA.id }, '23514');
+      await actualizacionRechazada(p, pendiente, resolucion(p), '23514');
+    });
+
+    it('041b, criterio 36: quien resuelve tiene que ser de la academia de la foto (23503)', async () => {
+      const p = await padresNuevos();
+      const id = await sembrada(p, 'PENDIENTE');
+
+      await actualizacionRechazada(p, id, { ...aVisible(p), resuelta_por: entrenadoraB.id }, '23503');
+      await actualizacionRechazada(p, id, { ...aRechazada(p), resuelta_por: entrenadoraB.id }, '23503');
+    });
+
+    it('041b, criterios 36 y 42: a una RECHAZADA se le anota archivos_borrados_en una sola vez; a una PENDIENTE, nunca (23514)', async () => {
+      const p = await padresNuevos();
+      const rechazada = await sembrada(p, 'RECHAZADA');
+      const pendiente = await sembrada(p, 'PENDIENTE');
+
+      await actualizacionRechazada(p, pendiente, { archivos_borrados_en: AHORA }, '23514');
+      expect(await actualizar(p, rechazada, { archivos_borrados_en: AHORA, actualizado_en: AHORA })).toBe(1);
+      await actualizacionRechazada(p, rechazada, { archivos_borrados_en: AHORA_DESPUES }, '23514');
+      expect(await leida(p, rechazada)).toMatchObject({ estado: 'RECHAZADA', resuelta_por: p.subidoPor });
+    });
+
+    it('041b, criterio 39: la clave de idempotencia de una PENDIENTE y de una RECHAZADA sigue ocupada (23505)', async () => {
+      const p = await padresNuevos();
+      for (const estado of ['PENDIENTE', 'RECHAZADA'] as const) {
+        const clave = randomUUID();
+        await sembrada(p, estado, { clave_idempotencia: clave });
+
+        await filaRechazada(
+          p,
+          filaMultimediaValida(p, { clave_idempotencia: clave }),
+          '23505',
+          'multimedia_clave_idempotencia_key',
+        );
+      }
     });
   });
 

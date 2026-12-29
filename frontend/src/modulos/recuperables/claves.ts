@@ -11,3 +11,14 @@ export function useClavesRecuperables() {
     oferta: (alumnoId: string, id: string, fecha: string) => [...base, alumnoId, 'oferta', id, fecha] as const,
   };
 }
+
+/** Las clases del mes y las extras de un alumno (045a). Llevan la identidad de la sesión, como las demás. */
+export function useClavesClasesExtra() {
+  const usuario = useUsuario();
+  const base = ['clases-extra', usuario.academia.nombreCorto, usuario.id] as const;
+  return {
+    de: (alumnoId: string) => [...base, alumnoId] as const,
+    /** Cuelga de `de(alumnoId)`: invalidar al alumno vuelve a pedir también su oferta. */
+    oferta: (alumnoId: string) => [...base, alumnoId, 'oferta'] as const,
+  };
+}

@@ -8,9 +8,6 @@ import { error, mostrar, sesionDe, simularApi } from '../../pruebas-api';
 // y la estructura legible en celular. jsdom no aplica CSS: el ancho de 360 px se mira en el navegador. La API se simula.
 
 const ID_YO = '3e4f5a6b-7c8d-4d9e-8f0a-2b3c4d5e6f70';
-const C1 = 'c1111111-1111-4111-8111-111111111111';
-const C2 = 'c2222222-2222-4222-8222-222222222222';
-const C3 = 'c3333333-3333-4333-8333-333333333333';
 // Domingo 20/12/2026 10:00 en Lima.
 const AHORA = new Date('2026-12-20T15:00:00.000Z');
 const RUTA = 'GET /api/dashboard';
@@ -19,18 +16,15 @@ function metodos(efectivo: string, yape: string, transferencia: string, total: s
   return { efectivo, yape, transferencia, total };
 }
 
-function clase(id: string, diaSemana: number, hora: string, ocupados: number, aforo: number, nivel = 'BASICO') {
-  const siguiente = `${String(Number(hora.slice(0, 2)) + 1).padStart(2, '0')}:00`;
+function hora(diaSemana: number, horaInicio: string, ocupados: number, cupo: number | null) {
+  const siguiente = `${String(Number(horaInicio.slice(0, 2)) + 1).padStart(2, '0')}:00`;
   return {
-    id,
-    nivel,
     diaSemana,
-    horaInicio: hora,
+    horaInicio,
     horaFin: siguiente,
-    aforo,
+    cupo,
     ocupados,
-    libres: Math.max(0, aforo - ocupados),
-    entrenador: { nombres: 'Marco', apellidos: 'Díaz Rojas' },
+    libres: cupo === null ? 0 : Math.max(0, cupo - ocupados),
   };
 }
 
@@ -46,7 +40,7 @@ function dashboard(extra: Record<string, unknown> = {}) {
     alumnos: { activos: 37, porVencer: 5, porVencerDesde: '2026-12-27' },
     pagosPorVerificar: { cantidad: 3, monto: '264.00', masAntiguoEn: '2026-12-19T14:30:00.000Z' },
     ocupacion: {
-      clases: [clase(C2, 3, '18:00', 20, 20), clase(C1, 1, '18:00', 18, 20), clase(C3, 1, '09:00', 4, 12, 'AVANZADO')],
+      horas: [hora(1, '09:00', 4, 12), hora(1, '18:00', 18, 20), hora(3, '07:00', 2, null), hora(3, '18:00', 20, 20)],
     },
     ...extra,
   };
@@ -99,7 +93,7 @@ describe('los cinco bloques (criterio 16)', () => {
       'Alumnos activos',
       'Pagos por verificar',
       'Alumnos por vencer',
-      'Ocupación por clase',
+      'Ocupación por hora',
     ]) {
       const region = await bloque(titulo);
       expect(within(region).getByRole('heading', { level: 3, name: titulo })).toBeInTheDocument();
@@ -176,41 +170,64 @@ describe('los cinco bloques (criterio 16)', () => {
     expect(porVencer).not.toHaveTextContent('Se cuentan desde');
   });
 
-  it('ocupación: las clases agrupadas por día y hora, con nivel, horario, entrenador, «ocupados de aforo», «Llena» y el enlace a los alumnos de la clase', async () => {
+  it('ocupación: las horas agrupadas por día, con «ocupados de cupo», «Llena», «Cerrada» y el enlace a los alumnos de esa hora, sin nombres', async () => {
     servidor();
     mostrar('/panel');
-    const ocupacion = await bloque('Ocupación por clase');
+    const ocupacion = await bloque('Ocupación por hora');
     const dias = within(ocupacion)
       .getAllByRole('heading', { level: 4 })
       .map((encabezado) => encabezado.textContent);
     expect(dias).toEqual(['Lunes', 'Miércoles']);
     const filas = within(ocupacion).getAllByRole('listitem');
-    expect(filas).toHaveLength(3);
-    // El lunes de las 09:00 va antes que el de las 18:00.
-    expect(filas[0]).toHaveTextContent('Avanzado · 09:00 a 10:00');
+    expect(filas).toHaveLength(4);
+    expect(filas[0]).toHaveTextContent('09:00 a 10:00');
     expect(filas[0]).toHaveTextContent('4 de 12');
-    expect(filas[1]).toHaveTextContent('Básico · 18:00 a 19:00');
-    expect(filas[1]).toHaveTextContent('Entrenador: Marco Díaz Rojas');
     expect(filas[1]).toHaveTextContent('18 de 20');
     expect(within(filas[1] as HTMLElement).queryByText('Llena')).not.toBeInTheDocument();
-    expect(within(filas[1] as HTMLElement).getByRole('link')).toHaveAttribute('href', `/panel/alumnos?clase=${C1}`);
-    expect(filas[2]).toHaveTextContent('20 de 20');
-    expect(within(filas[2] as HTMLElement).getByText('Llena')).toBeInTheDocument();
+    expect(within(filas[1] as HTMLElement).getByRole('link')).toHaveAttribute(
+      'href',
+      '/panel/alumnos?dia=1&hora=18%3A00',
+    );
+    expect(filas[2]).toHaveTextContent('Cerrada · 2 ocupados');
+    expect(within(filas[2] as HTMLElement).queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(filas[3]).toHaveTextContent('20 de 20');
+    expect(within(filas[3] as HTMLElement).getByText('Llena')).toBeInTheDocument();
+    expect(ocupacion).not.toHaveTextContent('Entrenador');
     // La barra tiene su texto y su valor para los lectores de pantalla: no depende solo del color.
     expect(within(filas[1] as HTMLElement).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '90');
   });
 
-  it('ocupación: sin clases vigentes lo dice', async () => {
-    servidor(() => ({ estado: 200, cuerpo: dashboard({ ocupacion: { clases: [] } }) }));
+  it('ocupación: en el celular se elige el día, y en la PC se ven todos', async () => {
+    servidor();
     mostrar('/panel');
-    expect(await bloque('Ocupación por clase')).toHaveTextContent('No hay clases vigentes este mes.');
+    const ocupacion = await bloque('Ocupación por hora');
+    const selector = within(ocupacion).getByRole('group', { name: 'Día de la ocupación' });
+    // Hoy es domingo: empieza en el primer día con horas.
+    expect(within(selector).getByRole('button', { name: 'Lunes' })).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(within(selector).getByRole('button', { name: 'Miércoles' }));
+    expect(within(selector).getByRole('button', { name: 'Miércoles' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(ocupacion).getByRole('list', { name: 'Horas del lunes' }).parentElement).toHaveClass(
+      'hidden',
+      'md:block',
+    );
   });
 
-  it('no muestra datos personales de los alumnos: solo cifras y el nombre del entrenador', async () => {
+  it('ocupación: sin horas abiertas ni alumnos lo dice', async () => {
+    servidor(() => ({ estado: 200, cuerpo: dashboard({ ocupacion: { horas: [] } }) }));
+    mostrar('/panel');
+    const ocupacion = await bloque('Ocupación por hora');
+    expect(ocupacion).toHaveTextContent('No hay horas abiertas ni alumnos este mes.');
+    expect(within(ocupacion).getByRole('link', { name: 'Cambiar los cupos' })).toHaveAttribute(
+      'href',
+      '/panel/configuracion#cupos-por-hora',
+    );
+  });
+
+  it('no muestra datos personales de los alumnos: solo cifras', async () => {
     servidor();
     mostrar('/panel');
     const indicadores = await seccion();
-    await bloque('Ocupación por clase');
+    await bloque('Ocupación por hora');
     expect(indicadores.textContent).not.toMatch(/DNI|dni|correo|teléfono/i);
   });
 });
@@ -326,14 +343,14 @@ describe('legible en celular y accesible (criterio 19)', () => {
     servidor();
     mostrar('/panel');
     const indicadores = await seccion();
-    await bloque('Ocupación por clase');
+    await bloque('Ocupación por hora');
     const bloques = within(indicadores).getAllByRole('region');
     expect(bloques.map((region) => region.querySelector('h3')?.textContent)).toEqual([
       'Ingresos',
       'Alumnos activos',
       'Pagos por verificar',
       'Alumnos por vencer',
-      'Ocupación por clase',
+      'Ocupación por hora',
     ]);
     // Una sola columna por defecto: las columnas aparecen solo desde `sm` (≥ 640 px), así que a 360 px van una debajo de otra.
     const rejilla = bloques[0]?.parentElement;
@@ -345,7 +362,7 @@ describe('legible en celular y accesible (criterio 19)', () => {
   it('la barra de ocupación tiene su texto y su valor para los lectores de pantalla', async () => {
     servidor();
     mostrar('/panel');
-    const ocupacion = await bloque('Ocupación por clase');
+    const ocupacion = await bloque('Ocupación por hora');
     const barras = within(ocupacion).getAllByRole('progressbar');
     expect(barras).toHaveLength(3);
     expect(within(ocupacion).getByText('18 de 20')).toBeInTheDocument();

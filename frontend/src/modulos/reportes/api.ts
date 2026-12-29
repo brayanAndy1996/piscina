@@ -1,18 +1,28 @@
 import {
+  respuestaAsistenciaAlumnoSchema,
+  respuestaAsistenciaEntrenadoresSchema,
+  respuestaAsistenciaGeneralSchema,
   respuestaCierresCajaSchema,
+  respuestaCierresYRecuperacionesSchema,
+  respuestaClasesParticularesDeReporteSchema,
+  respuestaExcepcionesSchema,
   respuestaIngresosDiariosSchema,
   respuestaIngresosSchema,
+  respuestaInscripcionesEnLineaSchema,
+  respuestaMensualidadesSchema,
+  respuestaOcupacionDeAforoSchema,
+  respuestaOpcionesDeAsistenciaSchema,
   respuestaOpcionesDeReportesSchema,
   respuestaPagosEntrenadoresSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
 } from '@aquagestion/contratos';
 import { z } from 'zod';
 import { pedirArchivoConNombre, pedirJson } from '../../api/cliente';
 import { CATALOGO, type ReporteDeLaPantalla } from './catalogo';
 import { type ConsultaDeReporte, textoDeLaConsulta } from './consulta';
 
-/** Llamadas de los reportes de dinero (spec 033). La academia sale de la sesión: ninguna ruta la lleva (criterio 4). */
+/** Llamadas de los reportes de dinero (spec 033) y de asistencia y operación (spec 034). La academia sale de la sesión: ninguna ruta la lleva (criterio 4). */
 
 /** La respuesta de cualquiera de los reportes que muestra la pantalla; el campo `reporte` dice cuál es. */
 export const respuestaDeReporteSchema = z.discriminatedUnion('reporte', [
@@ -20,8 +30,17 @@ export const respuestaDeReporteSchema = z.discriminatedUnion('reporte', [
   respuestaIngresosDiariosSchema,
   respuestaCierresCajaSchema,
   respuestaPagosYapeTransferenciaSchema,
-  respuestaUsoDeDescuentosSchema,
+  respuestaAjustesDeMontoSchema,
   respuestaPagosEntrenadoresSchema,
+  respuestaInscripcionesEnLineaSchema,
+  respuestaAsistenciaGeneralSchema,
+  respuestaAsistenciaAlumnoSchema,
+  respuestaMensualidadesSchema,
+  respuestaClasesParticularesDeReporteSchema,
+  respuestaOcupacionDeAforoSchema,
+  respuestaExcepcionesSchema,
+  respuestaCierresYRecuperacionesSchema,
+  respuestaAsistenciaEntrenadoresSchema,
 ]);
 export type RespuestaDeReporte = z.infer<typeof respuestaDeReporteSchema>;
 
@@ -48,6 +67,11 @@ export async function obtenerOpciones() {
   return (await pedirJson('/api/reportes/opciones', respuestaOpcionesDeReportesSchema)).datos;
 }
 
+/** Lo que cada alcance puede elegir en los filtros de los reportes de asistencia (034, criterio 34): los reportes que puede ver, sus clases, entrenadores y planes. */
+export async function obtenerOpcionesDeAsistencia() {
+  return (await pedirJson('/api/reportes/opciones-asistencia', respuestaOpcionesDeAsistenciaSchema)).datos;
+}
+
 export async function obtenerReporte(pedido: PedidoDeReporte) {
   return (await pedirJson(rutaDelReporte(pedido), respuestaDeReporteSchema)).datos;
 }
@@ -63,7 +87,8 @@ export async function obtenerArchivoDelReporte(
 
 /** El nombre del archivo si la API no manda uno: `ingresos-2026-12-01-al-2026-12-20.xlsx`. */
 export function nombreDeRespaldo(pedido: PedidoDeReporte, formato: FormatoDeArchivo): string {
-  const { desde, hasta } = pedido.consulta;
-  const periodo = desde !== undefined && hasta !== undefined ? `-${desde}-al-${hasta}` : '';
+  const { desde, hasta, mes } = pedido.consulta;
+  const periodo =
+    mes !== undefined ? `-${mes}` : desde !== undefined && hasta !== undefined ? `-${desde}-al-${hasta}` : '';
   return `${CATALOGO[pedido.reporte].ruta}${periodo}.${formato}`;
 }

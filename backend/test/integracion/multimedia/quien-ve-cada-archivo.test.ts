@@ -1,12 +1,14 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 37, 38 y 46; D-43 y P-4): la secretaria ve las pendientes y las aprobadas; el entrenador ve las aprobadas de cualquier autor y las suyas, de cualquier alumno visible; hay fotos PENDIENTE y RECHAZADA. Los casos «deja de ser su alumno → 404» pasan a «deja de ser visible → 404», y lo que antes era 404 (la foto aprobada de otro autor, el alumno de otra clase) ahora se comprueba que responde 200.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
-import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
+import { type AppCarnet, cambiarAlumno, crearAppCarnet, fijarQr } from '../../utilidades/escenario-carnet';
 import { type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
 import { enLima } from '../../utilidades/caja';
 import {
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   type FotoSembrada,
   galeriaDe,
   idsDe,
@@ -26,13 +28,14 @@ import { codigoDe } from '../../utilidades/escenario-panel';
 import { cookieDeSesion } from '../../utilidades/superadmins';
 import { cookieDeUsuario, crearUsuarioDePrueba } from '../../utilidades/usuarios';
 
-// Criterio 4 (crítico, RN-19, sección 2.1, DR-9): quién ve cada archivo. Escenario en A: los alumnos X1 y X2 (hermanos, criterio 4 de 011, cada uno con su cuenta), el entrenador E1 con X1 (y X2) en su clase, E2 con X1 en otra clase suya, E3 sin ninguno; fotos de X1 subidas por E1, por E2 y por el
-// administrador; una de X2 de E1; una `ELIMINADA`, una `SUBIENDO` y una `DESCARTADA` de X1. Y un alumno de B con su foto. Para cada foto y cada sesión (administrador, secretaria, E1, E2, E3, X1, X2, Superadmin, alumno de B), la lista y los dos archivos responden lo que dice la definición «Quién ve un archivo»:
-//   - el administrador ve las de X1 y X2, de los tres autores; E1 ve solo las que subió él; E2 solo las suyas; E3 ninguna (404 en la lista de X1 y en cada archivo);
-//   - X1 ve en `/api/mi-panel/multimedia` las de X1 de los tres autores, y ninguna de X2; X2, al revés; el alumno de B ve solo la suya;
-//   - nadie ve la `ELIMINADA`, la `SUBIENDO` ni la `DESCARTADA`; la secretaria y los alumnos reciben 403 en `/api/multimedia/…`; el Superadmin, 401.
-// Si X1 deja de ser alumno de E1 (cambio de horario de 010c, reasignación de la clase de 004, o el día 1 sin renovar), desde la siguiente petición E1 recibe 404 en la lista de X1 y en sus archivos; el administrador y X1 las siguen viendo.
-// Lecturas estrictas elegidas: «ve» un archivo es recibir 200 con los bytes guardados (los de la foto en `archivo`, los de la miniatura en `miniatura`); «no ve» es 404 `NO_ENCONTRADO` (o 403 o 401 según el rol); las listas se comparan como conjuntos de ids; X1 está en dos clases de planDos (c1 de E1 y c2 de E2) y X2 en una (c1);
+// Criterio 4 de la 014 y criterio 38 de la 041b (crítico, RN-19, sección 2.1, D-43): quién ve cada archivo. Escenario en A: los alumnos X1 y X2 (hermanos, criterio 4 de 011, cada uno con su cuenta), el entrenador E1 con X1 (y X2) en su clase, E2 con X1 en otra clase suya, E3 sin ninguno; fotos `VISIBLE` de X1
+// subidas por E1, por E2 y por el administrador; una de X2 de E1; una `PENDIENTE` y una `RECHAZADA` de X1 de E1 y de E2; una `ELIMINADA`, una `SUBIENDO` y una `DESCARTADA` de X1. Y un alumno de B con su foto. Para cada foto y cada sesión (administrador, secretaria, E1, E2, E3, X1, X2, Superadmin, alumno de B):
+//   - el administrador y la secretaria ven las `PENDIENTE` y las `VISIBLE` de A; no ven las `RECHAZADA`;
+//   - cada entrenador, de cualquier alumno visible, ve las `VISIBLE` de cualquier autor y las suyas `PENDIENTE`; sus `RECHAZADA` salen en su lista, con el motivo y sin imagen, solo durante el mes en que las subió;
+//   - X1 ve en `/api/mi-panel/multimedia` las `VISIBLE` de X1 de los tres autores, y ninguna de X2 ni ninguna pendiente; X2, al revés; el alumno de B ve solo la suya;
+//   - nadie ve la `ELIMINADA`, la `SUBIENDO` ni la `DESCARTADA`; los alumnos reciben 403 en `/api/multimedia/…`; el Superadmin, 401.
+// Si el alumno deja de ser visible (`INACTIVO` o `CLIENTE`), el entrenador recibe 404 en su lista y en sus archivos, también en los suyos; que deje de estar en sus clases no cambia nada.
+// Lecturas estrictas elegidas: «ve» un archivo es recibir 200 con los bytes guardados (los de la foto en `archivo`, los de la miniatura en `miniatura`); «no ve» es 404 `NO_ENCONTRADO` (o 403 o 401 según el rol); las listas se comparan como conjuntos de ids y cada foto de la lista lleva su `estado` y su `motivoRechazo` (`null` salvo en la rechazada); X1 está en dos clases de planDos (c1 de E1 y c2 de E2) y X2 en una (c1);
 // un cambio de horario a las clases de E2 se hace con la API de 010c; la reasignación de la clase se hace con SQL como dueño; «el día 1 sin renovar» es el 1/12/2026 a las 00:00:00.000 de Lima, con X1 sin matrícula de diciembre.
 
 type Quien = 'admin' | 'secretaria' | 'e1' | 'e2' | 'e3' | 'x1' | 'x2' | 'superadmin' | 'alumnoB';
@@ -43,7 +46,7 @@ interface Foto {
   nombre: string;
   de: 'X1' | 'X2' | 'B';
   autor: 'E1' | 'E2' | 'ADMIN' | 'B';
-  estado: 'VISIBLE' | 'ELIMINADA' | 'SUBIENDO' | 'DESCARTADA';
+  estado: 'VISIBLE' | 'PENDIENTE' | 'RECHAZADA' | 'ELIMINADA' | 'SUBIENDO' | 'DESCARTADA';
   sembrada?: FotoSembrada;
 }
 
@@ -78,6 +81,7 @@ describe('quién ve cada archivo (criterio 4)', () => {
     });
     alumnoDeB = await crearAlumnoDe014(esc, { claseIds: [esc.e.lunesB.id], academia: 'B', nombres: 'Bruna' });
     await exigirFuncionalidadDe014(ctx);
+    await exigirModeloDe041b();
     const entrenadoraB = await crearUsuarioDePrueba({ academiaId: esc.e.B.id, rol: 'ENTRENADOR' });
     const A = esc.e.A.id;
     const de = (alumno: AlumnoDeAsistencia, subidoPor: string, estado: Foto['estado']) =>
@@ -115,6 +119,34 @@ describe('quién ve cada archivo (criterio 4)', () => {
         sembrada: await de(x1, esc.E1.id, 'DESCARTADA'),
       },
       {
+        nombre: 'X1 PENDIENTE de E1',
+        de: 'X1',
+        autor: 'E1',
+        estado: 'PENDIENTE',
+        sembrada: await de(x1, esc.E1.id, 'PENDIENTE'),
+      },
+      {
+        nombre: 'X1 PENDIENTE de E2',
+        de: 'X1',
+        autor: 'E2',
+        estado: 'PENDIENTE',
+        sembrada: await de(x1, esc.E2.id, 'PENDIENTE'),
+      },
+      {
+        nombre: 'X1 RECHAZADA de E1',
+        de: 'X1',
+        autor: 'E1',
+        estado: 'RECHAZADA',
+        sembrada: await de(x1, esc.E1.id, 'RECHAZADA'),
+      },
+      {
+        nombre: 'X1 RECHAZADA de E2',
+        de: 'X1',
+        autor: 'E2',
+        estado: 'RECHAZADA',
+        sembrada: await de(x1, esc.E2.id, 'RECHAZADA'),
+      },
+      {
         nombre: 'del alumno de B',
         de: 'B',
         autor: 'B',
@@ -147,18 +179,21 @@ describe('quién ve cada archivo (criterio 4)', () => {
     }
     return sesiones[quien];
   };
-  /** ¿`quien` es el entrenador de ese alumno en el mes en curso? E1 tiene a X1 y a X2; E2, solo a X1. */
-  const esAlumnoDe = (quien: Quien, foto: Foto): boolean =>
-    quien === 'e1' ? foto.de === 'X1' || foto.de === 'X2' : quien === 'e2' ? foto.de === 'X1' : false;
+  const AUTOR_DE: Partial<Record<Quien, Foto['autor']>> = { e1: 'E1', e2: 'E2' };
+  const esEntrenador = (quien: Quien): boolean => quien === 'e1' || quien === 'e2' || quien === 'e3';
 
-  /** La definición «Quién ve un archivo» para las rutas `/api/multimedia/…`. */
-  const vePersonal = (quien: Quien, foto: Foto): boolean => {
-    if (foto.estado !== 'VISIBLE' || foto.de === 'B') return false;
-    if (quien === 'admin') return true;
-    if (quien === 'e1') return foto.autor === 'E1' && esAlumnoDe('e1', foto);
-    if (quien === 'e2') return foto.autor === 'E2' && esAlumnoDe('e2', foto);
+  /** La tabla del criterio 38 para la lista del personal y de los entrenadores (los alumnos del escenario son visibles). */
+  const enLaLista = (quien: Quien, foto: Foto): boolean => {
+    if (foto.de === 'B') return false;
+    const esRecepcion = quien === 'admin' || quien === 'secretaria';
+    const esSuya = AUTOR_DE[quien] === foto.autor;
+    if (foto.estado === 'VISIBLE') return esRecepcion || esEntrenador(quien);
+    if (foto.estado === 'PENDIENTE') return esRecepcion || esSuya;
+    if (foto.estado === 'RECHAZADA') return esSuya;
     return false;
   };
+  /** La definición «Quién ve un archivo» para las rutas `/api/multimedia/…`: lo de su lista, menos la rechazada (se ve su motivo, no la imagen). */
+  const vePersonal = (quien: Quien, foto: Foto): boolean => foto.estado !== 'RECHAZADA' && enLaLista(quien, foto);
   /** La definición para `/api/mi-panel/multimedia/…`: las del propio alumno, de cualquier autor. */
   const vePanel = (quien: Quien, foto: Foto): boolean => {
     if (foto.estado !== 'VISIBLE') return false;
@@ -172,7 +207,7 @@ describe('quién ve cada archivo (criterio 4)', () => {
   /** El estado y el código esperados de una ruta de la familia `/api/multimedia/…` o `/api/mi-panel/multimedia/…` para esa sesión, cuando la foto no se ve. */
   function sinVer(quien: Quien, familia: 'personal' | 'panel'): [number, string] {
     if (quien === 'superadmin') return [401, 'NO_AUTENTICADO'];
-    const dePersonal = ['admin', 'e1', 'e2', 'e3'].includes(quien);
+    const dePersonal = ['admin', 'secretaria', 'e1', 'e2', 'e3'].includes(quien);
     if (familia === 'personal') return dePersonal ? [404, 'NO_ENCONTRADO'] : [403, 'SIN_PERMISO'];
     return ['x1', 'x2', 'alumnoB'].includes(quien) ? [404, 'NO_ENCONTRADO'] : [403, 'SIN_PERMISO'];
   }
@@ -228,53 +263,75 @@ describe('quién ve cada archivo (criterio 4)', () => {
   });
 
   describe('las listas', () => {
-    it('el administrador ve las de X1 (de los tres autores) y las de X2, y también la lista del alumno de B responde 404 (otra academia)', async () => {
-      const deX1 = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.admin }));
-      const deX2 = listaDe(await ctx.http.get(rutaLista(x2.alumnoId), { cookie: sesiones.admin }));
+    const esperadas = (quien: Quien, de: 'X1' | 'X2'): string[] =>
+      fotos
+        .filter((f) => f.de === de && enLaLista(quien, f))
+        .map((f) => f.sembrada!.id)
+        .sort();
 
-      expect(idsDe(deX1).sort()).toEqual(
-        fotos
-          .filter((f) => vePersonal('admin', f) && f.de === 'X1')
-          .map((f) => f.sembrada!.id)
-          .sort(),
-      );
-      expect(idsDe(deX2).sort()).toEqual(fotos.filter((f) => f.de === 'X2').map((f) => f.sembrada!.id));
-      const deB = await ctx.http.get(rutaLista(alumnoDeB.alumnoId), { cookie: sesiones.admin });
-      expect([deB.status, codigoDe(deB)]).toEqual([404, 'NO_ENCONTRADO']);
-    });
+    it.each(['admin', 'secretaria'] as const)(
+      '%s ve las PENDIENTE y las VISIBLE de X1 (de los tres autores) y las de X2, ninguna RECHAZADA, y la lista del alumno de B responde 404 (otra academia)',
+      async (quien) => {
+        const deX1 = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieDe(quien) }));
+        const deX2 = listaDe(await ctx.http.get(rutaLista(x2.alumnoId), { cookie: cookieDe(quien) }));
+
+        expect(idsDe(deX1).sort()).toEqual(esperadas(quien, 'X1'));
+        expect(idsDe(deX2).sort()).toEqual(esperadas(quien, 'X2'));
+        expect(deX1.multimedia).toHaveLength(5);
+        for (const foto of fotos.filter((f) => f.de === 'X1' && enLaLista(quien, f))) {
+          const enLista = deX1.multimedia.find((m) => m.id === foto.sembrada!.id);
+          expect([enLista?.estado, enLista?.motivoRechazo], foto.nombre).toEqual([foto.estado, null]);
+        }
+        // 3 VISIBLE, 2 PENDIENTE y 1 SUBIENDO: las RECHAZADA, ELIMINADA y DESCARTADA no cuentan (criterios 40 y 46).
+        expect(deX1.subidasDelMes).toEqual({ usadas: 6, maximo: 20 });
+        const deB = await ctx.http.get(rutaLista(alumnoDeB.alumnoId), { cookie: cookieDe(quien) });
+        expect([deB.status, codigoDe(deB)]).toEqual([404, 'NO_ENCONTRADO']);
+      },
+    );
 
     it.each([
       ['e1', 'X1'],
       ['e1', 'X2'],
       ['e2', 'X1'],
-    ] as const)('%s ve en la lista de %s solo las que subió él', async (quien, de) => {
-      const alumno = de === 'X1' ? x1 : x2;
+      ['e2', 'X2'],
+      ['e3', 'X1'],
+      ['e3', 'X2'],
+    ] as const)(
+      '%s ve en la lista de %s las VISIBLE de cualquier autor y solo las suyas PENDIENTE y RECHAZADA (con el motivo)',
+      async (quien, de) => {
+        const alumno = de === 'X1' ? x1 : x2;
 
-      const lista = listaDe(await ctx.http.get(rutaLista(alumno.alumnoId), { cookie: cookieDe(quien) }));
+        const lista = listaDe(await ctx.http.get(rutaLista(alumno.alumnoId), { cookie: cookieDe(quien) }));
 
-      expect(idsDe(lista).sort()).toEqual(
-        fotos
-          .filter((f) => f.de === de && vePersonal(quien, f))
-          .map((f) => f.sembrada!.id)
-          .sort(),
-      );
-      expect(lista.multimedia.length).toBeGreaterThan(0);
-    });
+        expect(idsDe(lista).sort()).toEqual(esperadas(quien, de));
+        expect(lista.multimedia.length).toBeGreaterThan(0);
+        for (const foto of fotos.filter((f) => f.de === de && enLaLista(quien, f))) {
+          const enLista = lista.multimedia.find((m) => m.id === foto.sembrada!.id);
+          expect([enLista?.estado, enLista?.motivoRechazo], foto.nombre).toEqual([
+            foto.estado,
+            foto.sembrada!.motivoRechazo,
+          ]);
+        }
+      },
+    );
 
-    it('E2 recibe 404 en la lista de X2 (no es su alumno) y E3 recibe 404 en la de X1 y en la de X2', async () => {
-      for (const [quien, alumno] of [
-        ['e2', x2],
-        ['e3', x1],
-        ['e3', x2],
+    it('las rechazadas de E1 salen en su lista solo durante el mes en que las subió (Lima): el 30/11 a las 23:59:59.999 sí y el 1/12 a las 00:00:00.000 no', async () => {
+      const rechazada = fotos.find((f) => f.nombre === 'X1 RECHAZADA de E1')!.sembrada!.id;
+      for (const [instante, esta] of [
+        [enLima('2026-11-30', '23:59:59.999'), true],
+        [enLima('2026-12-01', '00:00:00.000'), false],
       ] as const) {
-        const respuesta = await ctx.http.get(rutaLista(alumno.alumnoId), { cookie: cookieDe(quien) });
+        ctx.reloj.fijar(instante);
+        const lista = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieDe('e1', instante) }));
 
-        expect([respuesta.status, codigoDe(respuesta)], quien).toEqual([404, 'NO_ENCONTRADO']);
+        expect(idsDe(lista).includes(rechazada), instante.toISOString()).toBe(esta);
+        const pendiente = fotos.find((f) => f.nombre === 'X1 PENDIENTE de E1')!.sembrada!.id;
+        expect(idsDe(lista), 'la pendiente sigue').toContain(pendiente);
       }
     });
 
-    it('la secretaria, X1, X2 y el alumno de B reciben 403 en la lista, y el Superadmin 401', async () => {
-      for (const quien of ['secretaria', 'x1', 'x2', 'alumnoB'] as const) {
+    it('X1, X2 y el alumno de B reciben 403 en la lista, y el Superadmin 401', async () => {
+      for (const quien of ['x1', 'x2', 'alumnoB'] as const) {
         const respuesta = await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieDe(quien) });
         expect([respuesta.status, codigoDe(respuesta)], quien).toEqual([403, 'SIN_PERMISO']);
       }
@@ -307,66 +364,77 @@ describe('quién ve cada archivo (criterio 4)', () => {
     });
   });
 
-  describe('cuando X1 deja de ser alumno de E1 (DR-9)', () => {
-    const delE1 = () => fotos.find((f) => f.nombre === 'X1 de E1')!.sembrada!;
+  describe('que X1 salga de las clases de E1 no cambia nada; que deje de ser visible, sí (criterio 38)', () => {
+    const sembrada = (nombre: string) => fotos.find((f) => f.nombre === nombre)!.sembrada!;
+    const delE1 = () => sembrada('X1 de E1');
 
-    /** Lo que pasa después: E1 recibe 404 en la lista de X1 y en sus archivos; E2, el administrador y X1 siguen igual. */
-    async function comprobarQueE1YaNoLaVe(instante?: Date): Promise<void> {
+    /** E1 sigue viendo las VISIBLE de X1, de cualquier autor, y la suya pendiente; el administrador y X1 siguen igual. */
+    async function comprobarQueE1SigueViendo(instante?: Date): Promise<void> {
       const cookieE1 = cookieDe('e1', instante);
-      for (const respuesta of [
-        await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieE1 }),
-        await ctx.http.get(rutaArchivo(delE1().id), { cookie: cookieE1 }),
-        await ctx.http.get(rutaMiniatura(delE1().id), { cookie: cookieE1 }),
-      ]) {
-        expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 160)).toEqual([404, 'NO_ENCONTRADO']);
+      const lista = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieE1 }));
+      for (const nombre of ['X1 de E1', 'X1 de E2', 'X1 del administrador', 'X1 PENDIENTE de E1']) {
+        expect(idsDe(lista), nombre).toContain(sembrada(nombre).id);
+        const archivo = await ctx.http.get(rutaArchivo(sembrada(nombre).id), { cookie: cookieE1 });
+        expect(archivo.status, nombre).toBe(200);
       }
-      const admin = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: cookieDe('admin', instante) }));
-      expect(idsDe(admin), 'el administrador sigue viendo las tres').toContain(delE1().id);
-      expect(admin.multimedia).toHaveLength(3);
+      expect(idsDe(lista), 'la pendiente de E2 no').not.toContain(sembrada('X1 PENDIENTE de E2').id);
       const propia = galeriaDe(await ctx.http.get(RUTA_MI_GALERIA, { cookie: cookieDe('x1', instante) }));
-      expect(idsDe(propia), 'X1 sigue viendo las tres').toContain(delE1().id);
-      expect(propia.multimedia).toHaveLength(3);
-      const archivo = await ctx.http.get(rutaMiArchivo(delE1().id), { cookie: cookieDe('x1', instante) });
-      expect(archivo.status).toBe(200);
+      expect(propia.multimedia, 'X1 sigue viendo las tres').toHaveLength(3);
     }
 
-    it('un cambio de horario (010c) que lo deja solo en clases de E2: E1 recibe 404 desde la siguiente petición, y E2 sigue viendo las suyas', async () => {
-      const antes = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.e1 }));
-      expect(idsDe(antes), 'control: antes del cambio E1 ve la suya').toEqual([delE1().id]);
-
+    it('un cambio de horario (010c) que lo deja solo en clases de E2: E1 sigue viendo lo mismo', async () => {
       const cambio = await cambiarHorario(ctx, sesiones.secretaria, x1.matriculaId, [esc.c2.id, esc.c2b.id], {
         motivo: 'El alumno pidió otro horario',
       });
       expect(cambio.status, cambio.texto.slice(0, 300)).toBe(200);
 
-      await comprobarQueE1YaNoLaVe();
-      const deE2 = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.e2 }));
-      expect(idsDe(deE2)).toEqual([fotos.find((f) => f.nombre === 'X1 de E2')!.sembrada!.id]);
+      await comprobarQueE1SigueViendo();
     });
 
-    it('la reasignación de las clases de E1 a E3 (004): E1 recibe 404 y E3 no ve las fotos de E1 aunque ahora sea su alumno', async () => {
-      for (const claseId of [esc.c1.id]) {
-        await ejecutarComo(
-          'propietario',
-          'UPDATE clases SET entrenador_id = $3::uuid WHERE academia_id = $1::uuid AND id = $2::uuid',
-          [esc.e.A.id, claseId, esc.E3.id],
-          { academiaId: esc.e.A.id },
-        );
-      }
+    it('la reasignación de las clases de E1 a E3 (004): E1 sigue viendo lo mismo y E3 ve las VISIBLE, no las pendientes de otros', async () => {
+      await ejecutarComo(
+        'propietario',
+        'UPDATE clases SET entrenador_id = $3::uuid WHERE academia_id = $1::uuid AND id = $2::uuid',
+        [esc.e.A.id, esc.c1.id, esc.E3.id],
+        { academiaId: esc.e.A.id },
+      );
 
-      await comprobarQueE1YaNoLaVe();
-      const deE3 = await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.e3 });
-      expect(deE3.status, 'E3 ahora tiene a X1').toBe(200);
-      expect(listaDe(deE3).multimedia, 'pero no las que subió otro').toEqual([]);
+      await comprobarQueE1SigueViendo();
+      const deE3 = listaDe(await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.e3 }));
+      expect(idsDe(deE3).sort()).toEqual(
+        ['X1 de E1', 'X1 de E2', 'X1 del administrador'].map((n) => sembrada(n).id).sort(),
+      );
       const archivo = await ctx.http.get(rutaArchivo(delE1().id), { cookie: sesiones.e3 });
-      expect([archivo.status, codigoDe(archivo)]).toEqual([404, 'NO_ENCONTRADO']);
+      expect(archivo.status, 'la VISIBLE de otro autor').toBe(200);
     });
 
-    it('el día 1 de diciembre a las 00:00:00.000 de Lima, sin matrícula de diciembre: E1 recibe 404, y el administrador y X1 siguen viendo todo', async () => {
+    it('el día 1 de diciembre a las 00:00:00.000 de Lima, sin matrícula de diciembre: E1 sigue viendo las VISIBLE y la suya pendiente', async () => {
       const instante = enLima('2026-12-01', '00:00:00.000');
       ctx.reloj.fijar(instante);
 
-      await comprobarQueE1YaNoLaVe(instante);
+      await comprobarQueE1SigueViendo(instante);
     });
+
+    it.each(['INACTIVO', 'CLIENTE'] as const)(
+      'si X1 pasa a %s, E1 recibe 404 en su lista y en sus archivos (también en los suyos)',
+      async (estado) => {
+        // Un `CLIENTE` no tiene QR (restricción de la base).
+        if (estado === 'CLIENTE') await fijarQr(esc.e.A.id, x1.alumnoId, { token: null });
+        await cambiarAlumno(esc.e.A.id, x1.alumnoId, { estado });
+
+        for (const respuesta of [
+          await ctx.http.get(rutaLista(x1.alumnoId), { cookie: sesiones.e1 }),
+          await ctx.http.get(rutaArchivo(delE1().id), { cookie: sesiones.e1 }),
+          await ctx.http.get(rutaMiniatura(delE1().id), { cookie: sesiones.e1 }),
+          await ctx.http.get(rutaArchivo(sembrada('X1 PENDIENTE de E1').id), { cookie: sesiones.e1 }),
+          await ctx.http.get(rutaArchivo(sembrada('X1 de E2').id), { cookie: sesiones.e1 }),
+        ]) {
+          expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 160)).toEqual([
+            404,
+            'NO_ENCONTRADO',
+          ]);
+        }
+      },
+    );
   });
 });

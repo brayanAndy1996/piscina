@@ -4,7 +4,7 @@ import { useCorreoActivo } from '../../../lib/correo';
 import { type FormularioInscripcion, propiedadesDe } from './comun';
 
 /**
- * Paso 1: los datos personales de quien se inscribe (HU-01). El correo, la dirección y el grado son opcionales (DR-5 de 005). La ayuda que
+ * Los datos personales de quien se inscribe (HU-01). El correo, la dirección y el grado son opcionales (DR-5 de 005). La ayuda que
  * promete el enlace por correo solo sale con el correo activo (criterio 12 de 028, D-37): el campo se queda y se guarda para cuando se active.
  */
 export function PasoDatos({ form }: { form: FormularioInscripcion }) {
@@ -30,6 +30,8 @@ export function PasoDatos({ form }: { form: FormularioInscripcion }) {
           {...fecha}
           onChange={(evento) => {
             void fecha.onChange(evento);
+            // Si deja de ser menor, el contacto de emergencia vuelve a ser opcional (lote 037, criterio 4.7).
+            form.clearErrors('fichaMedica.contactoEmergencia');
             // Quien acepta cambia con la edad (la persona o su apoderado): los consentimientos se vuelven a aceptar.
             form.setValue('consentimientos.datosPersonales', false);
             form.setValue('consentimientos.deslinde', false);

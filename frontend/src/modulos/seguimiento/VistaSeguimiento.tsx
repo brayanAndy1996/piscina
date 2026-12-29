@@ -1,4 +1,5 @@
 import { NOMBRE_DIA, NOMBRE_NIVEL, type RespuestaConsultaSolicitud } from '@aquagestion/contratos';
+import type { ReactNode } from 'react';
 import { Link, useParams } from 'react-router';
 import { formatearSoles } from '../../lib/dinero';
 import { ESTADO_EN_PALABRAS } from '../../lib/estado-solicitud';
@@ -6,13 +7,13 @@ import {
   formatearFecha,
   formatearFechaCalendario,
   formatearFechaHora,
-  formatearMesDeInscripcion,
+  formatearPeriodoDeInscripcion,
+  rotuloDeMeses,
 } from '../../lib/fechas';
 import { Icono } from '../../componentes/iconos';
 import { ESTILO_BOTON, Insignia } from '../../componentes/ui';
 import { frasePorTelefono } from '../../componentes/Telefono';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { PRESENTACION_ESTADO } from './presentacion-estado';
 
 function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
@@ -69,8 +70,17 @@ function Explicacion({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
 /**
  * Lo que muestra el seguimiento (criterio 44 de 005, DR-9): el estado en palabras, el plan, los días y las horas, el mes, el monto, la
  * fecha límite de la reserva y el teléfono de la academia. Es la vista mínima de la API: no hay nada más que mostrar.
+ *
+ * El estado y su explicación van siempre primero (lote 037b, criterio 5.2); `children` son los bloques para pagar, que la página pone
+ * entre el estado y el monto.
  */
-export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSolicitud }) {
+export function VistaSeguimiento({
+  respuesta,
+  children,
+}: {
+  respuesta: RespuestaConsultaSolicitud;
+  children?: ReactNode;
+}) {
   const { solicitud } = respuesta;
   const estado = ESTADO_EN_PALABRAS[solicitud.estado];
   const { icono, borde } = PRESENTACION_ESTADO[solicitud.estado];
@@ -83,11 +93,7 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
   return (
     <article aria-label="Tu solicitud" className={`tarjeta ${borde} space-y-4 p-4 sm:p-6`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          {nombre ? <p className="text-sm text-pizarra">Hola, {nombre}</p> : null}
-          <p className="text-sm text-pizarra">Código de la solicitud</p>
-          <p className="font-mono text-2xl font-bold tracking-wider text-noche tabular-nums">{solicitud.codigo}</p>
-        </div>
+        {nombre ? <p className="min-w-0 break-words font-semibold text-noche">Hola, {nombre}</p> : null}
         <Insignia color={estado.color} latido={solicitud.estado === 'EN_VERIFICACION'}>
           {icono ? <Icono icono={icono} className="size-4 shrink-0" /> : null}
           {estado.titulo}
@@ -98,31 +104,11 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
         <Explicacion respuesta={respuesta} />
       </div>
 
+      {children}
+
       <dl className="grid gap-x-4 gap-y-2 text-sm tabular-nums md:grid-cols-[auto_1fr]">
-        <dt className="font-medium text-pizarra md:text-noche">Plan</dt>
-        <dd className="mb-2 break-words text-noche md:mb-0">{solicitud.plan.nombre}</dd>
-        <dt className="font-medium text-pizarra md:text-noche">Días y horas</dt>
-        <dd className="mb-2 text-noche md:mb-0">
-          <ul>
-            {solicitud.clases.map((clase) => (
-              <li key={`${clase.diaSemana}-${clase.horaInicio}`}>
-                {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin} ({NOMBRE_NIVEL[clase.nivel]})
-              </li>
-            ))}
-          </ul>
-        </dd>
-        <dt className="font-medium text-pizarra md:text-noche">Mes</dt>
-        <dd className="mb-2 text-noche md:mb-0">{formatearMesDeInscripcion(solicitud.mes)}</dd>
-        <dt className="font-medium text-pizarra md:text-noche">Clases</dt>
-        <dd className="mb-2 text-noche md:mb-0">
-          {solicitud.clasesTotales}
-          {solicitud.esProporcional ? ' (proporcional al resto del mes)' : ''}
-        </dd>
         <dt className="font-medium text-pizarra md:text-noche">Monto</dt>
-        <dd className="mb-2 text-noche md:mb-0">
-          {formatearSoles(solicitud.monto)} (el precio ya incluye IGV)
-          {solicitud.descuento ? <LineasDeDescuento descuento={solicitud.descuento} className="mt-1 max-w-sm" /> : null}
-        </dd>
+        <dd className="mb-2 text-noche md:mb-0">{formatearSoles(solicitud.monto)} (el precio ya incluye IGV)</dd>
         {pagoConfirmado ? (
           <>
             <dt className="font-medium text-pizarra md:text-noche">Pago</dt>
@@ -148,6 +134,29 @@ export function VistaSeguimiento({ respuesta }: { respuesta: RespuestaConsultaSo
             <dd className="mb-2 text-noche md:mb-0">{formatearFechaHora(completa.reservaVenceEn)}</dd>
           </>
         ) : null}
+        <dt className="font-medium text-pizarra md:self-center md:text-noche">Código de la solicitud</dt>
+        <dd className="mb-2 font-mono text-2xl font-bold tracking-wider text-noche tabular-nums md:mb-0">
+          {solicitud.codigo}
+        </dd>
+        <dt className="font-medium text-pizarra md:text-noche">Plan</dt>
+        <dd className="mb-2 break-words text-noche md:mb-0">{solicitud.plan.nombre}</dd>
+        <dt className="font-medium text-pizarra md:text-noche">Días y horas</dt>
+        <dd className="mb-2 text-noche md:mb-0">
+          <ul>
+            {solicitud.clases.map((clase) => (
+              <li key={`${clase.diaSemana}-${clase.horaInicio}`}>
+                {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin} ({NOMBRE_NIVEL[clase.nivel]})
+              </li>
+            ))}
+          </ul>
+        </dd>
+        <dt className="font-medium text-pizarra md:text-noche">{rotuloDeMeses(solicitud.periodo)}</dt>
+        <dd className="mb-2 text-noche md:mb-0">{formatearPeriodoDeInscripcion(solicitud.periodo)}</dd>
+        <dt className="font-medium text-pizarra md:text-noche">Clases</dt>
+        <dd className="mb-2 text-noche md:mb-0">
+          {solicitud.clasesTotales}
+          {solicitud.periodo.cantidad > 1 ? ' por mes' : ''}
+        </dd>
       </dl>
     </article>
   );

@@ -1,4 +1,8 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterios 7, 12 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): los cobros con código pasan a ser cobros con el monto ajustado; R1 trae `ajustes` y las opciones, `ajustadores`.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió, y en los totales las cajas que no cuadran;
+// el sembrado declara el esperado de cada método (el efectivo bajado al 0.10) y el modelo guarda lo que de verdad se declaró.
 import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -14,6 +18,7 @@ import { ENTORNO } from '../../src/infraestructura/entorno';
 import type { RelojFijo } from '../../src/infraestructura/reloj';
 import * as indiceDeCaja from '../../src/modulos/caja/index';
 import { ejecutarComo } from './base-datos';
+import { sqlCobroDeMatricula, sqlMatriculasConCobro, sqlPrimeraMatriculaDelPago } from './cobros-sql';
 import {
   centimos,
   cerrarCajaDePrueba,
@@ -31,7 +36,6 @@ import {
 import { descargaCortable, type DescargaCortable } from './caja-pdf-senal';
 import { filaAjusteValida } from './caja-turnos';
 import { escucharAplicacion } from './carreras';
-import { aplicarEnMatricula, type CodigoSembrado, sembrarDescuento } from './escenario-descuentos';
 import type { EscenarioPagos } from './escenario-pagos';
 import {
   cargarPrisma,
@@ -387,7 +391,7 @@ export const claves = (objeto: unknown): string[] =>
 export const CLAVES_DE_CABECERA = ['alcance', 'desde', 'filtros', 'generadoEn', 'hasta', 'reporte'];
 export const CLAVES_R1 = [
   ...CLAVES_DE_CABECERA,
-  'descuentos',
+  'ajustes',
   'egresos',
   'ingresos',
   'neto',
@@ -404,10 +408,10 @@ export const CLAVES_DE_COBRO = [
   'detalle',
   'fecha',
   'hora',
-  'mes',
   'metodo',
   'monto',
   'numeroOperacion',
+  'periodo',
   'persona',
   'plan',
 ].sort();
@@ -426,24 +430,36 @@ export const CLAVES_DE_CAJA_R3 = [
 export const CLAVES_DE_CIERRE_R3 = [
   'cerradoEn',
   'cerradoPor',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'montoDeclarado',
   'observacion',
+  'recibidoPor',
   'resultado',
   'tardio',
 ];
 export const CLAVES_DE_TOTALES_R3 = [
   'abiertas',
   'cajas',
+  'cajasConDiferencia',
   'cerradas',
   'declarado',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'egresos',
   'esperado',
   'ingresos',
   'montoInicial',
 ];
-export const CLAVES_DE_OPCIONES = ['codigos', 'entrenadores', 'personas', 'planes', 'reportes'];
+export const CLAVES_DE_OPCIONES = ['ajustadores', 'entrenadores', 'personas', 'planes', 'reportes'];
 export const CONCEPTOS_DE_INGRESO = ['INSCRIPCION', 'MENSUALIDAD', 'CLASE_PARTICULAR', 'AJUSTE'] as const;
 
 /** Un nombre de reporte o de opción, sea cual sea la forma de cada elemento de `opciones.reportes` (el contrato no la fija: un texto o un objeto con su nombre). */
@@ -485,7 +501,8 @@ export interface MovimientoModelo {
   monto: string;
   instante: Date;
   numero: number;
-  codigo: string | null;
+  /** El ajuste del cobro, si lo tiene (039, criterio 12): el monto que se había calculado, el motivo y quién ajustó; lo cobrado es `monto`. */
+  ajuste: (AjusteDeCobro & { montoCalculado: string }) | null;
   alumno: { nombres: string; apellidos: string } | null;
   /** El motivo de un ajuste. */
   motivo: string | null;
@@ -502,6 +519,12 @@ export interface CajaModelo {
   estado: 'ABIERTA' | 'CERRADA';
   declarado: string | null;
   diferencia: string | null;
+  /** Desde la 040; `null` si la caja sigue abierta. */
+  declaradoYape: string | null;
+  declaradoTransferencia: string | null;
+  diferenciaYape: string | null;
+  diferenciaTransferencia: string | null;
+  recibidoPor: string | null;
   cerradoEn: Date | null;
 }
 
@@ -523,7 +546,39 @@ export interface IngresoSpec {
   monto: string;
   metodo: MetodoPago;
   concepto: Exclude<Concepto, 'AJUSTE' | 'EGRESO_MENOR'>;
-  codigo?: CodigoSembrado;
+  /** El cobro tiene el monto ajustado (su `monto` es el ajustado; el calculado de la matrícula de apoyo es S/ 120). */
+  ajuste?: AjusteDeCobro;
+}
+
+export interface AjusteDeCobro {
+  por: { id: string; nombres: string; apellidos: string };
+  motivo: string;
+}
+
+/** El monto calculado de toda matrícula de apoyo del sembrado: el precio del plan, S/ 120.00. */
+export const MONTO_CALCULADO_DE_APOYO = '120.00';
+
+export interface TotalesDeAjustes {
+  cantidad: number;
+  montoCalculado: string;
+  rebajas: string;
+  recargos: string;
+  montoCobrado: string;
+}
+
+/** Los totales de los ajustes de estos movimientos (039, criterios 12 y 13): lo calculado, las rebajas y recargos (positivos) y lo cobrado. */
+export function totalesDeAjustes(movimientos: readonly MovimientoModelo[]): TotalesDeAjustes {
+  const ajustados = movimientos.filter((m) => m.ajuste !== null);
+  const calculados = ajustados.map((m) => centimos((m.ajuste as { montoCalculado: string }).montoCalculado));
+  const cobrados = ajustados.map((m) => centimos(m.monto));
+  const suma = (valores: readonly bigint[]) => montoTexto(valores.reduce((a, b) => a + b, 0n));
+  return {
+    cantidad: ajustados.length,
+    montoCalculado: suma(calculados),
+    rebajas: suma(cobrados.map((c, i) => ((calculados[i] as bigint) > c ? (calculados[i] as bigint) - c : 0n))),
+    recargos: suma(cobrados.map((c, i) => (c > (calculados[i] as bigint) ? c - (calculados[i] as bigint) : 0n))),
+    montoCobrado: suma(cobrados),
+  };
 }
 
 export interface AjusteSpec {
@@ -543,20 +598,26 @@ export interface CajaSpec {
   ingresos?: IngresoSpec[];
   egresos?: string[];
   ajustes?: AjusteSpec[];
-  cierre?: { por: string; declarado?: string };
+  cierre?: {
+    por: string;
+    declarado?: string;
+    declaradoYape?: string;
+    declaradoTransferencia?: string;
+    recibidoPor?: string;
+  };
 }
 
 export const ingreso = (
   monto: string,
   metodo: MetodoPago,
   concepto: IngresoSpec['concepto'],
-  codigo?: CodigoSembrado,
-): IngresoSpec => (codigo ? { monto, metodo, concepto, codigo } : { monto, metodo, concepto });
+  ajuste?: AjusteDeCobro,
+): IngresoSpec => (ajuste ? { monto, metodo, concepto, ajuste } : { monto, metodo, concepto });
 
 async function matriculaDelPago(academiaId: string, pagoId: string): Promise<string> {
   const { rows } = await ejecutarComo(
     'propietario',
-    'SELECT matricula_id FROM pagos WHERE academia_id = $1::uuid AND id = $2::uuid',
+    `SELECT ${sqlPrimeraMatriculaDelPago('pagos')} AS matricula_id FROM pagos WHERE academia_id = $1::uuid AND id = $2::uuid`,
     [academiaId, pagoId],
     { academiaId },
   );
@@ -589,6 +650,11 @@ export async function sembrarCajasDe(
       estado: 'ABIERTA',
       declarado: null,
       diferencia: null,
+      declaradoYape: null,
+      declaradoTransferencia: null,
+      diferenciaYape: null,
+      diferenciaTransferencia: null,
+      recibidoPor: null,
       cerradoEn: null,
     };
     cajas[spec.clave] = modelo;
@@ -605,7 +671,7 @@ export async function sembrarCajasDe(
         cerradaPor: null,
         instante: instante(),
         numero: numero + 1,
-        codigo: null,
+        ajuste: null,
         alumno: null,
         motivo: null,
         ...parcial,
@@ -618,16 +684,22 @@ export async function sembrarCajasDe(
         numero: numero + 1,
         registrado_en: instante(),
       });
-      if (dato.codigo) {
+      if (dato.ajuste) {
         const matricula = await matriculaDelPago(academiaId, creado.pagoId as string);
-        await aplicarEnMatricula(academiaId, matricula, dato.codigo);
+        await ejecutarComo(
+          'propietario',
+          `UPDATE cobros SET monto_ajustado = $3::numeric, motivo_ajuste = $4, ajustado_por = $5::uuid, ajustado_en = $6::timestamptz
+            WHERE academia_id = $1::uuid AND id = ${sqlCobroDeMatricula('$1', '$2')}`,
+          [academiaId, matricula, dato.monto, dato.ajuste.motivo, dato.ajuste.por.id, instante()],
+          { academiaId },
+        );
       }
       anotar({
         tipo: 'INGRESO',
         concepto: dato.concepto,
         metodo: dato.metodo,
         monto: dato.monto,
-        codigo: dato.codigo?.codigo ?? null,
+        ajuste: dato.ajuste ? { ...dato.ajuste, montoCalculado: MONTO_CALCULADO_DE_APOYO } : null,
         alumno: { nombres: alumno.nombres, apellidos: alumno.apellidos },
       });
       numero += 1;
@@ -663,12 +735,22 @@ export async function sembrarCajasDe(
       const cierre = await cerrarCajaDePrueba(academiaId, caja.id, spec.cierre.por, {
         cerradoEn,
         ...(spec.cierre.declarado === undefined ? {} : { montoDeclarado: spec.cierre.declarado }),
+        ...(spec.cierre.declaradoYape === undefined ? {} : { declaradoYape: spec.cierre.declaradoYape }),
+        ...(spec.cierre.declaradoTransferencia === undefined
+          ? {}
+          : { declaradoTransferencia: spec.cierre.declaradoTransferencia }),
+        ...(spec.cierre.recibidoPor === undefined ? {} : { recibidoPor: spec.cierre.recibidoPor }),
       });
       modelo.estado = 'CERRADA';
       modelo.cerradaPor = spec.cierre.por;
       modelo.cerradoEn = cerradoEn;
       modelo.diferencia = cierre.diferencia;
-      modelo.declarado = spec.cierre.declarado ?? cierre.esperadoEfectivo;
+      modelo.declarado = cierre.montoDeclarado;
+      modelo.declaradoYape = cierre.declaradoYape;
+      modelo.declaradoTransferencia = cierre.declaradoTransferencia;
+      modelo.diferenciaYape = cierre.diferenciaYape;
+      modelo.diferenciaTransferencia = cierre.diferenciaTransferencia;
+      modelo.recibidoPor = cierre.recibidoPor;
     }
   }
   for (const movimiento of movimientos) movimiento.cerradaPor = cajas[movimiento.cajaClave]?.cerradaPor ?? null;
@@ -678,29 +760,17 @@ export async function sembrarCajasDe(
 /**
  * Siembra A y B con cajas de varias personas, de modo que cada cifra de B sea distinta de cero y de la de A (criterio 5). «Hoy» es el 11/11/2026.
  *
- * A: AD (adminA) con una caja de octubre fuera del rango, una cerrada con faltante y la de hoy abierta (con un cobro con el código VERANO26 y dos ajustes que
+ * A: AD (adminA) con una caja de octubre fuera del rango, una cerrada con faltante y la de hoy abierta (con un cobro con el monto ajustado y dos ajustes que
  * corrigen las cajas de S y de S2); S (secretariaA) con una caja cerrada, dos turnos del mismo día (el segundo cerrado por AD) y la de hoy abierta; S2
  * (secretariaA2) con una caja cerrada por AD y otra de ayer que sigue abierta.
- * B: AD de B con una caja cerrada y la de hoy abierta (con VERANO26 al 20 % y otro código que solo existe en B); la secretaria de B con una cerrada.
+ * B: AD de B con una caja cerrada y la de hoy abierta (con dos cobros con el monto ajustado); la secretaria de B con una cerrada.
  */
 export async function sembrarReportes(e: EscenarioPagos): Promise<ReportesSembrados> {
   const alumnoA = await crearAlumnoDeCaja(e.A.id, 'Cajera', 'Del cobro');
   const alumnoB = await crearAlumnoDeCaja(e.B.id, 'Cajero', 'Del bazar');
-  const verano26A = await sembrarDescuento(e.A.id, e.adminA.id, {
-    codigo: 'VERANO26',
-    tipo: 'PORCENTAJE',
-    valor: '10',
-  });
-  const verano26B = await sembrarDescuento(e.B.id, e.adminB.id, {
-    codigo: 'VERANO26',
-    tipo: 'PORCENTAJE',
-    valor: '20',
-  });
-  const soloEnB = await sembrarDescuento(e.B.id, e.adminB.id, {
-    codigo: 'SOLOENB26',
-    tipo: 'MONTO_FIJO',
-    valor: '30.00',
-  });
+  const rebajaA: AjusteDeCobro = { por: e.secretariaA, motivo: 'Rebaja por hermanos en A' };
+  const rebajaB: AjusteDeCobro = { por: e.adminB, motivo: 'Rebaja acordada solo en B' };
+  const veranoB: AjusteDeCobro = { por: e.secretariaB, motivo: 'Rebaja de verano solo en B' };
 
   const A = await sembrarCajasDe(e.A.id, alumnoA, [
     {
@@ -772,7 +842,7 @@ export async function sembrarReportes(e: EscenarioPagos): Promise<ReportesSembra
       ingresos: [
         ingreso('50.00', 'YAPE', 'MENSUALIDAD'),
         ingreso('5.55', 'EFECTIVO', 'CLASE_PARTICULAR'),
-        ingreso('108.00', 'EFECTIVO', 'MENSUALIDAD', verano26A),
+        ingreso('108.00', 'EFECTIVO', 'MENSUALIDAD', rebajaA),
       ],
       ajustes: [
         { tipo: 'INGRESO', monto: '20.00', corrige: 'S1', motivo: 'Faltó registrar un sobre de la secretaria' },
@@ -823,8 +893,8 @@ export async function sembrarReportes(e: EscenarioPagos): Promise<ReportesSembra
         ingreso('41.00', 'EFECTIVO', 'INSCRIPCION'),
         ingreso('52.00', 'YAPE', 'MENSUALIDAD'),
         ingreso('63.00', 'TRANSFERENCIA', 'MENSUALIDAD'),
-        ingreso('96.00', 'EFECTIVO', 'MENSUALIDAD', verano26B),
-        ingreso('90.00', 'EFECTIVO', 'MENSUALIDAD', soloEnB),
+        ingreso('96.00', 'EFECTIVO', 'MENSUALIDAD', rebajaB),
+        ingreso('90.00', 'EFECTIVO', 'MENSUALIDAD', veranoB),
       ],
     },
   ]);
@@ -848,13 +918,13 @@ export async function sembrarReportes(e: EscenarioPagos): Promise<ReportesSembra
       academiaId: e.A.id,
       alumno: alumnoA,
       ...A,
-      huellas: [...huellasDe(e.A.id, alumnoA, usuariosA, A), verano26A.id],
+      huellas: [...huellasDe(e.A.id, alumnoA, usuariosA, A), rebajaA.motivo],
     },
     B: {
       academiaId: e.B.id,
       alumno: alumnoB,
       ...B,
-      huellas: [...huellasDe(e.B.id, alumnoB, usuariosB, B), verano26B.id, soloEnB.id, 'SOLOENB26'],
+      huellas: [...huellasDe(e.B.id, alumnoB, usuariosB, B), rebajaB.motivo, veranoB.motivo],
     },
   };
 }
@@ -893,6 +963,13 @@ export async function sembrarIngresosMasivos(
     abierta_en: apertura,
     monto_inicial: '100.00',
   });
+  const conCobro = sqlMatriculasConCobro(
+    `SELECT g.matricula_id AS id, $2::uuid AS academia_id, $4::uuid AS alumno_id, $1::uuid AS plan_id, NULL::uuid AS solicitud_id,
+            2026 AS anio, 11 AS mes, DATE '2026-11-01' AS fecha_inicio, DATE '2026-11-30' AS fecha_fin, 12 AS clases_totales,
+            0 AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+            'CANCELADA'::estado_matricula AS estado, NULL::timestamptz AS reserva_vence_en, now() AS creado_en, now() AS actualizado_en
+       FROM g`,
+  );
   await ejecutarComo(
     'propietario',
     `WITH plan AS (
@@ -902,20 +979,15 @@ export async function sembrarIngresosMasivos(
      ), g AS MATERIALIZED (
        SELECT n, gen_random_uuid() AS matricula_id, gen_random_uuid() AS pago_id, gen_random_uuid() AS clave
          FROM generate_series(1, $5::int) AS n
-     ), matriculas_nuevas AS (
-       INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas, es_proporcional, precio_plan,
-                               clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       SELECT g.matricula_id, $2::uuid, $4::uuid, $1::uuid, 2026, 11, DATE '2026-11-01', DATE '2026-11-30', 12, 0, false, 120.00, 12, 120.00,
-              'CANCELADA'::estado_matricula, NULL, now(), now()
-         FROM g
-       RETURNING id
+     ), ${conCobro.ctes},
+     matriculas_nuevas AS (${conCobro.insertar}
      ), pagos_nuevos AS (
-       INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado, fecha_operacion,
+       INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion, numero_operacion_normalizado, fecha_operacion,
                           comprobante_clave, registrado_por, verificado_por, registrado_en, verificado_en, numero_ticket, clave_idempotencia, creado_en, actualizado_en)
-       SELECT g.pago_id, $2::uuid, $4::uuid, g.matricula_id, 'MENSUALIDAD'::concepto_movimiento_caja, 'EFECTIVO'::metodo_pago, 'CONFIRMADO'::estado_pago, $7::numeric,
+       SELECT g.pago_id, $2::uuid, $4::uuid, f.cobro_id, 'MENSUALIDAD'::concepto_movimiento_caja, 'EFECTIVO'::metodo_pago, 'CONFIRMADO'::estado_pago, $7::numeric,
               NULL, NULL, NULL, NULL, $6::uuid, $6::uuid, $8::timestamptz + g.n * interval '1 second', $8::timestamptz + g.n * interval '1 second',
               g.n, g.clave, $8::timestamptz + g.n * interval '1 second', $8::timestamptz + g.n * interval '1 second'
-         FROM g
+         FROM g JOIN filas_con_cobro f ON f.id = g.matricula_id
        RETURNING id
      )
      INSERT INTO movimientos_caja (id, academia_id, caja_id, numero, tipo, concepto, metodo, monto, descripcion, comprobante, alumno_id, pago_id, registrado_por,
@@ -947,6 +1019,11 @@ export async function sembrarIngresosMasivos(
     estado: 'ABIERTA',
     declarado: null,
     diferencia: null,
+    declaradoYape: null,
+    declaradoTransferencia: null,
+    diferenciaYape: null,
+    diferenciaTransferencia: null,
+    recibidoPor: null,
     cerradoEn: null,
   };
 }

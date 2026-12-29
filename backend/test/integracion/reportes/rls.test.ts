@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R1 trae `ajustes` y las opciones, `ajustadores`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { HOY, type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -72,11 +73,12 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
     for (const fila of r1['porDia'] as Objeto[]) expect(fila, contexto).toMatchObject(montosEnCero);
     for (const fila of [...(r1['porSemana'] as Objeto[]), ...(r1['porMes'] as Objeto[])])
       expect(fila, contexto).toMatchObject(montosEnCero);
-    expect(r1['descuentos'], contexto).toEqual({
+    expect(r1['ajustes'], contexto).toEqual({
       cantidad: 0,
-      totalSinDescuento: '0.00',
-      montoDescontado: '0.00',
-      totalCobrado: '0.00',
+      montoCalculado: '0.00',
+      rebajas: '0.00',
+      recargos: '0.00',
+      montoCobrado: '0.00',
     });
     expect((r1['egresos'] as Objeto)['total'], contexto).toBe('0.00');
     expect(r1['neto'], contexto).toBe('0.00');
@@ -174,14 +176,14 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
     }
   });
 
-  it('con la transacción torcida, opciones tampoco trae nada de B: personas, planes, entrenadores y códigos vacíos', async () => {
+  it('con la transacción torcida, opciones tampoco trae nada de B: personas, planes, entrenadores y quienes ajustaron, vacíos', async () => {
     ctx.torcerRls(e.B.id);
 
     const respuesta = await ctx.http.get(rutaDe('opciones'), cookies.admin);
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
     const cuerpo = respuesta.body as Objeto;
-    for (const lista of ['personas', 'planes', 'entrenadores', 'codigos']) expect(cuerpo[lista], lista).toEqual([]);
+    for (const lista of ['personas', 'planes', 'entrenadores', 'ajustadores']) expect(cuerpo[lista], lista).toEqual([]);
     for (const huella of [...sembrado.B.huellas, ...NOMBRES_DE_B, e.planB.id])
       expect(respuesta.texto, `una huella (${huella}) en opciones`).not.toContain(huella);
   });

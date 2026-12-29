@@ -1,14 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type RespuestaDashboard, respuestaDashboardSchema, type NivelNatacion } from '@aquagestion/contratos';
+import { type RespuestaDashboard, respuestaDashboardSchema } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { aDecimal, aTextoMonto } from '../../comun/dinero';
 import { fechaDeBaseONula, hoyEnLima } from '../../comun/fechas';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { sumarIngresosPorMetodo } from '../caja';
-import { claseVigenteEnMesSql } from '../clases';
 import { leerConfiguracion } from '../configuracion';
-import { contarOcupacion } from '../matriculas';
+import { leerOcupacionDeLaSemana } from '../matriculas';
 import {
   agruparPorMes,
   leerMensualidadesParaEstado,
@@ -17,13 +16,7 @@ import {
   mesSiguiente,
   primerDiaDelMes,
 } from '../mensualidades';
-import {
-  armarClases,
-  contarAlumnos,
-  type ClaseLeida,
-  ingresosParaLaRespuesta,
-  inicioDePorVencer,
-} from './dominio/indicadores';
+import { contarAlumnos, ingresosParaLaRespuesta, inicioDePorVencer } from './dominio/indicadores';
 import type { SesionVerificada } from '../autenticacion/tipos';
 
 interface FilaDePagos {
@@ -32,23 +25,12 @@ interface FilaDePagos {
   mas_antiguo_en: Date | null;
 }
 
-interface FilaDeClase {
-  id: string;
-  nivel: NivelNatacion;
-  dia_semana: number;
-  hora_inicio: string;
-  hora_fin: string;
-  aforo: number;
-  nombres: string;
-  apellidos: string;
-}
-
 /**
  * El dashboard del administrador (spec 032; HU-32, D-42). Una sola lectura de la academia de la sesión: una transacción `REPEATABLE READ` (una sola foto de la
  * base, criterio 7), sin bloqueos de filas, sin escribir y sin auditar. Reutiliza las lecturas que ya deciden cada cifra en su pantalla (DT-2 a DT-7):
- * `sumarIngresosPorMetodo` de la caja, `leerMensualidadesParaEstado` y `agruparPorMes` de las mensualidades, `claseVigenteEnMesSql` y `contarOcupacion`
- * de las clases y las matrículas, y `leerConfiguracion` (`diasPorVencer`). Cada consulta lleva `academia_id = tx.academiaId` y la RLS lo refuerza (criterio 5).
- * La respuesta solo lleva agregados y los nombres del entrenador de cada clase (criterio 6). «Ahora» es el reloj de la aplicación; hoy y M son los de Lima.
+ * `sumarIngresosPorMetodo` de la caja, `leerMensualidadesParaEstado` y `agruparPorMes` de las mensualidades, `leerOcupacionDeLaSemana`
+ * de las matrículas (la misma de R11 y de la ocupación de la semana, por día y hora), y `leerConfiguracion` (`diasPorVencer`). Cada consulta lleva `academia_id = tx.academiaId` y la RLS lo refuerza (criterio 5).
+ * La respuesta solo lleva agregados (criterio 6; 038b, criterio 35: sin nombres ni entrenadores). «Ahora» es el reloj de la aplicación; hoy y M son los de Lima.
  */
 @Injectable()
 export class DashboardService {
@@ -85,20 +67,8 @@ export class DashboardService {
           null,
         );
 
-        const clases = await tx.cliente.$queryRaw<FilaDeClase[]>`
-          SELECT c.id::text AS id, c.nivel::text AS nivel, c.dia_semana::int AS dia_semana,
-                 to_char(c.hora_inicio, 'HH24:MI') AS hora_inicio, to_char(c.hora_fin, 'HH24:MI') AS hora_fin,
-                 c.aforo::int AS aforo, u.nombres, u.apellidos
-            FROM clases c
-            JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.entrenador_id
-           WHERE c.academia_id = ${tx.academiaId}::uuid AND ${claseVigenteEnMesSql('c', mesEnCurso)}`;
-        const ocupacion = await contarOcupacion(
-          tx,
-          clases.map((clase) => clase.id),
-          mesEnCurso,
-          ahora,
-        );
-        return { configuracion, ingresosDelDia, ingresosDelMes, pagos, mensualidades, clases, ocupacion };
+        const horas = await leerOcupacionDeLaSemana(tx, mesEnCurso, ahora);
+        return { configuracion, ingresosDelDia, ingresosDelMes, pagos, mensualidades, horas };
       },
       { aislamiento: 'RepeatableRead' },
     );
@@ -111,17 +81,6 @@ export class DashboardService {
       porAlumno: agruparPorMes(lectura.mensualidades),
     });
     const [pagos] = lectura.pagos;
-    const leidas: ClaseLeida[] = lectura.clases.map((clase) => ({
-      id: clase.id,
-      nivel: clase.nivel,
-      diaSemana: clase.dia_semana,
-      horaInicio: clase.hora_inicio,
-      horaFin: clase.hora_fin,
-      aforo: clase.aforo,
-      nombres: clase.nombres,
-      apellidos: clase.apellidos,
-    }));
-
     return respuestaDashboardSchema.parse({
       hoy,
       mes,
@@ -136,7 +95,16 @@ export class DashboardService {
         monto: aTextoMonto(aDecimal(pagos?.monto ?? '0')),
         masAntiguoEn: fechaDeBaseONula(pagos?.mas_antiguo_en ?? null)?.toISOString() ?? null,
       },
-      ocupacion: { clases: armarClases(leidas, lectura.ocupacion) },
+      ocupacion: {
+        horas: lectura.horas.map(({ diaSemana, horaInicio, horaFin, cupo, ocupados, libres }) => ({
+          diaSemana,
+          horaInicio,
+          horaFin,
+          cupo,
+          ocupados,
+          libres,
+        })),
+      },
     });
   }
 }

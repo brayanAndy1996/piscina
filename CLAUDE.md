@@ -35,13 +35,13 @@ El responsable del producto es Bryan. Comunícate con él en español.
 
 | Rol           | Subagente        | Modelo     | Razonamiento |
 | ------------- | ---------------- | ---------- | ------------ |
-| Orquestador   | sesión principal | Opus 5.5   | alto         |
-| Especificador | `especificador`  | Opus 5.5   | alto         |
-| Adversarial   | `adversarial`    | Opus 5.5   | alto         |
-| Backend       | `backend`        | Sonnet 5.5 | alto         |
-| Frontend      | `frontend`       | Sonnet 5.5 | alto         |
-| Test writer   | `test-writer`    | Sonnet 5.5 | alto         |
-| Revisor       | `revisor`        | Sonnet 5.5 | alto         |
+| Orquestador   | sesión principal | Opus 5.6   | alto         |
+| Especificador | `especificador`  | Opus 5.6   | alto         |
+| Adversarial   | `adversarial`    | Opus 5.6   | alto         |
+| Backend       | `backend`        | Sonnet 5.6 | alto         |
+| Frontend      | `frontend`       | Sonnet 5.6 | alto         |
+| Test writer   | `test-writer`    | Sonnet 5.6 | alto         |
+| Revisor       | `revisor`        | Sonnet 5.6 | alto         |
 | Tester        | `tester`         | Haiku 5.5  | max          |
 | Documentador  | `documentador`   | Haiku 5.5  | max          |
 
@@ -100,9 +100,9 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Aislamiento entre academias:** el sistema atiende a varias academias (D-23). Ningún usuario, consulta, archivo,
   tarea programada o enlace público puede leer ni modificar datos de otra academia. Se aplica en la API y se refuerza
   con seguridad a nivel de fila (RLS) en PostgreSQL.
-- **Cálculo del cobro:** monto proporcional por inscripción a mitad de mes, ajuste del administrador, código de
-  descuento y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
-  HU-34, D-03).
+- **Cálculo del cobro:** precio fijo del plan por mes, ajuste del monto con motivo por la secretaria o el
+  administrador, y redondeo hacia arriba al sol entero, una sola vez y al final. Los precios ya incluyen IGV (RN-25,
+  D-03, D-43).
 - **Pagos y verificación:** efectivo confirmado al instante; Yape o transferencia con comprobante, pendiente hasta
   que la secretaria lo apruebe o rechace; número de operación sin duplicados; paso de cliente a alumno con usuario
   y carnet solo con el pago confirmado (RN-01 a RN-05, RN-28, HU-04, HU-07 a HU-09, D-04).
@@ -113,16 +113,18 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 - **Aforo y reservas:** nunca más inscritos que el aforo, aunque dos personas tomen el último cupo a la vez; el cupo
   queda reservado mientras el pago está pendiente; prioridad para conservar el horario al renovar (RN-11, RN-28,
   HU-02, HU-03, D-06).
-- **Asistencia:** QR con un token aleatorio y no el DNI; rechazo si la mensualidad está vencida o no quedan clases;
-  una asistencia por día; marcado solo mientras dura la clase; puntual hasta los 10 minutos configurables y tarde
-  después; cada asistencia descuenta una clase; registro de faltas (RN-06, RN-14 a RN-16, HU-13 a HU-15, D-11,
-  D-16).
+- **Asistencia:** QR con un token aleatorio y no el DNI; rechazo si la mensualidad está vencida, salvo con un permiso
+  vigente para asistir sin pago (D-43), o si no quedan clases; una asistencia por hora (el alumno puede tener más de
+  una clase al día y marca en cada una); marcado solo mientras dura la clase; puntual hasta los 10 minutos
+  configurables y tarde después; cada asistencia descuenta una clase; registro de faltas (RN-06, RN-14 a RN-16, HU-13
+  a HU-15, D-11, D-16, D-43).
 - **Permisos y datos sensibles:** cada rol solo hace lo que permite la matriz de permisos (sección 2.1 de los
-  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador solo
-  ve a sus alumnos; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
-  muestra solo a ese alumno y en solo lectura; la multimedia solo la ven el alumno, el administrador y el
-  entrenador que la subió; auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06,
-  D-14).
+  requerimientos); el Superadmin administra las academias pero no ve sus datos internos (D-29); el entrenador
+  ve de cualquier alumno de la academia solo lo que necesita para cuidarlo; lo que escribe queda pendiente hasta que
+  recepción lo confirme; los datos médicos y de menores son sensibles (Ley 29733); el panel del alumno y del apoderado
+  muestra solo a ese alumno y en solo lectura; las fotos las ven el alumno (solo las aprobadas), la
+  secretaria, el administrador y el entrenador (las aprobadas de cualquiera y las suyas pendientes; lo pendiente no lo
+  ve la familia); auditoría de caja, pagos, cambios de horario y ajustes (RN-18 a RN-22, RNF-05, RNF-06, D-14).
 - **Autenticación:** contraseña inicial igual al DNI con cambio obligatorio en el primer ingreso, bloqueo tras
   varios intentos fallidos, contraseñas con argon2 (RN-02, HU-05, RNF-03, RNF-04, D-07, D-10).
 - **Entradas públicas:** formulario de inscripción, subida de comprobantes (JPG o PNG de hasta 5 MB) y enlace de
@@ -145,7 +147,8 @@ Además de la lista general de su rol:
   academia en la dirección, un token de seguimiento o un QR; listados, reportes, archivos y tareas programadas que
   mezclen academias; consultas que se salten la seguridad a nivel de fila.
 - **Aislamiento entre alumnos:** un alumno o apoderado que pide datos, asistencia, evaluaciones o multimedia de otro
-  alumno cambiando el id; un entrenador que pide la ficha de un alumno que no es suyo.
+  alumno cambiando el id; un entrenador que pide la ficha de un alumno de otra academia, un
+  cliente o un inactivo, o la asistencia de un alumno que no es de sus clases.
 - **Enlace de seguimiento y QR:** tokens adivinables, enumerables o reutilizados después de regenerar el QR.
 
 ## Arquitectura y convenciones

@@ -76,6 +76,11 @@ export function DialogoRechazarPago({ pago, alCerrar, alRechazar }: Propiedades)
     !esErrorDeCambioDeSesion(rechazar.error) &&
     erroresPorCampo(rechazar.error).length === 0;
 
+  // Con varios meses, el plazo para volver a pagar es el del primero (039, criterio 20).
+  const variosMeses = pago.periodo.cantidad > 1;
+  const losMismos = variosMeses ? 'de los mismos meses' : 'del mismo mes';
+  const mesAbierto = variosMeses ? 'el primer mes' : 'el mes';
+
   return (
     <Modal titulo={`Rechazar el pago: ${rotuloDelPago(pago)}`} alCerrar={cerrar}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
@@ -95,11 +100,11 @@ export function DialogoRechazarPago({ pago, alCerrar, alRechazar }: Propiedades)
               ? 'La clase vuelve a «Por cobrar» con este motivo y se puede cobrar otra vez, en efectivo o con otro comprobante. No se envía ningún correo.'
               : renovacion
                 ? correoActivo
-                  ? 'La renovación queda cancelada y se libera el cupo. El motivo va en el correo que le enviamos al alumno (y a su apoderado, si es menor), y se puede registrar otra renovación del mismo mes.'
-                  : 'La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación del mismo mes.'
+                  ? `La renovación queda cancelada y se libera el cupo. El motivo va en el correo que le enviamos al alumno (y a su apoderado, si es menor), y se puede registrar otra renovación ${losMismos}.`
+                  : `La renovación queda cancelada y se libera el cupo. Avísale al alumno el motivo. Se puede registrar otra renovación ${losMismos}.`
                 : correoActivo
-                  ? 'El cliente verá este motivo en su seguimiento y en el correo que le enviamos. Se libera el cupo, y puede enviar otro comprobante mientras el mes siga abierto.'
-                  : 'El cliente verá este motivo en su seguimiento. Se libera el cupo, y puede enviar otro comprobante mientras el mes siga abierto.'}
+                  ? `El cliente verá este motivo en su seguimiento y en el correo que le enviamos. Se libera el cupo, y puede enviar otro comprobante mientras ${mesAbierto} siga abierto.`
+                  : `El cliente verá este motivo en su seguimiento. Se libera el cupo, y puede enviar otro comprobante mientras ${mesAbierto} siga abierto.`}
           </p>
         </div>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0">

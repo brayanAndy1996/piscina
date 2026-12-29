@@ -27,7 +27,13 @@ import { solicitudInvalida } from '../inscripciones/errores';
 import { numeroOperacionYaUsado } from '../pagos/errores';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import { leerAlumno, leerRespuestaDelPago } from './lectura';
-import { decidirLaClave, type PedidoDeRenovacion, registrarRenovacion, type ResultadoDelRegistro } from './nucleo';
+import {
+  decidirLaClave,
+  exigirPermisoDeAjuste,
+  type PedidoDeRenovacion,
+  registrarRenovacion,
+  type ResultadoDelRegistro,
+} from './nucleo';
 import { errorDeRestriccion, RESTRICCIONES_DE_CARRERA } from './renovacion.service';
 
 /** Lo máximo que espera la relectura de `resolverConfirmacionIncierta` a que termine la transacción del registro (criterio 61 de 005). */
@@ -54,7 +60,7 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
  *    2000 píxeles y sin metadatos. Se guarda con `academias/{academiaId}/pagos/{pagoId}/comprobante-{uuid}.jpg` **antes** de la transacción (un
  *    archivo sin referencia no lo ve nadie; una referencia a un archivo que no existe, sí).
  * 4. La transacción de escritura (`registrarRenovacion`): bloquea en el orden de la regla, decide otra vez con lo ya confirmado y escribe la matrícula
- *    `RESERVADA` sin vencimiento, sus clases, el pago `PENDIENTE_VERIFICACION` y la auditoría. No toca la caja ni el estado del alumno.
+ *    `RESERVADA` sin vencimiento, su horario, el pago `PENDIENTE_VERIFICACION` y la auditoría. No toca la caja ni el estado del alumno.
  * 5. Si la transacción rechazó (o ya existía: 200), se borra el archivo nuevo. Con cualquier otro error no se sabe si el `COMMIT` llegó: se relee el
  *    pago por su id (criterios 61 y 64 de 005) y se decide con lo que se ve. Un comprobante guardado nunca se borra después (es evidencia).
  */
@@ -81,6 +87,7 @@ export class RenovacionComprobanteService {
   ): Promise<ResultadoDelRegistro> {
     const actor = actorDeSesion(sesion);
     const datos = this.leerDatos(datosCrudos);
+    exigirPermisoDeAjuste(sesion.usuario.rol, datos.ajuste);
     const numeroNormalizado = normalizarNumeroOperacion(datos.numeroOperacion);
     if (numeroNormalizado === null) {
       throw solicitudInvalida([{ campo: 'numeroOperacion', mensaje: 'El número de operación no es válido.' }]);
@@ -92,10 +99,11 @@ export class RenovacionComprobanteService {
       ip,
       alumnoIdPedido,
       mes: datos.mes,
+      meses: datos.meses,
       planId: datos.planId,
-      claseIds: datos.claseIds,
+      horario: datos.horario,
       via: { tipo: 'COMPROBANTE', datos, numeroNormalizado, pagoId, comprobanteClave: clave },
-      ...(datos.codigoDescuento === undefined ? {} : { codigoDescuento: datos.codigoDescuento }),
+      ...(datos.ajuste === undefined ? {} : { ajuste: datos.ajuste }),
     };
 
     // Lectura corta (actor, alumno y clave): una clave repetida responde sin procesar la imagen.
@@ -146,7 +154,7 @@ export class RenovacionComprobanteService {
   }
 
   /**
-   * `X-Renovacion-Datos`: un JSON ASCII de hasta 2048 bytes que cumple `datosRenovacionComprobanteSchema` (criterio 7). Sin la cabecera, repetida
+   * `X-Renovacion-Datos`: un JSON ASCII de hasta 4096 bytes que cumple `datosRenovacionComprobanteSchema` (criterio 7). Sin la cabecera, repetida
    * (Node la junta con una coma y deja de ser un JSON), de otro tipo, con bytes fuera de ASCII, demasiado larga o que no es JSON: 400
    * `SOLICITUD_INVALIDA`; un valor que no cumple el esquema: 400 con los campos.
    */
@@ -170,7 +178,7 @@ export class RenovacionComprobanteService {
     return datosRenovacionComprobanteSchema.parse(valor);
   }
 
-  /** Los índices únicos que, al chocar en el `INSERT`, dicen por qué se rechazó: el nombre del índice, nunca un 500. */
+  /** Los índices únicos y la llave del plan que, al chocar en el `INSERT`, dicen por qué se rechazó: el nombre, nunca un 500. */
   private rechazoDeLaBase(error: unknown): Error | null {
     if (restriccionDeUnicidadViolada(error) === 'pagos_numero_operacion_abierto_key') return numeroOperacionYaUsado();
     return errorDeRestriccion(error);

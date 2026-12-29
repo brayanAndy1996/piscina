@@ -1,3 +1,5 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import type { APIRequestContext } from '@playwright/test';
@@ -7,19 +9,21 @@ import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { sembrarClasePagada } from '../utilidades/sembrar-clases-particulares';
 import { fotoConUbicacion, sembrarMultimedia, type DatosDeLasFotos } from '../utilidades/sembrar-multimedia';
 import type { DatosDeCapturas } from './pantallas';
+import { sqlMatriculaConCobro } from '../utilidades/cobros';
+import { diaDeClase, fueraDeDomingo, SQL_COPIAR_HORARIO, SQL_HORARIO_DE_LA_CLASE } from '../utilidades/horarios';
 
 // Sembrado de las capturas (spec 021, criterio 46). Parte del escenario de la E2E de la multimedia (`sembrar-multimedia.ts`: academia propia con nombre único, administrador,
 // secretaria, entrenadores, una alumna con su cuenta y su apoderado, planes, clases, matrículas y asistencias, todo por SQL y con datos inventados) y le suma, por la API real y con
 // la sesión del administrador, lo que cada pantalla necesita para no verse vacía: la caja abierta con un egreso y con ingresos por los tres métodos (efectivo, Yape y transferencia),
 // siete solicitudes de inscripción (una cobrada en efectivo, con su ticket; una con Yape y otra con transferencia ya aprobadas; una con Yape y otra con transferencia por verificar;
-// una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), un código de descuento y un día de cierre (spec 021b, criterio 85).
+// una con el pago rechazado; una pendiente de pago, con su enlace de seguimiento), y un día de cierre (spec 021b, criterio 85).
 // Para la ficha del alumno y las clases particulares (021b-2, criterios 73, 75 y 85) suma: dos fotos y la autorización de uso de imagen de la alumna, la mensualidad del mes anterior de
 // ella y de un segundo alumno (para las clases recuperables), una habilitación de recuperables para la alumna y tres clases particulares (creada, autorizada y pagada de hoy).
 // Para las páginas públicas, el ingreso y la plataforma (021d, criterio 159; DT-69) suma: los datos de Yape y de transferencia de la academia (`PATCH /api/configuracion`), una solicitud en
 // cada estado del seguimiento (pendiente, en verificación, rechazada y confirmada, que ya salen de lo anterior; cancelada por la API de recepción y vencida con la reserva movida al pasado
 // por SQL, porque el reloj de la API no se fija), una cuenta recién creada que conserva el cambio de contraseña obligatorio y una academia creada y suspendida por el Superadmin.
-// Para administración y configuración (021e, criterio 204; DT-84) suma, siempre con la sesión del administrador o del entrenador y sin inscripciones públicas nuevas: una clase de aforo 30
-// (para «El aforo es menor que los inscritos»), un cambio de nivel pendiente, un cierre anulado y un usuario inactivo.
+// Para administración y configuración (021e, criterio 204; DT-84) suma, siempre con la sesión del administrador o del entrenador y sin inscripciones públicas nuevas: otra clase
+// a las 11:00, un cambio de nivel pendiente, un cierre anulado y un usuario inactivo.
 // Todo lo que viene por la API es de mejor esfuerzo: si una parte falla se anota en `avisos` y la pantalla se captura igual, sin esos datos.
 
 /** Una llamada a la API que debe responder 2xx; si no, falla con el estado y el cuerpo (para el aviso). */
@@ -60,9 +64,16 @@ interface FormularioInscripcion {
     diasPermitidos: number[];
     franjasPermitidas: string[];
     nivelesAplicables: string[];
+    meses: string[];
   }[];
-  clases: { id: string; nivel: string; diaSemana: number; horaInicio: string; cuposRestantes: number }[];
+  horas: { diaSemana: number; horaInicio: string; cuposRestantes: number }[];
   consentimientos: { version: string };
+}
+
+/** `AAAA-MM` del mes que sigue a `mes`. */
+function mesSiguienteDe(mes: string): string {
+  const [anio = 0, numero = 1] = mes.split('-').map(Number);
+  return numero === 12 ? `${anio + 1}-01` : `${anio}-${String(numero + 1).padStart(2, '0')}`;
 }
 
 /** Una solicitud de inscripción nueva por el formulario público (sin sesión); devuelve el código y el token del enlace de seguimiento. */
@@ -75,23 +86,31 @@ export async function inscribir(
     publico.get(`/api/a/${nombreCorto}/inscripcion`),
     'formulario',
   );
-  const plan = formulario.planes[0];
-  if (!plan) throw new Error('no hay planes vigentes');
+  // Se inscribe para el mes siguiente: desde el día 15 el mes en curso ya no se elige en línea (039, criterio 30) y así funciona cualquier día del mes.
+  const mes = mesSiguienteDe(formulario.mes);
+  const delMes = await llamar<FormularioInscripcion>(
+    publico.get(`/api/a/${nombreCorto}/inscripcion?mes=${mes}&meses=1`),
+    'formulario del mes siguiente',
+  );
+  // El formulario trae todos los planes (038c): solo sirve uno que se pueda elegir en ese mes.
+  const plan = formulario.planes.find((p) => p.meses.includes(mes));
+  if (!plan) throw new Error('no hay planes que se puedan elegir el mes siguiente');
   const nivel = plan.nivelesAplicables[0] ?? 'BASICO';
-  // Las clases del plan: una por día distinto (el plan de las pruebas es de 2 veces por semana), de ese nivel y con cupo.
-  const elegidas: string[] = [];
-  const dias = new Set<number>();
-  for (const clase of formulario.clases) {
-    if (elegidas.length >= plan.vecesPorSemana) break;
-    if (clase.nivel !== nivel || clase.cuposRestantes < 1 || dias.has(clase.diaSemana)) continue;
-    if (!plan.diasPermitidos.includes(clase.diaSemana) || !plan.franjasPermitidas.includes(clase.horaInicio)) continue;
-    dias.add(clase.diaSemana);
-    elegidas.push(clase.id);
-  }
-  if (elegidas.length === 0) throw new Error('no hay clases con cupo para el plan');
+  // El horario (038b): tantos días como veces por semana, todos a la primera hora del plan que tenga lugar en ellos.
+  const horario = plan.franjasPermitidas
+    .map((horaInicio) =>
+      plan.diasPermitidos
+        .filter((diaSemana) =>
+          delMes.horas.some((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio && h.cuposRestantes > 0),
+        )
+        .slice(0, plan.vecesPorSemana)
+        .map((diaSemana) => ({ diaSemana, horaInicio })),
+    )
+    .find((filas) => filas.length === plan.vecesPorSemana);
+  if (!horario) throw new Error('no hay horas con cupo para el plan');
   const cotizacion = await llamar<{ cotizacion: { monto: string } }>(
     publico.post(`/api/a/${nombreCorto}/inscripcion/cotizacion`, {
-      data: { planId: plan.id, nivel, claseIds: elegidas, mes: formulario.mes },
+      data: { planId: plan.id, nivel, horario, mes, meses: 1 },
     }),
     'cotización',
   );
@@ -114,8 +133,9 @@ export async function inscribir(
         },
         inscripcion: {
           planId: plan.id,
-          claseIds: elegidas,
-          mes: formulario.mes,
+          horario,
+          mes,
+          meses: 1,
           montoMostrado: cotizacion.cotizacion.monto,
         },
         consentimientos: { version: formulario.consentimientos.version, datosPersonales: true, deslinde: true },
@@ -193,16 +213,20 @@ export async function sembrarCapturas(
 
   // Las solicitudes salen del formulario público, que no necesita sesión. Hay un límite de reservas sin pagar por conexión (cinco), así que se inscribe por tandas: la primera se
   // cobra y se aprueba antes de inscribir la segunda.
-  const inscribirTanda = async (cuantas: number, desde: number): Promise<(Solicitud | undefined)[]> => {
+  const inscribirTanda = async (
+    cliente: APIRequestContext,
+    cuantas: number,
+    desde: number,
+  ): Promise<(Solicitud | undefined)[]> => {
     const tanda: (Solicitud | undefined)[] = [];
     for (let numero = desde; numero < desde + cuantas; numero += 1) {
       await intentar(`inscripción ${numero + 1}`, async () => {
-        tanda[numero - desde] = await inscribir(publico, base.nombreCorto, numero);
+        tanda[numero - desde] = await inscribir(cliente, base.nombreCorto, numero);
       });
     }
     return tanda;
   };
-  const [paraCobrar, yapeAprobado, transferenciaAprobada] = await inscribirTanda(3, 0);
+  const [paraCobrar, yapeAprobado, transferenciaAprobada] = await inscribirTanda(publico, 3, 0);
   datos.tokenSeguimiento = paraCobrar?.token ?? null;
 
   // Lo que sigue lo hace el administrador con su sesión.
@@ -312,7 +336,8 @@ export async function sembrarCapturas(
     }
 
     // Segunda tanda, ya sin reservas sin pagar de la primera: dos por verificar, una rechazada y una pendiente de pago (la del enlace de seguimiento).
-    const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(4, 3);
+    // Se inscribe por recepción (la cookie del administrador): con la primera tanda, los envíos públicos de toda la corrida E2E no llegan a los 10 por hora.
+    const [yapePorVerificar, transferenciaPorVerificar, paraRechazar, pendiente] = await inscribirTanda(api, 4, 3);
     datos.tokenSeguimiento = pendiente?.token ?? yapePorVerificar?.token ?? paraCobrar?.token ?? null;
     if (pendiente) datos.seguimientos.PENDIENTE_PAGO = pendiente;
     if (yapePorVerificar)
@@ -381,7 +406,8 @@ export async function sembrarCapturas(
         const movida = await cliente.query(
           `UPDATE matriculas SET reserva_vence_en = now() - interval '2 hours'
             WHERE academia_id = $1::uuid
-              AND solicitud_id = (SELECT id FROM solicitudes_inscripcion WHERE academia_id = $1::uuid AND codigo = $2)`,
+              AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id =
+              (SELECT id FROM solicitudes_inscripcion WHERE academia_id = $1::uuid AND codigo = $2))`,
           [base.academiaId, vencida.codigo],
         );
         if (movida.rowCount !== 1) throw new Error('no se encontró la reserva de la solicitud');
@@ -415,26 +441,6 @@ export async function sembrarCapturas(
         );
       });
     }
-
-    await intentar('código de descuento', async () => {
-      const anio = Number(hoyLima.slice(0, 4));
-      await llamar(
-        api.post('/api/descuentos', {
-          data: {
-            codigo: 'VERANO10',
-            descripcion: 'Descuento de verano',
-            tipo: 'PORCENTAJE',
-            valor: '10',
-            fechaInicio: `${anio}-01-01`,
-            fechaFin: `${anio + 1}-12-31`,
-            usosMaximos: 50,
-            usosPorAlumno: 1,
-            planIds: null,
-          },
-        }),
-        'crear el descuento',
-      );
-    });
 
     // --- La ficha del alumno (021b-2) ---
     const [anioHoy = 0, mesHoy = 1] = hoyLima.split('-').map(Number);
@@ -478,10 +484,19 @@ export async function sembrarCapturas(
           const origen = actual.rows[0];
           if (!origen) throw new Error('el alumno no tiene la mensualidad de este mes');
           const nueva = await cliente.query<{ id: string }>(
-            `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                     es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-             VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 5, false, 80.00, 8, 80.00, 'VIGENTE')
-             RETURNING id::text AS id`,
+            `${sqlMatriculaConCobro({
+              academia: '$1',
+              alumno: '$2',
+              plan: '$3',
+              anio: '$4',
+              mes: '$5',
+              inicio: '$6',
+              fin: '$7',
+              clasesTotales: '8',
+              clasesUsadas: '5',
+              monto: '80.00',
+              estado: "'VIGENTE'",
+            })}`,
             [
               base.academiaId,
               alumnoId,
@@ -494,11 +509,7 @@ export async function sembrarCapturas(
           );
           const nuevaId = nueva.rows[0]?.id as string;
           // Las clases de una matrícula solo cambian mientras está abierta: se copian antes de finalizarla.
-          await cliente.query(
-            `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-             SELECT academia_id, $2::uuid, clase_id FROM matricula_clases WHERE academia_id = $1::uuid AND matricula_id = $3::uuid`,
-            [base.academiaId, nuevaId, origen.id],
-          );
+          await cliente.query(SQL_COPIAR_HORARIO, [base.academiaId, nuevaId, origen.id]);
           await cliente.query(
             "UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid",
             [base.academiaId, nuevaId],
@@ -557,7 +568,7 @@ export async function sembrarCapturas(
         const matriculaId = matricula.rows[0]?.id;
         if (!matriculaId) throw new Error('la alumna no tiene la mensualidad de este mes');
         const clases = await cliente.query<{ id: string; dia_semana: number }>(
-          `SELECT c.id::text AS id, c.dia_semana FROM matricula_clases mc
+          `SELECT c.id::text AS id, c.dia_semana FROM horarios_con_clase mc
              JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
             WHERE mc.academia_id = $1::uuid AND mc.matricula_id = $2::uuid`,
           [base.academiaId, matriculaId],
@@ -576,17 +587,17 @@ export async function sembrarCapturas(
           if (!conTarde) {
             await cliente.query(
               `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                        registrado_por, clave_idempotencia)
+                                        registrado_por, clave_idempotencia, nivel, hora_inicio)
                SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'),
-                      (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'), 'QR', 'TARDE', $6::uuid, $7::uuid
+                      (($5::date + c.hora_inicio + interval '15 minutes') AT TIME ZONE 'America/Lima'), 'QR', 'TARDE', $6::uuid, $7::uuid, c.nivel, c.hora_inicio
                  FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
               [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha, secretariaId, randomUUID()],
             );
             conTarde = true;
           } else {
             await cliente.query(
-              `INSERT INTO inasistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en)
-               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_fin) AT TIME ZONE 'America/Lima')
+              `INSERT INTO inasistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, registrada_en, nivel, hora_inicio)
+               SELECT $1::uuid, $2::uuid, $3::uuid, c.id, $5::date, (($5::date + c.hora_fin) AT TIME ZONE 'America/Lima'), c.nivel, c.hora_inicio
                  FROM clases c WHERE c.academia_id = $1::uuid AND c.id = $4::uuid`,
               [base.academiaId, base.alumnoConAlergia.id, matriculaId, clase.id, fecha],
             );
@@ -612,15 +623,16 @@ export async function sembrarCapturas(
         const matriculaId = matricula.rows[0]?.id;
         if (!matriculaId) throw new Error('la alumna no tiene la mensualidad del mes anterior');
         const clase = await cliente.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid, 20) RETURNING id::text AS id`,
-          [base.academiaId, diaIsoDe(anioAnterior, mesAnterior, 14), entrenadorId],
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, '12:00', '13:00', $3::uuid) RETURNING id::text AS id`,
+          [base.academiaId, diaDeClase(diaIsoDe(anioAnterior, mesAnterior, 14)), entrenadorId],
         );
         await cliente.query(
           `INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
-                                    registrado_por, clave_idempotencia, tipo)
+                                    registrado_por, clave_idempotencia, tipo, nivel, hora_inicio)
            VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::date, (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'),
-                   (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO')`,
+                   (($5::date + '12:10'::time) AT TIME ZONE 'America/Lima'), 'MANUAL', 'PUNTUAL', $6::uuid, $7::uuid, 'FUERA_HORARIO',
+                   (SELECT nivel FROM clases WHERE id = $4::uuid), (SELECT hora_inicio FROM clases WHERE id = $4::uuid))`,
           [
             base.academiaId,
             base.alumnoConAlergia.id,
@@ -653,14 +665,24 @@ export async function sembrarCapturas(
         );
         const alumnoId = alumno.rows[0]?.id as string;
         const clase = await cliente.query<{ id: string }>(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid, 20) RETURNING id::text AS id`,
-          [base.academiaId, (hoyIso % 7) + 1, entrenadorId],
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'BASICO', $2, '17:00', '18:00', $3::uuid) RETURNING id::text AS id`,
+          [base.academiaId, (hoyIso % 6) + 1, entrenadorId],
         );
         const matricula = await cliente.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 8, 0, false, 80.00, 8, 80.00, 'VIGENTE') RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '8',
+            clasesUsadas: '0',
+            monto: '80.00',
+            estado: "'VIGENTE'",
+          })}`,
           [
             base.academiaId,
             alumnoId,
@@ -671,10 +693,7 @@ export async function sembrarCapturas(
             `${anioHoy}-${dosDigitos(mesHoy)}-${dosDigitos(ultimoDelMesEnCurso)}`,
           ],
         );
-        await cliente.query(
-          'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-          [base.academiaId, matricula.rows[0]?.id, clase.rows[0]?.id],
-        );
+        await cliente.query(SQL_HORARIO_DE_LA_CLASE, [base.academiaId, matricula.rows[0]?.id, clase.rows[0]?.id]);
       });
       datos.dniDelAlumnoEnOtroDia = dni;
     });
@@ -700,9 +719,9 @@ export async function sembrarCapturas(
           [base.academiaId, dniDelEntrenador, claveHash],
         );
         await cliente.query(
-          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-           VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid, 20)`,
-          [base.academiaId, hoyIso, inicio, fin, entrenador.rows[0]?.id],
+          `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+           VALUES ($1::uuid, 'INTERMEDIO', $2, $3::time, $4::time, $5::uuid)`,
+          [base.academiaId, diaDeClase(hoyIso), inicio, fin, entrenador.rows[0]?.id],
         );
       });
     });
@@ -746,7 +765,7 @@ export async function sembrarCapturas(
       );
     });
 
-    // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Habilitar».
+    // Dos clases recuperables habilitadas a la alumna: su ficha muestra «Agendar» y «Anular». El segundo alumno queda sin habilitación, con «Pasar clases de <mes>».
     await intentar('clases recuperables de la alumna', async () => {
       await llamar(
         api.post(`/api/alumnos/${base.alumnoConAlergia.id}/clases-recuperables`, {
@@ -790,12 +809,16 @@ export async function sembrarCapturas(
       );
       const entrenadorId = entrenador.rows[0]?.id;
       if (!entrenadorId) throw new Error('no se encontró al entrenador');
-      const manana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
-        new Date(hoy.getTime() + 86_400_000),
-      );
-      const pasadoManana = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
-        new Date(hoy.getTime() + 2 * 86_400_000),
-      );
+      // Sin particulares en domingo (038a, criterio 14).
+      const enDias = (dias: number) =>
+        fueraDeDomingo(
+          new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(
+            new Date(hoy.getTime() + dias * 86_400_000),
+          ),
+          1,
+        );
+      const manana = enDias(1);
+      const pasadoManana = enDias(2);
       const crear = (fecha: string, horaInicio: string, precio: string, autorizar: boolean) =>
         llamar<{ claseParticular: { id: string; precio: string } }>(
           api.post('/api/clases-particulares', {
@@ -814,7 +837,8 @@ export async function sembrarCapturas(
         );
       await crear(pasadoManana, '09:00', '60', false);
       await crear(manana, '10:00', '60', true);
-      // La de hoy, ya pagada y sin asistencia (la lista «Por registrar»): la API no deja crear una clase que ya empezó, así que se siembra por SQL.
+      // La de hoy (la del sábado si hoy es domingo, que no tiene particulares), ya pagada y sin asistencia (la lista «Por registrar»): la API no deja crear una
+      // clase que ya empezó, así que se siembra por SQL.
       await sembrarClasePagada(
         {
           nombreCorto: base.nombreCorto,
@@ -825,14 +849,15 @@ export async function sembrarCapturas(
           entrenador: base.entrenador,
           persona: base.alumnoSinAviso,
         },
-        { fecha: hoyLima, horaInicio: '09:00', duracionMinutos: 60, precio: '50' },
+        { fecha: fueraDeDomingo(hoyLima, -1), horaInicio: '09:00', duracionMinutos: 60, precio: '50' },
       );
     });
 
     await intentar('día de cierre', async () => {
-      // Un día de dentro de dos semanas, que no sea hoy: un feriado de todo el día.
+      // Un día de dentro de dos semanas, que no sea hoy: un feriado de todo el día. Si cae en domingo, que no tiene clases, es el sábado anterior (el día de
+      // la clase «de hoy» cuando hoy es domingo): así el cierre siempre afecta clases.
       const futuro = new Date(hoy.getTime() + 14 * 86_400_000);
-      const fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(futuro);
+      const fecha = fueraDeDomingo(new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Lima' }).format(futuro), -1);
       const creado = await llamar<{ cierre: { id: string } }>(
         api.post('/api/cierres', {
           data: {
@@ -850,20 +875,19 @@ export async function sembrarCapturas(
 
     // --- Lo que suma la 021e (criterio 204): administración y configuración ---
     // Todo por la API con la sesión del administrador o del entrenador (recepción y entrenador no gastan el límite de 10 inscripciones públicas por hora y por conexión).
-    // Una clase de aforo 30 (las de las pruebas son de 20, el mínimo): «Editar clase» puede bajar el aforo y abrir «El aforo es menor que los inscritos» (con el 409 simulado en el navegador).
-    await intentar('clase con aforo de 30', async () => {
+    // Una clase de la otra entrenadora, de otro nivel, para que la grilla tenga más de una clase por ver.
+    await intentar('clase de las 11:00', async () => {
       const otraEntrenadoraId = await idDelUsuario(base.otroEntrenador.dni);
       await llamar(
         api.post('/api/clases', {
           data: {
             nivel: 'AVANZADO',
-            diaSemana: ((hoyIso + 1) % 7) + 1,
+            diaSemana: ((hoyIso + 1) % 6) + 1,
             horaInicio: '11:00',
             entrenadorId: otraEntrenadoraId,
-            aforo: 30,
           },
         }),
-        'crear la clase de 30',
+        'crear la clase de las 11:00',
       );
     });
 

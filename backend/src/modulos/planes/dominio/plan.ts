@@ -49,7 +49,7 @@ export type CampoDePlan = (typeof CAMPOS_DEL_PLAN)[number];
 
 const POSICION_DE_NIVEL: ReadonlyMap<string, number> = new Map(NIVELES.map((nivel, posicion) => [nivel, posicion]));
 
-/** Los días ordenados de 1 (lunes) a 7 (domingo), sin repetidos. */
+/** Los días ordenados de 1 (lunes) a 6 (sábado), sin repetidos. */
 export function ordenarDias(dias: readonly DiaSemana[]): DiaSemana[] {
   return [...new Set(dias)].sort((a, b) => a - b);
 }
@@ -64,7 +64,7 @@ export function ordenarNiveles(niveles: readonly NivelNatacion[]): NivelNatacion
   return [...new Set(niveles)].sort((a, b) => (POSICION_DE_NIVEL.get(a) ?? 0) - (POSICION_DE_NIVEL.get(b) ?? 0));
 }
 
-/** El plan con sus arreglos ordenados (días de 1 a 7, franjas por hora y niveles en el orden del contrato). */
+/** El plan con sus arreglos ordenados (días de 1 a 6, franjas por hora y niveles en el orden del contrato). */
 export function normalizarPlan<T extends DatosDePlan>(plan: T): T {
   return {
     ...plan,

@@ -11,12 +11,14 @@ import { alcanceDe } from '../../lib/permisos';
 import { useUsuario } from '../sesion/contexto';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { ComentariosParaRecepcion } from '../comentarios/ComentariosParaRecepcion';
 import { ProgresoParaRecepcion } from '../evaluaciones/ProgresoParaRecepcion';
 import { DialogoFoto } from '../foto/DialogoFoto';
 import { SeccionFotos } from '../multimedia/SeccionFotos';
 import { SeccionUsoDeImagen } from '../multimedia/SeccionUsoDeImagen';
 import { veFotosDelAlumno } from '../multimedia/permisos';
 import { SeccionMensualidad } from '../mensualidades/SeccionMensualidad';
+import { SeccionClasesDelMes } from '../recuperables/extras/SeccionClasesDelMes';
 import { SeccionRecuperables } from '../recuperables/SeccionRecuperables';
 import { AsistenciaDelMes } from './AsistenciaDelMes';
 import { DialogoRegenerarQr } from './DialogoRegenerarQr';
@@ -24,7 +26,7 @@ import { SeccionFicha } from './SeccionFicha';
 
 /**
  * `/panel/alumnos/{id}`: el carnet de un alumno para el personal (HU-13, criterio 19 de 008), con «Descargar PDF» y, para quien puede cobrar
- * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y, para el administrador, «Fotos» (014a, criterios 28 y 30). `ADMIN` y `SECRETARIA`.
+ * (`REGISTRAR_INSCRIPCION_Y_COBRO`), «Regenerar QR» y «Cambiar foto» o «Agregar foto» (archivo o cámara, criterio 28 de 008b), la sección «Mensualidad» con «Renovar» (010a, criterio 20) y la sección «Asistencia» del mes (009b, criterio 32), «Clases del mes» con las clases extra (045a, criterio 24; `AGENDAR_RECUPERACION`), «Clases recuperables» (018a, criterio 15; `AGENDAR_RECUPERACION`, con «Habilitar» y «Anular» solo para el administrador), la sección «Ficha» (012, criterio 26) y la sección «Progreso» (013, criterio 29), «Comentarios» con «Anular» (041a, criterio 33), «Uso de imagen» (014a, criterio 30; `REGISTRAR_INSCRIPCION_Y_COBRO`) y «Fotos» (014a, criterios 28 y 30; 041b: la secretaria las ve sin subir ni borrar). `ADMIN` y `SECRETARIA`.
  */
 export function PaginaCarnetAlumno() {
   return (
@@ -38,7 +40,9 @@ export function PaginaCarnetAlumno() {
 export const ID_DE_SECCION = [
   'ficha',
   'progreso',
+  'comentarios',
   'mensualidad',
+  'clases-del-mes',
   'uso-de-imagen',
   'fotos',
   'clases-recuperables',
@@ -119,10 +123,20 @@ function ContenidoCarnetAlumno() {
   const ubicacion = useLocation();
   const navegar = useNavigate();
   useIrALaSeccionDelHash(consulta.data !== undefined, ubicacion.hash);
-  const vieneDeLaLista = (ubicacion.state as { desdeLista?: unknown } | null)?.desdeLista === true;
-  // Desde la lista, «volver» retrocede en el historial: así vuelve con los filtros y la página que tenía.
-  const volverALaLista = (evento: MouseEvent<HTMLAnchorElement>) => {
-    if (!vieneDeLaLista || evento.button !== 0 || evento.metaKey || evento.ctrlKey || evento.shiftKey || evento.altKey)
+  const origen = ubicacion.state as { desdeLista?: unknown; desdeAuditoria?: unknown } | null;
+  // Desde «Auditoría» se puede llegar a quien nunca pagó: no es alumno y no tiene ficha.
+  const sinFichaDesdeAuditoria = origen?.desdeAuditoria === true && esErrorDeApi(consulta.error, 404);
+  const vieneDeDondeSeVuelve = origen?.desdeLista === true || sinFichaDesdeAuditoria;
+  // Desde la lista (o la auditoría), «volver» retrocede en el historial: así vuelve con los filtros y la página que tenía.
+  const volverAtras = (evento: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      !vieneDeDondeSeVuelve ||
+      evento.button !== 0 ||
+      evento.metaKey ||
+      evento.ctrlKey ||
+      evento.shiftKey ||
+      evento.altKey
+    )
       return;
     evento.preventDefault();
     void navegar(-1);
@@ -136,15 +150,19 @@ function ContenidoCarnetAlumno() {
   const veAsistencia = alcanceDe(usuario.rol, 'VER_REPORTES_ASISTENCIA') === 'TODO';
   // La ficha con los datos médicos y del apoderado es de `VER_FICHA_ALUMNO` con alcance `TODO` (012, criterio 26; DR-6).
   const veFicha = alcanceDe(usuario.rol, 'VER_FICHA_ALUMNO') === 'TODO';
-  // «Fotos» es de `VER_MULTIMEDIA` (administrador: todas; la secretaria no) y «Uso de imagen» de `REGISTRAR_INSCRIPCION_Y_COBRO` (014a, criterios 28 y 30).
+  // «Fotos» es de `VER_MULTIMEDIA` (administrador y secretaria: todas; la secretaria sin subir ni borrar) y «Uso de imagen» de `REGISTRAR_INSCRIPCION_Y_COBRO` (014a, criterios 28 y 30).
   const veFotos = veFotosDelAlumno(usuario.rol);
-  // «Clases recuperables» es de `AGENDAR_RECUPERACION` (administrador y secretaria); «Habilitar» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15).
+  // «Clases del mes» (045a, criterio 24) y «Clases recuperables» son de `AGENDAR_RECUPERACION` (administrador y secretaria); «Pasar clases de <mes>» y «Anular» solo de `HABILITAR_CLASES_RECUPERABLES` (018a, criterio 15; 045b, criterio 33).
   const veRecuperables = puede(usuario.rol, 'AGENDAR_RECUPERACION');
 
   return (
     <div className="flex flex-col gap-4">
-      <Link to="/panel/alumnos" onClick={volverALaLista} className={ESTILO_ENLACE}>
-        ← Volver a la lista de alumnos
+      <Link
+        to={sinFichaDesdeAuditoria ? '/panel/auditoria' : '/panel/alumnos'}
+        onClick={volverAtras}
+        className={ESTILO_ENLACE}
+      >
+        {sinFichaDesdeAuditoria ? '← Volver a Auditoría' : '← Volver a la lista de alumnos'}
       </Link>
       <h1 className="titulo-pagina">Carnet del alumno</h1>
 
@@ -201,6 +219,11 @@ function ContenidoCarnetAlumno() {
               <ProgresoParaRecepcion alumnoId={carnet.alumno.id} />
             </ConId>
           ) : null}
+          {veFicha ? (
+            <ConId id="comentarios">
+              <ComentariosParaRecepcion alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
           {puedeRegenerar ? (
             <ConId id="uso-de-imagen">
               <SeccionUsoDeImagen
@@ -217,6 +240,14 @@ function ContenidoCarnetAlumno() {
           {puedeRegenerar ? (
             <ConId id="mensualidad">
               <SeccionMensualidad alumnoId={carnet.alumno.id} />
+            </ConId>
+          ) : null}
+          {veRecuperables ? (
+            <ConId id="clases-del-mes">
+              <SeccionClasesDelMes
+                alumnoId={carnet.alumno.id}
+                nombre={`${carnet.alumno.nombres} ${carnet.alumno.apellidos}`}
+              />
             </ConId>
           ) : null}
           {veRecuperables ? (
@@ -266,7 +297,11 @@ function ContenidoCarnetAlumno() {
       ) : consulta.isError ? (
         esErrorDeApi(consulta.error, 401) ? null : (
           <div className="space-y-3">
-            <Alerta>{mensajeDeCarnet(consulta.error)}</Alerta>
+            <Alerta>
+              {sinFichaDesdeAuditoria
+                ? 'Esta persona todavía no es alumno: no tiene ficha.'
+                : mensajeDeCarnet(consulta.error)}
+            </Alerta>
             {esErrorDeApi(consulta.error, 404) ? null : (
               <button type="button" onClick={() => void consulta.refetch()} className={ESTILO_BOTON.secundario}>
                 Volver a intentar

@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 22, 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo y la prioridad son por día y hora (`horas` en la oferta, `detalles.horas`, `conPrioridad` como día y hora) y el cupo bajado es el de la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase } from '../../utilidades/cupos-por-hora';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { rutaRechazo } from '../../utilidades/escenario-pagos-007b';
@@ -9,7 +11,7 @@ import {
   crearAlumnoVencido,
   cuerpoCotizacionRenovacion,
   DICIEMBRE,
-  fijarAforo,
+  fijarCupoDeClase,
   INSTANTES,
   MES_DICIEMBRE,
   MES_NOVIEMBRE,
@@ -72,9 +74,11 @@ describe('titulares con sobrecupo en el mes siguiente (criterio 44)', () => {
   const cuposDe = async (alumnoId: string): Promise<{ cuposRestantes: number; conPrioridad: boolean } | undefined> => {
     const oferta = await pedirOferta(ctx, cookies.secretaria, alumnoId, MES_DICIEMBRE);
     expect(oferta.status, oferta.texto).toBe(200);
+    const { diaSemana, horaInicio } = diaYHoraDeClase(clase.id);
     return (
-      oferta.body?.['clases'] as { id: string; cuposRestantes: number; conPrioridad: boolean }[] | undefined
-    )?.find((c) => c.id === clase.id);
+      oferta.body?.['horas'] as
+        { diaSemana: number; horaInicio: string; cuposRestantes: number; conPrioridad: boolean }[] | undefined
+    )?.find((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio);
   };
   /** Cada alumno renueva diciembre en c, uno tras otro, y se devuelve lo que respondió el registro. */
   const renovarUnoTrasOtro = async (alumnoIds: readonly string[]): Promise<[number, string | undefined][]> => {
@@ -88,7 +92,7 @@ describe('titulares con sobrecupo en el mes siguiente (criterio 44)', () => {
   describe('a) una renovación tardía convierte a un alumno en el titular número 20 de 19 lugares', () => {
     /** c de aforo 20 con 19 titulares; X renueva diciembre sin prioridad (queda 1 de 20) e Y hace la renovación tardía de noviembre y pasa a ser titular. */
     async function prepararSobrecupo() {
-      await fijarAforo(esc.e.A.id, clase.id, 20);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 20);
       const titulares = await sembrarTitulares(esc.e.A.id, plan.id, 19, { claseIds: [clase.id] });
       const x = await crearAlumnoVencido(ctx, esc);
       const y = await crearAlumnoVencido(ctx, esc);
@@ -183,11 +187,11 @@ describe('titulares con sobrecupo en el mes siguiente (criterio 44)', () => {
     });
   });
 
-  describe('c) el administrador baja el aforo por debajo de los titulares (DR-5)', () => {
+  describe('c) el administrador baja el cupo por debajo de los titulares (DR-5)', () => {
     async function prepararAforoBajado() {
-      await fijarAforo(esc.e.A.id, clase.id, 30);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 30);
       const titulares = await sembrarTitulares(esc.e.A.id, plan.id, 30, { claseIds: [clase.id] });
-      await fijarAforo(esc.e.A.id, clase.id, 20);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 20);
       return titulares;
     }
 
@@ -216,9 +220,9 @@ describe('titulares con sobrecupo en el mes siguiente (criterio 44)', () => {
 
   describe('d) dos titulares a la vez por el último lugar', () => {
     it('criterio 44: con 19 titulares ya renovados (diciembre en 19 de 20), dos de los que faltan renuevan c a la vez, esperando los dos el bloqueo de la clase: uno 201 y el otro SIN_CUPO, sin 40P01, y diciembre queda en 20 de 20', async () => {
-      await fijarAforo(esc.e.A.id, clase.id, 30);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 30);
       const titulares = await sembrarTitulares(esc.e.A.id, plan.id, 30, { claseIds: [clase.id] });
-      await fijarAforo(esc.e.A.id, clase.id, 20);
+      await fijarCupoDeClase(esc.e.A.id, clase.id, 20);
       await sembrarMatriculaDelMes(esc.e.A.id, plan.id, titulares.slice(0, 19), [clase.id], DICIEMBRE);
       expect(await ocupacion(DICIEMBRE)).toBe(19);
       const [primero, segundo] = titulares.slice(19, 21) as [string, string];

@@ -1,6 +1,6 @@
 import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { ErrorNegocio } from '../../comun/errores';
-import type { Cotizacion, DescuentoAplicado, TextosConsentimiento } from '@aquagestion/contratos';
+import type { Cotizacion, TextosConsentimiento } from '@aquagestion/contratos';
 import type { ErrorDeSeleccion } from './dominio/seleccion';
 
 export { imagenNoValida } from '../../comun/http/cuerpo-imagen';
@@ -16,45 +16,61 @@ export function solicitudInvalida(errores: readonly { campo: string; mensaje: st
   return new ErrorNegocio(400, 'SOLICITUD_INVALIDA', MENSAJE_SOLICITUD_INVALIDA, { errores });
 }
 
-export function planNoDisponible(): ErrorNegocio {
+/**
+ * 409 `PLAN_NO_DISPONIBLE`. Con `meses` (los `AAAA-MM` de una racha de dos o más en que el plan no se puede elegir, 039c, criterio 29) van en `detalles.meses`. Un plan que no existe, de otra academia, inactivo o que
+ * no vale para el nivel no lleva `detalles`: no se distinguen.
+ */
+export function planNoDisponible(meses?: readonly string[]): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'PLAN_NO_DISPONIBLE',
     'El plan elegido no está disponible para ese nivel. Elige otro plan.',
+    meses === undefined ? undefined : { meses: [...meses] },
+  );
+}
+
+/** 409 (039c, criterio 30): desde el día 15, el mes en curso solo se inscribe en recepción. */
+export function mesSoloEnRecepcion(mes: string): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'MES_SOLO_EN_RECEPCION',
+    'El mes en curso ya no se puede elegir en línea. Comunícate con la academia para inscribirte en él.',
+    { mes },
   );
 }
 
 export function seleccionNoValida(errores: readonly ErrorDeSeleccion[]): ErrorNegocio {
-  return new ErrorNegocio(409, 'SELECCION_NO_VALIDA', 'Las clases elegidas no son válidas para el plan y el nivel.', {
-    errores,
-  });
+  return new ErrorNegocio(
+    409,
+    'SELECCION_NO_VALIDA',
+    'Los días y horas elegidos no son válidos para el plan y el nivel.',
+    {
+      errores,
+    },
+  );
 }
 
 export function sinClasesEnElMes(): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'SIN_CLASES_EN_EL_MES',
-    'Ya no quedan clases este mes con las clases elegidas. Vuelve el primer día del mes siguiente.',
+    'Ya no quedan clases este mes con las clases elegidas. Elige otros días o empieza desde un mes siguiente.',
   );
-}
-
-export function sinCupo(clasesSinCupo: readonly string[]): ErrorNegocio {
-  return new ErrorNegocio(409, 'SIN_CUPO', 'Alguna de las clases elegidas se llenó. Elige otra opción.', {
-    clasesSinCupo,
-  });
 }
 
 export function mesCambio(mes: string): ErrorNegocio {
   return new ErrorNegocio(409, 'MES_CAMBIO', 'Cambió el mes desde que viste el monto. Vuelve a cotizar.', { mes });
 }
 
-/** 409 `MONTO_CAMBIO` con la cotización y, si la persona usó un código (015, criterio 19, DT-22), el `descuento` recalculado; sin código, sin esa clave. */
-export function montoCambio(cotizacion: Cotizacion, descuento?: DescuentoAplicado): ErrorNegocio {
+/** 409 `MONTO_CAMBIO` con la cotización vigente. */
+export function montoCambio(cotizacion: Cotizacion): ErrorNegocio {
   return new ErrorNegocio(
     409,
     'MONTO_CAMBIO',
     'El monto cambió desde que lo viste. Revisa el nuevo monto y confirma.',
-    descuento === undefined ? { cotizacion } : { cotizacion, descuento },
+    {
+      cotizacion,
+    },
   );
 }
 

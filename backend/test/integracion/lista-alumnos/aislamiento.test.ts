@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -257,7 +258,7 @@ describe('criterio 3: aislamiento de POST /api/alumnos/lista entre academias', (
       'criterio 3 c: un cuerpo con %s responde 400 SOLICITUD_INVALIDA sin leer nada ni escribir',
       async (_nombre, extra) => {
         const TABLAS =
-          /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
+          /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
         const antes = await instantanea();
 
         for (const cuerpo of [{ ...extra(esc) }, { texto: 'Zq', ...extra(esc) }, { pagina: 1, ...extra(esc) }]) {

@@ -14,3 +14,22 @@ export class ColaDeExportacion extends ColaDeGeneracion {
     super(LIMITES_DE_EXPORTACION);
   }
 }
+
+/**
+ * Los límites de la cola del archivo de «Inscripciones en línea» (044, criterio 13; DT-6): leer y reducir 400 imágenes tarda más que cualquier otro reporte y ocupa mucha
+ * memoria, así que se arma de a uno y en una cola propia, que no frena a los demás reportes.
+ */
+export const LIMITES_DE_EXPORTACION_CON_IMAGENES: LimitesDeCola = {
+  simultaneos: 1,
+  enEspera: 4,
+  porPersona: 1,
+  porAcademia: 2,
+};
+
+/** La cola de las exportaciones con imágenes (044): una sola por proceso. */
+@Injectable()
+export class ColaDeExportacionConImagenes extends ColaDeGeneracion {
+  constructor() {
+    super(LIMITES_DE_EXPORTACION_CON_IMAGENES);
+  }
+}

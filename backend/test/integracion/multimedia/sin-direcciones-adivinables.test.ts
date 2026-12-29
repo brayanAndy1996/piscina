@@ -1,12 +1,16 @@
 // spec: 014-multimedia (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 38 y 46; D-43 y P-4): la lista del personal y del entrenador suma `estado` y `motivoRechazo` (la galería no), y se suman fotos `PENDIENTE` y `RECHAZADA` y la sesión de la secretaria. No se quitó ninguna comprobación.)
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { type EscenarioDelEntrenador, sesionesDe012 } from '../../utilidades/escenario-entrenador';
 import {
   archivosDeMultimedia,
+  CLAVES_DE_MULTIMEDIA,
+  CLAVES_DE_MULTIMEDIA_DEL_PERSONAL,
   crearAlumnoDe014,
   exigirFuncionalidadDe014,
+  exigirModeloDe041b,
   galeriaDe,
   leerClave,
   listaDe,
@@ -86,6 +90,11 @@ describe('sin direcciones adivinables ni recorribles (criterio 6)', () => {
     const subida = await subirYAceptar(ctx, alumno.alumnoId, sesiones.e1);
     const otra = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.e.adminA.id });
     const fila = (await multimediaDe(A(), alumno.alumnoId)).find((f) => f.id === subida.id)!;
+    await exigirModeloDe041b();
+    const de = (estado: 'PENDIENTE' | 'RECHAZADA') =>
+      sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id, estado });
+    const pendiente = await de('PENDIENTE');
+    const rechazada = await de('RECHAZADA');
     const prohibidos = [
       fila.archivo_clave,
       fila.miniatura_clave,
@@ -110,8 +119,13 @@ describe('sin direcciones adivinables ni recorribles (criterio 6)', () => {
       await pedirCrudo(ctx.app, 'GET', rutaArchivo('no-es-un-uuid'), { cookie: sesiones.admin }),
       await pedirCrudo(ctx.app, 'DELETE', rutaBorrar(subida.id), { cookie: sesiones.e1 }),
       await pedirCrudo(ctx.app, 'DELETE', rutaBorrar(subida.id), { cookie: sesiones.e1 }),
+      await pedirCrudo(ctx.app, 'GET', rutaLista(alumno.alumnoId), { cookie: sesiones.secretaria }),
+      await pedirCrudo(ctx.app, 'GET', rutaArchivo(pendiente.id), { cookie: sesiones.secretaria }),
+      await pedirCrudo(ctx.app, 'GET', rutaArchivo(rechazada.id), { cookie: sesiones.e1 }),
+      await pedirCrudo(ctx.app, 'GET', rutaMiArchivo(pendiente.id), { cookie: alumno.cookie }),
     ];
-    expect(respuestas.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 404, 204, 404]);
+    expect(respuestas.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 404, 204, 404, 200, 200, 404, 404]);
+    prohibidos.push(pendiente.archivoClave, pendiente.miniaturaClave, rechazada.archivoClave, rechazada.miniaturaClave);
 
     for (const [indice, respuesta] of respuestas.entries()) {
       const todo = `${respuesta.texto}\n${JSON.stringify(respuesta.headers)}`;
@@ -127,20 +141,33 @@ describe('sin direcciones adivinables ni recorribles (criterio 6)', () => {
       }
     }
     const registro = lineas.join('\n');
-    for (const prohibido of prohibidos.slice(0, 6).concat(['/multimedia/foto-', '/multimedia/miniatura-'])) {
+    for (const prohibido of prohibidos
+      .slice(0, 6)
+      .concat(prohibidos.slice(-4), ['/multimedia/foto-', '/multimedia/miniatura-'])) {
       expect(registro, `el registro técnico lleva «${prohibido}»`).not.toContain(prohibido);
     }
     expect(lineasJson(lineas).length, 'hubo líneas de registro que revisar').toBeGreaterThan(0);
   });
 
-  it('ni la lista ni la galería traen ningún campo que se parezca a una dirección: solo los campos del esquema', async () => {
+  it('ni la lista ni la galería traen ningún campo que se parezca a una dirección: solo los campos del esquema (la lista, además, estado y motivoRechazo; la galería, no)', async () => {
     await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id });
+    await exigirModeloDe041b();
+    for (const estado of ['PENDIENTE', 'RECHAZADA'] as const) {
+      await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id, estado });
+    }
 
     const lista = listaDe(await pedirCrudo(ctx.app, 'GET', rutaLista(alumno.alumnoId), { cookie: sesiones.e1 }));
     const galeria = galeriaDe(await pedirCrudo(ctx.app, 'GET', RUTA_MI_GALERIA, { cookie: alumno.cookie }));
 
+    expect(lista.multimedia).toHaveLength(3);
+    expect(galeria.multimedia).toHaveLength(1);
+    for (const foto of lista.multimedia) {
+      expect(Object.keys(foto).sort()).toEqual(CLAVES_DE_MULTIMEDIA_DEL_PERSONAL);
+    }
+    for (const foto of galeria.multimedia) {
+      expect(Object.keys(foto).sort()).toEqual(CLAVES_DE_MULTIMEDIA);
+    }
     for (const foto of [...lista.multimedia, ...galeria.multimedia]) {
-      expect(Object.keys(foto).sort()).toEqual(['alto', 'ancho', 'id', 'mes', 'subidaEn', 'subidoPor', 'tipo']);
       expect(JSON.stringify(foto)).not.toMatch(/https?:|\.jpg|\/api\/|url/i);
     }
   });
@@ -175,7 +202,20 @@ describe('sin direcciones adivinables ni recorribles (criterio 6)', () => {
   it('sin sesión (o con una cookie rota) ninguna ruta de archivo sirve los bytes: 401 NO_AUTENTICADO', async () => {
     const foto = await sembrarFoto(ctx, { academiaId: A(), alumnoId: alumno.alumnoId, subidoPor: esc.E1.id });
 
-    for (const ruta of [rutaArchivo(foto.id), rutaMiniatura(foto.id), rutaMiArchivo(foto.id)]) {
+    await exigirModeloDe041b();
+    const pendiente = await sembrarFoto(ctx, {
+      academiaId: A(),
+      alumnoId: alumno.alumnoId,
+      subidoPor: esc.E1.id,
+      estado: 'PENDIENTE',
+    });
+
+    for (const ruta of [
+      rutaArchivo(foto.id),
+      rutaMiniatura(foto.id),
+      rutaMiArchivo(foto.id),
+      rutaArchivo(pendiente.id),
+    ]) {
       for (const cookie of [undefined, 'aq_sesion=no-es-un-token']) {
         const respuesta = await pedirCrudo(ctx.app, 'GET', ruta, { cookie });
 

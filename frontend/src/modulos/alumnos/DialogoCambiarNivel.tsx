@@ -1,5 +1,6 @@
 import {
   cambiarNivelSchema,
+  type DiaYHora,
   NIVELES,
   NOMBRE_NIVEL,
   type NivelNatacion,
@@ -20,11 +21,19 @@ import {
   Modal,
 } from '../../componentes/ui';
 import { erroresPorCampo } from '../../lib/errores';
-import { formatearMes } from '../../lib/fechas';
-import { alternarClase } from '../inscripcion/campos';
-import { clasesSinCupo } from '../mensualidades/mensajes';
-import { ClasesPorDia } from '../mensualidades/ClasesPorDia';
-import { quedanMenosOcurrenciasQueClases, textoDeClase } from '../mensualidades/DialogoCambiarHorario';
+import { formatearListaDeMeses, formatearMes, mesActualEnLima } from '../../lib/fechas';
+import {
+  horarioCompleto,
+  quitarHoras,
+  type SeleccionDeHorario,
+  seleccionDeHorario,
+  SIN_SELECCION,
+  sinHorasLlenas,
+} from '../horario/horario';
+import { horasSinCupo } from '../horario/mensajes';
+import { SelectorDeHorario } from '../horario/SelectorDeHorario';
+import { textoDeClase } from '../mensualidades/campos';
+import { quedanMenosOcurrenciasQueClases } from '../mensualidades/DialogoCambiarHorario';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useCambiarNivel, useOpcionesCambioDeNivel } from './hooks';
 import { esCambioDeNivelSinSalida, mensajeDeCambioDeNivel, mensajeDeOpcionesDeNivel } from './mensajesCambioDeNivel';
@@ -50,12 +59,14 @@ interface Hecho {
   nivelAnterior: NivelNatacion;
   respuesta: RespuestaCambiarNivel;
   hayRecomendacionPendiente: boolean;
+  meses: MesesDelCambio;
 }
 
 /**
  * «Cambiar nivel» (lote 029, criterios 2.2 y 2.10; HU-03, HU-21, RN-11, RN-22): recepción cambia el nivel general de un alumno sin esperar una recomendación. Elige el nivel
  * nuevo y escribe el motivo (de 3 a 200 caracteres; queda en la auditoría). Con el nivel elegido pide a la API las opciones: para la primera mensualidad que se puede
- * cambiar, si su plan es para el nivel nuevo, ofrece cambiar también sus clases (con sus cupos, como «Cambiar horario»); si no, dice que sus clases se cambian al renovar.
+ * cambiar, si su plan es para el nivel nuevo, ofrece cambiar también sus clases (con sus cupos, como «Cambiar horario»). Las del mes en curso no cambian solas; las de
+ * los meses siguientes ya pagados pasan al nivel nuevo en sus mismos días y horas (039, criterio 43; 038, criterio 13), y el diálogo lo dice antes y después.
  * La API decide todo (qué plan aplica, qué cupos hay, si el nivel sigue siendo el que se vio) y lo cambia todo o nada; la web solo lo muestra. Mientras el envío va en camino
  * no se manda otro.
  */
@@ -71,8 +82,8 @@ export function DialogoCambiarNivel({
   const [nivelActual] = useState(nivelAlAbrir);
   const [nivel, setNivel] = useState<NivelNatacion | ''>('');
   const [cambiarClases, setCambiarClases] = useState(false);
-  const [claseIds, setClaseIds] = useState<string[]>([]);
-  const [sinCupo, setSinCupo] = useState<string[]>([]);
+  const [elegida, setElegida] = useState<SeleccionDeHorario>(SIN_SELECCION);
+  const [sinCupo, setSinCupo] = useState<DiaYHora[]>([]);
   const [hecho, setHecho] = useState<Hecho | null>(null);
   const [errorDeNivel, setErrorDeNivel] = useState<string | null>(null);
   const enCurso = useRef(false);
@@ -90,11 +101,19 @@ export function DialogoCambiarNivel({
   const primera = lectura?.matriculas[0];
   const otras = lectura?.matriculas.slice(1) ?? [];
   const ofreceClases = primera?.planAplica === true;
-  // Las clases elegidas que la lectura ya no ofrece (por ejemplo, se desactivó una al volver a leer) no se envían.
-  const elegidas = primera ? claseIds.filter((id) => primera.clasesDelPlan.some((clase) => clase.id === id)) : [];
-  const cantidad = primera?.plan.vecesPorSemana ?? 0;
+  // Si una hora dejó de tener lugar al volver a leer, no cuenta como elegida.
+  const seleccion = primera
+    ? sinHorasLlenas(elegida, primera.plan, primera.horasDelPlan, horarioActual(primera)).seleccion
+    : elegida;
+  const nuevo = primera ? horarioCompleto(seleccion, primera.plan.vecesPorSemana) : null;
   const conClases = cambiarClases && ofreceClases;
-  const completa = !conClases || elegidas.length === cantidad;
+  const completa = !conClases || nuevo !== null;
+  const textoDeLasClases = textoDeClasesTrasElCambio({
+    meses: mesesDelCambio(lectura?.matriculas ?? []),
+    nivel,
+    mesElegido: conClases ? (primera?.mes ?? null) : null,
+    hecho: false,
+  });
 
   const cerrar = () => {
     if (!pendiente) alCerrar();
@@ -103,18 +122,15 @@ export function DialogoCambiarNivel({
   const elegirNivel = (valor: string) => {
     setNivel(NIVELES.find((candidato) => candidato === valor) ?? '');
     setCambiarClases(false);
-    setClaseIds([]);
+    setElegida(SIN_SELECCION);
     setSinCupo([]);
     setErrorDeNivel(null);
     cambiar.reset();
   };
 
-  const elegirClase = (id: string) => {
-    if (!primera) return;
-    const clase = primera.clasesDelPlan.find((candidata) => candidata.id === id);
-    if (!clase) return;
-    setClaseIds((anteriores) => alternarClase(anteriores, clase, primera.clasesDelPlan, primera.plan.vecesPorSemana));
-    setSinCupo((anteriores) => anteriores.filter((otra) => otra !== id));
+  const elegirHorario = (nueva: SeleccionDeHorario) => {
+    setElegida(nueva);
+    setSinCupo([]);
     cambiar.reset();
   };
 
@@ -125,7 +141,7 @@ export function DialogoCambiarNivel({
       nivelActual,
       nivel,
       motivo: campos.motivo,
-      ...(conClases && primera ? { horario: { matriculaId: primera.id, claseIds: elegidas } } : {}),
+      ...(conClases && primera && nuevo ? { horario: { matriculaId: primera.id, horario: nuevo } } : {}),
     });
     if (!validado.success) {
       for (const problema of validado.error.issues) {
@@ -137,17 +153,18 @@ export function DialogoCambiarNivel({
     enCurso.current = true;
     setSinCupo([]);
     const hayRecomendacionPendiente = lectura.recomendacionPendiente !== null;
+    const meses = mesesDelCambio(lectura.matriculas);
     cambiar.mutate(validado.data, {
       onSuccess: (respuesta) => {
-        setHecho({ respuesta, hayRecomendacionPendiente, nivelAnterior: nivelActual });
+        setHecho({ respuesta, hayRecomendacionPendiente, meses, nivelAnterior: nivelActual });
         alCambiar?.(respuesta);
       },
       onError: (falla) => {
-        // Las clases que se llenaron se marcan y se quitan de lo elegido: la lectura ya se volvió a pedir.
-        const llenas = clasesSinCupo(falla);
+        // Las horas que se llenaron se marcan y se quitan de lo elegido: la lectura ya se volvió a pedir.
+        const llenas = horasSinCupo(falla);
         if (llenas.length > 0) {
           setSinCupo(llenas);
-          setClaseIds((anteriores) => anteriores.filter((id) => !llenas.includes(id)));
+          setElegida((anterior) => quitarHoras(anterior, llenas));
         }
         // Lo que se vio de las mensualidades ya no es lo que hay: se vuelve a elegir con la lectura nueva.
         if (
@@ -155,7 +172,7 @@ export function DialogoCambiarNivel({
           esErrorDeApi(falla, 409, 'PLAN_NO_APLICA_AL_NIVEL')
         ) {
           setCambiarClases(false);
-          setClaseIds([]);
+          setElegida(SIN_SELECCION);
         }
         for (const { campo, mensaje } of erroresPorCampo(falla)) {
           if (campo === 'motivo') setError('motivo', { message: mensaje });
@@ -226,7 +243,7 @@ export function DialogoCambiarNivel({
                 <Aviso>
                   Este alumno tiene una recomendación de cambio de nivel pendiente (a{' '}
                   {NOMBRE_NIVEL[lectura.recomendacionPendiente.nivelPropuesto]}). Este cambio no la resuelve: sigue en
-                  «Cambios de nivel» hasta que la rechaces; si la apruebas después, el sistema avisará que el nivel ya
+                  «Aprobaciones» hasta que la rechaces; si la apruebas después, el sistema avisará que el nivel ya
                   cambió.
                 </Aviso>
               ) : null}
@@ -237,31 +254,24 @@ export function DialogoCambiarNivel({
                   cambiarClases={cambiarClases}
                   alAlternar={(valor) => {
                     setCambiarClases(valor);
-                    setClaseIds([]);
+                    // Se parte del horario actual (criterio 42).
+                    setElegida(valor ? seleccionDeHorario(horarioActual(primera), primera.plan) : SIN_SELECCION);
                     setSinCupo([]);
                     cambiar.reset();
                   }}
-                  elegidas={elegidas}
+                  seleccion={seleccion}
                   sinCupo={sinCupo}
-                  alElegirClase={elegirClase}
+                  alElegirHorario={elegirHorario}
                 />
               ) : (
                 <p className="text-sm text-pizarra">
                   No tiene una mensualidad cuyo horario se pueda cambiar: solo cambia el nivel.
                 </p>
               )}
-              {otras.map((otra) => (
-                <p key={otra.id} className="text-sm tabular-nums text-pizarra">
-                  También tiene la mensualidad de {formatearMes(otra.mes)} ({otra.plan.nombre}): su horario se cambia
-                  después con «Cambiar horario».
-                </p>
-              ))}
-              {primera && !conClases ? (
-                <p className="text-sm text-pizarra">
-                  Las clases de sus mensualidades no cambian: el alumno sigue marcando asistencia en ellas hasta que
-                  cambies su horario o renueve con clases del nivel nuevo.
-                </p>
+              {otras.length > 0 ? (
+                <p className="text-sm tabular-nums text-pizarra">{textoDeOtrasMensualidades(otras)}</p>
               ) : null}
+              {textoDeLasClases ? <p className="text-sm tabular-nums text-pizarra">{textoDeLasClases}</p> : null}
             </section>
           )}
         </fieldset>
@@ -288,30 +298,95 @@ export function DialogoCambiarNivel({
   );
 }
 
+/** Las mensualidades que no son la primera, en una sola frase. Con una se dice su plan; con varias, solo los meses (pueden tener planes distintos). */
+function textoDeOtrasMensualidades(otras: OpcionesCambioDeNivel['matriculas']): string {
+  const [unica] = otras;
+  if (unica && otras.length === 1) {
+    return `También tiene la mensualidad de ${formatearMes(unica.mes)} (${unica.plan.nombre}): su horario se cambia después con «Cambiar horario».`;
+  }
+  const meses = formatearListaDeMeses(otras.map(({ mes }) => mes));
+  return `También tiene las mensualidades de ${meses}: sus horarios se cambian después con «Cambiar horario».`;
+}
+
+interface MesesDelCambio {
+  /** El mes en curso de Lima, si tiene una mensualidad en él. */
+  enCurso: string | null;
+  /** Los meses posteriores, en orden. */
+  siguientes: string[];
+}
+
+function mesesDelCambio(matriculas: OpcionesCambioDeNivel['matriculas']): MesesDelCambio {
+  const hoy = mesActualEnLima();
+  return {
+    enCurso: matriculas.some(({ mes }) => mes === hoy) ? hoy : null,
+    siguientes: matriculas.filter(({ mes }) => mes > hoy).map(({ mes }) => mes),
+  };
+}
+
+/**
+ * Qué pasa con las clases que no se eligen aquí (039, criterio 43): las del mes en curso no cambian; las de los meses siguientes pasan al nivel
+ * nuevo y conservan sus días y horas. `mesElegido` es el mes cuyo horario se cambia en este mismo envío, o `null`. `null` si no hay nada que decir.
+ */
+function textoDeClasesTrasElCambio({
+  meses: { enCurso, siguientes },
+  nivel,
+  mesElegido,
+  hecho,
+}: {
+  meses: MesesDelCambio;
+  nivel: NivelNatacion | '';
+  mesElegido: string | null;
+  hecho: boolean;
+}): string | null {
+  if (nivel === '') return null;
+  const frases: string[] = [];
+  if (enCurso !== null && enCurso !== mesElegido) {
+    // Con meses ya pagados después, renovar no es la salida: esos pasan solos.
+    const hasta = siguientes.length > 0 ? '' : ' o renueve con clases del nivel nuevo';
+    frases.push(
+      `Las clases de ${formatearMes(enCurso)} ${hecho ? 'no cambiaron' : 'no cambian solas'}: el alumno sigue marcando asistencia en ellas hasta que cambies su horario${hasta}.`,
+    );
+  }
+  const pasan = siguientes.filter((mes) => mes !== mesElegido);
+  if (pasan.length > 0) {
+    frases.push(
+      `Las clases ya pagadas de ${formatearListaDeMeses(pasan)} ${hecho ? 'pasaron' : 'pasan'} a ${NOMBRE_NIVEL[nivel]} y conservan sus días y horas.`,
+    );
+  }
+  return frases.length > 0 ? frases.join(' ') : null;
+}
+
+/** El horario que tiene hoy la matrícula, como días y horas. */
+function horarioActual(matricula: OpcionesCambioDeNivel['matriculas'][number]): DiaYHora[] {
+  return matricula.clases.map(({ diaSemana, horaInicio }) => ({ diaSemana, horaInicio }));
+}
+
 function MatriculaPrimera({
   matricula,
   nivel,
   cambiarClases,
   alAlternar,
-  elegidas,
+  seleccion,
   sinCupo,
-  alElegirClase,
+  alElegirHorario,
 }: {
   matricula: OpcionesCambioDeNivel['matriculas'][number];
   nivel: NivelNatacion;
   cambiarClases: boolean;
   alAlternar: (valor: boolean) => void;
-  elegidas: string[];
-  sinCupo: string[];
-  alElegirClase: (id: string) => void;
+  seleccion: SeleccionDeHorario;
+  sinCupo: DiaYHora[];
+  alElegirHorario: (seleccion: SeleccionDeHorario) => void;
 }) {
   const { plan } = matricula;
   const mes = formatearMes(matricula.mes);
+  const esPosterior = matricula.mes > mesActualEnLima();
   if (!matricula.planAplica) {
     return (
       <p className="text-sm text-pizarra">
         Mensualidad de <span className="tabular-nums">{mes}</span>: el plan {plan.nombre} no es para{' '}
-        {NOMBRE_NIVEL[nivel]}: sus clases se cambian al renovar.
+        {NOMBRE_NIVEL[nivel]}
+        {esPosterior ? ', así que aquí no se eligen otros días ni horas.' : ': sus clases se cambian al renovar.'}
       </p>
     );
   }
@@ -319,31 +394,24 @@ function MatriculaPrimera({
     <div className="min-w-0 space-y-3">
       <CampoCasilla
         etiqueta={`Cambiar también sus clases de ${mes}`}
-        ayuda={`${plan.nombre}. Es opcional: sin esto, el alumno conserva sus clases actuales.`}
+        ayuda={`${plan.nombre}. Es opcional: sin esto, ${
+          esPosterior
+            ? 'ese mes conserva sus días y horas.'
+            : 'el alumno conserva sus clases actuales. Puede conservar los mismos días y hora.'
+        }`}
         checked={cambiarClases}
         onChange={(evento) => alAlternar(evento.target.checked)}
       />
       {cambiarClases ? (
-        <fieldset className="min-w-0 space-y-3">
-          <legend className="text-etiqueta font-semibold text-noche">
-            Días y horario (
-            {plan.vecesPorSemana === 1 ? 'elige 1 clase' : `elige ${plan.vecesPorSemana} clases, una por día`})
-          </legend>
-          <p className="text-sm text-pizarra" aria-live="polite">
-            Elegiste {elegidas.length} de {plan.vecesPorSemana}.
-          </p>
-          {matricula.clasesDelPlan.length === 0 ? (
-            <p className="text-sm text-pizarra">No hay clases de {NOMBRE_NIVEL[nivel]} para este plan.</p>
-          ) : null}
-          <ClasesPorDia
-            clasesDelPlan={matricula.clasesDelPlan}
-            claseIds={elegidas}
-            actuales={new Set()}
-            sinCupo={sinCupo}
-            vecesPorSemana={plan.vecesPorSemana}
-            alElegir={alElegirClase}
-          />
-        </fieldset>
+        <SelectorDeHorario
+          plan={plan}
+          horas={matricula.horasDelPlan}
+          seleccion={seleccion}
+          alCambiar={alElegirHorario}
+          permiteDistintas
+          actuales={horarioActual(matricula)}
+          sinCupo={sinCupo}
+        />
       ) : null}
     </div>
   );
@@ -352,6 +420,12 @@ function MatriculaPrimera({
 function ResultadoDelCambio({ nombre, hecho, alCerrar }: { nombre: string; hecho: Hecho; alCerrar: () => void }) {
   const { alumno, matricula } = hecho.respuesta;
   const { nivelAnterior } = hecho;
+  const textoDeLasClases = textoDeClasesTrasElCambio({
+    meses: hecho.meses,
+    nivel: alumno.nivel,
+    mesElegido: matricula?.mes ?? null,
+    hecho: true,
+  });
   return (
     <Modal titulo="Nivel cambiado" alCerrar={alCerrar}>
       <div className="mt-2 space-y-4">
@@ -373,15 +447,11 @@ function ResultadoDelCambio({ nombre, hecho, alCerrar }: { nombre: string; hecho
               </Aviso>
             ) : null}
           </>
-        ) : (
-          <p className="text-sm text-pizarra">
-            Sus clases no cambiaron: sigue marcando asistencia en ellas hasta que cambies su horario o renueve con
-            clases del nivel nuevo.
-          </p>
-        )}
+        ) : null}
+        {textoDeLasClases ? <p className="text-sm tabular-nums text-pizarra">{textoDeLasClases}</p> : null}
         {hecho.hayRecomendacionPendiente ? (
           <Aviso>
-            Quedó pendiente una recomendación de cambio de nivel de un entrenador. Revísala en «Cambios de nivel»: si la
+            Quedó pendiente una recomendación de cambio de nivel de un entrenador. Revísala en «Aprobaciones»: si la
             apruebas, el sistema avisará que el nivel ya cambió.
           </Aviso>
         ) : null}

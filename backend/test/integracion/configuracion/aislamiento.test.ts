@@ -1,4 +1,5 @@
 // spec: 003-configuracion-academia (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `diasPrioridadRenovacion` de la configuración (quedan cinco campos).
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -32,7 +33,6 @@ import {
 const VALORES_A: ValoresDeConfiguracion = {
   toleranciaTardanzaMinutos: 20,
   diasPorVencer: 7,
-  diasPrioridadRenovacion: 9,
   intentosInicioSesion: 4,
   minutosBloqueo: 30,
   telefono: '+51 999 111 222',
@@ -40,7 +40,6 @@ const VALORES_A: ValoresDeConfiguracion = {
 const VALORES_B: ValoresDeConfiguracion = {
   toleranciaTardanzaMinutos: 3,
   diasPorVencer: 12,
-  diasPrioridadRenovacion: 2,
   intentosInicioSesion: 8,
   minutosBloqueo: 45,
   telefono: '(01) 555-0199',
@@ -88,7 +87,7 @@ describe('criterio 4: aislamiento de la configuración entre academias', () => {
   }
 
   describe('GET /api/configuracion', () => {
-    it('criterio 4: el ADMIN de A recibe los valores de A (los seis campos) y ninguno de B', async () => {
+    it('criterio 4: el ADMIN de A recibe los valores de A (los cinco campos) y ninguno de B', async () => {
       const respuesta = await pedir(app, 'get', '/api/configuracion', { cookie: adminA });
 
       expect(respuesta.status, JSON.stringify(respuesta.body)).toBe(200);
@@ -117,7 +116,6 @@ describe('criterio 4: aislamiento de la configuración entre academias', () => {
       esperarConfiguracion(respuesta.body, {
         toleranciaTardanzaMinutos: 10,
         diasPorVencer: 5,
-        diasPrioridadRenovacion: 5,
         intentosInicioSesion: 5,
         minutosBloqueo: 15,
         telefono: null,
@@ -171,7 +169,7 @@ describe('criterio 4: aislamiento de la configuración entre academias', () => {
       expect(await contarAuditoria(e.B.id, ACCION_AUDITORIA)).toBe(0);
     });
 
-    it('criterio 4: un cambio de los seis campos a la vez (también quitar el teléfono) en A deja a B exactamente igual', async () => {
+    it('criterio 4: un cambio de los cinco campos a la vez (también quitar el teléfono) en A deja a B exactamente igual', async () => {
       const antesB = await estadoDeB();
 
       const respuesta = await pedir(app, 'patch', '/api/configuracion', {
@@ -179,7 +177,6 @@ describe('criterio 4: aislamiento de la configuración entre academias', () => {
         cuerpo: {
           toleranciaTardanzaMinutos: 0,
           diasPorVencer: 15,
-          diasPrioridadRenovacion: 1,
           intentosInicioSesion: 10,
           minutosBloqueo: 5,
           telefono: null,
@@ -190,7 +187,6 @@ describe('criterio 4: aislamiento de la configuración entre academias', () => {
       esperarConfiguracion(respuesta.body, {
         toleranciaTardanzaMinutos: 0,
         diasPorVencer: 15,
-        diasPrioridadRenovacion: 1,
         intentosInicioSesion: 10,
         minutosBloqueo: 5,
         telefono: null,

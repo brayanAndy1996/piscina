@@ -1,9 +1,10 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: el trigger BEFORE
-// `matricula_clases_solo_matricula_abierta` responde 23514 antes que la RLS (42501) y la llave foránea (23503) cuando la matrícula de la fila no existe o la sesión no la ve;
+// `matricula_clases_solo_matricula_abierta` (desde la 038a, el de `matricula_horarios`) responde 23514 antes que la RLS (42501) y la llave foránea (23503) cuando la matrícula de la fila no existe o la sesión no la ve;
 // solo cambia el código esperado de esas filas (siguen rechazadas y no queda nada escrito).
 // A4 de 031-inscripcion-anticipada, aprobado por Bryan el 19/12/2026: el trigger BEFORE `matricula_clases_clase_vigente` (criterio 1 de la 031) cierra por defecto con 23514
 // cuando no ve la clase, así que la fila con el clase_id de B puede rechazarse con 23514 en vez de 23503; sigue rechazada y no queda nada escrito.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` reemplaza a `matricula_clases`; como ya no hay llave a `clases`, la fila con la clase de B pasa a comprobar que el horario de A con el día y la hora de una clase de B no se une a ella (criterio 2). No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type AcademiaDePrueba, crearAcademiaDePrueba } from '../../utilidades/academias';
 import { ejecutarComo, limpiarBase } from '../../utilidades/base-datos';
@@ -80,20 +81,14 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
       matriculaId: d.cliente.matriculaId,
       claseId: d.claseId,
     };
-    const fila = await filaValida(tabla, padres);
-    // `matricula_clases`: otra clase para no repetir la clave primaria de la matrícula sembrada.
-    if (tabla === 'matricula_clases') {
-      const otra = await crearClaseDePrueba(d.academia.id, d.entrenadorId, { dia_semana: 4, activo: false });
-      return { ...fila, clase_id: otra.id };
-    }
-    return fila;
+    return filaValida(tabla, padres);
   }
 
   const idsDe = async (tabla: Tabla005, contexto: { academiaId?: string; plataforma?: boolean | string }) => {
     const llave =
       tabla === 'apoderados' || tabla === 'fichas_medicas'
         ? 'alumno_id'
-        : tabla === 'matricula_clases'
+        : tabla === 'matricula_horarios'
           ? 'matricula_id'
           : 'id';
     const { rows } = await ejecutarComo('app', `SELECT ${llave}::text AS id FROM ${tabla} ORDER BY 1`, [], contexto);
@@ -124,8 +119,8 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
   });
 
   describe.each(TABLAS_005)('INSERT en %s', (tabla) => {
-    // 010c (criterio 34): en `matricula_clases` el trigger BEFORE de la 010c responde 23514 antes que la RLS de inserción cuando la sesión no ve la matrícula de la fila.
-    const codigoRechazo = tabla === 'matricula_clases' ? '23514' : '42501';
+    // 010c (criterio 34): en `matricula_horarios` el trigger BEFORE de la 010c responde 23514 antes que la RLS de inserción cuando la sesión no ve la matrícula de la fila.
+    const codigoRechazo = tabla === 'matricula_horarios' ? '23514' : '42501';
 
     it(`criterio 3: un INSERT con la academia_id de B en contexto de A falla con ${codigoRechazo} y B no recibe nada`, async () => {
       const antes = await idsDe(tabla, { academiaId: B.academia.id });
@@ -177,7 +172,7 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
         const donde =
           tabla === 'consentimientos'
             ? { alumno_id: A.cliente.alumnoId }
-            : tabla === 'matricula_clases'
+            : tabla === 'matricula_horarios'
               ? { matricula_id: A.cliente.matriculaId }
               : (COLUMNA_CAMBIABLE[tabla]?.donde(A) ?? {});
         const antes = await idsDe(tabla, { academiaId: A.academia.id });
@@ -271,18 +266,19 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
     );
 
     it.each(['propietario', 'app'] as const)(
-      'criterio 3: una fila de matricula_clases de A con el clase_id de una clase de B falla con 23503 o 23514 (%s)',
+      'criterio 3: una fila de matricula_horarios de A con el día, la hora y el nivel de una clase de B no se une a ella (%s)',
       async (rol) => {
-        const error: unknown = await insertarFila(rol, 'matricula_clases', A.academia.id, {
-          matricula_id: A.cliente.matriculaId,
-          clase_id: B.claseId,
-        }).then(
-          () => null,
-          (e: unknown) => e,
-        );
-        expect(['23503', '23514']).toContain((error as { code?: string } | null)?.code);
+        await crearClaseDePrueba(B.academia.id, B.entrenadorId, { dia_semana: 5, hora_inicio: '11:00' });
 
-        expect((await leerMatriculaClases(A.academia.id)).length).toBe(1);
+        await insertarFila(rol, 'matricula_horarios', A.academia.id, {
+          matricula_id: A.cliente.matriculaId,
+          dia_semana: 5,
+          hora_inicio: '11:00',
+          nivel: 'BASICO',
+        });
+
+        const filas = await leerMatriculaClases(A.academia.id);
+        expect(filas.map((fila) => fila.clase_id).sort()).toEqual([A.claseId, null].sort());
       },
     );
 
@@ -297,7 +293,7 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
       },
     );
 
-    it('criterio 3: ninguna referencia entre academias se acepta: alumno, solicitud, matrícula y usuario de B en filas de A (23503; la de matricula_clases con la matrícula de B, 23514)', async () => {
+    it('criterio 3: ninguna referencia entre academias se acepta: alumno, solicitud, matrícula y usuario de B en filas de A (23503; la de matricula_horarios con la matrícula de B, 23514)', async () => {
       const usuarioB = await crearUsuarioDePrueba({ academiaId: B.academia.id, rol: 'ALUMNO' });
       const casos: [string, Tabla005, Record<string, unknown>][] = [
         [
@@ -311,9 +307,9 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
           { ...(await filaNuevaDe('matriculas', A)), solicitud_id: B.cliente.solicitudId },
         ],
         [
-          'matricula_clases con matrícula de B',
-          'matricula_clases',
-          { matricula_id: B.cliente.matriculaId, clase_id: A.claseId },
+          'matricula_horarios con matrícula de B',
+          'matricula_horarios',
+          { ...(await filaNuevaDe('matricula_horarios', A)), matricula_id: B.cliente.matriculaId },
         ],
         [
           'ficha con alumno de B',
@@ -339,8 +335,8 @@ describe('criterio 3: RLS y llaves compuestas de las tablas de la inscripción',
       ];
 
       for (const [nombre, tabla, fila] of casos) {
-        // 010c (criterio 34): la fila de `matricula_clases` con la matrícula de B la rechaza antes el trigger BEFORE (23514), que gana a la llave foránea (23503).
-        const codigo = tabla === 'matricula_clases' ? '23514' : '23503';
+        // 010c (criterio 34): la fila de `matricula_horarios` con la matrícula de B la rechaza antes el trigger BEFORE (23514), que gana a la llave foránea (23503).
+        const codigo = tabla === 'matricula_horarios' ? '23514' : '23503';
         await expect(insertarFila('propietario', tabla, A.academia.id, fila), nombre).rejects.toMatchObject({
           code: codigo,
         });

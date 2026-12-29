@@ -1,7 +1,8 @@
-import type { ConfiguracionAcademia, LogoAcademia } from '@aquagestion/contratos';
+import type { ConfiguracionAcademia, CuposPorHora, LogoAcademia, QrYape } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fijarVersionDeLogo, marcarLogoQuitado } from '../../lib/logo';
 import { useUsuario } from '../sesion/contexto';
+import * as apiQr from '../qr-yape/api';
 import { useConfirmarSesion } from '../sesion/hooks';
 import * as api from './api';
 
@@ -114,6 +115,87 @@ export function useQuitarLogo() {
     onSuccess: () => {
       cliente.setQueryData(claveDelLogo(usuario), null);
       marcarLogoQuitado(usuario.academia.nombreCorto);
+    },
+  });
+}
+
+function claveDelQr(usuario: { id: string; academia: { nombreCorto: string } }) {
+  return ['qr-yape-academia', usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** El QR de Yape vigente de la academia (`null` sin QR), para su sección de la configuración (lote 037b, criterio 6.8). */
+export function useQrYape() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: claveDelQr(usuario),
+    queryFn: apiQr.obtenerQrYape,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useSubirQrYape() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (imagen: File): Promise<QrYape | null> => {
+      await confirmarSesion();
+      return apiQr.subirQrYape(imagen);
+    },
+    onSuccess: (qr) => {
+      cliente.setQueryData(claveDelQr(usuario), qr);
+    },
+  });
+}
+
+export function useQuitarQrYape() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async () => {
+      await confirmarSesion();
+      return apiQr.quitarQrYape();
+    },
+    onSuccess: () => {
+      cliente.setQueryData(claveDelQr(usuario), null);
+    },
+  });
+}
+
+function claveDeCupos(usuario: { id: string; academia: { nombreCorto: string } }) {
+  return ['cupos-por-hora', usuario.academia.nombreCorto, usuario.id] as const;
+}
+
+/** El cupo de la piscina por hora (038b, criterio 40). Los inscritos cambian: se vuelve a pedir al entrar. */
+export function useCuposPorHora() {
+  const usuario = useUsuario();
+  return useQuery({
+    queryKey: claveDeCupos(usuario),
+    queryFn: api.obtenerCuposPorHora,
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+/** Guarda las horas que cambiaron. Antes confirma que la sesión sigue siendo la de la página. La ocupación y los indicadores dependen del cupo. */
+export function useGuardarCuposPorHora() {
+  const cliente = useQueryClient();
+  const usuario = useUsuario();
+  const confirmarSesion = useConfirmarSesion();
+  return useMutation({
+    mutationFn: async (datos: Parameters<typeof api.guardarCuposPorHora>[0]) => {
+      await confirmarSesion();
+      return api.guardarCuposPorHora(datos);
+    },
+    onSuccess: async (cupos) => {
+      await cliente.cancelQueries({ queryKey: claveDeCupos(usuario) });
+      cliente.setQueryData<CuposPorHora>(claveDeCupos(usuario), cupos);
+      void cliente.invalidateQueries({ queryKey: ['ocupacion'] });
+      void cliente.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

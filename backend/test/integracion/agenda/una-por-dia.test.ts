@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A5 aprobado por Bryan el 06/12/2026 (lo esperado se alinea con la 005, la 009 y la 018a).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   asistenciasDe,
@@ -191,12 +192,16 @@ describe.each(['UTC', 'Asia/Tokyo'])(
           fecha: SABADO_12_DIC,
           horaInicio: '19:00',
         });
-        const sabado19 = await crearClaseDePrueba(A(), esc.e.entrenadorA.id, {
-          nivel: 'BASICO',
-          dia_semana: 6,
-          hora_inicio: '19:00',
-          aforo: 20,
-        });
+        const sabado19 = await crearClaseDePrueba(
+          A(),
+          esc.e.entrenadorA.id,
+          {
+            nivel: 'BASICO',
+            dia_semana: 6,
+            hora_inicio: '19:00',
+          },
+          { cupo: 20 },
+        );
         const alumno = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true, claseIds: [esc.lunes19.id] });
         await sembrarAgendada(esc, {
           habilitacionId: alumno.h.id,

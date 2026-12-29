@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 10; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): el detalle del cierre suma `horariosSinClase` a la lista exacta de claves, y `agregada_en` se cambia en `matricula_horarios`. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -287,12 +288,12 @@ describe('la lista y el detalle de los cierres (criterios 11 y 12)', () => {
   });
 
   describe('el detalle: las clases afectadas y sus alumnos', () => {
-    it('responde { cierre, clases, clasesParticulares } con las clases de ese día y hora, ordenadas por hora y nivel, con el entrenador', async () => {
+    it('responde { cierre, clases, clasesParticulares, horariosSinClase } con las clases de ese día y hora, ordenadas por hora y nivel, con el entrenador', async () => {
       const cierre = await sembrarCierre(esc, { fecha: LUNES_23, todoElDia: true });
 
       const resultado = await detalle(cierre.id);
 
-      expect(Object.keys(resultado).sort()).toEqual(['cierre', 'clases', 'clasesParticulares']);
+      expect(Object.keys(resultado).sort()).toEqual(['cierre', 'clases', 'clasesParticulares', 'horariosSinClase']);
       expect(Object.keys(resultado.cierre).sort()).toEqual(CLAVES_DEL_CIERRE);
       expect(resultado.cierre).toMatchObject({ id: cierre.id, fecha: LUNES_23, todoElDia: true, estado: 'VIGENTE' });
       expect(resultado.clases.map((clase) => clase.id)).toEqual([
@@ -412,13 +413,13 @@ describe('la lista y el detalle de los cierres (criterios 11 y 12)', () => {
       const agregadaAntes = await crearAlumnoDeAsistencia(ctx, esc);
       await ejecutarComo(
         'propietario',
-        'UPDATE matricula_clases SET agregada_en = $3::timestamptz WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+        'UPDATE matricula_horarios SET agregada_en = $3::timestamptz WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
         [A(), agregadaDespues.matriculaId, '2026-11-24T15:00:00.000Z'],
         { academiaId: A() },
       );
       await ejecutarComo(
         'propietario',
-        'UPDATE matricula_clases SET agregada_en = $3::timestamptz WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+        'UPDATE matricula_horarios SET agregada_en = $3::timestamptz WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
         [A(), agregadaAntes.matriculaId, '2026-11-20T15:00:00.000Z'],
         { academiaId: A() },
       );

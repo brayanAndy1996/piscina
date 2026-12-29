@@ -28,6 +28,21 @@ export function useOpcionesDeReportes() {
   });
 }
 
+/** Lo que cada alcance puede elegir en los filtros de los reportes de asistencia y operación (034, criterio 34). Se pide al entrar y no se reintenta. */
+export function useOpcionesDeAsistencia() {
+  const identidad = useIdentidad();
+  return useQuery({
+    queryKey: ['reportes', 'opciones-asistencia', ...identidad],
+    queryFn: api.obtenerOpcionesDeAsistencia,
+    retry: false,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+}
+
 /**
  * Un reporte con sus filtros. Solo se pide cuando hay un pedido (al pulsar «Ver reporte», no al escribir). Sin copia en la memoria al dejar de
  * mirarlo (`gcTime: 0`): una cifra que ya no se ve no se reutiliza, y cada «Ver reporte» lee la base de nuevo.
@@ -47,21 +62,23 @@ export function useReporte(pedido: api.PedidoDeReporte | null) {
   });
 }
 
-interface DescargaPedida {
-  pedido: api.PedidoDeReporte;
-  formato: api.FormatoDeArchivo;
+interface DescargaEnCamino<P> {
+  pedido: P;
   controlador: AbortController;
   sigue: () => boolean;
   soltar: () => void;
 }
 
+/** Cómo se pide un archivo: con la señal que cancela la petición. */
+export type ObtenerArchivo<P> = (pedido: P, senal: AbortSignal) => Promise<{ contenido: Blob; nombre: string | null }>;
+
 /**
- * Descarga el Excel o el PDF de un reporte (criterio 43), como la del PDF del cierre (006b, criterio 54): antes confirma que la sesión sigue siendo la de la
- * página, pide el archivo con la misma cookie y se lo entrega al navegador con el nombre que manda la API. Una descarga a la vez desde la pantalla; se
- * cancela si la persona pulsa «Cerrar sesión», si la sesión se pierde o cambia de identidad o si la página se desmonta, y entonces no entrega nada ni dice
- * nada (`DescargaCanceladaError`). El archivo nunca se guarda en el almacenamiento local.
+ * La descarga de un archivo que arma la API, como la del PDF del cierre (006b, criterio 54): antes confirma que la sesión sigue siendo la de la página, pide el
+ * archivo con la misma cookie y se lo entrega al navegador con el nombre que manda la API (o, si no manda uno, con `nombreDeRespaldo`). Una descarga a la vez
+ * desde la pantalla; se cancela si la persona pulsa «Cerrar sesión», si la sesión se pierde o cambia de identidad o si la página se desmonta, y entonces no
+ * entrega nada ni dice nada (`DescargaCanceladaError`). El archivo nunca se guarda en el almacenamiento local. La usan los reportes y la auditoría.
  */
-export function useDescargarReporte() {
+export function useDescargaDeArchivo<P>(obtener: ObtenerArchivo<P>, nombreDeRespaldo: (pedido: P) => string) {
   const cliente = useQueryClient();
   const confirmarSesion = useConfirmarSesion();
   const vigilarLaSesion = useVigilanteDeLaSesion();
@@ -83,7 +100,7 @@ export function useDescargarReporte() {
   // Una descarga a la vez: se marca en el mismo paso del clic, antes de que el botón se pinte desactivado.
   const enCurso = useRef(false);
   const mutacion = useMutation({
-    mutationFn: async ({ pedido, formato, controlador, sigue, soltar }: DescargaPedida) => {
+    mutationFn: async ({ pedido, controlador, sigue, soltar }: DescargaEnCamino<P>) => {
       const cancelada = () => {
         if (seEstaCerrandoLaSesion()) controlador.abort();
         return controlador.signal.aborted;
@@ -92,10 +109,10 @@ export function useDescargarReporte() {
         if (cancelada()) throw new DescargaCanceladaError();
         await confirmarSesion();
         if (cancelada()) throw new DescargaCanceladaError();
-        const { contenido, nombre } = await api.obtenerArchivoDelReporte(pedido, formato, controlador.signal);
+        const { contenido, nombre } = await obtener(pedido, controlador.signal);
         // Comprobación final: la respuesta ya llegó, pero ya no corresponde si se canceló, si se cierra la sesión o si la identidad cambió.
         if (cancelada() || !sigue()) throw new DescargaCanceladaError();
-        entregarArchivo(contenido, nombre ?? api.nombreDeRespaldo(pedido, formato));
+        entregarArchivo(contenido, nombre ?? nombreDeRespaldo(pedido));
       } catch (error) {
         if (controlador.signal.aborted || error instanceof DescargaCanceladaError) throw new DescargaCanceladaError();
         throw error;
@@ -108,7 +125,7 @@ export function useDescargarReporte() {
   });
   const { mutate, reset } = mutacion;
   const descargar = useCallback(
-    (pedido: api.PedidoDeReporte, formato: api.FormatoDeArchivo) => {
+    (pedido: P) => {
       if (seEstaCerrandoLaSesion()) return;
       if (enCurso.current) return;
       enCurso.current = true;
@@ -120,19 +137,50 @@ export function useDescargarReporte() {
         terminar();
       };
       propias.current.set(controlador, soltar);
-      mutate({ pedido, formato, controlador, sigue, soltar });
+      mutate({ pedido, controlador, sigue, soltar });
     },
     [mutate, vigilarLaSesion, seEstaCerrandoLaSesion],
   );
   const cerrandoLaSesion = useIsMutating({ mutationKey: CLAVE_CERRAR_SESION }) > 0;
+  // Volver a ver un reporte limpia el resultado de la última descarga, pero no el de una que sigue en camino (puede tardar, 044): si se soltara, los
+  // botones parecerían libres sin estarlo y un 401 o un 403 de esa descarga ya no vaciaría la pantalla.
+  const reiniciar = useCallback(() => {
+    if (!enCurso.current) reset();
+  }, [reset]);
   return {
     descargar,
-    reiniciar: reset,
+    reiniciar,
     cerrandoLaSesion,
     isPending: mutacion.isPending,
     isError: mutacion.isError,
     error: mutacion.error,
+    /** Lo que se está descargando (o se descargó por última vez). */
+    pedido: mutacion.variables?.pedido,
+  };
+}
+
+interface DescargaDeReporte {
+  pedido: api.PedidoDeReporte;
+  formato: api.FormatoDeArchivo;
+}
+
+const obtenerArchivoDeReporte: ObtenerArchivo<DescargaDeReporte> = ({ pedido, formato }, senal) =>
+  api.obtenerArchivoDelReporte(pedido, formato, senal);
+
+const nombreDeRespaldoDeReporte = ({ pedido, formato }: DescargaDeReporte) => api.nombreDeRespaldo(pedido, formato);
+
+/** Descarga el Excel o el PDF de un reporte (criterio 43), con las reglas de `useDescargaDeArchivo`. */
+export function useDescargarReporte() {
+  const { descargar, pedido, ...descarga } = useDescargaDeArchivo(obtenerArchivoDeReporte, nombreDeRespaldoDeReporte);
+  return {
+    ...descarga,
+    descargar: useCallback(
+      (reporte: api.PedidoDeReporte, formato: api.FormatoDeArchivo) => descargar({ pedido: reporte, formato }),
+      [descargar],
+    ),
+    /** El reporte y los filtros de lo que se está descargando (o se descargó por última vez). */
+    pedido: pedido?.pedido,
     /** Lo que se está descargando (o se descargó por última vez): el botón que se pulsó dice «Preparando el archivo…». */
-    formato: mutacion.variables?.formato,
+    formato: pedido?.formato,
   };
 }

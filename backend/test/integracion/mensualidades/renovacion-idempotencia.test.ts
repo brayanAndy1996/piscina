@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): «otras clases» son otro horario válido (dos horas el mismo lunes serían 400).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cerrarCajaDePrueba, leerCajas, leerMovimientos } from '../../utilidades/caja';
@@ -141,7 +142,7 @@ describe.each(VIAS)('la idempotencia de la renovación por %s (criterio 12)', (v
 
     it.each([
       ['otro mes', () => ({ seleccion: { mes: '2026-11' } })],
-      ['otras clases', () => ({ seleccion: { claseIds: [esc.e.lunes.id, esc.e.miercoles.id, esc.e.lunes17.id] } })],
+      ['otras clases', () => ({ seleccion: { claseIds: [esc.e.lunes17.id, esc.e.miercoles.id, esc.e.viernes.id] } })],
       ['otro monto', () => ({ total: '119.00' })],
     ])('criterio 12: con otros datos (%s) y la misma clave', async (_nombre, cambio) => {
       const alumno = await crearAlumnoDeNoviembre(ctx, esc);

@@ -1,6 +1,7 @@
 import type { ClaseRecuperable } from '@aquagestion/contratos';
 import { ErrorNegocio } from '../../comun/errores';
 import type { MotivoHorarioNoPermitido, MotivoRecuperableNoDisponible, SesionDelAlumno } from './dominio/agenda';
+import type { MotivoHorarioExtra } from './dominio/extras';
 import type { MotivoSinClasesNoUsadas } from './dominio/habilitacion';
 
 export { claveYaUsada, noEncontrado } from '../pagos/errores';
@@ -50,7 +51,7 @@ export function fechaLimiteNoPermitida(desde: string, hasta: string): ErrorNegoc
   return new ErrorNegocio(
     409,
     'FECHA_LIMITE_NO_PERMITIDA',
-    'La fecha límite debe ser desde hoy hasta el último día del mes siguiente.',
+    'La fecha límite debe ser desde hoy hasta el último día de este mes.',
     { desde, hasta },
   );
 }
@@ -65,11 +66,10 @@ export function recuperablesConUso(): ErrorNegocio {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// 018b · agenda de recuperación (criterios 25 y 26). Se reutilizan los que ya significan lo mismo en otros módulos (DT-12 del plan): `SIN_CUPO`, `HORARIO_CERRADO` y `RECUPERACION_YA_EMPEZO`.
+// 018b · agenda de recuperación (criterios 25 y 26). Se reutilizan los que ya significan lo mismo en otros módulos (DT-12 del plan): `HORARIO_CERRADO` y `RECUPERACION_YA_EMPEZO` (y `SIN_CUPO`, que es `sinCupoEnHoras` de `comun/errores`).
 // ---------------------------------------------------------------------------------------------------------------------------------
 
 export { horarioCerrado, recuperacionYaEmpezo } from '../cierres/errores';
-export { sinCupoParaRenovar as sinCupo } from '../mensualidades/errores';
 
 /** 409: la habilitación no admite una agenda (criterio 25). `detalles.motivo` dice por qué. */
 export function recuperableNoDisponible(motivo: MotivoRecuperableNoDisponible): ErrorNegocio {
@@ -83,9 +83,10 @@ export function recuperableNoDisponible(motivo: MotivoRecuperableNoDisponible): 
 }
 
 /** 409: la clase o la fecha no se pueden agendar (criterio 25). `detalles.motivo` dice por qué. */
-export function horarioNoPermitidoParaRecuperar(motivo: MotivoHorarioNoPermitido): ErrorNegocio {
-  const mensajes: Record<MotivoHorarioNoPermitido, string> = {
+export function horarioNoPermitidoParaRecuperar(motivo: MotivoHorarioNoPermitido | MotivoHorarioExtra): ErrorNegocio {
+  const mensajes: Record<MotivoHorarioNoPermitido | MotivoHorarioExtra, string> = {
     PASADO: 'La clase ya empezó o ya pasó.',
+    FUERA_DEL_MES: 'La fecha es posterior al final de la mensualidad en curso.',
     DIA_DE_LA_SEMANA: 'La fecha no es del día de la semana de la clase.',
     CLASE_INACTIVA: 'La clase está desactivada.',
   };
@@ -97,11 +98,29 @@ export function nivelDistinto(): ErrorNegocio {
   return new ErrorNegocio(409, 'NIVEL_DISTINTO', 'La clase no es del nivel del alumno.');
 }
 
-/** 409: el alumno ya tiene una sesión ese día (criterio 25, DR-9). `detalles.sesion` es la que tiene: tipo y horas. */
-export function alumnoConSesionEseDia(sesion: SesionDelAlumno): ErrorNegocio {
-  return new ErrorNegocio(409, 'ALUMNO_CON_SESION_ESE_DIA', 'El alumno ya tiene una clase ese día.', {
-    sesion: { tipo: sesion.tipo, horaInicio: sesion.horaInicio, horaFin: sesion.horaFin },
-  });
+/** 409: el alumno ya tiene una sesión a esa hora de ese día (criterio 25 de 018b, DR-9; 045a, criterio 22 f). `detalles.sesion` es la que tiene: tipo y horas; las clases extra suman `detalles.fecha`. */
+export function alumnoConSesionAEsaHora(sesion?: SesionDelAlumno, fecha?: string): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'ALUMNO_CON_SESION_A_ESA_HORA',
+    'El alumno ya tiene una clase a esa hora.',
+    sesion === undefined
+      ? undefined
+      : {
+          sesion: { tipo: sesion.tipo, horaInicio: sesion.horaInicio, horaFin: sesion.horaFin },
+          ...(fecha === undefined ? {} : { fecha }),
+        },
+  );
+}
+
+/** 409 (045a, criterio 6): no tiene una mensualidad `VIGENTE` del mes en curso, así que no hay clases extra. */
+export function mensualidadNoVigente(): ErrorNegocio {
+  return new ErrorNegocio(409, 'MENSUALIDAD_NO_VIGENTE', 'El alumno no tiene una mensualidad vigente de este mes.');
+}
+
+/** 409 (045a, criterio 6): se piden más clases extra que las que faltan programar. `detalles.porAsignar` es cuántas faltan. */
+export function clasesExtraDeMas(porAsignar: number): ErrorNegocio {
+  return new ErrorNegocio(409, 'CLASES_EXTRA_DE_MAS', 'Son más clases que las que faltan programar.', { porAsignar });
 }
 
 /** 409: la recuperación ya tiene su asistencia: no se cancela (criterio 26). */

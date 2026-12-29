@@ -48,6 +48,46 @@ describe('db:crear (scripts/crear-bases.mjs)', () => {
     expect(await existeBase(servidor, nombres.pruebas)).toBe(true);
   });
 
+  it('una base de antes de la 038a, con matricula_clases y sus permisos, pasa la comprobación; con un permiso de más, no', async () => {
+    const nombres = prepararNombres();
+    const variables = variablesDe(nombres);
+    expect(ejecutarScript(['crear-bases.mjs'], variables).estado).toBe(0);
+    await ejecutarSql(servidor, nombres.desarrollo, 'CREATE TABLE matricula_clases (id int)');
+    await ejecutarSql(
+      servidor,
+      nombres.desarrollo,
+      'GRANT SELECT, INSERT, DELETE ON matricula_clases TO aquagestion_app',
+    );
+
+    expect(ejecutarScript(['crear-bases.mjs'], variables)).toMatchObject({ estado: 0 });
+
+    await ejecutarSql(servidor, nombres.desarrollo, 'GRANT UPDATE ON matricula_clases TO aquagestion_app');
+    const conUpdate = ejecutarScript(['crear-bases.mjs'], variables);
+    expect(conUpdate.estado).toBe(1);
+    expect(conUpdate.salida).toContain('UPDATE de más sobre matricula_clases');
+  });
+
+  it('una base de antes de la 039a, con los códigos de descuento y sus permisos, pasa la comprobación; con un permiso de más, no', async () => {
+    const nombres = prepararNombres();
+    const variables = variablesDe(nombres);
+    expect(ejecutarScript(['crear-bases.mjs'], variables).estado).toBe(0);
+    await ejecutarSql(
+      servidor,
+      nombres.desarrollo,
+      `CREATE TABLE descuentos (id int, valor int, activo boolean);
+       CREATE TABLE matriculas (id int, descuento_id int);
+       GRANT SELECT, INSERT, UPDATE (valor, activo) ON descuentos TO aquagestion_app;
+       GRANT UPDATE (descuento_id) ON matriculas TO aquagestion_app`,
+    );
+
+    expect(ejecutarScript(['crear-bases.mjs'], variables)).toMatchObject({ estado: 0 });
+
+    await ejecutarSql(servidor, nombres.desarrollo, 'GRANT DELETE ON descuentos TO aquagestion_app');
+    const conDelete = ejecutarScript(['crear-bases.mjs'], variables);
+    expect(conDelete.estado).toBe(1);
+    expect(conDelete.salida).toContain('DELETE de más sobre descuentos');
+  });
+
   it('ejecutarlo dos veces seguidas no falla y la segunda informa que ya existían', () => {
     const nombres = prepararNombres();
     const variables = variablesDe(nombres);

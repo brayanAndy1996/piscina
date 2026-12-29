@@ -7,7 +7,7 @@ import {
   type EstadoPlan,
   type Plan,
 } from '@aquagestion/contratos';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Cargando, ESTILO_BOTON, ESTILO_ENLACE, Insignia, retrasoEscalonado } from '../../componentes/ui';
@@ -17,10 +17,12 @@ import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
+import { AvisoSinCupos } from '../configuracion/AvisoSinCupos';
+import { DialogoEliminarPlan } from './DialogoEliminarPlan';
 import { FormularioPlan } from './FormularioPlan';
 import { usePlanes } from './hooks';
 
-type Dialogo = { tipo: 'nuevo' } | { tipo: 'editar'; id: string };
+type Dialogo = { tipo: 'nuevo' } | { tipo: 'editar'; id: string } | { tipo: 'eliminar'; plan: Plan };
 
 const AVISO_SIN_COMPROBAR = 'No pudimos comprobar si los planes cambiaron. Lo que ves puede estar desactualizado.';
 
@@ -45,10 +47,25 @@ function ContenidoPlanes() {
   useAlPerderSesion(consulta.error);
   const verLista = useRecienPedida(consulta);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
-  const [creado, setCreado] = useState<string | null>(null);
+  // Lo que se acaba de hacer con un plan («creado», «eliminado»…), para decirlo arriba de la lista.
+  const [hecho, setHecho] = useState<string | null>(null);
+  const avisoDeHecho = useRef<HTMLParagraphElement>(null);
+  const enfocarAviso = useRef(false);
+  // Al eliminar o desactivar desde la ventana, el botón que la abrió puede ya no estar: el foco va al aviso.
+  useEffect(() => {
+    if (!enfocarAviso.current) return;
+    enfocarAviso.current = false;
+    avisoDeHecho.current?.focus();
+  }, [hecho]);
   const planes = consulta.data;
   // El plan que se edita es siempre el último que llegó: el formulario decide qué hacer con una base nueva (criterio 27 de 003).
   const planEditado = dialogo?.tipo === 'editar' ? planes?.find((plan) => plan.id === dialogo.id) : undefined;
+
+  const terminarEliminacion = (texto: string) => {
+    enfocarAviso.current = true;
+    setHecho(texto);
+    setDialogo(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +78,7 @@ function ContenidoPlanes() {
           <button
             type="button"
             onClick={() => {
-              setCreado(null);
+              setHecho(null);
               setDialogo({ tipo: 'nuevo' });
             }}
             className={ESTILO_BOTON.primario}
@@ -74,16 +91,29 @@ function ContenidoPlanes() {
         Los precios ya incluyen IGV. Un cambio de precio vale solo para las inscripciones y renovaciones nuevas: no
         cambia lo que ya se cobró.
       </p>
-      {creado ? (
-        <p role="status" className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium text-exito">
-          Plan «{creado}» creado.
+      <AvisoSinCupos />
+      {hecho ? (
+        <p
+          ref={avisoDeHecho}
+          role="status"
+          tabIndex={-1}
+          className="rounded-tarjeta border border-exito/30 bg-exito-fondo p-4 font-medium break-words text-exito"
+        >
+          {hecho}
         </p>
       ) : null}
 
       {verLista && planes ? (
         <>
           {consulta.isError && !esErrorDeApi(consulta.error, 401) ? <Alerta>{AVISO_SIN_COMPROBAR}</Alerta> : null}
-          <ListaPlanes planes={planes} alEditar={(plan) => setDialogo({ tipo: 'editar', id: plan.id })} />
+          <ListaPlanes
+            planes={planes}
+            alEditar={(plan) => setDialogo({ tipo: 'editar', id: plan.id })}
+            alEliminar={(plan) => {
+              setHecho(null);
+              setDialogo({ tipo: 'eliminar', plan });
+            }}
+          />
         </>
       ) : consulta.isError ? (
         <div className="space-y-3">
@@ -103,7 +133,7 @@ function ContenidoPlanes() {
           plan={null}
           alCerrar={() => setDialogo(null)}
           alCrear={(nuevo) => {
-            setCreado(nuevo.nombre);
+            setHecho(`Plan «${nuevo.nombre}» creado.`);
             setDialogo(null);
           }}
         />
@@ -111,11 +141,19 @@ function ContenidoPlanes() {
       {dialogo?.tipo === 'editar' && planEditado ? (
         <FormularioPlan key={planEditado.id} plan={planEditado} alCerrar={() => setDialogo(null)} />
       ) : null}
+      {dialogo?.tipo === 'eliminar' ? (
+        <DialogoEliminarPlan plan={dialogo.plan} alCerrar={() => setDialogo(null)} alTerminar={terminarEliminacion} />
+      ) : null}
     </div>
   );
 }
 
-function ListaPlanes({ planes, alEditar }: { planes: readonly Plan[]; alEditar: (plan: Plan) => void }) {
+interface AccionesDePlan {
+  alEditar: (plan: Plan) => void;
+  alEliminar: (plan: Plan) => void;
+}
+
+function ListaPlanes({ planes, ...acciones }: { planes: readonly Plan[] } & AccionesDePlan) {
   if (planes.length === 0) {
     return (
       <p className="tarjeta p-6 text-center text-pizarra">Todavía no hay planes. Crea el primero con «Nuevo plan».</p>
@@ -125,7 +163,7 @@ function ListaPlanes({ planes, alEditar }: { planes: readonly Plan[]; alEditar: 
     <ul className="space-y-3">
       {planes.map((plan, indice) => (
         <li key={plan.id} className="tarjeta animate-entrar p-4" style={retrasoEscalonado(indice)}>
-          <FilaPlan plan={plan} alEditar={alEditar} />
+          <FilaPlan plan={plan} {...acciones} />
         </li>
       ))}
     </ul>
@@ -134,7 +172,7 @@ function ListaPlanes({ planes, alEditar }: { planes: readonly Plan[]; alEditar: 
 
 function franjasEnTexto(franjas: readonly Bloque[]): string {
   if (franjas.length === BLOQUES.length)
-    return `Todas las franjas (${BLOQUES[0]} a ${horaFinDe(BLOQUES[BLOQUES.length - 1] ?? '19:00')})`;
+    return `Todas las franjas (${BLOQUES[0]} a ${horaFinDe(BLOQUES[BLOQUES.length - 1] ?? '20:00')})`;
   return franjas.map((franja) => `${franja} a ${horaFinDe(franja)}`).join(', ');
 }
 
@@ -146,7 +184,7 @@ function vigenciaEnTexto(plan: Plan): string {
   return 'Sin fechas de vigencia';
 }
 
-function FilaPlan({ plan, alEditar }: { plan: Plan; alEditar: (plan: Plan) => void }) {
+function FilaPlan({ plan, alEditar, alEliminar }: { plan: Plan } & AccionesDePlan) {
   const estado = INSIGNIA_ESTADO[plan.estado];
   return (
     <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
@@ -170,7 +208,7 @@ function FilaPlan({ plan, alEditar }: { plan: Plan; alEditar: (plan: Plan) => vo
         </p>
         <p className="text-sm text-pizarra">{vigenciaEnTexto(plan)}</p>
       </div>
-      <div className="md:shrink-0">
+      <div className="flex flex-wrap gap-3 md:shrink-0">
         <button
           type="button"
           onClick={() => alEditar(plan)}
@@ -178,6 +216,14 @@ function FilaPlan({ plan, alEditar }: { plan: Plan; alEditar: (plan: Plan) => vo
           className={ESTILO_BOTON.secundario}
         >
           Editar
+        </button>
+        <button
+          type="button"
+          onClick={() => alEliminar(plan)}
+          aria-label={`Eliminar el plan ${plan.nombre}`}
+          className={ESTILO_BOTON.peligro}
+        >
+          Eliminar
         </button>
       </div>
     </div>

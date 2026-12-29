@@ -12,15 +12,14 @@ import {
 // Spec 031a, criterio 11 (prueba obligatoria): la vigencia de las clases en los esquemas del contrato.
 
 const ENTRENADOR = '3f2b8f0e-6a6c-4c1e-9a53-0d1c2b3a4e5f';
-const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
-const LOTE = { nivel: 'BASICO', diasSemana: [1, 3], horaInicio: '08:00', entrenadorId: ENTRENADOR, aforo: 30 };
+const CLASE = { nivel: 'BASICO', diaSemana: 1, horaInicio: '08:00', entrenadorId: ENTRENADOR };
+const LOTE = { nivel: 'BASICO', diasSemana: [1, 3], horaInicio: '08:00', entrenadorId: ENTRENADOR };
 const RESPUESTA = {
   id: ENTRENADOR,
   nivel: 'BASICO',
   diaSemana: 1,
   horaInicio: '08:00',
   horaFin: '09:00',
-  aforo: 30,
   activo: true,
   vigenciaInicio: null,
   vigenciaFin: null,
@@ -82,13 +81,12 @@ describe('actualizarClaseSchema con la vigencia', () => {
     expect(actualizarClaseSchema.safeParse({ vigenciaInicio: null, vigenciaFin: null }).success).toBe(true);
   });
 
-  it('sin ningún campo sigue rechazando, y `confirmarAforoMenor` no cuenta', () => {
+  it('sin ningún campo sigue rechazando', () => {
     expect(actualizarClaseSchema.safeParse({}).success).toBe(false);
-    expect(actualizarClaseSchema.safeParse({ confirmarAforoMenor: true }).success).toBe(false);
   });
 
-  it('se combina con el aforo y con el entrenador', () => {
-    expect(actualizarClaseSchema.safeParse({ aforo: 40, vigenciaInicio: '2027-01' }).success).toBe(true);
+  it('se combina con el estado y con el entrenador', () => {
+    expect(actualizarClaseSchema.safeParse({ activo: true, vigenciaInicio: '2027-01' }).success).toBe(true);
     expect(actualizarClaseSchema.safeParse({ entrenadorId: ENTRENADOR, vigenciaFin: null }).success).toBe(true);
   });
 

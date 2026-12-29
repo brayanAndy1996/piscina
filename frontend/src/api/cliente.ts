@@ -22,6 +22,22 @@ export class ErrorDeApi extends ErrorDeRespuesta {
   }
 }
 
+/** El código con el que la API rechaza todo lo que una cuenta bloqueada por falta de pago no puede hacer (043a, criterio 6). */
+export const CODIGO_CUENTA_BLOQUEADA = 'CUENTA_BLOQUEADA_POR_PAGO';
+
+const observadoresDeCuentaBloqueada = new Set<() => void>();
+
+/**
+ * Avisa de cada 403 `CUENTA_BLOQUEADA_POR_PAGO`, venga de la pantalla que venga (también de una descarga que no pasa por la caché de consultas):
+ * la web lleva entonces a la pantalla de cuenta bloqueada (043a, criterio 20). Devuelve cómo dejar de escuchar.
+ */
+export function alRecibirCuentaBloqueada(observador: () => void): () => void {
+  observadoresDeCuentaBloqueada.add(observador);
+  return () => {
+    observadoresDeCuentaBloqueada.delete(observador);
+  };
+}
+
 /** Dice si `error` es un error de la API con ese código HTTP (y, si se indica, ese código de error). */
 export function esErrorDeApi(error: unknown, estado: number, codigo?: string): error is ErrorDeApi {
   return error instanceof ErrorDeApi && error.estado === estado && (codigo === undefined || error.codigo === codigo);
@@ -63,6 +79,9 @@ async function solicitar(
 /** El error de una respuesta que no es la esperada: `ErrorDeApi` si el cuerpo cumple `errorApiSchema`, `ErrorDeRespuesta` si no. */
 function lanzarErrorDeRespuesta(estado: number, texto: string): never {
   const error = leerErrorApi(texto);
+  if (estado === 403 && error?.codigo === CODIGO_CUENTA_BLOQUEADA) {
+    for (const observador of observadoresDeCuentaBloqueada) observador();
+  }
   if (error) throw new ErrorDeApi(estado, error);
   throw new ErrorDeRespuesta(`Respuesta inesperada del servidor (${estado}).`);
 }
@@ -122,10 +141,15 @@ export async function enviarJson<T>(
  * Pide un archivo (`ruta` debe empezar por `/api`) y devuelve su contenido si la respuesta es 200 con el `tipo` indicado en `Content-Type`.
  * Los errores son los de `pedirJson`: un error de la API (401, 404, 500…) lanza `ErrorDeApi`; la red caída, un código inesperado o un tipo
  * distinto del esperado lanzan `ErrorDeRespuesta`. Con `senal`, cancelarla interrumpe la petición (criterio 54 de 006); quien la pasa
- * decide qué hacer con una descarga cancelada.
+ * decide qué hacer con una descarga cancelada. `encabezados` suma los propios de la ruta (el token de la solicitud).
  */
-export async function pedirArchivo(ruta: string, tipo: string, senal?: AbortSignal): Promise<Blob> {
-  return (await pedirArchivoConNombre(ruta, tipo, senal)).contenido;
+export async function pedirArchivo(
+  ruta: string,
+  tipo: string,
+  senal?: AbortSignal,
+  encabezados?: Readonly<Record<string, string>>,
+): Promise<Blob> {
+  return (await pedirArchivoConNombre(ruta, tipo, senal, encabezados)).contenido;
 }
 
 /**
@@ -136,10 +160,16 @@ export async function pedirArchivoConNombre(
   ruta: string,
   tipo: string,
   senal?: AbortSignal,
+  encabezados?: Readonly<Record<string, string>>,
 ): Promise<{ contenido: Blob; nombre: string | null }> {
   let respuesta: Response;
   try {
-    respuesta = await fetch(ruta, { method: 'GET', credentials: 'same-origin', ...(senal ? { signal: senal } : {}) });
+    respuesta = await fetch(ruta, {
+      method: 'GET',
+      credentials: 'same-origin',
+      ...(senal ? { signal: senal } : {}),
+      ...(encabezados ? { headers: { ...encabezados } } : {}),
+    });
     if (
       respuesta.status === 200 &&
       respuesta.headers.get('Content-Type')?.split(';')[0]?.trim().toLowerCase() === tipo

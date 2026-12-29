@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): las claves exactas del cierre del resumen y de los totales del día suman Yape, transferencia, la diferencia total, quién recibió y las cajas que no cuadran. No se quitó ni se cambió nada más.
 import { describe, expect, it } from 'vitest';
 import * as contratosDeCaja from './caja';
 import * as indice from './index';
@@ -42,6 +43,12 @@ const cierre = (sobre: Record<string, unknown> = {}) => ({
   numero: 1,
   montoDeclarado: '130.00',
   diferencia: '-2.00',
+  declaradoYape: '88.00',
+  declaradoTransferencia: '120.00',
+  diferenciaYape: '0.00',
+  diferenciaTransferencia: '0.00',
+  diferenciaTotal: '-2.00',
+  recibidoPor: 'Rosa Alvarez',
   resultado: 'FALTANTE',
   tardio: false,
   cerradoPor: { id: OTRO_ID, nombres: 'Rosa', apellidos: 'Alvarez' },
@@ -70,6 +77,12 @@ const sumas = (sobre: Record<string, unknown> = {}) => ({
   esperado: { efectivo: '505.50', yape: '88.00', transferencia: '120.00' },
   declarado: '250.00',
   diferencia: '-2.00',
+  declaradoYape: '88.00',
+  declaradoTransferencia: '120.00',
+  diferenciaYape: '0.00',
+  diferenciaTransferencia: '0.00',
+  diferenciaTotal: '-2.00',
+  cajasConDiferencia: 1,
   cajasAbiertas: 3,
   cajasCerradas: 3,
   ...sobre,
@@ -149,15 +162,26 @@ describe('cajaDelDiaSchema (criterio 34)', () => {
     expect(cajaDelDia().safeParse(valor).success).toBe(false);
   });
 
-  it.each(['numero', 'montoDeclarado', 'diferencia', 'resultado', 'tardio', 'cerradoPor', 'cerradoEn'])(
-    'rechaza un cierre sin %s',
-    (campo) => {
-      const valor: Record<string, unknown> = cierre();
-      delete valor[campo];
+  it.each([
+    'numero',
+    'montoDeclarado',
+    'diferencia',
+    'declaradoYape',
+    'declaradoTransferencia',
+    'diferenciaYape',
+    'diferenciaTransferencia',
+    'diferenciaTotal',
+    'recibidoPor',
+    'resultado',
+    'tardio',
+    'cerradoPor',
+    'cerradoEn',
+  ])('rechaza un cierre sin %s', (campo) => {
+    const valor: Record<string, unknown> = cierre();
+    delete valor[campo];
 
-      expect(cajaDelDia().safeParse(caja({ cierre: valor })).success).toBe(false);
-    },
-  );
+    expect(cajaDelDia().safeParse(caja({ cierre: valor })).success).toBe(false);
+  });
 
   it.each([
     ['un campo de más en la caja', { dni: '12345678' }],
@@ -200,6 +224,12 @@ describe('totalesDelDiaSchema (criterio 34)', () => {
           esperado: { efectivo: '0.00', yape: '0.00', transferencia: '0.00' },
           declarado: '0.00',
           diferencia: '0.00',
+          declaradoYape: '0.00',
+          declaradoTransferencia: '0.00',
+          diferenciaYape: '0.00',
+          diferenciaTransferencia: '0.00',
+          diferenciaTotal: '0.00',
+          cajasConDiferencia: 0,
           cajasAbiertas: 0,
           cajasCerradas: 0,
         }),
@@ -214,6 +244,12 @@ describe('totalesDelDiaSchema (criterio 34)', () => {
     'esperado',
     'declarado',
     'diferencia',
+    'declaradoYape',
+    'declaradoTransferencia',
+    'diferenciaYape',
+    'diferenciaTransferencia',
+    'diferenciaTotal',
+    'cajasConDiferencia',
     'cajasAbiertas',
     'cajasCerradas',
   ])('rechaza unos totales sin %s', (campo) => {

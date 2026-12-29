@@ -11,18 +11,18 @@ import {
 import {
   cuerpoEvaluacion,
   detallesDe,
-  evaluacionesDe,
   leerEvaluaciones,
+  propuestasDe,
   rutaEvaluacion,
   rutaEvaluaciones,
 } from '../../utilidades/escenario-evaluaciones';
 import { codigoDe, pedirCrudo } from '../../utilidades/escenario-panel';
+import { insertarPropuestaEvaluacion } from '../../utilidades/propuestas-041';
 import { sembrarMatriculaDelMes } from '../../utilidades/escenario-renovacion';
 
-// Criterio 11 de la 013 (prueba obligatoria, no crítica, RNF-12, DR-4): con `RELOJ` fijo y el proceso en `TZ=Asia/Tokyo` (y en UTC), el 30/11/2026 a las 19:30 de Lima (ya es 1/12 en UTC) `mes: '2026-11'` se acepta y
-// `'2026-12'` responde `MES_CAMBIO` con `2026-11`; el 30/11 a las 23:59:59.999 se acepta noviembre; el 1/12 a las 00:00:00.000, noviembre responde `MES_CAMBIO` con `2026-12` y diciembre se acepta solo si el alumno renovó en
-// una clase de E1 (si no, 404). `mesEnCurso` de las lecturas sigue la misma regla.
-// Lecturas elegidas: el alumno «renovó» tiene noviembre y diciembre `VIGENTE` en c1; el que «no renovó» solo tiene noviembre, así que el 1/12 ya no es de E1 y responde 404 con noviembre y con diciembre.
+// Criterio 11 de la 013 y criterio 16 de la 041a (pruebas obligatorias, RNF-12, DR-4): con `RELOJ` fijo y el proceso en `TZ=Asia/Tokyo` (y en UTC), el 30/11/2026 a las 19:30 de Lima (ya es 1/12 en UTC) `mes: '2026-11'` se acepta y
+// `'2026-12'` responde `MES_CAMBIO` con `2026-11`; el 30/11 a las 23:59:59.999 se acepta noviembre; el 1/12 a las 00:00:00.000, noviembre responde `MES_CAMBIO` con `2026-12`, también para corregir una rechazada, y diciembre se acepta.
+// Desde la 041a el `PUT` crea una propuesta (`propuestas_evaluacion`) y un alumno que no renovó sigue visible el 1/12 y admite diciembre. `mesEnCurso` de las lecturas sigue la misma regla.
 
 const ZONA_ORIGINAL = process.env['TZ'];
 const LUNES_30_A_LAS_19_30 = enLima('2026-11-30', '19:30');
@@ -67,39 +67,47 @@ describe.each(['UTC', 'Asia/Tokyo'])('la evaluación y la zona de Lima, con el p
     expect([diciembre.status, codigoDe(diciembre)], diciembre.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
     expect(detallesDe(diciembre)?.['mes']).toBe('2026-11');
     expect(noviembre.status, noviembre.texto.slice(0, 300)).toBe(200);
-    const filas = await evaluacionesDe(esc.e.A.id, renovo.alumnoId);
-    expect(filas).toHaveLength(1);
-    expect(await evaluacionesDe(esc.e.A.id, renovo.alumnoId, 2026, 12), 'nada se guardó en diciembre').toEqual([]);
+    expect(await propuestasDe(esc.e.A.id, renovo.alumnoId)).toHaveLength(1);
+    expect(await propuestasDe(esc.e.A.id, renovo.alumnoId, 2026, 12), 'nada se guardó en diciembre').toEqual([]);
   });
 
   it('el lunes 30/11 a las 23:59:59.999 de Lima todavía se acepta noviembre', async () => {
     const respuesta = await guardar(LUNES_30_ULTIMO_INSTANTE, noRenovo.alumnoId, '2026-11');
 
     expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(200);
-    expect(await evaluacionesDe(esc.e.A.id, noRenovo.alumnoId)).toHaveLength(1);
+    expect(await propuestasDe(esc.e.A.id, noRenovo.alumnoId)).toHaveLength(1);
   });
 
-  it('el martes 1/12 a las 00:00:00.000 de Lima, el que renovó: noviembre responde MES_CAMBIO con 2026-12 y diciembre se acepta', async () => {
-    const noviembre = await guardar(PRIMERO_DE_DICIEMBRE, renovo.alumnoId, '2026-11');
-    const diciembre = await guardar(PRIMERO_DE_DICIEMBRE, renovo.alumnoId, '2026-12');
+  it.each([
+    ['el que renovó', () => renovo],
+    ['el que no renovó, que sigue visible', () => noRenovo],
+  ])(
+    'el martes 1/12 a las 00:00:00.000 de Lima, %s: noviembre responde MES_CAMBIO con 2026-12 y diciembre se acepta',
+    async (_nombre, alumno) => {
+      const noviembre = await guardar(PRIMERO_DE_DICIEMBRE, alumno().alumnoId, '2026-11');
+      const diciembre = await guardar(PRIMERO_DE_DICIEMBRE, alumno().alumnoId, '2026-12');
 
-    expect([noviembre.status, codigoDe(noviembre)], noviembre.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
-    expect(detallesDe(noviembre)?.['mes']).toBe('2026-12');
-    expect(diciembre.status, diciembre.texto.slice(0, 300)).toBe(200);
-    expect(await evaluacionesDe(esc.e.A.id, renovo.alumnoId, 2026, 11)).toEqual([]);
-    expect(await evaluacionesDe(esc.e.A.id, renovo.alumnoId, 2026, 12)).toHaveLength(1);
-  });
+      expect([noviembre.status, codigoDe(noviembre)], noviembre.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
+      expect(detallesDe(noviembre)?.['mes']).toBe('2026-12');
+      expect(diciembre.status, diciembre.texto.slice(0, 300)).toBe(200);
+      expect(await propuestasDe(esc.e.A.id, alumno().alumnoId, 2026, 11)).toEqual([]);
+      expect(await propuestasDe(esc.e.A.id, alumno().alumnoId, 2026, 12)).toHaveLength(1);
+      expect(await leerEvaluaciones(esc.e.A.id), 'nada confirmado').toEqual([]);
+    },
+  );
 
-  it('el martes 1/12 a las 00:00:00.000 de Lima, el que no renovó ya no es de E1: 404 con noviembre y con diciembre, sin escribir', async () => {
-    for (const mes of ['2026-11', '2026-12']) {
-      const respuesta = await guardar(PRIMERO_DE_DICIEMBRE, noRenovo.alumnoId, mes);
+  it('una rechazada de noviembre ya no se puede corregir el 1/12 a las 00:00:00.000: MES_CAMBIO sin escribir (041a, criterio 16)', async () => {
+    await insertarPropuestaEvaluacion({
+      academiaId: esc.e.A.id,
+      alumnoId: renovo.alumnoId,
+      entrenadorId: esc.E1.id,
+      estado: 'RECHAZADA',
+    });
 
-      expect([respuesta.status, codigoDe(respuesta)], `${mes}: ${respuesta.texto.slice(0, 300)}`).toEqual([
-        404,
-        'NO_ENCONTRADO',
-      ]);
-    }
-    expect(await leerEvaluaciones(esc.e.A.id)).toEqual([]);
+    const respuesta = await guardar(PRIMERO_DE_DICIEMBRE, renovo.alumnoId, '2026-11');
+
+    expect([respuesta.status, codigoDe(respuesta)], respuesta.texto.slice(0, 300)).toEqual([409, 'MES_CAMBIO']);
+    expect((await propuestasDe(esc.e.A.id, renovo.alumnoId)).map((fila) => fila.estado)).toEqual(['RECHAZADA']);
   });
 
   it('mesEnCurso de la lectura sigue la misma regla: 2026-11 el 30/11 a las 23:59:59.999 y 2026-12 el 1/12 a las 00:00:00.000', async () => {
@@ -120,6 +128,6 @@ describe.each(['UTC', 'Asia/Tokyo'])('la evaluación y la zona de Lima, con el p
 
     expect(el30.body?.['miEvaluacionDelMes']).toMatchObject({ mes: '2026-11', crol: 'INTERMEDIO' });
     expect(el1.body?.['miEvaluacionDelMes']).toBeNull();
-    expect((el1.body?.['evaluaciones'] as unknown[]).length, 'la de noviembre sigue en la lista').toBe(1);
+    expect(el1.body?.['evaluaciones'], 'sin confirmar no está en la lista').toEqual([]);
   });
 });

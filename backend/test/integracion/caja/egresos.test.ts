@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 17 y 24 y «Pruebas protegidas existentes que cambian»; D-39 puntos 3 y 5): el egreso entra solo a la caja de quien lo registra (el administrador registra en la suya; en la de otra persona, 404) y, sin reapertura,
 // una caja cerrada no recibe egresos: hay que abrir una nueva. Lo demás (validación, caja de otro día, efectivo, clave, movimientos que no cambian) no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): los egresos van de diez en diez céntimos, así que cada «un céntimo más» pasa a «diez céntimos más» ("50.10", "20.10") y el máximo, a "99999.90". Cada borde del efectivo disponible y de la clave se sigue probando.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -521,10 +522,10 @@ describe('egresos (criterios 17 a 23)', () => {
       expect(cajaDe(respuesta).resumen.esperado.efectivo).toBe('0.00');
     });
 
-    it('criterio 21: uno de "50.01" responde 409 EFECTIVO_INSUFICIENTE con { disponible: "50.00" } sin escribir ni auditar', async () => {
+    it('criterio 21: uno de "50.10" responde 409 EFECTIVO_INSUFICIENTE con { disponible: "50.00" } sin escribir ni auditar', async () => {
       const antes = await estado();
 
-      const respuesta = await egreso(cuerpoEgreso({ monto: '50.01' }));
+      const respuesta = await egreso(cuerpoEgreso({ monto: '50.10' }));
 
       expect(respuesta.status, respuesta.texto).toBe(409);
       expect(codigoDe(respuesta)).toBe('EFECTIVO_INSUFICIENTE');
@@ -533,18 +534,18 @@ describe('egresos (criterios 17 a 23)', () => {
       expect(await auditorias()).toHaveLength(0);
     });
 
-    it('criterio 21: el disponible baja con cada egreso y sube con los ingresos en efectivo: 30 + 20.01 no cabe, pero con un ingreso de 10 sí', async () => {
+    it('criterio 21: el disponible baja con cada egreso y sube con los ingresos en efectivo: 30 + 20.10 no cabe, pero con un ingreso de 10 sí', async () => {
       expect((await egreso(cuerpoEgreso({ monto: '30.00' }))).status).toBe(201);
 
-      const rechazado = await egreso(cuerpoEgreso({ monto: '20.01' }));
+      const rechazado = await egreso(cuerpoEgreso({ monto: '20.10' }));
       expect(rechazado.status, rechazado.texto).toBe(409);
       expect(detallesDe(rechazado)).toEqual({ disponible: '20.00' });
 
       const alumno = await crearAlumnoDeCaja(e.A.id);
       await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, { monto: '10.00', metodo: 'EFECTIVO' });
-      const aceptado = await egreso(cuerpoEgreso({ monto: '20.01' }));
+      const aceptado = await egreso(cuerpoEgreso({ monto: '20.10' }));
       expect(aceptado.status, aceptado.texto).toBe(201);
-      expect(cajaDe(aceptado).resumen.esperado.efectivo).toBe('9.99');
+      expect(cajaDe(aceptado).resumen.esperado.efectivo).toBe('9.90');
     });
 
     it('criterio 21: el Yape y la transferencia no son efectivo: no sirven para pagar un egreso (D-04, sección 4.3)', async () => {
@@ -555,22 +556,22 @@ describe('egresos (criterios 17 a 23)', () => {
         metodo: 'TRANSFERENCIA',
       });
 
-      const respuesta = await egreso(cuerpoEgreso({ monto: '50.01' }));
+      const respuesta = await egreso(cuerpoEgreso({ monto: '50.10' }));
 
       expect(respuesta.status, respuesta.texto).toBe(409);
       expect(codigoDe(respuesta)).toBe('EFECTIVO_INSUFICIENTE');
       expect(detallesDe(respuesta)).toEqual({ disponible: '50.00' });
     });
 
-    it('criterio 21: no hay otro tope para los egresos (DR-4): un egreso de S/ 99999.99 se acepta si hay efectivo', async () => {
+    it('criterio 21: no hay otro tope para los egresos (DR-4): un egreso de S/ 99999.90 se acepta si hay efectivo', async () => {
       const alumno = await crearAlumnoDeCaja(e.A.id);
       await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, {
-        monto: '99999.99',
+        monto: '99999.90',
         metodo: 'EFECTIVO',
       });
       await crearIngresoDePrueba(e.A.id, caja.id, e.secretariaA.id, alumno.id, { monto: '50.00', metodo: 'EFECTIVO' });
 
-      const respuesta = await egreso(cuerpoEgreso({ monto: '99999.99' }));
+      const respuesta = await egreso(cuerpoEgreso({ monto: '99999.90' }));
 
       expect(respuesta.status, respuesta.texto).toBe(201);
       expect(cajaDe(respuesta).resumen.esperado.efectivo).toBe('100.00');
@@ -662,7 +663,7 @@ describe('egresos (criterios 17 a 23)', () => {
     });
 
     it.each([
-      ['otro monto', { monto: '20.01' }],
+      ['otro monto', { monto: '20.10' }],
       ['otra descripción', { descripcion: 'Compra de otra cosa' }],
       ['otro comprobante', { comprobante: 'Boleta 2' }],
       ['sin el comprobante que tenía', { comprobante: undefined }],

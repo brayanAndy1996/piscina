@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1: «el trigger de 010c, con el mismo FOR SHARE»; D-43 punto 9 y P4): las filas son de `matricula_horarios` y se agregan y quitan a partir de la clase. No cambia ninguna comprobación.
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { crearAcademiaDePrueba, type AcademiaDePrueba } from '../../utilidades/academias';
@@ -5,15 +6,15 @@ import { ejecutarComo, limpiarBase, urlAppPruebas, urlPropietarioPruebas } from 
 import { exigirTablasDeInscripcion, sembrarSolicitud, type SolicitudSembrada } from '../../utilidades/inscripciones';
 import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '../../utilidades/planes-clases';
 
-// Prueba no protegida de la ronda 1 del ataque a la 010c (F1): el trigger `matricula_clases_solo_matricula_abierta` toma la fila de la matrícula con `FOR SHARE`.
-// Si otra transacción la está cerrando (`UPDATE … estado = 'FINALIZADA'` sin confirmar), el `INSERT` o el `DELETE` en `matricula_clases` espera y, al confirmarse el
+// Prueba no protegida de la ronda 1 del ataque a la 010c (F1): el trigger de la matrícula abierta toma la fila de la matrícula con `FOR SHARE`.
+// Si otra transacción la está cerrando (`UPDATE … estado = 'FINALIZADA'` sin confirmar), el `INSERT` o el `DELETE` en `matricula_horarios` espera y, al confirmarse el
 // cierre, falla con 23514: nunca queda una matrícula cerrada con las clases cambiadas. Con el cierre revertido, el cambio sigue. Sin esperas fijas: se detecta que el
 // cambio espera con `pg_blocking_pids`; el límite de seguridad solo evita que la prueba se cuelgue.
 
 const LIMITE_MS = 15_000;
 const ROLES = ['app', 'propietario'] as const;
 
-describe('el trigger de matricula_clases y el cierre concurrente de la matrícula (010c, F1)', () => {
+describe('el trigger de matricula_horarios y el cierre concurrente de la matrícula (010c, F1)', () => {
   let A: AcademiaDePrueba;
   let c1: { id: string };
   let c2: { id: string };
@@ -84,7 +85,7 @@ describe('el trigger de matricula_clases y el cierre concurrente de la matrícul
     (
       await ejecutarComo(
         'propietario',
-        `SELECT clase_id::text FROM matricula_clases WHERE matricula_id = $1::uuid ORDER BY 1`,
+        `SELECT clase_id::text FROM horarios_con_clase WHERE matricula_id = $1::uuid ORDER BY 1`,
         [cliente.matriculaId],
         { academiaId: A.id },
       )
@@ -105,7 +106,8 @@ describe('el trigger de matricula_clases y el cierre concurrente de la matrícul
       const cambio = await transaccion(rol);
       const pid = await pidDe(cambio);
       const insercion = cambio.query(
-        `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)`,
+        `INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+         SELECT $1::uuid, $2::uuid, c.dia_semana, c.hora_inicio, c.nivel FROM clases c WHERE c.id = $3::uuid`,
         [A.id, cliente.matriculaId, c2.id],
       );
       const resultado = insercion.then(
@@ -127,7 +129,9 @@ describe('el trigger de matricula_clases y el cierre concurrente de la matrícul
       const cambio = await transaccion(rol);
       const pid = await pidDe(cambio);
       const borrado = cambio.query(
-        `DELETE FROM matricula_clases WHERE matricula_id = $1::uuid AND clase_id = $2::uuid`,
+        `DELETE FROM matricula_horarios mh USING clases c
+          WHERE mh.matricula_id = $1::uuid AND c.id = $2::uuid AND c.academia_id = mh.academia_id
+            AND c.dia_semana = mh.dia_semana AND c.hora_inicio = mh.hora_inicio`,
         [cliente.matriculaId, c1.id],
       );
       const resultado = borrado.then(
@@ -149,7 +153,8 @@ describe('el trigger de matricula_clases y el cierre concurrente de la matrícul
       const cambio = await transaccion(rol);
       const pid = await pidDe(cambio);
       const insercion = cambio.query(
-        `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)`,
+        `INSERT INTO matricula_horarios (academia_id, matricula_id, dia_semana, hora_inicio, nivel)
+         SELECT $1::uuid, $2::uuid, c.dia_semana, c.hora_inicio, c.nivel FROM clases c WHERE c.id = $3::uuid`,
         [A.id, cliente.matriculaId, c2.id],
       );
 

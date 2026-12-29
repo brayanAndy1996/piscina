@@ -8,18 +8,19 @@ import { instanteEnLima } from './ventana';
 const HOY = '2026-12-14'; // lunes
 const A_LAS_1930 = instanteEnLima(HOY, '19:30');
 
-/** El alumno de la escena: su clase normal de los lunes de 18:00 a 19:00, con 12 clases y 3 usadas; C, la clase de los lunes de 19:00 a 20:00, activa, con aforo 20 y 5 lugares ocupados. */
+/** El alumno de la escena: su clase normal de los lunes de 18:00 a 19:00, con 12 clases y 3 usadas; C, la clase de los lunes de 19:00 a 20:00, activa, con cupo 20 en su hora y 5 lugares ocupados. */
 const base: EntradaDeLaAutorizacion = {
   ahora: A_LAS_1930,
   hoy: HOY,
   diaIsoDeHoy: 1,
   toleranciaMinutos: 10,
   alumnoInactivo: false,
-  yaTieneAsistenciaHoy: false,
+  yaTieneAsistenciaAEsaHora: false,
   matricula: { clasesTotales: 12, clasesUsadas: 3 },
   pagoEnVerificacion: false,
   sesionesDeHoy: [{ horaInicio: '18:00', horaFin: '19:00' }],
-  clase: { activo: true, diaSemana: 1, horaInicio: '19:00', horaFin: '20:00', aforo: 20 },
+  clase: { activo: true, diaSemana: 1, horaInicio: '19:00', horaFin: '20:00' },
+  cupo: 20,
   claseCerrada: false,
   ocupacion: 5,
 };
@@ -27,12 +28,12 @@ const base: EntradaDeLaAutorizacion = {
 const con = (cambios: Partial<EntradaDeLaAutorizacion>): EntradaDeLaAutorizacion => ({ ...base, ...cambios });
 
 describe('cuposLibres', () => {
-  it('es el aforo menos la ocupación', () => {
+  it('es el cupo menos la ocupación', () => {
     expect(cuposLibres(20, 5)).toBe(15);
     expect(cuposLibres(20, 19)).toBe(1);
   });
 
-  it('nunca es negativo: con la clase llena o por encima del aforo es 0', () => {
+  it('nunca es negativo: con la clase llena o por encima del cupo es 0', () => {
     expect(cuposLibres(20, 20)).toBe(0);
     expect(cuposLibres(20, 23)).toBe(0);
   });
@@ -90,7 +91,7 @@ describe('decidirAutorizacion', () => {
   });
 
   it('b) ya tiene una asistencia hoy', () => {
-    expect(decidirAutorizacion(con({ yaTieneAsistenciaHoy: true }))).toEqual({
+    expect(decidirAutorizacion(con({ yaTieneAsistenciaAEsaHora: true }))).toEqual({
       tipo: 'RECHAZO',
       codigo: 'ASISTENCIA_YA_REGISTRADA',
     });
@@ -168,7 +169,7 @@ describe('decidirAutorizacion', () => {
       ...base,
       ahora: instanteEnLima(HOY, '18:30'),
       alumnoInactivo: true,
-      yaTieneAsistenciaHoy: true,
+      yaTieneAsistenciaAEsaHora: true,
       matricula: null,
       pagoEnVerificacion: true,
       claseCerrada: true,
@@ -178,36 +179,36 @@ describe('decidirAutorizacion', () => {
     const orden = [
       decidirAutorizacion(todoMal),
       decidirAutorizacion({ ...todoMal, alumnoInactivo: false }),
-      decidirAutorizacion({ ...todoMal, alumnoInactivo: false, yaTieneAsistenciaHoy: false }),
+      decidirAutorizacion({ ...todoMal, alumnoInactivo: false, yaTieneAsistenciaAEsaHora: false }),
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         pagoEnVerificacion: false,
       }),
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         matricula: { clasesTotales: 12, clasesUsadas: 12 },
       }),
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         matricula: { clasesTotales: 12, clasesUsadas: 0 },
       }),
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         matricula: { clasesTotales: 12, clasesUsadas: 0 },
         ahora: instanteEnLima(HOY, '19:30'),
       }),
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         matricula: { clasesTotales: 12, clasesUsadas: 0 },
         ahora: instanteEnLima(HOY, '19:30'),
         clase: base.clase,
@@ -215,7 +216,7 @@ describe('decidirAutorizacion', () => {
       decidirAutorizacion({
         ...todoMal,
         alumnoInactivo: false,
-        yaTieneAsistenciaHoy: false,
+        yaTieneAsistenciaAEsaHora: false,
         matricula: { clasesTotales: 12, clasesUsadas: 0 },
         ahora: instanteEnLima(HOY, '19:30'),
         clase: base.clase,

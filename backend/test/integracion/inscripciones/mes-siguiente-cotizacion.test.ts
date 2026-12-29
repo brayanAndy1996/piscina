@@ -1,4 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): precio fijo y todas las clases del plan; sin `esProporcional`.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el nivel y los ids de clases dejan de decidir la selección (se manda `horario`): se retiran los casos de otro nivel, de otra academia y de una clase inexistente.
+// Actualizada por la 039c (spec 039-cobro, criterios 28, 30 y 41; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): no hay ventana ni aperturas; los meses elegibles van de M a M+12 y `MES_CAMBIO` queda para lo que está fuera.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -25,6 +29,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { crearPlanDePrueba } from '../../utilidades/planes-clases';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 3 (crítico, HU-34, RN-25, D-03, DR-1 y DR-3 de 010): `POST /api/a/{nombreCorto}/inscripcion/cotizacion` admite `mes` opcional (`{ planId, nivel, claseIds, mes? }`, estricto). Sin `mes`, o con `mes` igual a M, es el criterio 11 de 005. Con M+1 y la ventana
 // abierta aplica el plan disponible para M+1 (409 `PLAN_NO_DISPONIBLE`), las reglas de selección (409 `SELECCION_NO_VALIDA`) y la cotización del mes siguiente (desde el día 1, tope del plan, redondeo hacia arriba una sola vez). Con otro mes, 409 `MES_CAMBIO` con
@@ -57,11 +62,11 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
   };
 
   describe('diciembre con el plan de S/ 120.00 (13 ocurrencias, tope 12)', () => {
-    it('criterio 3: el 27/11 con `mes: 2026-12` cotiza desde el día 1: 12 clases, S/ 120.00, no proporcional, fechaInicio 2026-12-01 y fechaFin 2026-12-31', async () => {
+    it('criterio 3: el 27/11 con `mes: 2026-12` cotiza desde el día 1: 12 clases, S/ 120.00, fechaInicio 2026-12-01 y fechaFin 2026-12-31', async () => {
       const respuesta = await cotizarPublico(ctx, cuerpo(MES_DIC));
 
       expect(cotizacionDe(respuesta)).toEqual({
-        mes: '2026-12',
+        periodo: periodoDe('2026-12'),
         fechaInicio: '2026-12-01',
         fechaFin: '2026-12-31',
         clasesRestantes: 13,
@@ -69,18 +74,16 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         clasesPorMes: 12,
         precioPlan: '120.00',
         monto: '120.00',
-        esProporcional: false,
       });
     });
 
-    it('criterio 3: el resultado no depende del instante dentro de la ventana: el 26/11 a las 00:00:00.000 y el 30/11 a las 23:59:59.999 dan la misma cotización de diciembre', async () => {
+    it('criterio 3: el resultado no depende del instante de fin de mes: el 26/11 a las 00:00:00.000 y el 30/11 a las 23:59:59.999 dan la misma cotización de diciembre', async () => {
       const esperada = {
-        mes: '2026-12',
+        periodo: periodoDe('2026-12'),
         fechaInicio: '2026-12-01',
         clasesRestantes: 13,
         clasesTotales: 12,
         monto: '120.00',
-        esProporcional: false,
       };
       for (const instante of [INSTANTE.primeroDeLaVentana, INSTANTE.ultimoDeLaVentana]) {
         en(ctx, esc, instante);
@@ -94,14 +97,19 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
       const conM = await cotizarPublico(ctx, cuerpo(MES_NOV));
 
       const esperada = cotizacionEsperada(esc.e.plan, clasesDeLaSemana(), INSTANTE.viernes27);
-      expect(esperada).toMatchObject({ mes: '2026-11', clasesRestantes: 2, clasesTotales: 2, monto: '20.00' });
+      expect(esperada).toMatchObject({
+        periodo: periodoDe('2026-11'),
+        clasesRestantes: 2,
+        clasesTotales: 12,
+        monto: '120.00',
+      });
       expect(cotizacionDe(sin)).toEqual(esperada);
       expect(cotizacionDe(conM)).toEqual(esperada);
     });
   });
 
-  describe('el tope del plan y el redondeo hacia arriba una sola vez (D-03)', () => {
-    it('criterio 3: el 28/01/2027, plan de S/ 100.00 y 13 clases, lunes, miércoles y viernes, para febrero de 2027 (12 ocurrencias): 100 × 12 ÷ 13 = 92.31 → S/ 93.00 proporcional', async () => {
+  describe('el precio fijo y el redondeo hacia arriba una sola vez (D-03)', () => {
+    it('criterio 3: el 28/01/2027, plan de S/ 100.00 y 13 clases, lunes, miércoles y viernes, para febrero de 2027 (12 ocurrencias): S/ 100.00 y 13 clases, sin importar las 12 fechas', async () => {
       const plan = await crearPlanDePrueba(A(), {
         nombre: 'Plan de 13 clases',
         veces_por_semana: 3,
@@ -119,15 +127,14 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
       );
 
       expect(cotizacionDe(respuesta)).toEqual({
-        mes: '2027-02',
+        periodo: periodoDe('2027-02'),
         fechaInicio: '2027-02-01',
         fechaFin: '2027-02-28',
         clasesRestantes: 12,
-        clasesTotales: 12,
+        clasesTotales: 13,
         clasesPorMes: 13,
         precioPlan: '100.00',
-        monto: '93.00',
-        esProporcional: true,
+        monto: '100.00',
       });
     });
 
@@ -147,7 +154,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         cuerpoDeCotizacion({ planId: plan.id, claseIds: clasesDeLaSemana().map((c) => c.id), mes: MES_DIC }),
       );
 
-      expect(cotizacionDe(respuesta)).toMatchObject({ precioPlan: '120.50', monto: '121.00', esProporcional: false });
+      expect(cotizacionDe(respuesta)).toMatchObject({ precioPlan: '120.50', monto: '121.00' });
     });
 
     it('criterio 3: el monto es texto con dos decimales (`Decimal`), nunca un número de coma flotante', async () => {
@@ -217,10 +224,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
         'una franja que el plan no permite (lunes a las 08:00)',
         () => [esc.e.lunes08.id, esc.e.miercoles.id, esc.e.viernes.id],
       ],
-      ['otro nivel (lunes INTERMEDIO)', () => [esc.e.intermedioLunes.id, esc.e.miercoles.id, esc.e.viernes.id]],
-      ['menos clases que las veces por semana', () => [esc.e.lunes.id]],
-      ['una clase de otra academia', () => [esc.e.lunesB.id, esc.e.miercoles.id, esc.e.viernes.id]],
-      ['una clase que no existe', () => ['3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f', esc.e.miercoles.id, esc.e.viernes.id]],
+      ['menos días que las veces por semana', () => [esc.e.lunes.id]],
     ])('criterio 3: %s responde 409 SELECCION_NO_VALIDA para M+1', async (_nombre, claseIds) => {
       const respuesta = await cotizarPublico(
         ctx,
@@ -231,10 +235,9 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
     });
 
     it.each([
-      ['M+2 (enero de 2027) con la ventana abierta', MES_ENE_2027, INSTANTE.viernes27],
       ['un mes pasado (octubre)', '2026-10', INSTANTE.viernes27],
-      ['el mes del año siguiente', '2027-11', INSTANTE.viernes27],
-      ['M+1 con la ventana cerrada (el 25/11 a las 23:59:59.999)', MES_DIC, INSTANTE.antesDeLaVentana],
+      ['M+13 (diciembre de 2027)', '2027-12', INSTANTE.viernes27],
+      ['un año lejano', '2031-11', INSTANTE.viernes27],
     ])('criterio 3: %s responde 409 MES_CAMBIO con `detalles.mes` igual a M', async (_nombre, mes, instante) => {
       en(ctx, esc, instante);
 
@@ -242,6 +245,18 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
 
       expect([respuesta.status, codigoDe(respuesta)], respuesta.texto).toEqual([409, 'MES_CAMBIO']);
       expect(detallesDe(respuesta)['mes']).toBe(MES_NOV);
+    });
+
+    it.each([
+      ['M+1 antes de la antigua ventana (el 25/11 a las 23:59:59.999)', MES_DIC, INSTANTE.antesDeLaVentana],
+      ['M+2 (enero de 2027)', MES_ENE_2027, INSTANTE.viernes27],
+      ['M+12 (noviembre de 2027)', '2027-11', INSTANTE.viernes27],
+    ])('039 criterio 29: %s se cotiza sin apertura ni ventana', async (_nombre, mes, instante) => {
+      en(ctx, esc, instante);
+
+      const respuesta = await cotizarPublico(ctx, cuerpo(mes));
+
+      expect(cotizacionDe(respuesta)).toMatchObject({ periodo: periodoDe(mes), fechaInicio: `${mes}-01` });
     });
 
     it('criterio 3: el 1/12 a las 00:00:00.000 diciembre ya es M (cotiza desde hoy) y noviembre ya no es de inscripción (MES_CAMBIO con `detalles.mes` 2026-12)', async () => {
@@ -261,12 +276,11 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
       const respuesta = await cotizarPublico(ctx, cuerpo(MES_ENE_2027));
 
       expect(cotizacionDe(respuesta)).toMatchObject({
-        mes: '2027-01',
+        periodo: periodoDe('2027-01'),
         fechaInicio: '2027-01-01',
         fechaFin: '2027-01-31',
         clasesTotales: 12,
         monto: '120.00',
-        esProporcional: false,
       });
     });
   });
@@ -306,7 +320,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
 
       const respuesta = await cotizarPublico(ctx, cuerpo(MES_DIC));
 
-      expect(cotizacionDe(respuesta)).toMatchObject({ mes: '2026-12', monto: '120.00' });
+      expect(cotizacionDe(respuesta)).toMatchObject({ periodo: periodoDe('2026-12'), monto: '120.00' });
       expect(await instantaneaDeLaAcademia(A())).toBe(antes);
       expect(await contarAuditoria(A())).toBe(auditoria);
       expect(ctx.correo.mensajes).toEqual([]);
@@ -325,7 +339,7 @@ describe('la cotización del mes siguiente (criterio 3)', () => {
 
       expect(todasEsperaron, 'la cotización no debe esperar a las clases').toBe(false);
       expect(resultados[0]?.status, resultados[0]?.texto).toBe(200);
-      expect(resultados[0]?.body?.['cotizacion']).toMatchObject({ mes: '2026-12' });
+      expect(resultados[0]?.body?.['cotizacion']).toMatchObject({ periodo: periodoDe('2026-12') });
     });
   });
 });

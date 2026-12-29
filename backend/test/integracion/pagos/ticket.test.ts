@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): el administrador que cobra abre su caja de hoy (cada persona cobra con la suya). Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -29,6 +30,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { crearCajaDePrueba } from '../../utilidades/caja';
 import { filaPagoValida, insertarPago, LEYENDA_DEL_TICKET } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 26 (crítico en el aislamiento y el permiso; prueba obligatoria en el contenido; HU-07, D-09, D-23): `GET /api/pagos/{id}/ticket` (`REGISTRAR_INSCRIPCION_Y_COBRO`) responde 200 con `{ ticket }`
 // (`ticketSchema`, estricto): academia (`nombre`, `telefono`), `numero`, `fechaHora` (de la confirmación, en ISO), alumno (`nombres` y `apellidos`, sin DNI; DR-4), concepto (`INSCRIPCION`), plan, mes, método,
@@ -89,7 +91,8 @@ describe('ticket interno del pago (criterio 26)', () => {
       expect(Object.keys(ticket['alumno'] as Objeto).sort()).toEqual(['apellidos', 'nombres']);
       expect(ticket['numeroOperacion'] ?? null, 'el efectivo no lleva número de operación').toBeNull();
       expect(respuesta.texto).toContain(e.plan.nombre);
-      expect(respuesta.texto).toContain('2026-11');
+      expect(ticket['periodo']).toEqual(periodoDe('2026-11'));
+      expect(ticket).not.toHaveProperty('mes');
     });
 
     it('criterio 26: lleva quién cobró (nombres y apellidos de la secretaria o del administrador) y nunca el DNI de nadie', async () => {

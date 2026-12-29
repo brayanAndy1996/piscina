@@ -1,4 +1,4 @@
-import type { ConceptoMovimiento, EstadoCaja, MetodoPago, TipoDescuento } from '@aquagestion/contratos';
+import type { ConceptoMovimiento, EstadoCaja, MetodoPago } from '@aquagestion/contratos';
 import { type Fragmento, sql, type TransaccionAcademia, vacio } from '../../infraestructura/prisma';
 import { alcanceDeCajas, condicionDeAlcance } from './alcance';
 
@@ -28,8 +28,6 @@ export interface FiltrosDeIngresosPorRango extends AlcanceDeLectura, RangoDeLect
   readonly metodo?: MetodoPago | undefined;
   readonly concepto?: ConceptoMovimiento | undefined;
   readonly planId?: string | undefined;
-  /** El código ya normalizado (mayúsculas, sin espacios). */
-  readonly codigo?: string | undefined;
 }
 
 export interface FiltrosDeEgresosPorRango extends AlcanceDeLectura, RangoDeLectura {
@@ -47,18 +45,16 @@ const alcanceYPersona = (f: AlcanceDeLectura): Fragmento =>
       : sql`AND c.abierta_por = ${f.personaId}::uuid`
   }`;
 
-/** Las uniones de un ingreso con su pago, su matrícula y el código; cada tabla con la academia de la transacción. */
+/** Las uniones de un ingreso con su pago y su cobro (un ingreso, una fila, sean cuantos sean sus meses); cada tabla con la academia de la transacción. */
 const unionesDelIngreso = (tx: TransaccionAcademia): Fragmento => sql`
       LEFT JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid`;
+      LEFT JOIN cobros co ON co.academia_id = c.academia_id AND co.id = p.cobro_id AND co.academia_id = ${tx.academiaId}::uuid`;
 
-/** Los filtros de un ingreso: método, concepto, plan y código. */
+/** Los filtros de un ingreso: método, concepto y plan. */
 function filtrosDelIngreso(f: FiltrosDeIngresosPorRango): Fragmento {
   return sql`${f.metodo === undefined ? vacio : sql`AND m.metodo = ${f.metodo}::metodo_pago`}
        ${f.concepto === undefined ? vacio : sql`AND m.concepto = ${f.concepto}::concepto_movimiento_caja`}
-       ${f.planId === undefined ? vacio : sql`AND mt.plan_id = ${f.planId}::uuid`}
-       ${f.codigo === undefined ? vacio : sql`AND d.codigo = ${f.codigo}`}`;
+       ${f.planId === undefined ? vacio : sql`AND co.plan_id = ${f.planId}::uuid`}`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -122,41 +118,105 @@ export async function leerEgresosAgregadosPorRango(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// Descuentos de los ingresos (R1)
+// Cobros con el monto ajustado (R1 y R9; 039, criterios 12 y 13)
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** Lo guardado en la matrícula de un ingreso con código, con las columnas de `FilaDeMatriculaConDescuento` de los pagos, y el monto del ingreso. */
-export interface FilaDeIngresoConCodigo {
-  readonly monto: string;
-  readonly monto_calculado: string;
-  readonly monto_ajustado: string | null;
-  readonly precio_plan: string;
-  readonly clases_por_mes_plan: number;
-  readonly clases_totales: number;
-  readonly descuento_codigo: string;
-  readonly descuento_tipo: TipoDescuento;
-  readonly descuento_valor: string;
+/** Los filtros de los cobros ajustados: los de los ingresos y, opcional, quién ajustó (R9). */
+export interface FiltrosDeCobrosAjustados extends FiltrosDeIngresosPorRango {
+  readonly ajustadoPorId?: string | undefined;
 }
 
-/** Los ingresos del rango cuya matrícula usó un código (con todos los filtros), para sumar sus descuentos con las funciones de la 015. */
-export async function leerIngresosConCodigoPorRango(
+/** Lo que R1 suma de cada cobro ajustado: lo cobrado y lo que se había calculado. */
+export interface FilaDeMontosAjustados {
+  readonly monto: string;
+  readonly monto_calculado: string;
+}
+
+/** Un cobro ajustado con lo que muestra R9, por la fecha de la caja en que entró. Nunca el DNI ni el comprobante. */
+export interface FilaDeCobroAjustado extends FilaDeMontosAjustados {
+  readonly fecha: string;
+  readonly concepto: ConceptoMovimiento;
+  readonly metodo: MetodoPago;
+  readonly alumno_nombres: string;
+  readonly alumno_apellidos: string;
+  readonly plan: string;
+  /** El primer mes del cobro (`AAAA-MM`) y cuántos meses cubre. */
+  readonly mes: string;
+  readonly meses: number;
+  readonly motivo: string;
+  readonly ajustado_por_id: string;
+  readonly ajustado_por_nombres: string;
+  readonly ajustado_por_apellidos: string;
+}
+
+/**
+ * Los cobros ajustados: ingresos cuyo pago está confirmado y cuyo cobro tiene un monto ajustado, del rango, del alcance y con los filtros. Es el único fragmento que decide qué
+ * es un cobro ajustado: lo usan R1 (`ajustes`) y R9, así que no pueden divergir. El pago y el cobro de cada ingreso se buscan por su llave, uno por uno (`LATERAL … OFFSET 0`):
+ * sin estadísticas, el planificador cruzaba todos los pagos con todos los movimientos (21 s con 5 000 cobros).
+ */
+function cobrosAjustadosDesde(
   tx: TransaccionAcademia,
-  filtros: FiltrosDeIngresosPorRango,
-): Promise<FilaDeIngresoConCodigo[]> {
-  return tx.cliente.$queryRaw<FilaDeIngresoConCodigo[]>`
-    SELECT m.monto::text AS monto, mt.monto_calculado::text AS monto_calculado, mt.monto_ajustado::text AS monto_ajustado,
-           mt.precio_plan::text AS precio_plan, mt.clases_por_mes_plan::int AS clases_por_mes_plan, mt.clases_totales::int AS clases_totales,
-           d.codigo AS descuento_codigo, mt.descuento_tipo::text AS descuento_tipo, mt.descuento_valor::text AS descuento_valor
+  filtros: FiltrosDeCobrosAjustados,
+  uniones: Fragmento = vacio,
+): Fragmento {
+  return sql`
       FROM cajas c
       JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
-      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid
+      CROSS JOIN LATERAL (
+        SELECT p.alumno_id, p.cobro_id FROM pagos p
+         WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = m.pago_id AND p.estado = 'CONFIRMADO'::estado_pago
+        OFFSET 0
+      ) p
+      CROSS JOIN LATERAL (
+        SELECT co.plan_id, co.anio, co.mes, co.meses, co.monto_calculado, co.motivo_ajuste, co.ajustado_por FROM cobros co
+         WHERE co.academia_id = ${tx.academiaId}::uuid AND co.id = p.cobro_id AND co.monto_ajustado IS NOT NULL
+        OFFSET 0
+      ) co
+      ${uniones}
      WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
        AND m.tipo = 'INGRESO'::tipo_movimiento_caja
        ${alcanceYPersona(filtros)}
-       ${filtrosDelIngreso(filtros)}`;
+       ${filtrosDelIngreso(filtros)}
+       ${filtros.ajustadoPorId === undefined ? vacio : sql`AND co.ajustado_por = ${filtros.ajustadoPorId}::uuid`}`;
+}
+
+/** Lo cobrado y lo calculado de cada cobro ajustado del rango, para los totales de R1. */
+export async function leerMontosAjustadosPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeCobrosAjustados,
+): Promise<FilaDeMontosAjustados[]> {
+  return tx.cliente.$queryRaw<FilaDeMontosAjustados[]>`
+    SELECT m.monto::text AS monto, co.monto_calculado::text AS monto_calculado ${cobrosAjustadosDesde(tx, filtros)}`;
+}
+
+/** Cuántos cobros ajustados hay en el rango (para el tope de filas, antes de traer el detalle). */
+export async function contarCobrosAjustadosPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeCobrosAjustados,
+): Promise<number> {
+  const [fila] = await tx.cliente.$queryRaw<{ cantidad: number }[]>`
+    SELECT count(*)::int AS cantidad ${cobrosAjustadosDesde(tx, filtros)}`;
+  return fila?.cantidad ?? 0;
+}
+
+/** Los cobros ajustados uno por uno, por fecha de la caja, hora y número de movimiento. */
+export async function leerCobrosAjustadosPorRango(
+  tx: TransaccionAcademia,
+  filtros: FiltrosDeCobrosAjustados,
+): Promise<FilaDeCobroAjustado[]> {
+  const uniones = sql`
+      JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
+      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = co.ajustado_por AND u.academia_id = ${tx.academiaId}::uuid`;
+  return tx.cliente.$queryRaw<FilaDeCobroAjustado[]>`
+    SELECT c.fecha::text AS fecha, m.concepto::text AS concepto, m.metodo::text AS metodo, m.monto::text AS monto,
+           co.monto_calculado::text AS monto_calculado, co.motivo_ajuste AS motivo,
+           lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0') AS mes, co.meses::int AS meses,
+           a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
+           u.id::text AS ajustado_por_id, u.nombres AS ajustado_por_nombres, u.apellidos AS ajustado_por_apellidos
+      ${cobrosAjustadosDesde(tx, filtros, uniones)}
+     ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -192,13 +252,15 @@ export interface FilaDeCobro {
   readonly alumno_nombres: string | null;
   readonly alumno_apellidos: string | null;
   readonly plan: string | null;
+  /** El primer mes `AAAA-MM` y cuántos: los del cobro, o el mes de la fecha de la clase particular (uno). */
   readonly mes: string | null;
+  readonly meses: number | null;
   readonly numero_operacion: string | null;
   readonly detalle: string | null;
 }
 
 /**
- * Los ingresos del rango uno por uno, por fecha de la caja, hora y número de movimiento, con la persona de la caja, el alumno, el plan, el mes de la matrícula (o de la fecha
+ * Los ingresos del rango uno por uno, por fecha de la caja, hora y número de movimiento, con la persona de la caja, el alumno, el plan, los meses del cobro (o el de la fecha
  * de la clase particular), el número de operación que escribió la persona y, en un ajuste, su motivo. Nunca el DNI, el comprobante ni la forma normalizada del número.
  */
 export async function leerIngresosConDetallePorRango(
@@ -210,8 +272,9 @@ export async function leerIngresosConDetallePorRango(
            u.nombres AS persona_nombres, u.apellidos AS persona_apellidos,
            m.concepto::text AS concepto, m.metodo::text AS metodo, m.monto::text AS monto,
            a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
-           CASE WHEN mt.id IS NOT NULL THEN lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0')
+           CASE WHEN co.id IS NOT NULL THEN lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0')
                 WHEN cp.id IS NOT NULL THEN to_char(cp.fecha, 'YYYY-MM') END AS mes,
+           CASE WHEN co.id IS NOT NULL THEN co.meses::int WHEN cp.id IS NOT NULL THEN 1 END AS meses,
            p.numero_operacion AS numero_operacion,
            CASE WHEN m.concepto = 'AJUSTE'::concepto_movimiento_caja THEN m.descripcion END AS detalle
       FROM cajas c
@@ -219,93 +282,13 @@ export async function leerIngresosConDetallePorRango(
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.abierta_por AND u.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = m.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = mt.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN cobros co ON co.academia_id = c.academia_id AND co.id = p.cobro_id AND co.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
       LEFT JOIN clases_particulares cp ON cp.academia_id = c.academia_id AND cp.id = p.clase_particular_id AND cp.academia_id = ${tx.academiaId}::uuid
      WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
        AND m.tipo = 'INGRESO'::tipo_movimiento_caja
        ${alcanceYPersona(filtros)}
-     ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
-// Usos de códigos de descuento (R9)
-// ---------------------------------------------------------------------------------------------------------------------
-
-/** El rango, el alcance y el código opcional (ya normalizado) de los usos de R9. */
-export interface FiltrosDeUsosDeDescuento extends AlcanceDeLectura, RangoDeLectura {
-  readonly codigo?: string | undefined;
-}
-
-/**
- * Un uso de un código (criterio 29): un ingreso con código cuyo pago está confirmado, con la fecha de la caja en que entró. Trae las columnas de `FilaDeMatriculaConDescuento`
- * (lo guardado en la matrícula, con lo que la 015 calcula el total sin descuento y el monto descontado) y el tipo y valor actuales del código para la tabla por código.
- */
-export interface FilaDeUsoDeDescuento extends FilaDeIngresoConCodigo {
-  readonly fecha: string;
-  readonly alumno_nombres: string | null;
-  readonly alumno_apellidos: string | null;
-  readonly plan: string | null;
-  readonly mes: string;
-  readonly metodo: MetodoPago;
-  /** El tipo y el valor del código tal como están hoy en `descuentos`. */
-  readonly codigo_tipo: TipoDescuento;
-  readonly codigo_valor: string;
-}
-
-/** Los ingresos con código de la matrícula y con el pago confirmado, del rango y del alcance (una matrícula reservada o con el pago en verificación no es un uso, P6). */
-function usosDeDescuentoDesde(tx: TransaccionAcademia, filtros: FiltrosDeUsosDeDescuento): Fragmento {
-  return sql`
-      FROM cajas c
-      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
-      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
-       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
-       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
-       AND p.estado = 'CONFIRMADO'::estado_pago
-       ${alcanceYPersona(filtros)}
-       ${filtros.codigo === undefined ? vacio : sql`AND d.codigo = ${filtros.codigo}`}`;
-}
-
-/** Cuántos usos hay en el rango (para el tope de filas, antes de traer el detalle). */
-export async function contarUsosDeDescuentoPorRango(
-  tx: TransaccionAcademia,
-  filtros: FiltrosDeUsosDeDescuento,
-): Promise<number> {
-  const [fila] = await tx.cliente.$queryRaw<{ cantidad: number }[]>`
-    SELECT count(*)::int AS cantidad ${usosDeDescuentoDesde(tx, filtros)}`;
-  return fila?.cantidad ?? 0;
-}
-
-/** Los usos del rango uno por uno, por fecha de la caja, hora y número de movimiento. Nunca el DNI ni el comprobante del alumno. */
-export async function leerUsosDeDescuentoPorRango(
-  tx: TransaccionAcademia,
-  filtros: FiltrosDeUsosDeDescuento,
-): Promise<FilaDeUsoDeDescuento[]> {
-  return tx.cliente.$queryRaw<FilaDeUsoDeDescuento[]>`
-    SELECT c.fecha::text AS fecha, m.metodo::text AS metodo, m.monto::text AS monto,
-           a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos, pl.nombre AS plan,
-           lpad(mt.anio::text, 4, '0') || '-' || lpad(mt.mes::text, 2, '0') AS mes,
-           mt.monto_calculado::text AS monto_calculado, mt.monto_ajustado::text AS monto_ajustado,
-           mt.precio_plan::text AS precio_plan, mt.clases_por_mes_plan::int AS clases_por_mes_plan, mt.clases_totales::int AS clases_totales,
-           d.codigo AS descuento_codigo, mt.descuento_tipo::text AS descuento_tipo, mt.descuento_valor::text AS descuento_valor,
-           d.tipo::text AS codigo_tipo, d.valor::text AS codigo_valor
-      FROM cajas c
-      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
-      JOIN pagos p ON p.academia_id = c.academia_id AND p.id = m.pago_id AND p.academia_id = ${tx.academiaId}::uuid
-      JOIN matriculas mt ON mt.academia_id = c.academia_id AND mt.id = p.matricula_id AND mt.academia_id = ${tx.academiaId}::uuid
-      JOIN descuentos d ON d.academia_id = c.academia_id AND d.id = mt.descuento_id AND d.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
-      LEFT JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = mt.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
-     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
-       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
-       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
-       AND p.estado = 'CONFIRMADO'::estado_pago
-       ${alcanceYPersona(filtros)}
-       ${filtros.codigo === undefined ? vacio : sql`AND d.codigo = ${filtros.codigo}`}
      ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
 }
 
@@ -340,8 +323,12 @@ export interface FilaDeCajaDelRango {
   readonly ingresos_transferencia: string;
   readonly egresos_efectivo: string;
   readonly cierre_monto_declarado: string | null;
-  readonly cierre_diferencia: string | null;
   readonly cierre_esperado_efectivo: string | null;
+  readonly cierre_ingresos_yape: string | null;
+  readonly cierre_ingresos_transferencia: string | null;
+  readonly cierre_declarado_yape: string | null;
+  readonly cierre_declarado_transferencia: string | null;
+  readonly cierre_recibido_por: string | null;
   readonly cierre_tardio: boolean | null;
   readonly cierre_observacion: string | null;
   readonly cierre_cerrado_por_nombres: string | null;
@@ -362,8 +349,10 @@ export async function leerCajasPorRango(
            u.nombres AS persona_nombres, u.apellidos AS persona_apellidos,
            s.ingresos_efectivo::text AS ingresos_efectivo, s.ingresos_yape::text AS ingresos_yape,
            s.ingresos_transferencia::text AS ingresos_transferencia, s.egresos_efectivo::text AS egresos_efectivo,
-           uc.monto_declarado::text AS cierre_monto_declarado, uc.diferencia::text AS cierre_diferencia,
-           uc.esperado_efectivo::text AS cierre_esperado_efectivo, uc.tardio AS cierre_tardio, uc.observacion AS cierre_observacion,
+           uc.monto_declarado::text AS cierre_monto_declarado, uc.esperado_efectivo::text AS cierre_esperado_efectivo,
+           uc.ingresos_yape::text AS cierre_ingresos_yape, uc.ingresos_transferencia::text AS cierre_ingresos_transferencia,
+           uc.declarado_yape::text AS cierre_declarado_yape, uc.declarado_transferencia::text AS cierre_declarado_transferencia,
+           uc.recibido_por AS cierre_recibido_por, uc.tardio AS cierre_tardio, uc.observacion AS cierre_observacion,
            uc.nombres AS cierre_cerrado_por_nombres, uc.apellidos AS cierre_cerrado_por_apellidos, uc.cerrado_en AS cierre_cerrado_en
       FROM cajas c
       JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = c.abierta_por AND u.academia_id = ${tx.academiaId}::uuid
@@ -376,7 +365,8 @@ export async function leerCajasPorRango(
          WHERE m.academia_id = c.academia_id AND m.caja_id = c.id AND m.academia_id = ${tx.academiaId}::uuid
       ) s
       LEFT JOIN LATERAL (
-        SELECT k.monto_declarado, k.diferencia, k.esperado_efectivo, k.tardio, k.observacion, k.cerrado_en, cp.nombres, cp.apellidos
+        SELECT k.monto_declarado, k.esperado_efectivo, k.ingresos_yape, k.ingresos_transferencia, k.declarado_yape, k.declarado_transferencia,
+               k.recibido_por, k.tardio, k.observacion, k.cerrado_en, cp.nombres, cp.apellidos
           FROM cierres_caja k
           JOIN usuarios cp ON cp.academia_id = k.academia_id AND cp.id = k.cerrado_por AND cp.academia_id = ${tx.academiaId}::uuid
          WHERE k.academia_id = c.academia_id AND k.caja_id = c.id AND k.reabierto_en IS NULL AND k.academia_id = ${tx.academiaId}::uuid
@@ -387,4 +377,111 @@ export async function leerCajasPorRango(
        AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
        ${alcanceYPersona(filtros)}
      ORDER BY c.fecha, c.abierta_en, c.id`;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Inscripciones en línea pagadas (044)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/**
+ * Las inscripciones en línea pagadas por Yape o transferencia (spec 044, criterios 5 a 7): el ingreso de una inscripción en una caja con fecha en el rango, cuyo pago está
+ * confirmado y cuyo cobro es de una solicitud que la persona envió sola (`registrada_por` nulo). Es el único fragmento que decide qué entra: lo usan el conteo por día y
+ * el detalle. Parte de la caja, como R9, y busca el pago, el cobro y la solicitud por su llave, uno por uno (`LATERAL … OFFSET 0`, ver `cobrosAjustadosDesde`). Un cobro
+ * tiene como mucho un pago confirmado y un pago entra una sola vez a la caja: una fila por inscripción, sean cuantos sean sus meses.
+ */
+function inscripcionesEnLineaDesde(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+  uniones: Fragmento = vacio,
+): Fragmento {
+  return sql`
+      FROM cajas c
+      JOIN movimientos_caja m ON m.academia_id = c.academia_id AND m.caja_id = c.id
+      CROSS JOIN LATERAL (
+        SELECT p.alumno_id, p.cobro_id, p.registrado_en, p.registrado_por, p.verificado_por, p.numero_operacion, p.fecha_operacion,
+               p.comprobante_clave
+          FROM pagos p
+         WHERE p.academia_id = ${tx.academiaId}::uuid AND p.id = m.pago_id AND p.estado = 'CONFIRMADO'::estado_pago
+        OFFSET 0
+      ) p
+      CROSS JOIN LATERAL (
+        SELECT co.solicitud_id, co.plan_id, co.anio, co.mes, co.meses FROM cobros co
+         WHERE co.academia_id = ${tx.academiaId}::uuid AND co.id = p.cobro_id
+        OFFSET 0
+      ) co
+      CROSS JOIN LATERAL (
+        SELECT s.id FROM solicitudes_inscripcion s
+         WHERE s.academia_id = ${tx.academiaId}::uuid AND s.id = co.solicitud_id AND s.registrada_por IS NULL
+        OFFSET 0
+      ) s
+      ${uniones}
+     WHERE c.academia_id = ${tx.academiaId}::uuid AND m.academia_id = ${tx.academiaId}::uuid
+       AND c.fecha >= ${filtros.desde}::date AND c.fecha <= ${filtros.hasta}::date
+       AND m.tipo = 'INGRESO'::tipo_movimiento_caja
+       AND m.concepto = 'INSCRIPCION'::concepto_movimiento_caja
+       AND m.metodo IN ('YAPE'::metodo_pago, 'TRANSFERENCIA'::metodo_pago)
+       ${alcanceYPersona(filtros)}`;
+}
+
+/** Cuántas inscripciones en línea pagadas hay en cada día del rango (solo los días con alguna), en orden. Para los topes y las partes del archivo. */
+export async function contarInscripcionesEnLineaPorDia(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+): Promise<{ fecha: string; cantidad: number }[]> {
+  return tx.cliente.$queryRaw<{ fecha: string; cantidad: number }[]>`
+    SELECT c.fecha::text AS fecha, count(*)::int AS cantidad ${inscripcionesEnLineaDesde(tx, filtros)}
+     GROUP BY c.fecha
+     ORDER BY c.fecha`;
+}
+
+/**
+ * Una inscripción en línea pagada con lo que muestra el reporte (044, criterio 10): es la única lectura de los reportes con el DNI y un celular. Las claves de los
+ * archivos no salen de la API: solo sirven para leer las imágenes del archivo.
+ */
+export interface FilaDeInscripcionEnLinea {
+  readonly fecha: string;
+  readonly enviado_en: Date;
+  readonly alumno_nombres: string;
+  readonly alumno_apellidos: string;
+  readonly dni: string;
+  readonly apoderado_nombres: string | null;
+  readonly apoderado_apellidos: string | null;
+  /** El del apoderado o, sin él, el del alumno. */
+  readonly celular: string;
+  readonly plan: string;
+  /** El primer mes del cobro (`AAAA-MM`) y cuántos meses cubre. */
+  readonly mes: string;
+  readonly meses: number;
+  readonly metodo: 'YAPE' | 'TRANSFERENCIA';
+  readonly numero_operacion: string;
+  readonly fecha_operacion: string;
+  readonly monto: string;
+  /** El comprobante lo registró recepción (WhatsApp o mostrador) y no la persona desde su enlace. */
+  readonly enviado_por_recepcion: boolean;
+  readonly verificado_por_nombres: string;
+  readonly verificado_por_apellidos: string;
+  readonly comprobante_clave: string;
+  readonly foto_clave: string | null;
+}
+
+/** Las inscripciones en línea pagadas del rango una por una, por fecha de la caja, hora del ingreso y número de movimiento. */
+export async function leerInscripcionesEnLineaPorRango(
+  tx: TransaccionAcademia,
+  filtros: AlcanceDeLectura & RangoDeLectura,
+): Promise<FilaDeInscripcionEnLinea[]> {
+  const uniones = sql`
+      JOIN alumnos a ON a.academia_id = c.academia_id AND a.id = p.alumno_id AND a.academia_id = ${tx.academiaId}::uuid
+      LEFT JOIN apoderados ap ON ap.academia_id = c.academia_id AND ap.alumno_id = a.id AND ap.academia_id = ${tx.academiaId}::uuid
+      JOIN planes pl ON pl.academia_id = c.academia_id AND pl.id = co.plan_id AND pl.academia_id = ${tx.academiaId}::uuid
+      JOIN usuarios u ON u.academia_id = c.academia_id AND u.id = p.verificado_por AND u.academia_id = ${tx.academiaId}::uuid`;
+  return tx.cliente.$queryRaw<FilaDeInscripcionEnLinea[]>`
+    SELECT c.fecha::text AS fecha, p.registrado_en AS enviado_en, a.nombres AS alumno_nombres, a.apellidos AS alumno_apellidos,
+           a.dni AS dni, ap.nombres AS apoderado_nombres, ap.apellidos AS apoderado_apellidos, coalesce(ap.telefono, a.telefono) AS celular,
+           pl.nombre AS plan, lpad(co.anio::text, 4, '0') || '-' || lpad(co.mes::text, 2, '0') AS mes, co.meses::int AS meses,
+           m.metodo::text AS metodo, p.numero_operacion AS numero_operacion, p.fecha_operacion::text AS fecha_operacion,
+           m.monto::text AS monto, p.registrado_por IS NOT NULL AS enviado_por_recepcion,
+           u.nombres AS verificado_por_nombres, u.apellidos AS verificado_por_apellidos,
+           p.comprobante_clave AS comprobante_clave, a.foto_clave AS foto_clave
+      ${inscripcionesEnLineaDesde(tx, filtros, uniones)}
+     ORDER BY c.fecha, m.registrado_en, m.numero, c.id`;
 }

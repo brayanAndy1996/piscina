@@ -59,7 +59,7 @@ function panelDe(
       estado: 'ALUMNO_ACTIVO',
       ...alumno,
     },
-    mensualidad: mensualidadDelPanel,
+    mensualidad: { pagadoHasta: null, proximoInicio: null, ...mensualidadDelPanel },
     mesesDeAsistencia: ['2026-11', '2026-10'],
     ...extra,
   };
@@ -122,6 +122,8 @@ function servidor(rol: 'ADMIN' | 'SECRETARIA' | 'ENTRENADOR' | 'ALUMNO', rutas: 
     [RUTA_RECUPERACIONES]: () => ({ estado: 200, cuerpo: { hoy: '2026-11-26', recuperaciones: [] } }),
     // Spec 014a: la sección «Mis fotos» del panel (su contenido lo prueba `multimedia/Multimedia.test.tsx`); aquí solo hace falta que la API responda.
     [RUTA_MIS_FOTOS]: () => ({ estado: 200, cuerpo: misFotos({ multimedia: [] }) }),
+    // Spec 041a: «Comentarios de los entrenadores» (su contenido lo prueba `comentarios/Comentarios.test.tsx`); aquí no hay ninguno.
+    'GET /api/mi-panel/comentarios': () => ({ estado: 200, cuerpo: { comentarios: [], hayMas: false } }),
     ...rutas,
   });
 }
@@ -193,6 +195,26 @@ describe('/panel del alumno: sus datos y su mensualidad (criterio 18)', () => {
     expect(seccion).toHaveTextContent('Vence el 30/11/2026');
     expect(seccion).toHaveTextContent('Diciembre: pagada');
     expect(seccion).toHaveTextContent('Para renovar, acércate a recepción');
+  });
+
+  it('dice «Pagado hasta» y el próximo mes pagado con las fechas de la API (039, criterio 46)', async () => {
+    servidor('ALUMNO', {
+      [RUTA_PANEL]: () => ({
+        estado: 200,
+        cuerpo: panelDe({
+          estado: 'AL_DIA',
+          actual: mensualidad('2026-11'),
+          siguiente: null,
+          pagadoHasta: '2027-03-31',
+          proximoInicio: '2027-05-01',
+        }),
+      }),
+    });
+    mostrar('/panel');
+    await screen.findByRole('region', { name: 'Mis datos' });
+    expect(mensualidadMostrada()).toHaveTextContent(
+      'Pagado hasta el 31/03/2027. Tu próximo mes pagado empieza el 01/05/2027.',
+    );
   });
 
   it('con el pago del mes siguiente en verificación lo dice', async () => {
@@ -459,8 +481,12 @@ describe('/panel del alumno: quién lo ve', () => {
       '/api/mi-panel/asistencias?mes=2026-11',
       // Spec 017b: «Cierres y recuperaciones» pide los cierres de la sesión, sin ningún id.
       '/api/mi-panel/cierres',
+      // Spec 045b: el aviso de las clases por programar, sin ningún id.
+      '/api/mi-panel/clases-por-programar',
       // Spec 018a: «Clases recuperables» pide las de la sesión, sin ningún id.
       '/api/mi-panel/clases-recuperables',
+      // Spec 041a: «Comentarios de los entrenadores», sin ningún id.
+      '/api/mi-panel/comentarios',
       // Spec 014a: «Mis fotos» pide la galería de la sesión, sin ningún id.
       '/api/mi-panel/multimedia',
       '/api/mi-panel/progreso',
@@ -508,6 +534,13 @@ describe('/panel del alumno: «Cierres y recuperaciones» (017b, criterio 39)', 
     expect(region.getByText(/La piscina estuvo cerrada de 10:00 a 12:00/)).toBeInTheDocument();
     expect(region.getByText('Feriado nacional')).toBeInTheDocument();
     expect(region.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('si la recuperación de esa clase no le toca, no dice que está por definir', async () => {
+    panel([{ ...DEL_ALUMNO, recuperacionNoLeToca: true }]);
+    mostrar('/panel');
+    expect(await screen.findByText('Cerrado el 7/12 (feriado) · Ese día no hay clase.')).toBeInTheDocument();
+    expect(screen.queryByText(/Recuperación por definir/)).not.toBeInTheDocument();
   });
 
   it('una recuperación que ya pasó se dice en pasado', async () => {

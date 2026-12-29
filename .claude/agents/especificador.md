@@ -3,7 +3,7 @@ name: especificador
 description: Escribe la especificación (spec.md), el plan técnico (plan.md) y las tareas (tasks.md) de una historia antes de que se escriba código, y la mantiene al día con cada decisión y cada ronda adversarial. Usar al iniciar cualquier historia.
 tools: Read, Grep, Glob, Write, Edit
 disallowedTools: Agent
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: high
 color: purple
 ---

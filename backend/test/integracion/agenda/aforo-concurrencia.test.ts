@@ -1,6 +1,8 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 29 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el último cupo es el de la hora (`detalles.horas`) y el `PATCH` del aforo pasa a ser el `PUT` del cupo.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en, enLima, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -37,7 +39,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { lineasJson } from '../../utilidades/inscripciones-005b';
 import { crearDestinoDeRegistro } from '../../utilidades/modulos';
-import { actualizarFila, type ClaseDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { type ClaseDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
 
 // Criterio 22 (crítico, RN-11, regla «Cupo de una clase» de 004): pruebas deterministas (espera comprobada en `pg_locks`, con `pg_blocking_pids`), sin `40P01` ni 500, con un solo lugar libre en C el día D: dos agendadas de alumnos distintos (201 y `SIN_CUPO`); una agendada y el envío de una inscripción pública; una agendada y una
 // renovación en efectivo del mes de D; una agendada y un cambio de horario que agrega C; una agendada y el cobro tras un rechazo; una agendada y un `PATCH` que baja el aforo sin confirmar. En cada caso, uno de los dos gana y el otro responde su código de cupo; nunca la ocupación del día pasa del aforo.
@@ -120,7 +122,7 @@ describe('el último cupo de un día: la agendada frente a las demás operacione
   describe.each(ORDENES)('%s', (_nombre, agendadaPrimero) => {
     const orden = <T>(agendada: T, otra: T): readonly [T, T] => (agendadaPrimero ? [agendada, otra] : [otra, agendada]);
 
-    it('dos agendadas de alumnos distintos con un lugar libre: la primera en llegar 201 y la otra 409 SIN_CUPO con la clase en detalles.claseIds; una sola fila AGENDADA nueva y la ocupación del día en 20', async () => {
+    it('dos agendadas de alumnos distintos con un lugar libre: la primera en llegar 201 y la otra 409 SIN_CUPO con la clase en detalles.horas; una sola fila AGENDADA nueva y la ocupación del día en 20', async () => {
       await llenarClase(A(), clase.id, plan.id, 19, { ahora: AHORA });
       const uno = await alumnoConHabilitacion();
       const otro = await alumnoConHabilitacion();
@@ -130,7 +132,7 @@ describe('el último cupo de un día: la agendada frente a las demás operacione
 
       expect(agendadaDe(primera).fecha).toBe(SABADO_14);
       expect(resumen(segunda), segunda.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(segunda)['claseIds']).toEqual([clase.id]);
+      expect(detallesDe(segunda)['horas']).toEqual(horarioDeClases([clase.id]));
       expect(await leerAgendadas(A())).toHaveLength(antes + 1);
       expect(await ocupacionDelSabado()).toBe(20);
       sinInterbloqueo([primera, segunda]);
@@ -182,27 +184,31 @@ describe('el último cupo de un día: la agendada frente a las demás operacione
       sinInterbloqueo([primera, segunda]);
     });
 
-    it('una agendada y un PATCH que baja el aforo sin confirmar (aforo 21, 20 matrículas): si la agendada entra primero, el PATCH responde 409 AFORO_MENOR_QUE_INSCRITOS con inscritos 21 y no escribe; si el PATCH entra primero (200), la agendada responde 409 SIN_CUPO', async () => {
-      await actualizarFila('propietario', 'clases', A(), clase.id, { aforo: 21 });
+    it('una agendada y un PUT que baja el cupo sin confirmar (cupo 21, 20 matrículas): si la agendada entra primero, el PUT responde 409 CUPO_MENOR_QUE_INSCRITOS con inscritos 21 y no escribe; si el PUT entra primero (200), la agendada responde 409 SIN_CUPO', async () => {
+      const { horaInicio } = diaYHoraDeClase(clase.id);
+      await ponerCupo(A(), horaInicio, 21);
       await llenarClase(A(), clase.id, plan.id, 20, { ahora: AHORA });
       const { h } = await alumnoConHabilitacion();
       const bajar = () =>
-        ctx.http.enviar('PATCH', `/api/clases/${clase.id}`, { cookie: cookies.admin, cuerpo: { aforo: 20 } });
+        ctx.http.enviar('PUT', '/api/configuracion/cupos-por-hora', {
+          cookie: cookies.admin,
+          cuerpo: { cupos: [{ horaInicio, cupo: 20 }] },
+        });
 
       const [primera, segunda] = await cruzar(orden(agendarDe(h.id), bajar));
 
       if (agendadaPrimero) {
         expect(primera.status, primera.texto).toBe(201);
-        expect(resumen(segunda), segunda.texto).toEqual([409, 'AFORO_MENOR_QUE_INSCRITOS']);
-        expect(detallesDe(segunda)['inscritos']).toBe(21);
-        expect(await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA')).toHaveLength(0);
+        expect(resumen(segunda), segunda.texto).toEqual([409, 'CUPO_MENOR_QUE_INSCRITOS']);
+        expect(detallesDe(segunda)['horas']).toEqual([{ horaInicio, inscritos: 21 }]);
+        expect(await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS')).toHaveLength(0);
       } else {
         expect(primera.status, primera.texto).toBe(200);
         expect(resumen(segunda), segunda.texto).toEqual([409, 'SIN_CUPO']);
-        expect(await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA')).toHaveLength(1);
+        expect(await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS')).toHaveLength(1);
       }
-      const aforo = agendadaPrimero ? 21 : 20;
-      expect(await ocupacionDelSabado(), 'la ocupación del día no pasa del aforo vigente').toBeLessThanOrEqual(aforo);
+      const cupo = agendadaPrimero ? 21 : 20;
+      expect(await ocupacionDelSabado(), 'la ocupación del día no pasa del cupo vigente').toBeLessThanOrEqual(cupo);
       sinInterbloqueo([primera, segunda]);
     });
   });

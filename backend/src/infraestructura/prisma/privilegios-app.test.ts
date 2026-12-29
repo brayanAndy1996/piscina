@@ -1,4 +1,10 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la app suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
+// Actualizada por la 038a, ronda 1 (spec 038-cupo-por-hora, criterio 13 b y «Cambios al modelo de datos»; DT-15): la app suma `UPDATE` de `matricula_horarios.nivel_desde`, como el de `nivel`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 2; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (SELECT, INSERT, DELETE y UPDATE solo de `nivel`) reemplaza a `matricula_clases` y se suma SELECT en la vista `horarios_con_clase`. No se quitó ni se cambió nada más.
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterios 7.2 y 7.3; D-43, punto 18): la lista exacta suma `planes` con `DELETE` (un plan sin matrículas se elimina). No se quitó ni se cambió nada más.
 // Actualizada por la 031 (spec 031-inscripcion-anticipada, entrega 031a, criterios 1 y 3 y A3; aprobado por Bryan el 19/12/2026): la lista exacta suma el UPDATE de `clases.vigencia_inicio` y `clases.vigencia_fin`. No se quitó ni se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): la lista exacta de `cierres_caja` pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura`. No se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, criterio 2 y «Pruebas protegidas anteriores que amplía la 007a»): la lista exacta suma `pagos` (SELECT, INSERT y
@@ -20,6 +26,15 @@
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 2; A1 (019), aprobado por Bryan el 07/12/2026): la lista exacta suma `pagos_entrenadores` (SELECT, INSERT y UPDATE solo de `estado`, `anulado_por`, `anulado_en`, `motivo_anulacion` y `actualizado_en`, sin DELETE; nunca `monto`, `entrenador_id`, `periodo`, `academia_id`, `fecha_pago`, `concepto`, `origen` ni `movimiento_caja_id`). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 022a (spec 022-logo-academia, criterios 1 y 2; A1 (022a), aprobado por Bryan el 17/12/2026): la lista exacta suma `logos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
 // Actualizada por la 031b (spec 031-inscripcion-anticipada, criterio 14; A1 (031b), aprobado por Bryan el 20/12/2026): la lista exacta suma `aperturas_inscripcion` (SELECT e INSERT de la tabla entera, UPDATE solo de `abre_el`, `actualizado_por` y `actualizado_en`, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): la migración borra `aperturas_inscripcion` y con ella sus privilegios. No cambia nada más.
+// Actualizada por el lote 037b (specs/037-ajustes-inscripcion-y-panel, cambio 6, criterio 6.1; D-43 punto 12 y «Pruebas protegidas que cambian», aprobado por Bryan el 22/12/2026): la lista exacta suma `qrs_yape_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): la lista exacta suma `cupos_por_hora` (SELECT, INSERT y UPDATE solo de `cupo`, `actualizado_por` y `actualizado_en`, sin DELETE) y quita el UPDATE de `clases.aforo`. No se quitó ni se cambió nada más.
+// Actualizada por la 042 (edición de los datos del alumno, spec 042-edicion-datos-alumno, criterios 1 y 2; D-43 punto 14): la lista exacta suma el UPDATE de `alumnos.dni` y de `usuarios.dni`, `nombres` y `apellidos`, y `cambios_datos_alumno` (INSERT de la tabla y SELECT solo de `id`, `academia_id`, `auditoria_id`, `alumno_id` y `creado_en`). No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): la lista exacta suma `propuestas_evaluacion` (SELECT, INSERT y UPDATE solo de `estado`, `resuelta_por`, `resuelta_en`, `motivo_rechazo` y `actualizado_en`) y `comentarios_alumno` (lo mismo más `anulada_por`, `anulada_en` y `motivo_anulacion`), sin DELETE. No se quitó ni se cambió nada de lo anterior.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `bloqueos_cuenta` (SELECT, INSERT y UPDATE solo de `reactivada_en` y `reactivada_por`, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la lista exacta suma `permisos_sin_pago` y `asistencias_sin_pago` (SELECT, INSERT y UPDATE solo de las columnas que cambian; sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
+// Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -81,6 +96,8 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   // Historia 004, criterio 2: la lista exacta suma los privilegios de `planes` y `clases` (no se quita nada de lo anterior).
   efectivo('planes', null, 'SELECT'),
   efectivo('planes', null, 'INSERT'),
+  // Lote 037a, criterio 7.3 (D-43, 18): un plan sin matrículas se elimina.
+  efectivo('planes', null, 'DELETE'),
   ...[
     'nombre',
     'veces_por_semana',
@@ -97,9 +114,13 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ].map((c) => efectivo('planes', c, 'UPDATE')),
   efectivo('clases', null, 'SELECT'),
   efectivo('clases', null, 'INSERT'),
-  ...['entrenador_id', 'aforo', 'activo', 'actualizado_en', 'vigencia_inicio', 'vigencia_fin'].map((c) =>
+  ...['entrenador_id', 'activo', 'actualizado_en', 'vigencia_inicio', 'vigencia_fin'].map((c) =>
     efectivo('clases', c, 'UPDATE'),
   ),
+  // Historia 038b, criterio 16: el cupo por hora (sin DELETE; `clases` pierde `aforo`).
+  efectivo('cupos_por_hora', null, 'SELECT'),
+  efectivo('cupos_por_hora', null, 'INSERT'),
+  ...['cupo', 'actualizado_por', 'actualizado_en'].map((c) => efectivo('cupos_por_hora', c, 'UPDATE')),
   // Historia 005, criterio 2: la lista exacta suma los privilegios de las siete tablas de la inscripción (no se quita nada de lo anterior).
   // `apoderados` es la única tabla con DELETE. En `apoderados` y `fichas_medicas` el rol no tiene UPDATE sobre `creado_en` (P4).
   efectivo('alumnos', null, 'SELECT'),
@@ -146,12 +167,20 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'actualizado_en'].map((c) => efectivo('solicitudes_inscripcion', c, 'UPDATE')),
   efectivo('matriculas', null, 'SELECT'),
   efectivo('matriculas', null, 'INSERT'),
-  ...['estado', 'reserva_vence_en', 'actualizado_en', 'monto_ajustado', 'motivo_ajuste', 'clases_usadas'].map((c) =>
-    efectivo('matriculas', c, 'UPDATE'),
+  ...['estado', 'reserva_vence_en', 'actualizado_en', 'clases_usadas'].map((c) => efectivo('matriculas', c, 'UPDATE')),
+  // Historia 039b, criterio 15: el cobro (sin DELETE; solo cambian el ajuste, quién, cuándo y `actualizado_en`).
+  efectivo('cobros', null, 'SELECT'),
+  efectivo('cobros', null, 'INSERT'),
+  ...['monto_ajustado', 'motivo_ajuste', 'ajustado_por', 'ajustado_en', 'actualizado_en'].map((c) =>
+    efectivo('cobros', c, 'UPDATE'),
   ),
-  efectivo('matricula_clases', null, 'SELECT'),
-  efectivo('matricula_clases', null, 'DELETE'),
-  efectivo('matricula_clases', null, 'INSERT'),
+  efectivo('matricula_horarios', null, 'SELECT'),
+  efectivo('matricula_horarios', null, 'DELETE'),
+  efectivo('matricula_horarios', null, 'INSERT'),
+  efectivo('matricula_horarios', 'nivel', 'UPDATE'),
+  efectivo('matricula_horarios', 'nivel_desde', 'UPDATE'),
+  // Historia 038a, criterio 2: la vista con la clase unida (`security_invoker`): solo lectura.
+  efectivo('horarios_con_clase', null, 'SELECT'),
   // Historia 006, criterio 2: la lista exacta suma los privilegios de las tres tablas de la caja (no se quita nada de lo anterior).
   // `movimientos_caja` no tiene UPDATE (los movimientos no cambian) y ninguna de las tres tiene DELETE.
   efectivo('cajas', null, 'SELECT'),
@@ -163,7 +192,7 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('cierres_caja', null, 'INSERT'),
   // Historia 030 (criterio 1; D-39): la reapertura se elimina y la app pierde el UPDATE de `reabierto_por`, `reabierto_en` y `motivo_reapertura` (las columnas se quedan con su historia).
   // Historia 007, criterio 2: la lista exacta suma `pagos` (sin DELETE; el monto, el método, el número de operación, el comprobante, la fecha de
-  // operación, la matrícula y el alumno de un pago no cambian).
+  // operación, el cobro y el alumno de un pago no cambian).
   efectivo('pagos', null, 'SELECT'),
   efectivo('pagos', null, 'INSERT'),
   ...['estado', 'verificado_por', 'verificado_en', 'motivo_rechazo', 'numero_ticket', 'actualizado_en'].map((c) =>
@@ -203,23 +232,8 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['estado', 'eliminada_en', 'eliminada_por', 'archivos_borrados_en', 'actualizado_en'].map((c) =>
     efectivo('multimedia', c, 'UPDATE'),
   ),
-  // Historia 015, criterios 1 y 2: la lista exacta suma `descuentos` (el código se crea y se edita, pero su texto, su academia y quién lo creó no cambian: SELECT, INSERT y UPDATE solo de sus campos editables y de `actualizado_en`; sin DELETE: un código se desactiva, no se borra)
-  // y el UPDATE de las tres columnas del descuento aplicado de `matriculas` (el código se aplica, se reemplaza o se quita mientras la solicitud no está pagada).
-  efectivo('descuentos', null, 'SELECT'),
-  efectivo('descuentos', null, 'INSERT'),
-  ...[
-    'descripcion',
-    'tipo',
-    'valor',
-    'fecha_inicio',
-    'fecha_fin',
-    'usos_maximos',
-    'usos_por_alumno',
-    'plan_ids',
-    'activo',
-    'actualizado_en',
-  ].map((c) => efectivo('descuentos', c, 'UPDATE')),
-  ...['descuento_id', 'descuento_tipo', 'descuento_valor'].map((c) => efectivo('matriculas', c, 'UPDATE')),
+  // Historia 041b, criterio 36: aprobar y rechazar una foto escriben quién, cuándo y el motivo.
+  ...['resuelta_por', 'resuelta_en', 'motivo_rechazo'].map((c) => efectivo('multimedia', c, 'UPDATE')),
   // Historia 016, criterio 1: la lista exacta suma `clases_particulares` (la clase se crea, se edita mientras está creada, se autoriza, se reprograma, se cobra y se cancela, pero su academia, quién la creó, cuándo y su clave de idempotencia no cambian: SELECT, INSERT y UPDATE solo de las
   // columnas editables y de `actualizado_en`; sin DELETE: una clase se cancela, no se borra). Los privilegios de `pagos` no cambian.
   efectivo('clases_particulares', null, 'SELECT'),
@@ -273,10 +287,67 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('logos_academia', null, 'SELECT'),
   efectivo('logos_academia', null, 'INSERT'),
   efectivo('logos_academia', null, 'UPDATE'),
-  // Historia 031b, criterio 14: `aperturas_inscripcion` (una fila por academia y mes que se crea y se reprograma; la app no la borra).
-  efectivo('aperturas_inscripcion', null, 'SELECT'),
-  efectivo('aperturas_inscripcion', null, 'INSERT'),
-  ...['abre_el', 'actualizado_por', 'actualizado_en'].map((c) => efectivo('aperturas_inscripcion', c, 'UPDATE')),
+  // Lote 037b, criterio 6.1: `qrs_yape_academia`, con los privilegios de `logos_academia` (una fila por academia que se crea y se actualiza; la app no la borra).
+  efectivo('qrs_yape_academia', null, 'SELECT'),
+  efectivo('qrs_yape_academia', null, 'INSERT'),
+  efectivo('qrs_yape_academia', null, 'UPDATE'),
+  // Historia 042, criterio 1: el DNI de un alumno y el DNI, los nombres y los apellidos de su cuenta (dos triggers los limitan).
+  efectivo('alumnos', 'dni', 'UPDATE'),
+  ...['dni', 'nombres', 'apellidos'].map((c) => efectivo('usuarios', c, 'UPDATE')),
+  // Historia 042, criterio 2: `cambios_datos_alumno` (la app escribe los valores anteriores y nuevos y no los puede leer).
+  efectivo('cambios_datos_alumno', null, 'INSERT'),
+  // Historia 036b, criterio 22: además lee las dos columnas calculadas sin datos de salud.
+  ...[
+    'id',
+    'academia_id',
+    'auditoria_id',
+    'alumno_id',
+    'creado_en',
+    'valores_antes_visibles',
+    'valores_despues_visibles',
+  ].map((c) => efectivo('cambios_datos_alumno', c, 'SELECT')),
+  // Historia 041a, criterios 10 y 11: `propuestas_evaluacion` y `comentarios_alumno` (se crean y se resuelven: SELECT, INSERT y UPDATE solo del estado, la resolución (y la anulación del comentario) y `actualizado_en`; sin DELETE).
+  efectivo('propuestas_evaluacion', null, 'SELECT'),
+  efectivo('propuestas_evaluacion', null, 'INSERT'),
+  ...['estado', 'resuelta_por', 'resuelta_en', 'motivo_rechazo', 'actualizado_en'].map((c) =>
+    efectivo('propuestas_evaluacion', c, 'UPDATE'),
+  ),
+  efectivo('comentarios_alumno', null, 'SELECT'),
+  efectivo('comentarios_alumno', null, 'INSERT'),
+  ...[
+    'estado',
+    'resuelta_por',
+    'resuelta_en',
+    'motivo_rechazo',
+    'anulada_por',
+    'anulada_en',
+    'motivo_anulacion',
+    'actualizado_en',
+  ].map((c) => efectivo('comentarios_alumno', c, 'UPDATE')),
+  // Historia 043a, criterio 13: `bloqueos_cuenta` (un bloqueo se guarda y se cierra una vez: SELECT, INSERT y UPDATE solo de las columnas del cierre; sin DELETE).
+  efectivo('bloqueos_cuenta', null, 'SELECT'),
+  efectivo('bloqueos_cuenta', null, 'INSERT'),
+  ...['reactivada_en', 'reactivada_por'].map((c) => efectivo('bloqueos_cuenta', c, 'UPDATE')),
+  // Historia 043b, criterio 22: `permisos_sin_pago` (cambian el tope, lo usado, quién lo concedió o retiró y cuándo; nunca el alumno ni el mes) y `asistencias_sin_pago` (solo el aviso y el descuento). Sin DELETE.
+  efectivo('permisos_sin_pago', null, 'SELECT'),
+  efectivo('permisos_sin_pago', null, 'INSERT'),
+  ...['tope', 'usadas', 'concedido_por', 'concedido_en', 'retirado_por', 'retirado_en', 'actualizado_en'].map((c) =>
+    efectivo('permisos_sin_pago', c, 'UPDATE'),
+  ),
+  efectivo('asistencias_sin_pago', null, 'SELECT'),
+  efectivo('asistencias_sin_pago', null, 'INSERT'),
+  ...['avisado_por', 'avisado_en', 'matricula_id', 'descontada_en'].map((c) =>
+    efectivo('asistencias_sin_pago', c, 'UPDATE'),
+  ),
+  // Historia 035a, criterio 1: `qr_entrenadores` (se regenera el token), `asistencias_entrenador` (solo se anula) y `faltas_entrenador` (solo se inserta). Sin `DELETE`.
+  efectivo('qr_entrenadores', null, 'SELECT'),
+  efectivo('qr_entrenadores', null, 'INSERT'),
+  ...['token', 'generado_en', 'clave_idempotencia'].map((c) => efectivo('qr_entrenadores', c, 'UPDATE')),
+  efectivo('asistencias_entrenador', null, 'SELECT'),
+  efectivo('asistencias_entrenador', null, 'INSERT'),
+  ...['anulada_en', 'anulada_por', 'motivo_anulacion'].map((c) => efectivo('asistencias_entrenador', c, 'UPDATE')),
+  efectivo('faltas_entrenador', null, 'SELECT'),
+  efectivo('faltas_entrenador', null, 'INSERT'),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
@@ -317,12 +388,12 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP', () => {
   it('criterio 102: ninguna entrada concede DELETE, TRUNCATE, REFERENCES ni TRIGGER', async () => {
     const { PRIVILEGIOS_APP } = await cargarDeLaApi();
 
-    // Historia 005: la excepción es DELETE sobre `apoderados` (se borra al apoderado de quien vuelve a inscribirse como mayor). Historia 010c (A2): también DELETE sobre `matricula_clases`.
+    // Historia 005: la excepción es DELETE sobre `apoderados` (se borra al apoderado de quien vuelve a inscribirse como mayor). Historia 010c (A2): también DELETE sobre `matricula_clases`. Lote 037a (criterio 7.3): también DELETE sobre `planes`.
     expect(
       PRIVILEGIOS_APP.filter((p) => ['DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER'].includes(p.privilegio))
         .map(clave)
         .sort(),
-    ).toEqual(['apoderados|*|DELETE', 'matricula_clases|*|DELETE']);
+    ).toEqual(['apoderados|*|DELETE', 'matricula_horarios|*|DELETE', 'planes|*|DELETE']);
   });
 
   it('criterio 102: la lista de la API y la de scripts/lib/rol-app.mjs son iguales', async () => {

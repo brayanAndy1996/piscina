@@ -1,7 +1,8 @@
 import {
   type AlcanceDeReporte,
   consultaDeCajasSchema,
-  consultaDescuentosSchema,
+  consultaAjustesDeMontoSchema,
+  consultaInscripcionesEnLineaSchema,
   consultaIngresosSchema,
   consultaOpcionesSchema,
   consultaPagosEntrenadoresSchema,
@@ -31,12 +32,17 @@ import { consultaInvalida } from './errores';
  * Una función pura: la usan igual la lectura en JSON y las descargas (que la repiten con la sesión vigente cuando les toca el turno, criterio 38).
  */
 
-/** Los reportes de dinero: R1, R2 y R3 (033a) y R8, R9 y R14 (033b). */
+/** Los reportes de dinero: R1, R2 y R3 (033a), R8 y R14 (033b) y R9 «Ajustes de monto» (039). */
 export type ReporteDeDinero =
-  'INGRESOS' | 'INGRESOS_DIARIOS' | 'CIERRES_CAJA' | 'PAGOS_YAPE_TRANSFERENCIA' | 'DESCUENTOS' | 'PAGOS_ENTRENADORES';
+  | 'INGRESOS'
+  | 'INGRESOS_DIARIOS'
+  | 'CIERRES_CAJA'
+  | 'PAGOS_YAPE_TRANSFERENCIA'
+  | 'AJUSTES_DE_MONTO'
+  | 'PAGOS_ENTRENADORES';
 
 /** Los reportes que solo lee quien tiene el alcance `TODO` (el administrador): la secretaria, 403 (criterio 1, P2). */
-const REPORTES_SOLO_CON_TODO: ReadonlySet<ReporteDeDinero> = new Set(['DESCUENTOS', 'PAGOS_ENTRENADORES']);
+const REPORTES_SOLO_CON_TODO: ReadonlySet<ReporteDeDinero> = new Set(['AJUSTES_DE_MONTO', 'PAGOS_ENTRENADORES']);
 
 /** Quién lee y con qué alcance; el rol y el id deciden `condicionDeAlcance`. */
 interface ConsultaBase {
@@ -63,10 +69,10 @@ export interface ConsultaResueltaDePagosYape extends ConsultaBase {
   readonly filtros: { readonly estado?: EstadoDePagoDeReporte };
 }
 
-/** R9: el rango de días y el código opcional, ya normalizado. */
-export interface ConsultaResueltaDeDescuentos extends ConsultaBase {
-  readonly reporte: 'DESCUENTOS';
-  readonly filtros: { readonly codigo?: string };
+/** R9 (039): el rango de días y, opcional, quién ajustó (en minúsculas). */
+export interface ConsultaResueltaDeAjustes extends ConsultaBase {
+  readonly reporte: 'AJUSTES_DE_MONTO';
+  readonly filtros: { readonly ajustadoPorId?: string };
 }
 
 /** R14: `desde` y `hasta` son meses `AAAA-MM`, y el entrenador opcional (en minúsculas). */
@@ -79,7 +85,7 @@ export type ConsultaResuelta =
   | ConsultaResueltaDeIngresos
   | ConsultaResueltaDeCajas
   | ConsultaResueltaDePagosYape
-  | ConsultaResueltaDeDescuentos
+  | ConsultaResueltaDeAjustes
   | ConsultaResueltaDePagosEntrenadores;
 
 export type ConsultaCruda = Record<string, string | string[]>;
@@ -92,7 +98,7 @@ export function alcanceExigido(rol: string): AlcanceDeReporte {
 }
 
 /** El UUID en minúsculas, la forma en que se guarda: así «el propio id» no depende de cómo lo escribió quien llama (criterio 7 e). */
-const enMinusculas = (personaId: string | undefined): string | undefined => personaId?.toLowerCase();
+export const enMinusculas = (personaId: string | undefined): string | undefined => personaId?.toLowerCase();
 
 /** Con `SU_CAJA`, solo la persona misma (sin distinguir mayúsculas): cualquier otro `personaId`, existente o no, es el mismo 403. */
 function exigirPersonaPropia(alcance: AlcanceDeReporte, usuarioId: string, personaId: string | undefined): void {
@@ -100,7 +106,7 @@ function exigirPersonaPropia(alcance: AlcanceDeReporte, usuarioId: string, perso
 }
 
 /** Aplica los valores por omisión del rango y lo comprueba contra hoy en Lima (criterio 10). */
-function rangoResuelto(
+export function rangoResuelto(
   filtro: { desde?: string | undefined; hasta?: string | undefined },
   ahora: Date,
   unSoloDia: boolean,
@@ -113,7 +119,7 @@ function rangoResuelto(
 }
 
 /** Aplica los valores por omisión del rango de meses de R14 y lo comprueba contra el mes de hoy en Lima (criterio 10 d). */
-function mesesResueltos(
+export function mesesResueltos(
   filtro: { desde?: string | undefined; hasta?: string | undefined },
   ahora: Date,
 ): { desde: string; hasta: string } {
@@ -125,7 +131,7 @@ function mesesResueltos(
 }
 
 /** Los filtros que llegaron como los lleva la respuesta: solo los presentes. */
-function sinAusentes<T extends object>(filtros: T): T {
+export function sinAusentes<T extends object>(filtros: T): T {
   return Object.fromEntries(Object.entries(filtros).filter(([, valor]) => valor !== undefined)) as T;
 }
 
@@ -151,15 +157,15 @@ export function resolverConsulta(
       filtros: sinAusentes({ estado: consulta.estado }),
     };
   }
-  if (reporte === 'DESCUENTOS') {
-    const consulta = new ValidarCon(consultaDescuentosSchema).transform(cruda);
+  if (reporte === 'AJUSTES_DE_MONTO') {
+    const consulta = new ValidarCon(consultaAjustesDeMontoSchema).transform(cruda);
     return {
       reporte,
       alcance,
       rol,
       usuarioId,
       ...rangoResuelto(consulta, ahora, false),
-      filtros: sinAusentes({ codigo: consulta.codigo }),
+      filtros: sinAusentes({ ajustadoPorId: enMinusculas(consulta.ajustadoPorId) }),
     };
   }
   if (reporte === 'PAGOS_ENTRENADORES') {
@@ -189,7 +195,6 @@ export function resolverConsulta(
         concepto: consulta.concepto,
         planId: consulta.planId,
         personaId: consulta.personaId,
-        codigo: consulta.codigo,
       }),
     };
   }
@@ -198,6 +203,27 @@ export function resolverConsulta(
   exigirPersonaPropia(alcance, usuarioId, consulta.personaId);
   const rango = rangoResuelto(consulta, ahora, reporte === 'INGRESOS_DIARIOS');
   return { reporte, alcance, rol, usuarioId, ...rango, filtros: sinAusentes({ personaId: consulta.personaId }) };
+}
+
+/** «Inscripciones en línea» (044): quién lee, con el alcance `TODO`, y el rango. No tiene filtros. */
+export interface ConsultaResueltaDeInscripciones extends ConsultaBase {
+  readonly reporte: 'INSCRIPCIONES_EN_LINEA';
+}
+
+/**
+ * El acceso y los parámetros de «Inscripciones en línea» (044, criterios 1 y 6): exige el alcance `TODO` de la matriz, como R9 y R14 (la secretaria, 403 antes de mirar
+ * los parámetros), y aplica el rango de la 033.
+ */
+export function resolverInscripciones(
+  sesion: SesionVerificada,
+  cruda: ConsultaCruda,
+  ahora: Date,
+): ConsultaResueltaDeInscripciones {
+  const { rol, id: usuarioId } = sesion.usuario;
+  const alcance = alcanceExigido(rol);
+  if (alcance !== 'TODO') throw sinPermiso();
+  const consulta = new ValidarCon(consultaInscripcionesEnLineaSchema).transform(cruda);
+  return { reporte: 'INSCRIPCIONES_EN_LINEA', alcance, rol, usuarioId, ...rangoResuelto(consulta, ahora, false) };
 }
 
 /** Las opciones: el alcance exigido y ningún parámetro (cualquiera es un 400). */

@@ -1,4 +1,7 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la vista reducida no trae `esProporcional`.
+// Actualizada por la 039c (spec 039-cobro, criterios 28 a 30; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el envío del 30/11 va desde recepción. No cambia lo que comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -17,11 +20,13 @@ import {
   solicitudDe,
   VEINTICUATRO_HORAS,
 } from '../../utilidades/inscripciones';
+import { periodoDe } from '../../utilidades/periodo';
+import { cookieDeUsuario } from '../../utilidades/usuarios';
 
 // Criterio 58 (crítico, RNF-05, Ley 29733, D-05, DR-9, DR-14; criterio 32; respuesta R3, ronda 1): la vista de seguimiento lleva `nombres` (y
 // `fotoCargada`) solo si la solicitud es la vigente del cliente y su estado visible no es VENCIDA ni CANCELADA. En la 005a la vista es reducida
 // exactamente cuando el estado visible es VENCIDA o CANCELADA. La vista reducida tiene solo `codigo`, `estado`, `creadaEn`, `plan`, `clases`,
-// `mes`, `clasesTotales`, `monto` y `esProporcional`, todos de esa solicitud y de su matrícula; las claves `nombres`, `fotoCargada` y
+// `mes`, `clasesTotales` y `monto`, todos de esa solicitud y de su matrícula; las claves `nombres`, `fotoCargada` y
 // `reservaVenceEn` no están. Pruebas, por token y por código con DNI (las dos dan el mismo cuerpo):
 //   a) una solicitud VENCIDA (en la fila) y una CANCELADA: las claves son exactamente las de la vista reducida y el primer nombre no aparece;
 //   b) una PENDIENTE_PAGO un segundo antes de vencer muestra la vista completa con `nombres`; en el instante del vencimiento, la reducida;
@@ -31,17 +36,7 @@ import {
 //   d) la solicitud de noviembre del criterio 55, consultada el 1 de diciembre, muestra la vista reducida;
 //   (e, el esquema, está en `packages/contratos/src/ronda1-respuestas-protegido.test.ts`.)
 
-const CLAVES_REDUCIDAS = [
-  'clases',
-  'clasesTotales',
-  'codigo',
-  'creadaEn',
-  'esProporcional',
-  'estado',
-  'mes',
-  'monto',
-  'plan',
-];
+const CLAVES_REDUCIDAS = ['clases', 'clasesTotales', 'codigo', 'creadaEn', 'estado', 'monto', 'periodo', 'plan'];
 const CLAVES_COMPLETAS = [...CLAVES_REDUCIDAS, 'fotoCargada', 'nombres', 'reservaVenceEn'].sort();
 
 describe('la vista reducida de una solicitud que ya no es la vigente (criterio 58)', () => {
@@ -101,10 +96,9 @@ describe('la vista reducida de una solicitud que ya no es la vigente (criterio 5
         expect(solicitud).toMatchObject({
           codigo: cliente.codigo,
           plan: { nombre: 'Plan 3 por semana' },
-          mes: '2026-11',
+          periodo: periodoDe('2026-11'),
           clasesTotales: 9,
           monto: '90.00',
-          esProporcional: true,
         });
         expect(solicitud['clases'] as unknown[]).toHaveLength(3);
         for (const clave of ['nombres', 'fotoCargada', 'reservaVenceEn'])
@@ -182,7 +176,7 @@ describe('la vista reducida de una solicitud que ya no es la vigente (criterio 5
         codigo: s1.codigo,
         estado: 'VENCIDA',
         plan: { nombre: 'Plan 2 por semana' },
-        mes: '2026-11',
+        periodo: periodoDe('2026-11'),
         clasesTotales: 6,
         monto: '70.00',
       });
@@ -199,9 +193,11 @@ describe('la vista reducida de una solicitud que ya no es la vigente (criterio 5
     it('criterio 58 d: la solicitud enviada el 30 de noviembre, consultada el 1 de diciembre, muestra la vista reducida', async () => {
       const lunes30 = new Date('2026-11-30T15:00:00.000Z');
       ctx.reloj.fijar(lunes30);
+      // El 30/11 el mes en curso solo se inscribe en recepción (039, criterio 30).
       const envio = await ctx.http.post(
         rutaPublica('academia-a', '/inscripcion'),
         await cuerpoInscripcion(e, { ahora: lunes30 }),
+        { cookie: cookieDeUsuario(e.adminA, lunes30) },
       );
       expect(envio.status, envio.texto).toBe(201);
       const solicitud = solicitudDe(envio);
@@ -212,7 +208,7 @@ describe('la vista reducida de una solicitud que ya no es la vigente (criterio 5
       const porCodigo = await consultar({ codigo: solicitud.codigo, dni: alumno?.dni });
 
       expect(Object.keys(vista(porToken)).sort()).toEqual(CLAVES_REDUCIDAS);
-      expect(vista(porToken)).toMatchObject({ estado: 'VENCIDA', mes: '2026-11' });
+      expect(vista(porToken)).toMatchObject({ estado: 'VENCIDA', periodo: periodoDe('2026-11') });
       expect(porCodigo.body).toEqual(porToken.body);
       expect(porToken.texto).not.toContain('Camila');
     });

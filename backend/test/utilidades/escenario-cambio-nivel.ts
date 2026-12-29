@@ -1,7 +1,9 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
+import { horarioDeClases } from './cupos-por-hora';
 import { ejecutarComo } from './base-datos';
 import { type AppCarnet } from './escenario-carnet';
 import { prepararEscenarioDeCierre } from './escenario-cierre';
@@ -50,7 +52,7 @@ export function exigirRutaDeCambioDeNivel(app: NestExpressApplication): void {
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface EscenarioDeNivel extends EscenarioDeHorario {
-  /** Clases INTERMEDIO de A, aforo 20: miércoles y viernes a las 18:00, lunes a las 17:00 y sábado a las 17:00. El lunes de las 18:00 es `e.intermedioLunes`. */
+  /** Clases INTERMEDIO de A: miércoles y viernes a las 18:00, lunes a las 17:00 y sábado a las 17:00. El lunes de las 18:00 es `e.intermedioLunes`. */
   interMiercoles: ClaseDePrueba;
   interViernes: ClaseDePrueba;
   interLunes17: ClaseDePrueba;
@@ -71,24 +73,32 @@ export async function prepararEscenarioDeNivel(ctx: AppCarnet): Promise<Escenari
   const entrenadorInter = await crearEntrenadorDePrueba(e.A.id);
   const entrenadorInterB = await crearEntrenadorDePrueba(e.B.id);
   const inter = (dia: number, hora: string) =>
-    crearClaseDePrueba(e.A.id, entrenadorInter.id, {
-      nivel: 'INTERMEDIO',
-      dia_semana: dia,
-      hora_inicio: hora,
-      aforo: 20,
-    });
+    crearClaseDePrueba(
+      e.A.id,
+      entrenadorInter.id,
+      {
+        nivel: 'INTERMEDIO',
+        dia_semana: dia,
+        hora_inicio: hora,
+      },
+      { cupo: 20 },
+    );
   const escenario: EscenarioDeNivel = {
     ...base,
     interMiercoles: await inter(3, '18:00'),
     interViernes: await inter(5, '18:00'),
     interLunes17: await inter(1, '17:00'),
     interSabado17: await inter(6, '17:00'),
-    interLunesB: await crearClaseDePrueba(e.B.id, entrenadorInterB.id, {
-      nivel: 'INTERMEDIO',
-      dia_semana: 1,
-      hora_inicio: '18:00',
-      aforo: 20,
-    }),
+    interLunesB: await crearClaseDePrueba(
+      e.B.id,
+      entrenadorInterB.id,
+      {
+        nivel: 'INTERMEDIO',
+        dia_semana: 1,
+        hora_inicio: '18:00',
+      },
+      { cupo: 20 },
+    ),
     planSoloBasico: await crearPlanDePrueba(e.A.id, {
       nombre: 'Plan solo para el nivel básico',
       veces_por_semana: 1,
@@ -127,7 +137,7 @@ export function cuerpoCambioDeNivel(sobre: Objeto = {}): Objeto {
 /** El `horario` opcional del cambio: las clases que tendrá una sola matrícula. */
 export const horarioDe = (matriculaId: string, claseIds: readonly string[]): Objeto => ({
   matriculaId,
-  claseIds: [...claseIds],
+  horario: horarioDeClases(claseIds),
 });
 
 interface ClienteDe {

@@ -20,19 +20,27 @@ import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { bloquearCierresCompartido, horarioCerrado, leerCierresVigentesDelDia, ocurrenciaCerrada } from '../cierres';
-import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
+import {
+  bloquearClase,
+  bloquearHorasParaCupo,
+  leerCuposPorHora,
+  leerHoraDeClase,
+  marcarClasesNoVigentes,
+} from '../clases';
 import { leerConfiguracion } from '../configuracion/lectura';
-import { contarOcupacionDelDia } from '../matriculas';
+import { contarOcupacionDeLaHoraElDia } from '../matriculas';
+import { quitarExtrasAlCompletar } from '../recuperables/quitar-extras';
+import { sinCupoEnHoras } from '../../comun/errores';
 import {
   cuposLibres,
   decidirAutorizacion,
   type CodigoDeRechazoDeLaAutorizacion,
   type DecisionDeAutorizacion,
 } from './dominio/autorizacion';
-import { asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
-import { diaIsoEnLima } from './dominio/ventana';
+import { asistenciaDeGrupoEn, asistenciaDeLaSesionElegida, elegirSesion } from './dominio/sesiones';
+import { dentroDeLaVentana, diaIsoEnLima, ventanaDeLaClase } from './dominio/ventana';
 import { claveYaUsada, qrNoReconocido, rechazoDeAsistencia } from './errores';
-import { claseNoEnCurso, enSuHorario, sinCupoEnLaClase } from './errores-autorizacion';
+import { claseNoEnCurso, enSuHorario } from './errores-autorizacion';
 import {
   bloquearAlumnoPorId,
   bloquearAlumnoPorToken,
@@ -77,7 +85,7 @@ export interface ResultadoDeLaAutorizacion {
 }
 
 /** Las restricciones únicas que, al chocar, indican que otra transacción llegó antes: se vuelve a decidir con lo que ya se confirmó (como el marcado). */
-const RESTRICCION_UN_DIA = 'asistencias_un_dia_key';
+const RESTRICCION_POR_HORA = 'asistencias_una_por_hora_key';
 const RESTRICCION_CLAVE = 'asistencias_academia_id_clave_idempotencia_key';
 const INTENTOS_ANTE_UNA_CARRERA = 2;
 
@@ -113,14 +121,14 @@ type SalidaDeLaTransaccion =
  * 2. El alumno con `FOR SHARE`, por token o por id: sin fila, 404 (`QR_NO_RECONOCIDO` o `NO_ENCONTRADO`).
  * 3. La clave de idempotencia: la misma autorización del mismo alumno y de la misma clase, 200; cualquier otro uso, 409 `CLAVE_YA_USADA`.
  * 4. La matrícula del día con `FOR UPDATE` (con el día de un «ahora» provisional) y la clave otra vez: dos peticiones con la misma clave esperaron aquí y la segunda debe responder 200.
- * 5. La clase C con `FOR UPDATE` (`bloquearClasesParaCupo`): sin fila, 404. Así dos operaciones sobre el último cupo se ordenan.
+ * 5. La hora de C (`bloquearHorasParaCupo`) y después la clase C con `FOR UPDATE` (038b, criterio 33): sin fila, 404. Así dos operaciones sobre el último cupo de la hora se ordenan.
  * 6. Las faltas del alumno de ese día con `FOR UPDATE`.
  * 7. **«Ahora» se lee aquí**, después de todos los bloqueos: ninguna escritura espera un bloqueo después de leer la hora (el `INSERT` toma por la llave foránea filas que ya están bloqueadas). Con la espera que cruza el
  *    fin de C, la respuesta es `YA_TERMINO` y no hay fila.
  * 8. Las lecturas y `decidirAutorizacion` (puro). Si registra: `INSERT` de la asistencia `FUERA_HORARIO`, `clases_usadas + 1`, la falta de su clase normal cubierta y la auditoría, todo en la misma transacción.
  *
  * La transacción devuelve un valor (registro o rechazo de los pasos a a e) y la foto se lee **después** de cerrarla; los demás rechazos (f a i) y los 404 se lanzan dentro. Un choque de unicidad
- * (`asistencias_un_dia_key` o la clave) se resuelve volviendo a decidir con lo que la otra transacción confirmó, dos veces como máximo, y termina en las respuestas del criterio 10, nunca en 500. No hay efectos secundarios
+ * (`asistencias_una_por_hora_key` o la clave) se resuelve volviendo a decidir con lo que la otra transacción confirmó, dos veces como máximo, y termina en las respuestas del criterio 10, nunca en 500. No hay efectos secundarios
  * fuera de la base. El motivo solo va en la auditoría (DT-12); nunca se escribe en el registro técnico el contenido del QR, el token ni el DNI.
  */
 @Injectable()
@@ -155,9 +163,9 @@ export class AutorizacionService {
         );
       } catch (error) {
         const restriccion = restriccionDeUnicidadViolada(error);
-        const reintentable = restriccion === RESTRICCION_UN_DIA || restriccion === RESTRICCION_CLAVE;
+        const reintentable = restriccion === RESTRICCION_POR_HORA || restriccion === RESTRICCION_CLAVE;
         if (reintentable && intento < INTENTOS_ANTE_UNA_CARRERA) continue;
-        if (restriccion === RESTRICCION_UN_DIA) throw rechazoDeAsistencia('ASISTENCIA_YA_REGISTRADA');
+        if (restriccion === RESTRICCION_POR_HORA) throw rechazoDeAsistencia('ASISTENCIA_YA_REGISTRADA');
         if (restriccion === RESTRICCION_CLAVE) throw claveYaUsada();
         throw error;
       }
@@ -181,12 +189,12 @@ export class AutorizacionService {
         const cierres = await leerCierresVigentesDelDia(tx, hoy);
         const entrada = { hoy, diaIso, ahora, matriculaId, cierres };
         const clases = await leerClasesEnCurso(tx, entrada);
-        const ocupaciones = await contarOcupacionDelDia(
-          tx,
-          clases.map((clase) => clase.id),
-          hoy,
-          ahora,
-        );
+        // El cupo libre es el de la hora de cada clase (038b, criterio 29).
+        const cupos = await leerCuposPorHora(tx);
+        const ocupaciones = new Map<string, number>();
+        for (const hora of new Set(clases.map((clase) => clase.horaInicio))) {
+          ocupaciones.set(hora, await contarOcupacionDeLaHoraElDia(tx, hora, hoy, ahora));
+        }
         const pendiente = await leerClaseNormalPendiente(tx, entrada);
         return clasesParaAutorizarSchema.parse({
           hoy,
@@ -198,7 +206,7 @@ export class AutorizacionService {
             horaInicio: clase.horaInicio,
             horaFin: clase.horaFin,
             entrenador: clase.entrenador,
-            cuposLibres: cuposLibres(clase.aforo, ocupaciones.get(clase.id) ?? 0),
+            cuposLibres: cuposLibres(cupos.get(clase.horaInicio) ?? 0, ocupaciones.get(clase.horaInicio) ?? 0),
             nivelDistinto: clase.nivel !== alumno.nivel,
           })),
         });
@@ -228,14 +236,17 @@ export class AutorizacionService {
     const previa = await leerAsistenciaPorClave(tx, clave);
     if (previa) return this.repetir(tx, alumno, previa, claseId);
 
-    // 4. La matrícula del día, con `FOR UPDATE` (el punto de orden del descuento y de «una por día»), con el día de un «ahora» provisional. Con ella tomada se vuelve a mirar la clave.
+    // 4. La matrícula del día, con `FOR UPDATE` (el punto de orden del descuento y de «una por hora»), con el día de un «ahora» provisional. Con ella tomada se vuelve a mirar la clave.
     const diaProvisional = hoyEnLima(this.reloj.ahora());
     const bloqueada = await bloquearMatriculaDelDia(tx, alumno.id, diaProvisional);
     const confirmada = await leerAsistenciaPorClave(tx, clave);
     if (confirmada) return this.repetir(tx, alumno, confirmada, claseId);
 
-    // 5. La clase C, con `FOR UPDATE`: sin fila (no existe o es de otra academia), el mismo 404.
-    const [clase] = await bloquearClasesParaCupo(tx, [claseId]);
+    // 5. La hora de C y después la clase C con `FOR UPDATE`: sin fila (no existe o es de otra academia), el mismo 404. La hora de una clase no cambia nunca.
+    const horaDeC = await leerHoraDeClase(tx, claseId);
+    if (horaDeC === undefined) throw alumnoNoEncontrado();
+    const cupos = await bloquearHorasParaCupo(tx, [horaDeC]);
+    const clase = await bloquearClase(tx, claseId);
     if (!clase) throw alumnoNoEncontrado();
 
     // 6. Las faltas del alumno de ese día, con `FOR UPDATE`, para cubrir la de su clase normal.
@@ -251,17 +262,30 @@ export class AutorizacionService {
     const configuracion = await leerConfiguracion(tx, { registro: this.registro });
     const asistenciasDelDia = await leerAsistenciasDelDia(tx, alumno.id, hoy);
     const pagoEnVerificacion = matricula === null && (await hayPagoEnVerificacion(tx, alumno.id, hoy));
-    const sesionesDelDia = await leerSesionesDelDia(tx, {
-      alumnoId: alumno.id,
-      matriculaId: matricula?.id ?? null,
-      dia: hoy,
-      diaIso,
-    });
+    const sesionesDelDia = (
+      await leerSesionesDelDia(tx, {
+        alumnoId: alumno.id,
+        matriculaId: matricula?.id ?? null,
+        dia: hoy,
+        diaIso,
+        instante: ahora,
+      })
+    ).filter(
+      (sesion) => sesion.extra === undefined || matricula === null || sesion.extra.matricula_id === matricula.id,
+    );
     const cierres = await leerCierresVigentesDelDia(tx, hoy);
     const cierreDeC = cierres.find((cierre) => ocurrenciaCerrada(hoy, clase.horaInicio, clase.horaFin, [cierre]));
-    const ocupacion = (await contarOcupacionDelDia(tx, [clase.id], hoy, ahora)).get(clase.id) ?? 0;
+    const ocupacion = await contarOcupacionDeLaHoraElDia(tx, clase.horaInicio, hoy, ahora);
     // Una clase que no se dicta en el mes de hoy se trata como inactiva (031a, criterio 9, DT-3 y DT-8): `CLASE_INACTIVA`, con la vigencia leída de la fila ya bloqueada.
     const claseDeHoy = (await marcarClasesNoVigentes(tx, [clase], mesDelDia(hoy)))[0] ?? clase;
+    // 045a (criterio 18): una asistencia a la hora de C ya la ocupa; una a otra hora no impide autorizar.
+    const aLaHoraDeC = asistenciasDelDia.find((asistencia) => asistencia.hora_inicio === clase.horaInicio) ?? null;
+    // 038a (criterio 13 b): una asistencia de grupo a esta hora cuya sesión ya no está en su horario también es «ya registrada»; con la sesión aún en su horario responde `EN_SU_HORARIO`, como hoy.
+    const asistidaAEstaHora = sesionesDelDia.some((sesion) =>
+      dentroDeLaVentana(ahora, ventanaDeLaClase(hoy, sesion.hora_inicio, sesion.hora_fin)),
+    )
+      ? null
+      : asistenciaDeGrupoEn(asistenciasDelDia, hoy, ahora);
 
     const decision = decidirAutorizacion({
       ahora,
@@ -269,9 +293,7 @@ export class AutorizacionService {
       diaIsoDeHoy: diaIso,
       toleranciaMinutos: configuracion.toleranciaTardanzaMinutos,
       alumnoInactivo: alumno.estado === 'INACTIVO',
-      yaTieneAsistenciaHoy: asistenciasDelDia.some(
-        (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',
-      ),
+      yaTieneAsistenciaAEsaHora: asistidaAEstaHora !== null || aLaHoraDeC !== null,
       matricula: matricula ? { clasesTotales: matricula.clases_totales, clasesUsadas: matricula.clases_usadas } : null,
       pagoEnVerificacion,
       sesionesDeHoy: sesionesDelDia.map((sesion) => ({ horaInicio: sesion.hora_inicio, horaFin: sesion.hora_fin })),
@@ -280,22 +302,17 @@ export class AutorizacionService {
         diaSemana: clase.diaSemana,
         horaInicio: clase.horaInicio,
         horaFin: clase.horaFin,
-        aforo: clase.aforo,
       },
       claseCerrada: cierreDeC !== undefined,
+      cupo: cupos.get(clase.horaInicio) ?? 0,
       ocupacion,
     });
 
     if (decision.tipo === 'RECHAZO') {
       // Como la tarjeta del escaneo (criterio 4): la sesión que elige `elegirSesion` y la asistencia de esa sesión.
       const elegida = elegirSesion(sesionesDelDia, hoy, ahora);
-      const delDia =
-        asistenciaDeLaSesionElegida(asistenciasDelDia, sesionesDelDia, elegida) ??
-        (decision.codigo === 'ASISTENCIA_YA_REGISTRADA'
-          ? (asistenciasDelDia.find(
-              (asistencia) => asistencia.tipo === 'NORMAL' || asistencia.tipo === 'FUERA_HORARIO',
-            ) ?? null)
-          : null);
+      const deLaSesion = asistenciaDeLaSesionElegida(asistenciasDelDia, elegida) ?? asistidaAEstaHora;
+      const delDia = decision.codigo === 'ASISTENCIA_YA_REGISTRADA' ? (aLaHoraDeC ?? deLaSesion) : deLaSesion;
       return {
         tipo: 'RECHAZO',
         alumno,
@@ -307,16 +324,17 @@ export class AutorizacionService {
         clases: matricula ? contar(matricula.clases_usadas, matricula.clases_totales) : null,
       };
     }
-    this.lanzarSiNoRegistra(decision, clase.id, cierreDeC);
+    this.lanzarSiNoRegistra(decision, clase, cierreDeC);
     if (decision.tipo !== 'REGISTRAR' || matricula === null)
       throw new Error('Una autorización se registra con la matrícula del día.');
 
     // 9. Registrar: la fila, el descuento, la falta cubierta y la auditoría, en la misma transacción.
     const metodo = identidad.tipo === 'QR' ? 'QR' : 'MANUAL';
     const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
-      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, fecha, llegada_en, registrado_en, metodo, estado_llegada,
+      INSERT INTO asistencias (academia_id, alumno_id, matricula_id, clase_id, nivel, hora_inicio, fecha, llegada_en, registrado_en, metodo, estado_llegada,
                                registrado_por, registro_posterior, motivo, clave_idempotencia, tipo)
-      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${hoy}::date, ${ahora}::timestamptz,
+      VALUES (${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matricula.id}::uuid, ${clase.id}::uuid, ${clase.nivel}::nivel_natacion, ${clase.horaInicio}::time(0),
+              ${hoy}::date, ${ahora}::timestamptz,
               ${ahora}::timestamptz, ${metodo}::metodo_asistencia, ${decision.estadoLlegada}::estado_llegada, ${actor.id}::uuid,
               false, NULL, ${clave}::uuid, 'FUERA_HORARIO'::tipo_asistencia)
       RETURNING id::text AS id`;
@@ -336,6 +354,16 @@ export class AutorizacionService {
       diaIso,
       ahora,
     });
+    // 045a (criterio 16): con la última clase del plan, las extras que aún no terminan se quitan y liberan su lugar.
+    if (despues.clases_usadas >= despues.clases_totales) {
+      await quitarExtrasAlCompletar(tx, {
+        matriculaId: matricula.id,
+        alumnoId: alumno.id,
+        actorId: actor.id,
+        ahora,
+        ip,
+      });
+    }
     const nivelDistinto = clase.nivel !== alumno.nivel;
     await this.auditoria.registrarEnAcademia(tx, {
       actorTipo: 'USUARIO',
@@ -389,7 +417,7 @@ export class AutorizacionService {
   /** Los rechazos de los pasos f a i: se lanzan dentro de la transacción (no llevan foto ni `rechazoAsistenciaSchema`). Con `REGISTRAR` no hace nada. */
   private lanzarSiNoRegistra(
     decision: Exclude<DecisionDeAutorizacion, { tipo: 'RECHAZO' }>,
-    claseId: string,
+    clase: { diaSemana: number; horaInicio: string },
     cierre: Parameters<typeof horarioCerrado>[0] | undefined,
   ): void {
     switch (decision.tipo) {
@@ -401,7 +429,7 @@ export class AutorizacionService {
         if (cierre === undefined) throw new Error('Una clase cerrada tiene su cierre.');
         throw horarioCerrado(cierre);
       case 'SIN_CUPO':
-        throw sinCupoEnLaClase(claseId);
+        throw sinCupoEnHoras([clase]);
       case 'REGISTRAR':
         return;
     }

@@ -6,7 +6,6 @@ import { Alerta, CampoAreaTexto, ESTILO_BOTON, Modal } from '../../componentes/u
 import { erroresPorCampo } from '../../lib/errores';
 import { formatearFechaCalendario, formatearMes } from '../../lib/fechas';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
-import { clasesEnTexto } from './etiquetas';
 import { useAnularRecuperables } from './hooks';
 import { esAnularSinSalida, mensajeDeAnular } from './mensajes';
 
@@ -20,8 +19,8 @@ interface Propiedades {
 }
 
 /**
- * «Anular» una habilitación (criterio 8 de 018a): con un motivo de 3 a 200 caracteres. Solo si no tiene clases usadas; la API lo decide. Después, las
- * clases no usadas de ese mes se pueden habilitar de nuevo. No hay clave: anular dos veces responde lo mismo.
+ * «Anular» unas clases pasadas (la habilitación del criterio 8 de 018a): con un motivo de 3 a 200 caracteres. Solo si no tiene clases usadas; la API lo decide.
+ * Después, las clases no usadas de ese mes se pueden pasar otra vez. No hay clave: anular dos veces responde lo mismo.
  */
 export function DialogoAnular({ alumnoId, nombre, habilitacion, alCerrar, alTerminar }: Propiedades) {
   const { register, handleSubmit, setError, clearErrors, formState } = useForm<{ motivo: string }>({
@@ -32,6 +31,7 @@ export function DialogoAnular({ alumnoId, nombre, habilitacion, alCerrar, alTerm
   useAlPerderSesion(anular.error);
   const pendiente = anular.isPending;
   const sinSalida = anular.isError && esAnularSinSalida(anular.error);
+  const una = habilitacion.cantidad === 1;
 
   const alEnviar = (campos: { motivo: string }) => {
     if (enCurso.current || pendiente) return;
@@ -67,16 +67,17 @@ export function DialogoAnular({ alumnoId, nombre, habilitacion, alCerrar, alTerm
     <Modal titulo="Anular clases recuperables" alCerrar={() => !pendiente && alCerrar()}>
       <form onSubmit={(evento) => void handleSubmit(alEnviar)(evento)} noValidate className="mt-2 space-y-4">
         <p className="text-pizarra">
-          Alumno: <strong className="break-words text-noche">{nombre}</strong>. Habilitación de{' '}
-          {clasesEnTexto(habilitacion.cantidad)} de {formatearMes(habilitacion.mesOrigen)}, con fecha límite{' '}
-          {formatearFechaCalendario(habilitacion.fechaLimite)}. Al anularla, el alumno ya no podrá usarlas y las clases
-          no usadas de ese mes se podrán habilitar de nuevo.
+          Alumno: <strong className="break-words text-noche">{nombre}</strong>. Vas a anular{' '}
+          {una ? '1 clase pasada' : `${habilitacion.cantidad} clases pasadas`} de {formatearMes(habilitacion.mesOrigen)}
+          , con fecha límite {formatearFechaCalendario(habilitacion.fechaLimite)}. Al{' '}
+          {una ? 'anularla, el alumno ya no podrá usarla' : 'anularlas, el alumno ya no podrá usarlas'} y las clases no
+          usadas de ese mes se podrán pasar otra vez.
         </p>
         <fieldset disabled={pendiente || sinSalida} className="min-w-0">
-          <legend className="sr-only">Anulación de la habilitación</legend>
+          <legend className="sr-only">Anulación de las clases pasadas</legend>
           <CampoAreaTexto
             etiqueta="Motivo de la anulación"
-            ayuda="De 3 a 200 caracteres. Por ejemplo: «Se habilitó por error». Queda en la auditoría."
+            ayuda="De 3 a 200 caracteres. Por ejemplo: «Se pasaron por error». Queda en la auditoría."
             error={formState.errors.motivo?.message}
             {...register('motivo', {
               onChange: () => {

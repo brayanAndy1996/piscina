@@ -1,12 +1,15 @@
 import {
   type CambiarNivel,
   type ConsultaListaAlumnosEntrada,
+  type EditarDatosAlumnoEntrada,
   type NivelNatacion,
   clasesDeLaListaSchema,
+  datosDelAlumnoSchema,
   fichaDelPersonalSchema,
   listaAlumnosSchema,
   opcionesCambioDeNivelSchema,
   respuestaCambiarNivelSchema,
+  respuestaEdicionDatosSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirJson } from '../../api/cliente';
 
@@ -48,6 +51,24 @@ export async function cambiarNivel(alumnoId: string, datos: CambiarNivel) {
       `/api/alumnos/${encodeURIComponent(alumnoId)}/cambio-de-nivel`,
       datos,
       respuestaCambiarNivelSchema,
+      [200],
+    )
+  ).datos;
+}
+
+/** `GET /api/alumnos/{id}/datos` (spec 042, criterio 5): todos los datos editables de un alumno, con su versión y la `hoy` de Lima. */
+export async function obtenerDatosDelAlumno(alumnoId: string) {
+  return (await pedirJson(`/api/alumnos/${encodeURIComponent(alumnoId)}/datos`, datosDelAlumnoSchema)).datos;
+}
+
+/** `PUT /api/alumnos/{id}/datos` (spec 042, criterios 8 a 11): el cuerpo completo. Responde los datos como quedaron y qué campos cambiaron. */
+export async function editarDatosDelAlumno(alumnoId: string, datos: EditarDatosAlumnoEntrada) {
+  return (
+    await enviarJson(
+      'PUT',
+      `/api/alumnos/${encodeURIComponent(alumnoId)}/datos`,
+      datos,
+      respuestaEdicionDatosSchema,
       [200],
     )
   ).datos;

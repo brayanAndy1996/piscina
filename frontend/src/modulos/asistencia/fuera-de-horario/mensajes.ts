@@ -19,15 +19,16 @@ export function avisoDeOtroNivel(nivelDeLaClase: string, nivelDelAlumno: string)
   return `Esta clase es de nivel ${nivelDeLaClase} y el alumno es de nivel ${nivelDelAlumno}. Se recomienda que asista a una clase de su mismo nivel.`;
 }
 
+/** Autorizar otra clase no quita la de su horario (045a, criterio 24): puede ir a las dos. */
 export function avisoDeClaseNormalPendiente(horaInicio: string, horaFin: string): string {
-  return `Hoy tiene su clase de ${horaInicio} a ${horaFin}. Si se autoriza esta asistencia, ya no podrá marcar esa clase: se registra una asistencia por día.`;
+  return `Hoy también tiene su clase de ${horaInicio} a ${horaFin}: puede ir a las dos, y cada una descuenta una clase.`;
 }
 
 const MENSAJE_GENERAL = 'No se pudo autorizar. Inténtalo de nuevo.';
 
 /** El texto del error del envío (criterio 32). Los códigos 409 de los pasos a a e no llegan aquí: se muestran como la tarjeta del escaneo. */
 export function mensajeDeAutorizacion(error: unknown): string {
-  if (esErrorDeApi(error, 409, 'SIN_CUPO')) return 'La clase ya no tiene cupo. Elige otra.';
+  if (esErrorDeApi(error, 409, 'SIN_CUPO')) return 'La piscina ya no tiene cupo a esta hora.';
   if (esErrorDeApi(error, 409, 'CLASE_NO_EN_CURSO')) return 'Esa clase ya no está en curso. Elige otra.';
   if (esErrorDeApi(error, 409, 'HORARIO_CERRADO')) return 'La piscina está cerrada en ese horario.';
   if (esErrorDeApi(error, 409, 'EN_SU_HORARIO'))

@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): los bloques van de 06:00 a 20:00 (el último termina a las 21:00) y los días, de 1 a 6 (antes 08:00 a 19:00 y 1 a 7).
 import { describe, expect, it } from 'vitest';
 import {
   BLOQUES,
@@ -19,22 +20,26 @@ describe('horario: niveles, días, bloques y fechas (spec 004)', () => {
     expect(nivelNatacionSchema.safeParse('EXPERTO').success).toBe(false);
   });
 
-  it('los días son enteros de 1 a 7', () => {
+  it('los días son enteros de 1 a 6', () => {
+    expect([...DIAS_SEMANA]).toEqual([1, 2, 3, 4, 5, 6]);
     for (const dia of DIAS_SEMANA) expect(diaSemanaSchema.safeParse(dia).success).toBe(true);
-    for (const malo of [0, 8, -1, 1.5, '1', null, Number.NaN, Number.POSITIVE_INFINITY, true]) {
+    for (const malo of [0, 7, 8, -1, 1.5, '1', null, Number.NaN, Number.POSITIVE_INFINITY, true]) {
       expect(diaSemanaSchema.safeParse(malo).success, String(malo)).toBe(false);
     }
   });
 
-  it('los bloques son las doce horas en punto de 08:00 a 19:00 y la clase de las 19:00 termina a las 20:00', () => {
-    expect(BLOQUES).toHaveLength(12);
+  it('los bloques son las quince horas en punto de 06:00 a 20:00 y la clase de las 20:00 termina a las 21:00', () => {
+    expect(BLOQUES).toHaveLength(15);
+    expect([BLOQUES.at(0), BLOQUES.at(-1)]).toEqual(['06:00', '20:00']);
     for (const bloque of BLOQUES) expect(horaBloqueSchema.safeParse(bloque).success, bloque).toBe(true);
-    for (const malo of ['07:00', '20:00', '08:30', '8:00', '08:00:00', '24:00', '', null, 8]) {
+    for (const malo of ['05:00', '21:00', '08:30', '8:00', '08:00:00', '24:00', '', null, 8]) {
       expect(horaBloqueSchema.safeParse(malo).success, String(malo)).toBe(false);
     }
+    expect(horaFinDe(horaBloqueSchema.parse('06:00'))).toBe('07:00');
     expect(horaFinDe('08:00')).toBe('09:00');
     expect(horaFinDe('09:00')).toBe('10:00');
     expect(horaFinDe('19:00')).toBe('20:00');
+    expect(horaFinDe(horaBloqueSchema.parse('20:00'))).toBe('21:00');
   });
 
   it('las fechas son AAAA-MM-DD reales', () => {

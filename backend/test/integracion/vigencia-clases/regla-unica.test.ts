@@ -1,9 +1,11 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público ya no lista clases sino horas; la prueba de punta a punta comprueba el mes en Lima y que las horas no dependen de la vigencia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
-  clasesDelFormulario,
+  cuposDe,
   type EscenarioMesSiguiente,
   pedirFormulario,
   prepararEscenarioDeMesSiguiente,
@@ -135,23 +137,24 @@ describe.each(['UTC', 'Asia/Tokyo'])('criterio 2: la regla única de vigencia co
   });
 
   describe('de punta a punta: el formulario público en los bordes del 31/12/2026 al 01/01/2027 (en Lima)', () => {
-    it('criterio 2: hasta el 31/12 a las 23:59:59.999 de Lima el formulario trae la clase que termina en diciembre y no la que empieza en enero; desde las 00:00:00.000 del 01/01, al revés', async () => {
+    it('criterio 2: el mes del formulario cambia a las 00:00:00.000 del 01/01 en Lima, y las horas abiertas no dependen de la vigencia de las clases (038b, criterio 24)', async () => {
       const termina = await crearClaseConVigencia(academiaId, { dia: 4, hora: '09:00', fin: '2026-12-31' });
       const empieza = await crearClaseConVigencia(academiaId, { dia: 4, hora: '08:00', inicio: '2027-01-01' });
-      const ids = async (instante: Date): Promise<string[]> => {
+      // El mismo cupo en las dos horas (el escenario ya había escrito el de las 08:00).
+      await ponerCupo(academiaId, '08:00', 50);
+      await ponerCupo(academiaId, '09:00', 50);
+      const leer = async (instante: Date) => {
         en(ctx, esc, instante);
-        return clasesDelFormulario(await pedirFormulario(ctx))
-          .map((c) => c.id)
-          .filter((id) => id === termina.id || id === empieza.id);
+        const respuesta = await pedirFormulario(ctx);
+        return {
+          mes: respuesta.body?.['mes'],
+          cupos: [cuposDe(respuesta, empieza.id), cuposDe(respuesta, termina.id)],
+        };
       };
 
-      const ultimoDeDiciembre = await ids(instanteEnLima('2026-12-31', '23:59:59.999'));
-      const primeroDeEnero = await ids(instanteEnLima('2027-01-01', '00:00:00.000'));
-      const antesDelUltimo = await ids(instanteEnLima('2026-12-31', '23:59:59.998'));
-
-      expect(ultimoDeDiciembre).toEqual([termina.id]);
-      expect(antesDelUltimo).toEqual([termina.id]);
-      expect(primeroDeEnero).toEqual([empieza.id]);
+      expect(await leer(instanteEnLima('2026-12-31', '23:59:59.999'))).toEqual({ mes: '2026-12', cupos: [50, 50] });
+      expect(await leer(instanteEnLima('2027-01-01', '00:00:00.000'))).toEqual({ mes: '2027-01', cupos: [50, 50] });
+      expect(await leer(instanteEnLima('2026-12-31', '23:59:59.998'))).toEqual({ mes: '2026-12', cupos: [50, 50] });
     });
   });
 });

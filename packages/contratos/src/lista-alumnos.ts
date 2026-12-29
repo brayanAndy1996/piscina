@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { estadoConCarnetSchema } from './carnet';
-import { diaSemanaSchema, nivelNatacionSchema } from './horario';
+import { diaSemanaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
 import { mesSchema } from './inscripcion';
 import { ESTADOS_MENSUALIDAD, estadoMensualidadSchema } from './mensualidades';
 import { textoVisibleSchema } from './texto';
@@ -64,11 +64,22 @@ export const consultaListaAlumnosSchema = z
     mensualidad: filtroDeMensualidadSchema.optional(),
     pagina: paginaSchema.default(1),
     claseId: z.uuid('claseId debe ser un identificador válido.').optional(),
+    /** La vista por día y hora (038b, criterio 39): con `nivel`, la clase o el grupo sin entrenador de ese nivel; sin él, toda la hora. Excluyente con `claseId`. */
+    horario: z
+      .strictObject({ diaSemana: diaSemanaSchema, horaInicio: horaBloqueSchema, nivel: nivelNatacionSchema.optional() })
+      .optional(),
     mes: mesDeLaListaSchema.optional(),
   })
   .superRefine((consulta, contexto) => {
-    if (consulta.mes !== undefined && consulta.claseId === undefined) {
-      contexto.addIssue({ code: 'custom', path: ['mes'], message: 'El mes solo se puede pedir junto con claseId.' });
+    if (consulta.claseId !== undefined && consulta.horario !== undefined) {
+      contexto.addIssue({ code: 'custom', path: ['horario'], message: 'Usa claseId o horario, no los dos.' });
+    }
+    if (consulta.mes !== undefined && consulta.claseId === undefined && consulta.horario === undefined) {
+      contexto.addIssue({
+        code: 'custom',
+        path: ['mes'],
+        message: 'El mes solo se puede pedir junto con claseId u horario.',
+      });
     }
   });
 export type ConsultaListaAlumnos = z.infer<typeof consultaListaAlumnosSchema>;
@@ -114,9 +125,9 @@ export const listaAlumnosSchema = z.strictObject({
 });
 export type ListaAlumnos = z.infer<typeof listaAlumnosSchema>;
 
-/** Una clase activa con sus conteos, para el filtro «Clase» y «Ver alumnos (N)» (025b, criterio 29): sin entrenador, aforo ni nombres. */
+/** Una clase activa con sus conteos, para el filtro «Clase» y «Ver alumnos (N)» (025b, criterio 29): sin entrenador ni nombres. `id` es `null` en un grupo «Sin entrenador asignado» (038b, criterio 39): se pide con `horario` y `nivel`. */
 export const claseConConteoSchema = z.strictObject({
-  id: z.uuid(),
+  id: z.uuid().nullable(),
   nivel: nivelNatacionSchema,
   diaSemana: diaSemanaSchema,
   horaInicio: horaDeClaseSchema,
@@ -128,7 +139,7 @@ export const claseConConteoSchema = z.strictObject({
 });
 export type ClaseConConteo = z.infer<typeof claseConConteoSchema>;
 
-/** La respuesta de `GET /api/alumnos/clases` (025b, criterio 29): el mes M y las clases activas de la academia. */
+/** La respuesta de `GET /api/alumnos/clases` (025b, criterio 29): el mes M, las clases activas de la academia y los grupos sin entrenador con alumnos en M. */
 export const clasesDeLaListaSchema = z.strictObject({
   mes: mesSchema,
   clases: z.array(claseConConteoSchema),

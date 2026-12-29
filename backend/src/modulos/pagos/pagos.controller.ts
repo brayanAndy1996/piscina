@@ -1,8 +1,6 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Req, Res } from '@nestjs/common';
 import {
   CABECERA_DATOS_PAGO,
-  aplicarDescuentoSchema,
-  type AplicarDescuento,
   aprobarPagoSchema,
   ajustarMontoSchema,
   type AjustarMonto,
@@ -24,7 +22,6 @@ import type { SesionVerificada } from '../autenticacion/tipos';
 import { SesionActual } from '../autenticacion/usuario-actual.decorator';
 import { CobrosService } from './cobros.service';
 import { ComprobanteRecepcionService } from './comprobante-recepcion.service';
-import { DescuentoSolicitudService } from './descuento-solicitud.service';
 import { TicketService } from './ticket.service';
 import { VerificacionService } from './verificacion.service';
 
@@ -34,7 +31,7 @@ const CABECERA_DATOS = CABECERA_DATOS_PAGO.toLowerCase();
 /**
  * Cobro en efectivo, ajuste del monto y ticket (spec 007a). La academia sale siempre de la sesión: ninguna ruta la recibe en la dirección, la
  * consulta o el cuerpo, y los esquemas son estrictos. El cobro y el ticket son de `ADMIN` y `SECRETARIA` (`REGISTRAR_INSCRIPCION_Y_COBRO`, sección
- * 2.1); el ajuste del monto, solo del `ADMIN` (`AJUSTAR_MONTO_COBRO`, RN-25). El Superadmin no tiene ruta aquí (D-29). Orden de las
+ * 2.1); el ajuste del monto, también de los dos (`AJUSTAR_MONTO_COBRO`, RN-25, D-43 punto 13). El Superadmin no tiene ruta aquí (D-29). Orden de las
  * comprobaciones (el de 002): sesión → academia activa → cambio obligatorio → permiso → cuerpo → operación. El `{id}` no pasa por pipes: uno que
  * no es UUID responde el mismo 404 que uno que no existe o es de otra academia, después del cuerpo y de `bloquearActorVigente` (AT-2 de 004).
  */
@@ -43,7 +40,6 @@ export class PagosController {
   constructor(
     private readonly cobros: CobrosService,
     private readonly comprobanteRecepcion: ComprobanteRecepcionService,
-    private readonly descuentos: DescuentoSolicitudService,
     private readonly tickets: TicketService,
     private readonly verificacion: VerificacionService,
   ) {}
@@ -103,32 +99,6 @@ export class PagosController {
     @Req() solicitud: Request,
   ): Promise<RespuestaSolicitudPanel> {
     return this.cobros.ajustarMonto(sesion, id, datos, solicitud.ip ?? null);
-  }
-
-  /**
-   * `PUT /api/solicitudes/{id}/descuento` (015, criterio 21): aplica (o reemplaza) el código de la solicitud sin pagar; 200 con `{ solicitud }`, el elemento del panel con su
-   * monto nuevo y su `descuento`. Administrador y secretaria (`REGISTRAR_INSCRIPCION_Y_COBRO`). El `{id}` no pasa por pipes (404 igual que el cobro).
-   */
-  @Put('solicitudes/:id/descuento')
-  @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
-  aplicarDescuento(
-    @SesionActual() sesion: SesionVerificada,
-    @Body(new ValidarCon(aplicarDescuentoSchema)) datos: AplicarDescuento,
-    @Param('id') id: string,
-    @Req() solicitud: Request,
-  ): Promise<RespuestaSolicitudPanel> {
-    return this.descuentos.aplicar(sesion, id, datos, solicitud.ip ?? null);
-  }
-
-  /** `DELETE /api/solicitudes/{id}/descuento` (015, criterio 21): quita el código; 200 con `{ solicitud }`. Sin cuerpo. */
-  @Delete('solicitudes/:id/descuento')
-  @Permiso('REGISTRAR_INSCRIPCION_Y_COBRO')
-  quitarDescuento(
-    @SesionActual() sesion: SesionVerificada,
-    @Param('id') id: string,
-    @Req() solicitud: Request,
-  ): Promise<RespuestaSolicitudPanel> {
-    return this.descuentos.quitar(sesion, id, solicitud.ip ?? null);
   }
 
   @Get('pagos/:id/ticket')

@@ -1,3 +1,5 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): «¿A quién inscribes?» es el primer paso, el apoderado va antes de los datos y el mes se elige después del plan. No cambia lo que comprueba.
 import fs from 'node:fs';
 import path from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
@@ -6,6 +8,7 @@ import { dniInventado, esperaSegunRetryAfter, pulsarIngresar } from '../ayudas-c
 import { SUPERADMIN_E2E } from '../datos-e2e';
 import { conLaAcademia } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
+import { AVISO_DE_DOMINGO, esDomingoEnLima } from '../utilidades/horarios';
 import {
   type AlumnosDeLaAsistencia,
   exigirDatosDeLa021c,
@@ -22,9 +25,7 @@ import {
 import {
   cabeceraDeCookie,
   conCookieDeRecepcion,
-  conDosMeses,
   ESTADOS_DE_SEGUIMIENTO,
-  encabezadoDelPaso,
   esperarElPaso,
   exigirDatosDeLa021d,
   llenarElPaso,
@@ -38,7 +39,7 @@ import {
 import {
   abrirConElBoton,
   abrirEditarClase,
-  abrirElAforoMenor,
+  abrirElCupoMenor,
   abrirElFormularioDeCierre,
   abrirElRegistroDePago,
   abrirElRestablecerPorDni,
@@ -666,7 +667,9 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     const page = await paginaDe('ADMIN');
     await abrirInicio(page, 1024);
     const enlaces = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-    await expect(enlaces).toHaveCount(20);
+    // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago» (19 → 20); 045b, criterio 33: «Clases por completar» (20 → 21).
+    // spec 036a, criterio 19: el del administrador suma «Auditoría» (21 → 22).
+    await expect(enlaces).toHaveCount(22);
     const solicitudes = page.getByRole('link', { name: 'Solicitudes de inscripción' });
     expect((await solicitudes.boundingBox())!.width).toBeGreaterThanOrEqual(200);
     // El texto completo se ve (no solo está para el lector): ocupa más que un ícono.
@@ -684,7 +687,7 @@ test.describe('criterio 43: el menú cambia de presentación en 639/640 y 1023/1
     for (const ancho of [640, 1023]) {
       await abrirInicio(page, ancho);
       const opciones = page.locator('nav[aria-label="Opciones"]').getByRole('link');
-      await expect(opciones).toHaveCount(20);
+      await expect(opciones).toHaveCount(22);
       await expect(page.getByRole('link', { name: 'Historial de caja' })).toBeVisible();
       expect(
         (await page.getByRole('link', { name: 'Solicitudes de inscripción' }).boundingBox())!.width,
@@ -925,7 +928,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
   const fallas: string[] = [];
   for (let paso = 0; paso < total + 40; paso += 1) {
     await page.keyboard.press('Tab');
-    const foco = await page.evaluate((zonaDeLaPagina): FocoMedido | null => {
+    const foco = await page.evaluate(async (zonaDeLaPagina): Promise<FocoMedido | null> => {
       const w = window as unknown as { __vistos: Set<Element>; __ultimo?: Element };
       const e = document.activeElement as HTMLElement | null;
       if (!e || e === document.body || e === document.documentElement) return null;
@@ -936,6 +939,12 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
       w.__vistos.add(e);
       w.__ultimo = e;
       const estilo = getComputedStyle(e);
+      // Con la máquina cargada, el navegador desplaza la página hasta el control unos cuadros después del `Tab`: se mide ya quieta.
+      const seVe = (c: DOMRect) =>
+        c.top >= -1 && c.bottom <= innerHeight + 1 && c.left >= -1 && c.right <= innerWidth + 1;
+      for (let cuadro = 0; cuadro < 20 && !seVe(e.getBoundingClientRect()); cuadro += 1) {
+        await new Promise((resolver) => requestAnimationFrame(resolver));
+      }
       const caja = e.getBoundingClientRect();
       const arriba = document.elementFromPoint(caja.left + caja.width / 2, caja.top + caja.height / 2);
       return {
@@ -955,7 +964,7 @@ async function fallasDelAnillo(page: Page, zona: string): Promise<string[]> {
         separacion: parseFloat(estilo.outlineOffset),
         color: estilo.outlineColor,
         tapado: !arriba || !(e === arriba || e.contains(arriba) || arriba.contains(e)),
-        enVentana: caja.top >= -1 && caja.bottom <= innerHeight + 1 && caja.left >= -1 && caja.right <= innerWidth + 1,
+        enVentana: seVe(caja),
       };
     }, zona);
     if (!foco || (!foco.dentro && zona === 'main')) break;
@@ -1559,6 +1568,13 @@ const PANTALLAS_DE_ALUMNOS: readonly PantallaDeAlumnos[] = [
     roles: ['ADMIN'],
   },
   { nombre: 'mensualidades', ruta: () => '/panel/mensualidades', roles: ROLES_DE_RECEPCION },
+  // 045b, criterio 33: «Clases por completar», con sus dos listas.
+  { nombre: 'clases por completar: este mes', ruta: () => '/panel/clases-por-completar', roles: ROLES_DE_RECEPCION },
+  {
+    nombre: 'clases por completar: del mes pasado',
+    ruta: () => '/panel/clases-por-completar?lista=mes-pasado',
+    roles: ROLES_DE_RECEPCION,
+  },
   { nombre: 'clases particulares: todas', ruta: () => '/panel/clases-particulares', roles: ROLES_DE_RECEPCION },
   {
     nombre: 'clases particulares: nueva clase con la persona encontrada',
@@ -1608,7 +1624,8 @@ const DIALOGOS_DE_ALUMNOS: readonly DialogoDeAlumnos[] = [
     ruta: (d) => `/panel/alumnos/${d.alumnoId}`,
     boton,
   })),
-  { nombre: 'ficha: habilitar recuperables', ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`, boton: /^Habilitar$/ },
+  // 045b, criterio 33: «Habilitar» pasa a «Pasar clases de <mes>».
+  { nombre: 'ficha: pasar clases', ruta: (d) => `/panel/alumnos/${d.segundoAlumnoId}`, boton: /^Pasar clases de / },
   { nombre: 'ficha: renovar', ruta: (d) => `/panel/alumnos/${d.alumnoARenovarId}`, boton: /^Renovar$/ },
   {
     nombre: 'clases particulares: cobrar',
@@ -1755,6 +1772,13 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     await expect(page.getByRole('button', { name: /^Agendar una recuperación/ }).first()).toBeVisible();
     await abrirPantalla(page, '/panel/mensualidades', 1280);
     await expect(page.getByRole('list', { name: 'Alumnos' }).getByRole('listitem').first()).toBeVisible();
+    for (const [ruta, lista] of [
+      ['/panel/clases-por-completar', 'Alumnos con clases por programar'],
+      ['/panel/clases-por-completar?lista=mes-pasado', 'Alumnos con clases del mes pasado'],
+    ] as const) {
+      await abrirPantalla(page, ruta, 1280);
+      await expect(page.getByRole('list', { name: lista }).getByRole('listitem').first()).toBeVisible();
+    }
     await abrirPantalla(page, '/panel/clases-particulares', 1280);
     await expect(page.getByRole('list', { name: 'Clases particulares' }).getByRole('listitem').first()).toBeVisible();
     await page.close();
@@ -1810,34 +1834,27 @@ test.describe('021b-2: alumnos, mensualidades y clases particulares (criterios 7
     await page.getByRole('button', { name: /^Renovar$/ }).click();
     const dialogo = page.getByRole('dialog', { name: 'Renovar la mensualidad' });
     await expect(dialogo).toBeVisible();
+    // Desde el mes siguiente: en los últimos días del mes puede no quedar ninguna clase del mes en curso en los días elegidos y no habría qué cobrar.
+    await dialogo.getByLabel('¿Desde qué mes?').selectOption({ index: 1 });
     await dialogo.getByRole('radio').first().check();
-    // Elige clases (una por día) hasta completar las del plan. Marcar una clase de un día que ya tiene otra elegida la REEMPLAZA (no la bloquea), así que cada
-    // paso toma la primera clase habilitada de un día que todavía no tiene ninguna marcada: no depende del día en que corra la prueba (la semilla pone dos clases
-    // de hoy, y si hoy es el primer día de la lista, marcar «la primera libre» alternaría entre las dos sin pasar a otro día).
-    const elegidas = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
-    const diasSinElegir = dialogo
-      .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado|Domingo)$/ })
-      .filter({ hasNot: page.locator('input[type="checkbox"]:checked') })
-      .filter({ has: page.locator('input[type="checkbox"]:not(:disabled)') });
-    const leerContador = async (): Promise<{ hechas: number; total: number }> => {
-      const [hechas = 0, total = 0] = ((await elegidas.textContent()) ?? '').match(/\d+/g)!.map(Number);
-      return { hechas, total };
-    };
-    const { total: planTotal } = await leerContador();
-    for (let paso = 0; paso < planTotal; paso += 1) {
-      const { hechas, total } = await leerContador();
-      if (hechas === total) break;
-      if ((await diasSinElegir.count()) === 0) {
-        throw new Error(
-          `Elegiste ${hechas} de ${total}, pero no queda ningún día sin clase elegida con una clase habilitada.`,
-        );
-      }
-      await diasSinElegir.first().locator('input[type="checkbox"]:not(:disabled)').first().check();
-      await expect(elegidas, `la elección ${paso + 1} debe subir el contador`).toHaveText(
-        `Elegiste ${hechas + 1} de ${total}.`,
-      );
+    // Primero los días (hasta completar los del plan) y después una sola hora para todos, la primera libre (038b, criterio 42). Si ya van marcados por ser los
+    // de su mensualidad, quedan como están.
+    const elegidos = dialogo.getByText(/^Elegiste \d+ de \d+\.$/);
+    const [, total = 0] = ((await elegidos.textContent()) ?? '').match(/\d+/g)!.map(Number);
+    const dias = dialogo
+      .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+      .getByRole('checkbox');
+    for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+      if ((await dialogo.getByRole('checkbox', { checked: true }).and(dias).count()) >= total) break;
+      const casilla = dias.nth(posicion);
+      if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check();
     }
-    await expect(elegidas).toHaveText(/^Elegiste (\d+) de \1\.$/);
+    await expect(elegidos).toHaveText(`Elegiste ${total} de ${total}.`);
+    await dialogo
+      .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+      .and(page.locator(':enabled'))
+      .first()
+      .check();
     const cobrar = dialogo.getByRole('button', { name: /^Cobrar S\/ / });
     await expect(cobrar).toBeEnabled({ timeout: 15_000 });
     await cobrar.click();
@@ -1899,6 +1916,8 @@ interface PantallaDe021c {
   preparar?: (page: Page, contexto: ContextoDe021c) => Promise<void>;
   /** Lo que se mide: `main` (por omisión) o el diálogo abierto. */
   zona?: string;
+  /** Necesita «una clase de hoy»: en domingo no hay clases y se omite (038a, DT-14). */
+  necesitaClaseDeHoy?: boolean;
 }
 
 interface ContextoDe021c {
@@ -1939,6 +1958,8 @@ async function verSemana(page: Page) {
 }
 
 async function desplegarUnaClase021c(page: Page) {
+  // En domingo no hay clases de hoy (038a, DT-14): se despliega una de «Semana».
+  if (esDomingoEnLima()) await verSemana(page);
   await page
     .getByRole('button', { name: /\d{2}:\d{2} a \d{2}:\d{2}.*[1-9]\d* alumnos?/ })
     .first()
@@ -2006,6 +2027,7 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     nombre: 'entrenador: inicio con «Tus clases de hoy»',
     roles: ['ENTRENADOR'],
     ruta: () => '/panel',
+    necesitaClaseDeHoy: true,
     preparar: async (page) => {
       await expect(page.getByRole('list', { name: 'Clases de hoy' })).toBeVisible();
     },
@@ -2030,6 +2052,10 @@ const PANTALLAS_DE_LA_021C: readonly PantallaDe021c[] = [
     ruta: (d) => `/panel/mis-alumnos/${d.alumnoId}/evaluacion`,
   },
   { nombre: 'entrenador: mis pagos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-pagos' },
+  // Spec 035b, criterio 29: «Mi asistencia», que se abre desde «Mi QR».
+  { nombre: 'entrenador: mi asistencia', roles: ['ENTRENADOR'], ruta: () => '/panel/mi-asistencia' },
+  // Spec 041a, criterio 32: el buscador y «Mis propuestas».
+  { nombre: 'entrenador: alumnos', roles: ['ENTRENADOR'], ruta: () => '/panel/mis-alumnos' },
   {
     nombre: 'entrenador: «Recomendar cambio de nivel» abierto',
     roles: ['ENTRENADOR'],
@@ -2158,6 +2184,7 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
       for (const rol of pantalla.roles) {
         for (const ancho of ANCHOS) {
           test(`${rol} a ${ancho} px: ${pantalla.nombre}`, async () => {
+            test.skip(pantalla.necesitaClaseDeHoy === true && esDomingoEnLima(), AVISO_DE_DOMINGO);
             const page = await paginaDe021c(rol);
             await abrirPantalla(page, pantalla.ruta(recepcion.datos), ancho);
             await pantalla.preparar?.(page, contexto021c());
@@ -2187,12 +2214,17 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 
     const entrenador = await paginaDe021c('ENTRENADOR');
     await abrirPantalla(entrenador, '/panel', 1280);
-    const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
-    await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
-    await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
-      'href',
-      '/panel/mi-horario',
-    );
+    // «Tus clases de hoy» solo se comprueba de lunes a sábado (038a, DT-14).
+    if (esDomingoEnLima()) {
+      test.info().annotations.push({ type: 'comprobación omitida', description: AVISO_DE_DOMINGO });
+    } else {
+      const clasesDeHoy = entrenador.getByRole('region', { name: 'Tus clases de hoy' });
+      await expect(clasesDeHoy.getByRole('listitem').first()).toBeVisible();
+      await expect(clasesDeHoy.getByRole('link', { name: 'Ver el horario completo' })).toHaveAttribute(
+        'href',
+        '/panel/mi-horario',
+      );
+    }
     await abrirPantalla(entrenador, '/panel/mis-pagos', 1280);
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Cancelado')).toBeVisible();
     await expect(entrenador.getByRole('list', { name: 'Mis pagos' }).getByText('Anulado')).toBeVisible();
@@ -2540,7 +2572,7 @@ test.describe('021c: celular del alumno, inicio del entrenador y asistencia (cri
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Entrega 021d (spec-021d, criterios 152 a 156 y 158; DT-69): páginas públicas, ingreso, cambiar contraseña, inscripción, seguimiento y plataforma.
 //
-// Parte de la academia de recepción (la misma de las 021b y 021c, que ya trae una solicitud en cada estado del seguimiento, los datos de pago, el código VERANO10 y una cuenta
+// Parte de la academia de recepción (la misma de las 021b y 021c, que ya trae una solicitud en cada estado del seguimiento, los datos de pago y una cuenta
 // recién creada con el cambio de contraseña obligatorio) y le suma una academia suspendida. Los límites de la API pública (por conexión: 10 envíos de inscripción por hora y
 // 10 consultas de seguimiento por minuto, entre otros) no dan para medir cada pantalla en tres anchos, así que las páginas públicas mandan sus peticiones de `/api/a/**` con la
 // cookie de recepción (`conCookieDeRecepcion`): la página sigue sin sesión y la API no las cuenta. El ingreso con error no usa esa cookie.
@@ -2641,7 +2673,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   async function paginaPublica(
     browser: import('@playwright/test').Browser,
     baseURL: string | undefined,
-    opciones: { cookie?: boolean; dosMeses?: boolean } = {},
+    opciones: { cookie?: boolean } = {},
   ): Promise<PaginaPublica> {
     const contexto = await browser.newContext(opcionesDeContexto(baseURL));
     abiertos.push(contexto);
@@ -2653,7 +2685,6 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     });
     const page = await contexto.newPage();
     if (opciones.cookie ?? true) await conCookieDeRecepcion(page, cookieDeRecepcion);
-    if (opciones.dosMeses) await conDosMeses(page, cookieDeRecepcion);
     return { page, ajenas };
   }
 
@@ -2989,7 +3020,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // La inscripción: cada paso, el resumen con código y la confirmación, en los tres anchos, y el recorrido con Tab a 360 px.
+  // La inscripción: cada paso, el resumen y la confirmación, en los tres anchos, y el recorrido con Tab a 360 px.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
   /** Recorre los pasos llenándolos y llama a `alLlegar` en cada uno antes de pasar al siguiente; termina en `hasta` (sin pasar de él). */
@@ -3000,8 +3031,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     hasta: PasoDeInscripcion = 'resumen',
   ) {
     await expect(page.getByRole('heading', { level: 2 }).first()).toBeVisible({ timeout: 15_000 });
-    const conMes = await encabezadoDelPaso(page, 'mes').isVisible();
-    const pasos = pasosDelRecorrido(conMes, persona.menor);
+    const pasos = pasosDelRecorrido(persona.menor);
     for (const [indice, paso] of pasos.entries()) {
       await esperarElPaso(page, paso);
       await alLlegar(paso);
@@ -3022,23 +3052,15 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     dniDelApoderado: dniInventado(),
   });
 
-  async function aplicarElCodigo(page: Page) {
-    const seccion = page.getByRole('region', { name: '¿Tienes un código de descuento?' });
-    await page.getByRole('textbox', { name: 'Código de descuento' }).fill('VERANO10');
-    await seccion.getByRole('button', { name: 'Aplicar', exact: true }).click({ timeout: 5000 });
-    await expect(seccion.getByText('Código VERANO10 aplicado.')).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByLabel('Descuento aplicado').first()).toBeVisible({ timeout: 5000 });
-  }
-
-  test.describe('inscripción: pasos, resumen con código y confirmación', () => {
+  test.describe('inscripción: pasos, resumen y confirmación', () => {
     for (const ancho of ANCHOS) {
-      test(`adulto a ${ancho} px: «¿Desde cuándo?», datos (con errores), ficha, plan, foto, resumen, resumen con código y confirmación`, async ({
+      test(`adulto a ${ancho} px: «¿A quién inscribes?», datos (con errores), ficha, plan, foto, resumen y confirmación`, async ({
         browser,
         baseURL,
       }) => {
         test.setTimeout(300_000);
-        // Con dos meses el paso «¿Desde cuándo?» existe cualquier día del mes (con la ventana abierta no cambia nada).
-        const { page, ajenas } = await paginaPublica(browser, baseURL, { dosMeses: true });
+        // El plan pregunta siempre desde qué mes (039, criterio 49): se miden los meses y, desde el día 15, el mensaje del mes en curso.
+        const { page, ajenas } = await paginaPublica(browser, baseURL);
         await abrir(page, rutaDeInscripcion(), ancho);
         const persona = personaAdulta();
         await recorrer(
@@ -3060,8 +3082,6 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
           },
           'resumen',
         );
-        await aplicarElCodigo(page);
-        await medir(page, 'main', `inscripción · resumen con código · ${ancho} px`);
         await page
           .getByRole('checkbox', { name: 'Acepto el tratamiento de datos personales' })
           .check({ timeout: 5000 });
@@ -3074,10 +3094,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
         expect(ajenas, `inscripción · ${ancho} px: peticiones a otro origen`).toEqual([]);
       });
 
-      test(`menor de edad a ${ancho} px (sin «¿Desde cuándo?» cuando la ventana está cerrada): «Apoderado» y resumen`, async ({
-        browser,
-        baseURL,
-      }) => {
+      test(`menor de edad a ${ancho} px: «Apoderado» y resumen`, async ({ browser, baseURL }) => {
         test.setTimeout(240_000);
         const { page } = await paginaPublica(browser, baseURL);
         await abrir(page, rutaDeInscripcion(), ancho);
@@ -3094,7 +3111,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
     baseURL,
   }) => {
     test.setTimeout(300_000);
-    const { page } = await paginaPublica(browser, baseURL, { dosMeses: true });
+    const { page } = await paginaPublica(browser, baseURL);
     await abrir(page, rutaDeInscripcion(), 360);
     const fallas: string[] = [];
     const revisarConTab = async (paso: PasoDeInscripcion) => {
@@ -3104,12 +3121,12 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
       if (paso === 'plan') await llenarElPaso(page, 'plan', personaAdulta());
       await revisarConTab(paso);
     });
-    // El paso «Apoderado» solo existe para un menor. La primera recorrida dejó un borrador en la sesión de la pestaña (D-41): se sale de la
-    // inscripción (al salir guarda lo pendiente) y se borra el almacenamiento, para que la segunda empiece en «Datos personales» y no restaurada.
+    // El paso «Apoderado» solo existe para un menor (y su ficha, que le sigue, tiene la casilla del contacto). La primera recorrida dejó un borrador en la sesión de la pestaña (D-41): se sale de la
+    // inscripción (al salir guarda lo pendiente) y se borra el almacenamiento, para que la segunda empiece en «¿A quién inscribes?» y no restaurada.
     await page.goto('/');
     await page.evaluate(() => sessionStorage.clear());
     await page.goto(rutaDeInscripcion());
-    await recorrer(page, personaMenor(), revisarConTab, 'apoderado');
+    await recorrer(page, personaMenor(), revisarConTab, 'ficha');
     expect(fallas).toEqual([]);
   });
 
@@ -3131,7 +3148,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
 
 /** Los títulos de los pasos para las etiquetas de las comprobaciones (los mismos de la web). */
 const TITULO_DEL_PASO_DE_LA_PRUEBA: Readonly<Record<PasoDeInscripcion, string>> = {
-  mes: '¿Desde cuándo?',
+  quien: '¿A quién inscribes?',
   datos: 'datos personales',
   ficha: 'ficha médica',
   apoderado: 'apoderado',
@@ -3161,10 +3178,15 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
   const vistos = new Set<string>();
   for (let paso = 0; paso < 80; paso += 1) {
     await page.keyboard.press('Tab');
-    const foco = await page.evaluate(() => {
+    const foco = await page.evaluate(async () => {
       const e = document.activeElement as HTMLElement | null;
       const barra = document.querySelector('form button[type="submit"]')?.parentElement;
       if (!e || !barra || !e.closest('main')) return null;
+      // Como en `fallasDelAnillo`: con la máquina cargada, el desplazamiento llega unos cuadros después del `Tab`. Si sigue tapado, falla.
+      const tapado = () => e.getBoundingClientRect().bottom > barra.getBoundingClientRect().top + 1;
+      for (let cuadro = 0; cuadro < 20 && !barra.contains(e) && tapado(); cuadro += 1) {
+        await new Promise((resolver) => requestAnimationFrame(resolver));
+      }
       const caja = e.getBoundingClientRect();
       return {
         id: `${e.tagName}:${e.getAttribute('name') ?? e.getAttribute('id') ?? e.textContent?.trim().slice(0, 30) ?? ''}:${caja.top.toFixed(0)}:${caja.left.toFixed(0)}`,
@@ -3189,15 +3211,15 @@ async function controlesBajoLaBarra(page: Page, etiqueta: string): Promise<strin
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // Entrega 021e (spec-021e, criterios 191 y 197 a 200; DT-84): administración, configuración, selector de archivo y ticket.
 //
-// Parte de la academia de recepción (la misma de las 021b a 021d: la clase de aforo 30, el cambio de nivel pendiente, los dos cierres, los pagos a entrenadores, el usuario
+// Parte de la academia de recepción (la misma de las 021b a 021d: la otra clase de las 11:00, el cambio de nivel pendiente, los dos cierres, los pagos a entrenadores, el usuario
 // inactivo y el cobro en efectivo con su ticket) y le suma, con la sesión del administrador (`sembrar-021e.ts`), una clase inactiva, una clase con el entrenador inactivo y datos
 // largos sin espacios. NO gasta ninguna inscripción pública (el límite de 10 por hora y por conexión es de toda la corrida): las páginas públicas mandan sus peticiones con la cookie de
-// recepción. Nada se confirma: los diálogos se abren y se cierran sin enviar y el 409 del aforo se responde en el navegador con `page.route`, sin llegar al servidor.
+// recepción. Nada se confirma: los diálogos se abren y se cierran sin enviar y el 409 del cupo se responde en el navegador con `page.route`, sin llegar al servidor.
 //
 // Nada depende de la hora del día: los días de la grilla se recorren todos y las comprobaciones comparan contra lo que la API tiene, no contra «hoy».
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'] as const;
+const NOMBRES_DE_LOS_DIAS = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'] as const;
 /** El anillo de foco y el borde de error de la guía, tal como los calcula el navegador. */
 const AQUA_PROFUNDO = 'rgb(11, 122, 126)';
 const ERROR = 'rgb(180, 35, 24)';
@@ -3324,6 +3346,8 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   const PANTALLAS_DE_LA_021E: readonly PantallaDe021e[] = [
     { nombre: 'usuarios', roles: ['ADMIN'], ruta: () => '/panel/usuarios' },
+    // 036a, criterio 19: la lista con las operaciones que dejó la siembra por la API.
+    { nombre: 'auditoría', roles: ['ADMIN'], ruta: () => '/panel/auditoria' },
     { nombre: 'restablecer contraseña', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/restablecer' },
     {
       nombre: 'restablecer contraseña con la persona encontrada',
@@ -3338,7 +3362,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     { nombre: 'configuración', roles: ['ADMIN'], ruta: () => '/panel/configuracion' },
     { nombre: 'planes', roles: ['ADMIN'], ruta: () => '/panel/planes' },
     { nombre: 'clases y horarios', roles: ['ADMIN'], ruta: () => '/panel/clases' },
-    { nombre: 'códigos de descuento', roles: ['ADMIN'], ruta: () => '/panel/descuentos' },
     { nombre: 'días de cierre', roles: ['ADMIN'], ruta: () => '/panel/cierres' },
     {
       nombre: 'días de cierre con «Registrar un cierre» abierto',
@@ -3347,7 +3370,11 @@ test.describe('021e: administración, configuración, selector de archivo y tick
       preparar: async (page) => abrirElFormularioDeCierre(page),
     },
     { nombre: 'detalle del cierre', roles: ['ADMIN'], ruta: RUTA_DEL_CIERRE },
-    { nombre: 'cambios de nivel', roles: ['ADMIN', 'SECRETARIA'], ruta: () => '/panel/cambios-de-nivel' },
+    {
+      nombre: 'aprobaciones con un cambio de nivel',
+      roles: ['ADMIN', 'SECRETARIA'],
+      ruta: () => '/panel/aprobaciones',
+    },
     { nombre: 'pagos a entrenadores', roles: ['ADMIN'], ruta: () => '/panel/pagos-entrenadores' },
   ];
 
@@ -3377,8 +3404,77 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     abrir: (page: Page, datos: Recepcion['datos']) => Promise<void>;
   }
 
+  /** Abre la primera operación de la lista con el detalle de una edición de alumno y sus datos anteriores respondidos en el navegador, sin llegar al servidor. */
+  async function abrirUnaEdicionSimulada(page: Page) {
+    const alumno = {
+      id: '00000000-0000-4000-8000-000000000901',
+      nombres: 'Camila',
+      apellidos: 'Huaman',
+      inactivo: false,
+    };
+    const largo = 'SinEspaciosNiGuiones'.repeat(6);
+    await page.route(/\/api\/auditoria\/[0-9a-f-]{36}$/, (ruta) =>
+      ruta.fulfill({
+        json: {
+          id: ruta.request().url().split('/').pop(),
+          fechaHora: '2027-03-08T22:20:00.000Z',
+          quien: { nombre: 'Rosa Alvarez', rol: 'Secretaria', inactivo: false },
+          tipo: 'Datos del alumno',
+          operacion: 'Editó los datos de un alumno',
+          sobre: null,
+          alumno,
+          ip: '190.1.2.3',
+          datos: [{ dato: 'Campos cambiados', despues: 'Celular del apoderado, Dirección, Alergias, Medicamentos' }],
+          motivo: null,
+          hayOtrosDatos: false,
+          tieneDatosAnteriores: true,
+        },
+      }),
+    );
+    await page.route(/\/datos-anteriores$/, (ruta) =>
+      ruta.fulfill({
+        json: {
+          alumno,
+          datos: [
+            { dato: 'Celular del apoderado', antes: '987 000 111', despues: '987 000 222' },
+            { dato: 'Dirección', antes: null, despues: largo },
+            { dato: 'Alergias', reservado: true },
+            { dato: 'Medicamentos', reservado: true },
+          ],
+        },
+      }),
+    );
+    await abrirConElBoton(/^\d{2}\/\d{2}\/\d{4}/)(page);
+    await expect(page.getByRole('dialog').getByText('Fecha y hora')).toBeVisible();
+  }
+
   const DIALOGOS_DE_LA_021E: readonly DialogoDe021e[] = [
     { nombre: 'nuevo usuario', ruta: () => '/panel/usuarios', abrir: (p) => abrirConElBoton('Nuevo usuario')(p) },
+    {
+      // Cada fila de la lista empieza por su fecha.
+      nombre: 'detalle de una operación de la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: async (p) => {
+        await abrirConElBoton(/^\d{2}\/\d{2}\/\d{4}/)(p);
+        await expect(p.getByRole('dialog').getByText('Fecha y hora')).toBeVisible();
+      },
+    },
+    // 036b, criterio 30: una edición de alumno, con el botón y con los datos anteriores a la vista (simulados en el navegador, con textos largos sin espacios).
+    {
+      nombre: 'detalle de una edición de alumno en la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: (p) => abrirUnaEdicionSimulada(p),
+    },
+    {
+      nombre: 'datos anteriores de un alumno en la auditoría',
+      ruta: () => '/panel/auditoria',
+      abrir: async (p) => {
+        await abrirUnaEdicionSimulada(p);
+        const dialogo = p.getByRole('dialog');
+        await dialogo.getByRole('button', { name: 'Ver datos anteriores', exact: true }).click({ timeout: 5000 });
+        await expect(dialogo.getByRole('table', { name: 'Datos anteriores' })).toBeVisible();
+      },
+    },
     {
       nombre: 'restablecer contraseña (desde usuarios)',
       ruta: () => '/panel/usuarios',
@@ -3398,12 +3494,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     { nombre: 'editar plan', ruta: () => '/panel/planes', abrir: (p) => abrirConElBoton(/^Editar el plan /)(p) },
     { nombre: 'nueva clase', ruta: () => '/panel/clases', abrir: (p) => abrirConElBoton('Nueva clase')(p) },
     { nombre: 'editar clase', ruta: () => '/panel/clases', abrir: (p) => abrirEditarClase(p) },
-    { nombre: 'nuevo código', ruta: () => '/panel/descuentos', abrir: (p) => abrirConElBoton('Nuevo código')(p) },
-    {
-      nombre: 'editar código',
-      ruta: () => '/panel/descuentos',
-      abrir: (p) => abrirConElBoton(/^Editar el código /)(p),
-    },
     { nombre: 'anular cierre', ruta: RUTA_DEL_CIERRE, abrir: (p) => abrirConElBoton('Anular cierre')(p) },
     {
       nombre: 'recuperación del cierre',
@@ -3412,7 +3502,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     },
     {
       nombre: 'rechazar el cambio de nivel',
-      ruta: () => '/panel/cambios-de-nivel',
+      ruta: () => '/panel/aprobaciones',
       abrir: (p) => abrirConElBoton(/^Rechazar el cambio de nivel de /)(p),
     },
     {
@@ -3446,49 +3536,50 @@ test.describe('021e: administración, configuración, selector de archivo y tick
     }
   });
 
-  test.describe('«El aforo es menor que los inscritos» con el 409 simulado en el navegador (DT-84)', () => {
+  test.describe('«El cupo es menor que los inscritos» con el 409 simulado en el navegador (DT-84)', () => {
     for (const ancho of ANCHOS) {
       test(`ADMIN a ${ancho} px: el diálogo cumple los criterios, se cierra con «Volver» y nada llega al servidor`, async () => {
         const page = await paginaDe021e('ADMIN');
-        await abrirPantalla(page, '/panel/clases', ancho);
-        const antes: unknown = await (await adminApi.get('/api/clases')).json();
-        const { patchsInterceptados } = await abrirElAforoMenor(page);
-        const aforo = page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true });
-        await expect(aforo.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
-        await expect(aforo.getByRole('button', { name: 'Confirmar', exact: true })).toBeVisible();
-        // La `Alerta` del diálogo solo aparece si la confirmación falla: con el 409 simulado todavía no hay ninguna.
-        await expect(aforo.getByRole('alert')).toHaveCount(0);
-        await revisarZona(page, DIALOGO, `ADMIN · aforo menor · ${ancho} px`);
+        await abrirPantalla(page, '/panel/configuracion', ancho);
+        const antes: unknown = await (await adminApi.get('/api/configuracion/cupos-por-hora')).json();
+        const { putsInterceptados } = await abrirElCupoMenor(page);
+        const cupo = page.getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true });
+        await expect(cupo.getByRole('button', { name: 'Volver', exact: true })).toBeVisible();
+        await expect(cupo.getByRole('button', { name: 'Confirmar', exact: true })).toBeVisible();
+        // El diálogo no lleva ninguna alerta: el 409 ya se dice con las horas y los inscritos.
+        await expect(cupo.getByRole('alert')).toHaveCount(0);
+        await revisarZona(page, DIALOGO, `ADMIN · cupo menor · ${ancho} px`);
 
-        await aforo.getByRole('button', { name: 'Volver', exact: true }).click();
-        await expect(
-          page.getByRole('dialog', { name: 'El aforo es menor que los inscritos', exact: true }),
-        ).toHaveCount(0);
-        // Salió un solo PATCH del navegador y lo respondió `page.route`: la API conserva las clases como estaban.
-        expect(patchsInterceptados(), 'PATCH interceptados').toBe(1);
-        expect(await (await adminApi.get('/api/clases')).json(), 'las clases en el servidor no cambiaron').toEqual(
-          antes,
+        await cupo.getByRole('button', { name: 'Volver', exact: true }).click();
+        await expect(page.getByRole('dialog', { name: 'El cupo es menor que los inscritos', exact: true })).toHaveCount(
+          0,
         );
+        // Salió un solo PUT del navegador y lo respondió `page.route`: la API conserva los cupos como estaban.
+        expect(putsInterceptados(), 'PUT interceptados').toBe(1);
+        expect(
+          await (await adminApi.get('/api/configuracion/cupos-por-hora')).json(),
+          'los cupos en el servidor no cambiaron',
+        ).toEqual(antes);
         await page.close();
       });
     }
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // Grilla de clases (criterios 176 a 178 y 198): los siete días a 360 px y la tabla en los demás anchos.
+  // Grilla de clases (criterios 176 a 178 y 198): los seis días con clases (de lunes a sábado, 038a) a 360 px y la tabla en los demás anchos.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
-  /** Las clases de la API por día de la semana (1 a 7), para comparar con lo que se ve. */
+  /** Las clases de la API por día de la semana (1 a 6), para comparar con lo que se ve. */
   async function clasesPorDia(): Promise<number[]> {
     const { clases } = (await (await adminApi.get('/api/clases')).json()) as { clases: { diaSemana: number }[] };
-    return [1, 2, 3, 4, 5, 6, 7].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
+    return [1, 2, 3, 4, 5, 6].map((dia) => clases.filter((c) => c.diaSemana === dia).length);
   }
 
-  test('ADMIN a 360 px: el selector de día recorre los siete días y cada uno muestra su columna y sus clases', async () => {
+  test('ADMIN a 360 px: el selector de día recorre los seis días y cada uno muestra su columna y sus clases', async () => {
     const page = await paginaDe021e('ADMIN');
     await abrirPantalla(page, '/panel/clases', 360);
     const grupo = page.getByRole('group', { name: 'Día de la semana' });
-    await expect(grupo.getByRole('button')).toHaveCount(7);
+    await expect(grupo.getByRole('button')).toHaveCount(6);
     const deLaApi = await clasesPorDia();
     for (const [indice, nombre] of NOMBRES_DE_LOS_DIAS.entries()) {
       const boton = grupo.getByRole('button', { name: nombre, exact: true });
@@ -3538,7 +3629,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   for (const ancho of [768, 1280] as const) {
-    test(`ADMIN a ${ancho} px: la grilla muestra los siete días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
+    test(`ADMIN a ${ancho} px: la grilla muestra los seis días sin el selector y, si no cabe, se desplaza dentro de su contenedor`, async () => {
       const page = await paginaDe021e('ADMIN');
       await abrirPantalla(page, '/panel/clases', ancho);
       await expect(page.getByRole('group', { name: 'Día de la semana' })).toBeHidden();
@@ -3641,7 +3732,6 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   const PANTALLAS_CON_DATOS_LARGOS: readonly PantallaConDatosLargos[] = [
     { nombre: 'usuarios', ruta: '/panel/usuarios', texto: () => new RegExp(propios.largos.usuario.apellidos) },
     { nombre: 'planes', ruta: '/panel/planes', texto: () => propios.largos.plan },
-    { nombre: 'códigos de descuento', ruta: '/panel/descuentos', texto: () => propios.largos.codigo },
     { nombre: 'días de cierre', ruta: '/panel/cierres', texto: () => propios.largos.detalleDeCierre },
   ];
 
@@ -3670,7 +3760,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   test('«label-content-name-mismatch» se aplica en clases, cierres y cambios de nivel (axe no es vacío)', async () => {
     const page = await paginaDe021e('ADMIN');
-    for (const ruta of ['/panel/clases', '/panel/cierres', '/panel/cambios-de-nivel']) {
+    for (const ruta of ['/panel/clases', '/panel/cierres', '/panel/aprobaciones']) {
       await abrirPantalla(page, ruta, 360);
       const resultado = await resultadoDeAxe(page, 'main');
       const aplicada = [...resultado.passes, ...resultado.violations, ...resultado.incomplete].some(
@@ -3687,7 +3777,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
 
   test('ADMIN a 1280 px: con movimiento reducido, «Pendiente» de los cambios de nivel está quieto y las tarjetas están en su estado final', async () => {
     const page = await paginaDe021e('ADMIN');
-    await abrirPantalla(page, '/panel/cambios-de-nivel', 1280);
+    await abrirPantalla(page, '/panel/aprobaciones', 1280);
     await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
     await dibujoEstable(page);
     await expect.poll(() => animacionesEnCurso(page)).toEqual([]);
@@ -3700,7 +3790,7 @@ test.describe('021e: administración, configuración, selector de archivo y tick
   });
 
   test('control: sin movimiento reducido los cambios de nivel y los usuarios sí tienen animaciones (la comprobación anterior no es vacía)', async () => {
-    for (const ruta of ['/panel/cambios-de-nivel', '/panel/usuarios']) {
+    for (const ruta of ['/panel/aprobaciones', '/panel/usuarios']) {
       const page = await paginaDe021e('ADMIN', false);
       await page.setViewportSize({ width: 1280, height: ALTO });
       await page.goto(ruta);

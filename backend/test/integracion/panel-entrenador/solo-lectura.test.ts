@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -124,7 +125,7 @@ describe('las rutas del entrenador y la ficha de recepción solo leen (criterio 
 
   describe('una sola transacción de la academia REPEATABLE READ, sin bloqueos', () => {
     const TABLAS_DE_LA_LECTURA =
-      /\b(clases|alumnos|matriculas|matricula_clases|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
+      /\b(clases|alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
     const BLOQUEOS = /\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b|\block\s+table\b|advisory/i;
     const ESCRITURAS = /^(insert|update|delete|truncate|merge|alter|drop|create)\b/i;
 

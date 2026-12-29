@@ -53,7 +53,7 @@ interface Propiedades {
 }
 
 /**
- * «Registrar cierre» (HU-41, criterio 7 de 017a): la fecha, «Todo el día» o una franja en horas enteras de 08:00 a 20:00, el motivo y el
+ * «Registrar cierre» (HU-41, criterio 7 de 017a): la fecha, «Todo el día» o una franja en horas enteras de 06:00 a 21:00, el motivo y el
  * detalle (obligatorio con «Otro»). Valida con el esquema compartido; que el cierre sea hacia adelante, que no se cruce con otro y el
  * resto lo decide la API. La clave de idempotencia se genera al abrir y no cambia entre intentos.
  */

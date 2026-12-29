@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): no hay recuperaciones ni particulares en domingo: las del domingo 13/12 pasan al sábado 19/12. No cambia ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -105,8 +106,8 @@ describe('las clases particulares y las recuperaciones del entrenador (criterio 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
     });
 
-    it('otra fecha a la misma hora no choca: el domingo 13/12 a las 19:00', async () => {
-      const respuesta = await alta({ fecha: '2026-12-13', horaInicio: '19:00' });
+    it('otra fecha a la misma hora no choca: el sábado 19/12 a las 19:00', async () => {
+      const respuesta = await alta({ fecha: '2026-12-19', horaInicio: '19:00' });
 
       expect(respuesta.status, respuesta.texto.slice(0, 300)).toBe(201);
     });

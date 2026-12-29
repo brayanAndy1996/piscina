@@ -5,11 +5,16 @@
  *
  * Los montos viajan como **texto con dos decimales** (nunca `number`) hasta el generador; el de Excel los convierte en número al escribir la celda. Las fechas son
  * `AAAA-MM-DD` y las de fecha y hora, `AAAA-MM-DD HH:MM`, ya en America/Lima: ningún generador depende de la zona del servidor. Un documento nunca lleva ids internos, el
- * DNI ni datos de contacto (criterio 35).
+ * DNI ni datos de contacto (criterio 35), salvo «Inscripciones en línea» (044, D-43), que lleva el DNI del alumno, un celular y dos imágenes por fila.
  */
 
-/** Cómo se escribe cada columna: `monto` y `montoConSigno` (la diferencia y el neto) como moneda, `fecha` y `fechaHora` como fechas, `mes` (`AAAA-MM`) como «Enero de 2026». */
-export type TipoDeColumna = 'texto' | 'monto' | 'montoConSigno' | 'entero' | 'fecha' | 'fechaHora' | 'mes';
+/**
+ * Cómo se escribe cada columna: `monto` y `montoConSigno` (la diferencia y el neto) como moneda, `fecha` y `fechaHora` como fechas, `mes` (`AAAA-MM`) como «Enero de 2026»,
+ * `porcentaje` (034: texto con un decimal, como número con el formato `0.0"%"`) y `decimal` (texto con un decimal, como número con el formato `0.0`). `imagen` (044): la celda
+ * guarda la posición de la imagen en `DocumentoDeReporte.imagenes` o el texto que la reemplaza («Sin foto», «No disponible»); solo lo pinta el Excel.
+ */
+export type TipoDeColumna =
+  'texto' | 'monto' | 'montoConSigno' | 'entero' | 'fecha' | 'fechaHora' | 'mes' | 'porcentaje' | 'decimal' | 'imagen';
 
 export interface ColumnaDeReporte {
   readonly titulo: string;
@@ -41,6 +46,13 @@ export interface FiltroEnPalabras {
   readonly valor: string;
 }
 
+/** Una imagen de una celda: un JPEG ya reducido y sin metadatos, con sus medidas en píxeles (para conservar la proporción). */
+export interface ImagenDeReporte {
+  readonly contenido: Buffer;
+  readonly ancho: number;
+  readonly alto: number;
+}
+
 export interface DocumentoDeReporte {
   /** El título del reporte («Ingresos y finanzas»). */
   readonly titulo: string;
@@ -57,6 +69,10 @@ export interface DocumentoDeReporte {
   /** El instante de la lectura (ISO 8601): la fecha de creación del archivo. */
   readonly instante: string;
   readonly hojas: readonly HojaDeReporte[];
+  /** Una línea de advertencia bajo el encabezado (044: el archivo lleva datos personales y fotos; R6, 035b: no calcula pagos). */
+  readonly aviso?: string;
+  /** Las imágenes de las columnas de tipo `imagen` (044). */
+  readonly imagenes?: readonly ImagenDeReporte[];
 }
 
 /** Lo que necesita un generador: el documento y, opcional, la señal con la que se abandona la generación (`AbortError`). Devuelve el archivo completo, en memoria. */

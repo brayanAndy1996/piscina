@@ -1,5 +1,6 @@
 // spec: 007-pagos (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, «Pruebas protegidas existentes que cambian»; D-39): `abrirCajaDeHoy` recibe, como tercer parámetro, quién abre la caja (por omisión, la secretaria): cada cobro y cada verificación entra a la caja abierta de quien la hace,
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 1 y 5): el escenario común no exige `matricula_horarios`; solo dependen de ella las pruebas que siembran o leen horarios. No cambia lo que comprueban las pruebas que lo usan.
 // así que una prueba en la que cobra o aprueba el administrador abre también la caja del administrador. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -9,7 +10,7 @@ import { type FilaAuditoria, leerAuditoriaDeAcademia } from './datos';
 import {
   type EscenarioInscripcion,
   crearEscenarioInscripcion,
-  exigirTablasDeInscripcion,
+  exigirTablasDeInscripcionSinHorarios,
   instantaneaDeInscripciones,
   type Objeto,
   type OpcionesSembrado,
@@ -44,7 +45,7 @@ export interface EscenarioPagos extends EscenarioInscripcion {
 
 /** Vacía la base y crea el escenario de la 005 más otra secretaria y otro administrador de A. Falla con un mensaje claro si falta la tabla `pagos`. */
 export async function crearEscenarioDePagos(): Promise<EscenarioPagos> {
-  await exigirTablasDeInscripcion();
+  await exigirTablasDeInscripcionSinHorarios();
   await exigirTablaDePagos();
   const e = await crearEscenarioInscripcion();
   return {

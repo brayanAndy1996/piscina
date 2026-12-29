@@ -6,7 +6,7 @@ import { type AcademiaResuelta, BaseDatos, type TransaccionAcademia } from '../.
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { hashDeToken } from './dominio/codigos';
 import { solicitudNoEditable, solicitudNoEncontrada } from './errores';
-import { unirUltimoPago } from './estado-visible';
+import { unirCobroDeSolicitud, unirUltimoPago } from './estado-visible';
 import { reemplazarFotoDelAlumno } from './foto-del-alumno';
 import { bloquearYLeerLaSolicitud, esEditable, type FilaDeLaSolicitud } from './foto-solicitud';
 
@@ -64,7 +64,7 @@ export class FotoService {
     );
   }
 
-  /** La solicitud del token con su matrícula y su alumno, sin bloquear nada. */
+  /** La solicitud del token con la matrícula del primer mes de su cobro y su alumno, sin bloquear nada. */
   private async leerPorToken(tx: TransaccionAcademia, hash: string): Promise<FilaDeLaSolicitud | undefined> {
     const filas = await tx.cliente.$queryRaw<FilaDeLaSolicitud[]>`
       SELECT s.id::text AS solicitud_id, s.alumno_id::text AS alumno_id, s.estado::text AS estado_solicitud,
@@ -72,11 +72,9 @@ export class FotoService {
              up.estado::text AS estado_ultimo_pago, up.hay_pendiente AS hay_pago_pendiente, m.anio::int AS anio, m.mes::int AS mes
         FROM solicitudes_inscripcion s
         JOIN alumnos a ON a.academia_id = s.academia_id AND a.id = s.alumno_id
-        JOIN matriculas m ON m.academia_id = s.academia_id AND m.solicitud_id = s.id
+        ${unirCobroDeSolicitud}
         ${unirUltimoPago}
-       WHERE s.academia_id = ${tx.academiaId}::uuid AND s.token_hash = decode(${hash}::text, 'hex')
-       ORDER BY m.creado_en DESC
-       LIMIT 1`;
+       WHERE s.academia_id = ${tx.academiaId}::uuid AND s.token_hash = decode(${hash}::text, 'hex')`;
     return filas[0];
   }
 }

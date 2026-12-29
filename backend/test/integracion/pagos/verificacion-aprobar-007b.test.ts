@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 19): la auditoría de confirmar un pago de un cobro lleva `cobroId` y `periodo`.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): la aprobación entra a la caja abierta de quien aprueba, así que las que antes hacía el administrador con la caja de la secretaria las hace la secretaria dueña de la caja. Lo demás no cambia.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -43,6 +44,7 @@ import {
   leerUsuarioPorDni,
   leerUsuarios,
 } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 47 (crítico, HU-09, D-04, RN-17, HU-04): `POST /api/pagos/{id}/aprobacion` (cuerpo `{}` estricto) con un pago `PENDIENTE_VERIFICACION` y la caja de hoy abierta responde 200 con `{ pago }`: el pago pasa a `CONFIRMADO` con
 // `verificado_por` (el actor), `verificado_en` («ahora», distinto de la `fecha_operacion`, D-04) y su `numero_ticket`; su ingreso entra a la caja abierta con su método real (`YAPE` o `TRANSFERENCIA`), que no suma al efectivo
@@ -243,7 +245,12 @@ describe('aprobar un comprobante de Yape o transferencia (criterios 47, 48 y 52)
         actor_id: e.secretariaA.id,
       });
       expect(aprobados[0]?.datos_antes).toEqual({ estado: 'PENDIENTE_VERIFICACION' });
-      expect(aprobados[0]?.datos_despues).toEqual({ estado: 'CONFIRMADO', numeroTicket: 1 });
+      expect(aprobados[0]?.datos_despues).toEqual({
+        estado: 'CONFIRMADO',
+        numeroTicket: 1,
+        cobroId: (await leerPagos(e.A.id))[0]?.cobro_id,
+        periodo: periodoDe('2026-11'),
+      });
       expect(JSON.stringify(aprobados[0]), 'sin el DNI').not.toContain(cliente.dni);
       expect(await leerAuditoriaDeAcademia(e.A.id, 'CAJA_INGRESO_REGISTRADO')).toHaveLength(1);
       const cuenta = await leerAuditoriaDeAcademia(e.A.id, 'USUARIO_CREADO');

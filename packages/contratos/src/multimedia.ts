@@ -42,11 +42,27 @@ export const multimediaSchema = z.strictObject({
 });
 export type Multimedia = z.infer<typeof multimediaSchema>;
 
+/**
+ * Los estados de una foto que aparecen en la lista del personal y del entrenador (041b, criterios 38 y 46): `PENDIENTE` (espera a recepción), `VISIBLE` (aprobada) y `RECHAZADA`
+ * (solo en la lista de su autor, sin imagen). Las que se están subiendo, las eliminadas y las descartadas no salen en ninguna lista.
+ */
+export const ESTADOS_DE_FOTO_EN_LA_LISTA = ['PENDIENTE', 'VISIBLE', 'RECHAZADA'] as const;
+export const estadoDeFotoSchema = z.enum(ESTADOS_DE_FOTO_EN_LA_LISTA);
+export type EstadoDeFoto = z.infer<typeof estadoDeFotoSchema>;
+
+/** Una foto en la lista del personal y del entrenador (041b, criterio 46): la de `multimediaSchema` más su estado y, si se rechazó, el motivo. La galería del alumno nunca los lleva. */
+export const multimediaDelPersonalSchema = z.strictObject({
+  ...multimediaSchema.shape,
+  estado: estadoDeFotoSchema,
+  motivoRechazo: z.string().nullable(),
+});
+export type MultimediaDelPersonal = z.infer<typeof multimediaDelPersonalSchema>;
+
 /** `{ multimedia }`, la respuesta de la subida: 201 con la foto nueva o 200 con la misma si la clave de idempotencia ya la subió (criterios 9 y 13). */
 export const respuestaMultimediaSchema = z.strictObject({ multimedia: multimediaSchema });
 export type RespuestaMultimedia = z.infer<typeof respuestaMultimediaSchema>;
 
-/** `GET /api/multimedia/alumnos/{id}` (criterio 17): las fotos que la sesión ve, el mes en curso de Lima y cuántas lleva el alumno este mes. */
+/** `GET /api/multimedia/alumnos/{id}` (criterio 17): las fotos que la sesión ve, el mes en curso de Lima y cuántas lleva el alumno este mes (también las pendientes, de todos los autores). */
 export const multimediaDelAlumnoSchema = z.strictObject({
   mesEnCurso: mesSchema,
   alumno: z.strictObject({ id: z.uuid(), nombres: z.string(), apellidos: z.string() }),
@@ -55,7 +71,7 @@ export const multimediaDelAlumnoSchema = z.strictObject({
     usadas: z.number().int().min(0),
     maximo: z.number().int().min(1),
   }),
-  multimedia: z.array(multimediaSchema),
+  multimedia: z.array(multimediaDelPersonalSchema),
 });
 export type MultimediaDelAlumno = z.infer<typeof multimediaDelAlumnoSchema>;
 

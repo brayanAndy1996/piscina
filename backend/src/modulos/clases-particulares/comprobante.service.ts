@@ -321,10 +321,10 @@ export class ComprobanteService {
 
     // 9. El pago pendiente (sin caja: el Yape entra al verificarlo, D-04) y la auditoría.
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, clase_particular_id, concepto, metodo, estado, monto, numero_operacion,
+      INSERT INTO pagos (id, academia_id, alumno_id, clase_particular_id, concepto, metodo, estado, monto, numero_operacion,
                          numero_operacion_normalizado, fecha_operacion, comprobante_clave, ip_origen, registrado_por, registrado_en,
                          clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${nuevo.pagoId}::uuid, ${tx.academiaId}::uuid, ${filas.alumno.id}::uuid, NULL, ${clase.id}::uuid,
+      VALUES (${nuevo.pagoId}::uuid, ${tx.academiaId}::uuid, ${filas.alumno.id}::uuid, ${clase.id}::uuid,
               'CLASE_PARTICULAR'::concepto_movimiento_caja, ${datos.metodo}::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago,
               ${aTextoMonto(clase.precio)}::numeric, ${datos.numeroOperacion}, ${numeroNormalizado}, ${datos.fechaOperacion}::date,
               ${nuevo.clave}, ${ipParaAuditoria(nuevo.ip)}::inet, ${actor.id}::uuid, ${ahora}::timestamptz,

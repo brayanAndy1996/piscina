@@ -182,7 +182,7 @@ export function resumirRecursosDePostgres(lineas) {
 export function clasificarRuta(metodo, url, escenario) {
   const ruta = String(url).split('?')[0].replace(/\/+$/, '');
   const verbo = String(metodo).toUpperCase();
-  if (escenario === 'misma-ip' && /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/.test(ruta)) return 'ingreso';
+  if (escenario === 'misma-ip' && /^\/api\/a\/[^/]+\/inscripcion$/.test(ruta)) return 'ingreso';
   for (const [metodoDeLaRegla, patron, tipo] of REGLAS_DE_RUTAS) {
     if (metodoDeLaRegla === verbo && patron.test(ruta)) return tipo;
   }
@@ -195,7 +195,7 @@ const REGLAS_DE_RUTAS = [
   ['POST', /^\/api\/sesion\/clave$/, 'ingreso'],
   ['POST', /^\/api\/asistencias\/qr$/, 'qr'],
   ['GET', /^\/api\/(?:salud|sesion|mi-academia)$/, 'lectura'],
-  ['GET', /^\/api\/a\/[^/]+\/inscripcion(?:\/meses)?$/, 'lectura'],
+  ['GET', /^\/api\/a\/[^/]+\/inscripcion$/, 'lectura'],
   ['POST', /^\/api\/a\/[^/]+\/inscripcion\/cotizacion$/, 'lectura'],
   ['POST', /^\/api\/a\/[^/]+\/inscripcion$/, 'escritura'],
   ['PUT', /^\/api\/a\/[^/]+\/solicitudes\/(?:foto|comprobante)$/, 'subida'],
@@ -753,7 +753,7 @@ export function hallazgosDe(entrada) {
       'alta',
       `${postgres.deadlocks} deadlocks`,
       `${metas.errores.deadlocksMaximos}`,
-      'Dos transacciones se bloquean entre sí: ver el orden en que toman filas (aforo y caja).',
+      'Dos transacciones se bloquean entre sí: ver el orden en que toman filas (cupo y caja).',
     );
   }
   if (verificacion && verificacion.problemas.length > 0) {
@@ -1550,8 +1550,8 @@ export function armarInforme(entrada) {
       lineas.push(
         verificacion.problemas.length === 0
           ? parametros.escenario === 'estres'
-            ? 'La caja cuadra, no hay duplicados y ninguna clase pasa su aforo. Como el estrés se corta a media iteración, la base puede tener algo más de lo que k6 alcanzó a contar (lo que estaba en vuelo), nunca menos.'
-            : 'Lo que k6 contó es lo que quedó en la base: sin duplicados, la caja cuadra y ninguna clase pasa su aforo.'
+            ? 'La caja cuadra, no hay duplicados y ninguna hora pasa su cupo. Como el estrés se corta a media iteración, la base puede tener algo más de lo que k6 alcanzó a contar (lo que estaba en vuelo), nunca menos.'
+            : 'Lo que k6 contó es lo que quedó en la base: sin duplicados, la caja cuadra y ninguna hora pasa su cupo.'
           : `La verificación posterior encontró ${verificacion.problemas.length} diferencia(s).`,
         '',
         tabla(

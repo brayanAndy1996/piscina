@@ -1,4 +1,6 @@
 // spec: 004-planes-clases-aforo (pruebas protegidas)
+// Actualizada por el lote 037a (spec 037-ajustes-inscripcion-y-panel, criterio 7.3; D-43, punto 18): `planes` suma la política de `DELETE`; `clases` sigue sin ella. No se quitó ni se cambió nada más.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): se retira `clases.aforo` (criterios 16 y 31): las escrituras de prueba cambian otro dato de la clase y las comprobaciones del CHECK del aforo se van. No cambia ninguna otra comprobación.
 import { beforeAll, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo, limpiarBase } from '../../utilidades/base-datos';
 import { crearAcademiaDePrueba } from '../../utilidades/academias';
@@ -166,7 +168,6 @@ describe('criterio 1: la tabla clases', () => {
       hora_inicio: { tipo: /^time\(0\) without time zone$/, obligatoria: true },
       hora_fin: { tipo: /^time\(0\) without time zone$/, obligatoria: true },
       entrenador_id: { tipo: /^uuid$/, obligatoria: true },
-      aforo: { tipo: /^smallint$/, obligatoria: true },
       vigencia_inicio: { tipo: /^date$/, obligatoria: false },
       vigencia_fin: { tipo: /^date$/, obligatoria: false },
       activo: { tipo: /^boolean$/, obligatoria: true, porDefecto: /^true$/ },
@@ -290,10 +291,14 @@ describe('criterio 1: la tabla clases', () => {
   });
 });
 
-describe.each(['planes', 'clases'] as const)('criterio 1: las políticas de %s', (tabla) => {
+describe.each([
+  // `polcmd`: a = INSERT, d = DELETE, r = SELECT, w = UPDATE. Lote 037a, criterio 7.3: solo `planes` tiene política de DELETE.
+  ['planes', ['a', 'd', 'r', 'w']],
+  ['clases', ['a', 'r', 'w']],
+] as const)('criterio 1: las políticas de %s', (tabla, comandos) => {
   beforeAll(exigirTablasDePlanesYClases);
 
-  it('criterio 1: tiene políticas de SELECT, INSERT y UPDATE con la forma exacta de la 001 (criterio 132) y ninguna de DELETE ni ALL', async () => {
+  it('criterio 1: tiene políticas de SELECT, INSERT y UPDATE (y de DELETE solo en planes) con la forma exacta de la 001 (criterio 132) y ninguna ALL', async () => {
     const politicas = await conTransaccionRevertida('propietario', undefined, async (cliente) => {
       await cliente.query('SET LOCAL search_path = pg_catalog, public');
       const { rows } = await cliente.query(
@@ -310,7 +315,7 @@ describe.each(['planes', 'clases'] as const)('criterio 1: las políticas de %s',
       return rows as PoliticaLeida[];
     });
 
-    expect(politicas.map((politica) => politica.comando).sort()).toEqual(['a', 'r', 'w']);
+    expect(politicas.map((politica) => politica.comando).sort()).toEqual([...comandos]);
     expect(politicas.every((politica) => politica.permisiva)).toBe(true);
     expect(politicas.flatMap(problemasDeLaPolitica)).toEqual([]);
     for (const politica of politicas) {

@@ -1,12 +1,15 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
+// Actualizada por la 038c (spec 038-cupo-por-hora, criterios 45 y 48; D-43): «¿A quién inscribes?» es el primer paso, el apoderado va antes de los datos y el mes se elige después del plan. No cambia lo que comprueba.
 import { randomBytes } from 'node:crypto';
 import { type APIRequestContext, type BrowserContext, expect, type Page } from '@playwright/test';
 import { llamar } from '../capturas/sembrar';
 import type { EstadoDeSeguimiento } from '../capturas/pantallas';
+import { elegirAQuien, elegirMesCompletoSiSePregunta } from './inscripcion';
 import type { Recepcion } from './sembrar-recepcion';
 
 // Siembra y ayudas de la E2E de la 021d (`pruebas/diseno.spec.ts`, criterios 152 a 156 y 158; DT-69). Parte de la academia de recepción (`sembrar-recepcion.ts`, que es la de las
 // capturas): ya trae una solicitud en cada estado del seguimiento (pendiente, en revisión, rechazada, confirmada, cancelada y vencida), con su token, su código y su DNI; los datos
-// de Yape y de transferencia; el código de descuento VERANO10 y una cuenta recién creada que conserva el cambio de contraseña obligatorio. Lo único que le suma es la academia
+// de Yape y de transferencia; y una cuenta recién creada que conserva el cambio de contraseña obligatorio. Lo único que le suma es la academia
 // suspendida de la plataforma (el sembrado de recepción no recibe la sesión del Superadmin).
 //
 // Los límites de la API pública (por IP y sumando todas las academias: 10 envíos de inscripción por hora, 10 consultas de seguimiento por minuto, 30 cotizaciones y 60 lecturas por
@@ -36,7 +39,7 @@ export const TITULO_DEL_ESTADO: Readonly<Record<EstadoDeSeguimiento, string>> = 
 };
 
 /**
- * Lo que la E2E de la 021d exige del sembrado de las capturas: sin una solicitud en cada estado, sin los datos de pago, sin el código de descuento o sin la cuenta nueva las
+ * Lo que la E2E de la 021d exige del sembrado de las capturas: sin una solicitud en cada estado, sin los datos de pago o sin la cuenta nueva las
  * comprobaciones no serían sobre las pantallas que dicen. Si falta algo falla con el motivo, en vez de medir pantallas vacías o sin estado.
  */
 export function exigirDatosDeLa021d(recepcion: Recepcion): void {
@@ -45,7 +48,6 @@ export function exigirDatosDeLa021d(recepcion: Recepcion): void {
     'solicitud cancelada',
     'solicitud vencida',
     'cuenta con cambio de contraseña obligatorio',
-    'código de descuento',
     'comprobante de Yape por verificar',
     'rechazar un comprobante',
     'cobro en efectivo',
@@ -105,44 +107,16 @@ export async function conCookieDeRecepcion(page: Page, cookie: string): Promise<
   });
 }
 
-/**
- * Con la ventana de renovación cerrada la API ofrece un solo mes y el formulario no tiene el paso «¿Desde cuándo?»; esta ayuda agrega el mes siguiente a la lista de meses (solo
- * esa respuesta) para que el paso se pueda ver cualquier día del mes. Se elige siempre el mes en curso, que es el que la API sí ofrece. Con la ventana abierta no cambia nada.
- */
-export async function conDosMeses(page: Page, cookie: string): Promise<void> {
-  await page.route('**/api/a/*/inscripcion/meses', async (ruta) => {
-    const respuesta = await ruta.fetch({ headers: { ...ruta.request().headers(), cookie } });
-    const cuerpo = (await respuesta.json()) as {
-      hoy: string;
-      meses: { mes: string; fechaInicio: string; inscripcionHasta: string }[];
-      aperturaMesSiguiente: string | null;
-    };
-    const [enCurso] = cuerpo.meses;
-    if (cuerpo.meses.length < 2 && enCurso) {
-      const [anio = 0, mes = 1] = enCurso.mes.split('-').map(Number);
-      const siguiente = mes === 12 ? `${anio + 1}-01` : `${anio}-${String(mes + 1).padStart(2, '0')}`;
-      const ultimo = new Date(Date.UTC(anio, mes, 0)).getUTCDate();
-      cuerpo.meses.push({
-        mes: siguiente,
-        fechaInicio: `${siguiente}-01`,
-        inscripcionHasta: `${enCurso.mes}-${String(ultimo).padStart(2, '0')}`,
-      });
-      cuerpo.aperturaMesSiguiente = null;
-    }
-    await ruta.fulfill({ response: respuesta, json: cuerpo });
-  });
-}
-
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 // El recorrido de la inscripción
 // ---------------------------------------------------------------------------------------------------------------------------------------------------
 
-export type PasoDeInscripcion = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+export type PasoDeInscripcion = 'quien' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
 
 /** El título (`h2`) de cada paso, como lo escribe la web. */
 export const TITULO_DEL_PASO: Readonly<Record<PasoDeInscripcion, string>> = {
-  mes: '¿Desde cuándo?',
-  datos: 'Datos personales',
+  quien: '¿A quién inscribes?',
+  datos: 'Datos personales del alumno',
   ficha: 'Ficha médica',
   apoderado: 'Apoderado',
   plan: 'Plan y horario',
@@ -176,9 +150,8 @@ export async function llenarElPaso(
   persona: PersonaDeLaInscripcion,
 ): Promise<void> {
   switch (paso) {
-    case 'mes':
-      // El mes en curso, el primero: el que la API siempre ofrece con sus planes y sus cupos.
-      await page.getByRole('radio').first().check({ timeout: 5000 });
+    case 'quien':
+      await elegirAQuien(page, persona.menor ? 'MENOR' : 'MAYOR');
       return;
     case 'datos':
       await page.getByLabel('Nombres', { exact: true }).fill(persona.menor ? 'Valeria' : 'Lucía');
@@ -203,23 +176,31 @@ export async function llenarElPaso(
       return;
     case 'plan': {
       await page.getByLabel('Nivel', { exact: true }).selectOption('BASICO');
-      await page.getByRole('radio').first().check({ timeout: 5000 });
-      // «elige N clases, una por día»: se marca la primera clase con cupo de cada día hasta completar las del plan.
+      // Todos los planes se ven (038c): el primero que se puede elegir.
+      await page.getByRole('radio', { disabled: false }).first().check({ timeout: 5000 });
+      // «¿Desde qué mes?» (039): el siguiente completo, que se puede elegir cualquier día del mes (desde el 15, el en curso ya no).
+      await elegirMesCompletoSiSePregunta(page);
+      // Primero los días del plan y después una sola hora para todos (038b, criterio 42).
       const leyenda = await page
-        .getByText(/elige \d+ clases?/)
+        .getByText(/^Días? \(elige \d+\)$/)
         .first()
         .innerText();
-      const necesarias = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
-      const dias = page.locator('div[role="group"]').filter({ has: page.locator('input[type="checkbox"]') });
-      const cuantosDias = await dias.count();
-      let marcadas = 0;
-      for (let dia = 0; dia < cuantosDias && marcadas < necesarias; dia += 1) {
-        const casilla = dias.nth(dia).locator('input[type="checkbox"]:enabled').first();
-        if ((await casilla.count()) === 0) continue;
-        await casilla.check({ timeout: 5000 });
-        marcadas += 1;
+      const necesarios = Number(/elige (\d+)/.exec(leyenda)?.[1] ?? 1);
+      const dias = page
+        .getByRole('group', { name: /^(Lunes|Martes|Miércoles|Jueves|Viernes|Sábado)$/ })
+        .getByRole('checkbox');
+      const marcados = page.getByRole('checkbox', { checked: true }).and(dias);
+      for (let posicion = 0; posicion < (await dias.count()); posicion += 1) {
+        if ((await marcados.count()) >= necesarios) break;
+        const casilla = dias.nth(posicion);
+        if ((await casilla.isEnabled()) && !(await casilla.isChecked())) await casilla.check({ timeout: 5000 });
       }
-      if (marcadas < necesarias) throw new Error('no hay clases con cupo para completar el plan');
+      if ((await marcados.count()) < necesarios) throw new Error('el plan no tiene suficientes días');
+      await page
+        .getByRole('radio', { name: /^\d\d:00 a \d\d:00/ })
+        .and(page.locator(':enabled'))
+        .first()
+        .check({ timeout: 5000 });
       return;
     }
     case 'foto':
@@ -234,15 +215,7 @@ export async function pasarAlPaso(page: Page, siguiente: PasoDeInscripcion): Pro
   await esperarElPaso(page, siguiente);
 }
 
-/** Los pasos de un recorrido: «¿Desde cuándo?» solo si la ventana ofrece dos meses y «Apoderado» solo para un menor. */
-export function pasosDelRecorrido(conMes: boolean, menor: boolean): PasoDeInscripcion[] {
-  return [
-    ...(conMes ? (['mes'] as const) : []),
-    'datos',
-    'ficha',
-    ...(menor ? (['apoderado'] as const) : []),
-    'plan',
-    'foto',
-    'resumen',
-  ];
+/** Los pasos de un recorrido: «Apoderado» solo para un menor, antes de sus datos. */
+export function pasosDelRecorrido(menor: boolean): PasoDeInscripcion[] {
+  return ['quien', ...(menor ? (['apoderado'] as const) : []), 'datos', 'ficha', 'plan', 'foto', 'resumen'];
 }

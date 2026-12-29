@@ -1,4 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterios 1, 2 y 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización es del precio entero y de todas las clases del plan, sin `esProporcional`.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): dos horas el mismo día son 400 (antes 409 SELECCION_NO_VALIDA).
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 39 y 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): sin ventana, se renueva de M a M+12; el mes que no se permite pasa a ser M+13.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { enLima } from '../../utilidades/caja';
 import { en, type EscenarioDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -18,25 +22,21 @@ import {
 } from '../../utilidades/escenario-renovacion';
 import { crearPlanYClaseSabado, llenarClase, retenerClases } from '../../utilidades/inscripciones';
 import { abrirRetenedor, conLimite, crearPlanDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
+import { periodoDe } from '../../utilidades/periodo';
 
-// Criterio 5 (crítico, RN-25, HU-34, D-03, DR-3): `POST /api/alumnos/{id}/renovacion/cotizacion` con `{ mes, planId, claseIds }` responde `{ cotizacion }` (`cotizacionSchema` de 005): `clasesTotales = min(clasesRestantes(clases, desde), clasesPorMes)`,
-// con `desde` igual a las 00:00 de Lima del día 1 de M+1 o a «ahora» para M (la clase de hoy cuenta si todavía no empezó, como en la 005); `monto = montoProporcional(precio, clasesPorMes, clasesTotales)` redondeado hacia arriba al sol entero, una sola vez,
-// al final; `esProporcional` es `clasesRestantes < clasesPorMes`; `fechaInicio` es el día 1 de M+1, u hoy para M; `fechaFin`, el último día del mes. No bloquea, no comprueba el cupo y no escribe (DT-21). Ejemplos: plan de S/ 120.00 y 12 clases,
-// lunes, miércoles y viernes, para diciembre de 2026 (13 ocurrencias, tope 12): S/ 120, no proporcional; renovación tardía el jueves 26/11/2026 a las 10:00 con esas clases a las 18:00 (quedan el viernes 27 y el lunes 30): `120 ÷ 12 × 2` = S/ 20; plan de
-// S/ 100 y 12 clases con 5 restantes: S/ 42. Sin clases restantes en M: 409 `SIN_CLASES_EN_EL_MES`. La matrícula guarda `precio_plan`, `clases_por_mes_plan`, `clases_totales`, `monto_calculado` y `es_proporcional` y el pago y la caja usan el total de lo
-// guardado: eso se prueba en `renovacion-efectivo.test.ts` y `renovacion-comprobante.test.ts`.
-// Lecturas estrictas elegidas: (1) `clasesRestantes` de la cotización es el conteo sin el tope (13 en diciembre, como en la cotización de la 005) y `clasesTotales` el conteo con el tope (12); (2) una clase que empieza exactamente en «ahora» ya no cuenta
-// (la 005: empieza después de «ahora»); (3) la cotización de diciembre con un plan de más clases que ocurrencias (5 clases, 4 sábados) es proporcional desde el día 1 (DR-3); (4) la cotización no comprueba `MENSUALIDAD_YA_REGISTRADA` ni el cupo: es informativa.
+// Criterio 5 (crítico, RN-25, HU-34, D-03; precio fijo de la 039): `POST /api/alumnos/{id}/renovacion/cotizacion` responde `{ cotizacion }`: `monto` es el precio del plan hacia arriba al sol entero, sea el día que sea;
+// `clasesTotales` son las del plan; `clasesRestantes` es informativo (las fechas del horario que quedan, desde las 00:00 de Lima del día 1 de M+1 o desde «ahora» para M, la clase de hoy solo si no empezó); `fechaInicio` es el día 1 de M+1, u hoy para M;
+// `fechaFin`, el último día del mes. No bloquea, no comprueba el cupo y no escribe (DT-21). Sin ninguna clase por delante en M: 409 `SIN_CLASES_EN_EL_MES`. El guardado, el pago y la caja se prueban en `renovacion-efectivo.test.ts` y `renovacion-comprobante.test.ts`.
+// Lecturas estrictas elegidas: (1) una clase que empieza exactamente en «ahora» ya no cuenta; (2) la cotización no comprueba `MENSUALIDAD_YA_REGISTRADA` ni el cupo: es informativa.
 
 const CLAVES_DE_LA_COTIZACION = [
   'clasesPorMes',
   'clasesRestantes',
   'clasesTotales',
-  'esProporcional',
   'fechaFin',
   'fechaInicio',
-  'mes',
   'monto',
+  'periodo',
   'precioPlan',
 ];
 
@@ -78,13 +78,13 @@ describe('la cotización de la renovación (criterio 5)', () => {
     return cotizacion;
   }
 
-  it('criterio 5: diciembre de 2026 con el plan de S/ 120.00 y los lunes, miércoles y viernes: 13 ocurrencias, tope 12, S/ 120.00 y no proporcional', async () => {
+  it('criterio 5: diciembre de 2026 con el plan de S/ 120.00 y los lunes, miércoles y viernes: 13 ocurrencias, 12 clases del plan y S/ 120.00', async () => {
     const alumno = await crearAlumnoVencido(ctx, esc);
 
     const respuesta = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc), alumno.alumnoId);
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_DICIEMBRE,
+      periodo: periodoDe(MES_DICIEMBRE),
       fechaInicio: '2026-12-01',
       fechaFin: '2026-12-31',
       clasesRestantes: 13,
@@ -92,11 +92,10 @@ describe('la cotización de la renovación (criterio 5)', () => {
       clasesPorMes: 12,
       precioPlan: '120.00',
       monto: '120.00',
-      esProporcional: false,
     });
   });
 
-  it('criterio 5: renovación tardía el jueves 26/11 a las 10:00 con las clases de las 18:00 (quedan el viernes 27 y el lunes 30): 120 ÷ 12 × 2 = S/ 20.00, proporcional, desde hoy', async () => {
+  it('criterio 5: renovación tardía el jueves 26/11 a las 10:00 con las clases de las 18:00 (quedan el viernes 27 y el lunes 30): se paga el precio entero, con las 12 clases, desde hoy', async () => {
     const alumno = await crearAlumnoVencido(ctx, esc);
 
     const respuesta = await cotizar(
@@ -106,57 +105,43 @@ describe('la cotización de la renovación (criterio 5)', () => {
     );
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_NOVIEMBRE,
+      periodo: periodoDe(MES_NOVIEMBRE),
       fechaInicio: '2026-11-26',
       fechaFin: '2026-11-30',
       clasesRestantes: 2,
-      clasesTotales: 2,
+      clasesTotales: 12,
       clasesPorMes: 12,
       precioPlan: '120.00',
-      monto: '20.00',
-      esProporcional: true,
+      monto: '120.00',
     });
   });
 
-  it('criterio 5: plan de S/ 100.00 y 12 clases con 5 restantes (viernes 20/11 a las 10:00: 20, 23, 25, 27 y 30): 100 ÷ 12 × 5 = 41.67, hacia arriba al sol entero, una vez: S/ 42.00', async () => {
-    const alumno = await crearAlumnoVencido(ctx, esc);
-    const viernes20 = enLima('2026-11-20', '10:00');
+  it.each([
+    ['viernes 20/11 (quedan 20, 23, 25, 27 y 30)', '2026-11-20', 5],
+    ['lunes 16/11', '2026-11-16', 7],
+    ['lunes 30/11 (queda una sola)', '2026-11-30', 1],
+  ])(
+    'criterio 5 (039, criterios 1 y 2): plan de S/ 100.00 y 12 clases, el %s: paga S/ 100.00 y recibe las 12',
+    async (_nombre, fecha, restantes) => {
+      const alumno = await crearAlumnoVencido(ctx, esc);
 
-    const respuesta = await cotizar(
-      viernes20,
-      seleccionDeDiciembre(esc, { mes: MES_NOVIEMBRE, planId: plan100.id }),
-      alumno.alumnoId,
-    );
+      const respuesta = await cotizar(
+        enLima(fecha, '10:00'),
+        seleccionDeDiciembre(esc, { mes: MES_NOVIEMBRE, planId: plan100.id }),
+        alumno.alumnoId,
+      );
 
-    expect(cotizacionDe(respuesta)).toMatchObject({
-      clasesRestantes: 5,
-      clasesTotales: 5,
-      precioPlan: '100.00',
-      monto: '42.00',
-      esProporcional: true,
-      fechaInicio: '2026-11-20',
-    });
-  });
+      expect(cotizacionDe(respuesta)).toMatchObject({
+        clasesRestantes: restantes,
+        clasesTotales: 12,
+        precioPlan: '100.00',
+        monto: '100.00',
+        fechaInicio: fecha,
+      });
+    },
+  );
 
-  it('criterio 5: el redondeo es hacia arriba al sol entero y una sola vez: S/ 100.00 con 1 de 12 clases son S/ 9.00 (8.33) y con 7 de 12, S/ 59.00 (58.33)', async () => {
-    const alumno = await crearAlumnoVencido(ctx, esc);
-    // El lunes 30/11 a las 10:00 solo queda la clase de ese lunes (1); el lunes 16/11 a las 10:00 quedan 16, 18, 20, 23, 25, 27 y 30 (7).
-    const unaSola = await cotizar(
-      enLima('2026-11-30', '10:00'),
-      seleccionDeDiciembre(esc, { mes: MES_NOVIEMBRE, planId: plan100.id }),
-      alumno.alumnoId,
-    );
-    const siete = await cotizar(
-      enLima('2026-11-16', '10:00'),
-      seleccionDeDiciembre(esc, { mes: MES_NOVIEMBRE, planId: plan100.id }),
-      alumno.alumnoId,
-    );
-
-    expect(cotizacionDe(unaSola)).toMatchObject({ clasesTotales: 1, monto: '9.00' });
-    expect(cotizacionDe(siete)).toMatchObject({ clasesTotales: 7, monto: '59.00' });
-  });
-
-  it('criterio 5: la clase de hoy cuenta si todavía no empezó (sábado 28/11 a las 17:59:59.999, clase de las 18:00: 1 restante, S/ 10.00) y ya no cuenta si empieza en «ahora» (409 SIN_CLASES_EN_EL_MES)', async () => {
+  it('criterio 5: la clase de hoy cuenta si todavía no empezó (sábado 28/11 a las 17:59:59.999, clase de las 18:00: 1 restante, el plan entero) y ya no cuenta si empieza en «ahora» (409 SIN_CLASES_EN_EL_MES)', async () => {
     const { plan, clase } = await crearPlanYClaseSabado(esc.e);
     const alumno = await crearAlumnoVencido(ctx, esc);
     const sel = { mes: MES_NOVIEMBRE, planId: plan.id, claseIds: [clase.id] };
@@ -166,9 +151,8 @@ describe('la cotización de la renovación (criterio 5)', () => {
 
     expect(cotizacionDe(antes)).toMatchObject({
       clasesRestantes: 1,
-      clasesTotales: 1,
-      monto: '10.00',
-      esProporcional: true,
+      clasesTotales: 4,
+      monto: '40.00',
     });
     expect(resumen(justo), justo.texto).toEqual([409, 'SIN_CLASES_EN_EL_MES']);
   });
@@ -187,7 +171,7 @@ describe('la cotización de la renovación (criterio 5)', () => {
     expect(await instantaneaDeRenovacion(ctx, esc)).toBe(antes);
   });
 
-  it('criterio 5 y DR-3: el mes siguiente se cotiza desde el día 1 aunque hoy sea 30/11 a las 23:59:59.999: diciembre con un plan de 5 clases y 4 sábados es proporcional (4 de 5 = S/ 40.00 con S/ 50.00)', async () => {
+  it('criterio 5 y DR-3: el mes siguiente se cotiza desde el día 1 aunque hoy sea 30/11 a las 23:59:59.999: diciembre con un plan de 5 clases y 4 sábados cuesta el plan entero y trae sus 5 clases', async () => {
     const { clase } = await crearPlanYClaseSabado(esc.e);
     const planDeCinco = await crearPlanDePrueba(esc.e.A.id, {
       nombre: 'Plan de los sábados, 5 clases',
@@ -207,15 +191,14 @@ describe('la cotización de la renovación (criterio 5)', () => {
     );
 
     expect(cotizacionDe(respuesta)).toEqual({
-      mes: MES_DICIEMBRE,
+      periodo: periodoDe(MES_DICIEMBRE),
       fechaInicio: '2026-12-01',
       fechaFin: '2026-12-31',
       clasesRestantes: 4,
-      clasesTotales: 4,
+      clasesTotales: 5,
       clasesPorMes: 5,
       precioPlan: '50.00',
-      monto: '40.00',
-      esProporcional: true,
+      monto: '50.00',
     });
   });
 
@@ -262,11 +245,27 @@ describe('la cotización de la renovación (criterio 5)', () => {
       seleccionDeDiciembre(esc, { planId: '00000000-0000-4000-8000-000000000000' }),
       alumno.alumnoId,
     );
-    const enero = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc, { mes: '2027-01' }), alumno.alumnoId);
+    const lejano = await cotizar(INSTANTES.jueves26, seleccionDeDiciembre(esc, { mes: '2027-12' }), alumno.alumnoId);
 
-    expect(resumen(dosEnElMismoDia), dosEnElMismoDia.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+    // 038b, criterio 23: dos horas el mismo día no cumplen el contrato.
+    expect(resumen(dosEnElMismoDia), dosEnElMismoDia.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
     expect(resumen(sinPlan), sinPlan.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
-    expect(resumen(enero), enero.texto).toEqual([409, 'MES_NO_PERMITIDO']);
-    expect(detallesDe(enero)['mesesPermitidos']).toEqual([MES_NOVIEMBRE, MES_DICIEMBRE]);
+    expect(resumen(lejano), lejano.texto).toEqual([409, 'MES_NO_PERMITIDO']);
+    // 039, criterio 39: de M (noviembre) a M+12.
+    expect(detallesDe(lejano)['mesesPermitidos']).toEqual([
+      MES_NOVIEMBRE,
+      MES_DICIEMBRE,
+      '2027-01',
+      '2027-02',
+      '2027-03',
+      '2027-04',
+      '2027-05',
+      '2027-06',
+      '2027-07',
+      '2027-08',
+      '2027-09',
+      '2027-10',
+      '2027-11',
+    ]);
   });
 });

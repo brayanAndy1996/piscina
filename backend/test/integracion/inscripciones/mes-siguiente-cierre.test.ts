@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 24; D-43 punto 20, aprobada por Bryan): quien tiene pagado cualquier mes desde M sigue `ALUMNO_ACTIVO`; antes solo se miraban M y M+1. El caso de «solo M+2» cambia de resultado.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -20,9 +21,9 @@ import type { EscenarioDeAsistencia } from '../../utilidades/escenario-asistenci
 import { abrirCajaPara } from '../../utilidades/escenario-renovacion';
 import { leerAlumnos, leerSolicitudes } from '../../utilidades/inscripciones';
 
-// Criterio 11 (crítico, 8.8, RN-23, D-23, DR-2): la tarea del cierre de mes (criterio 27 de 010) pasa un `ALUMNO_ACTIVO` a `ALUMNO_VENCIDO` solo si no tiene matrícula `VIGENTE` de M **ni de M+1**; el resto de sus reglas no cambia. Con `RELOJ` fijo y `TZ=Asia/Tokyo`: un cliente que pagó diciembre el 27/11 queda `ALUMNO_ACTIVO` después de las
-// vueltas del 27/11, del 30/11 a las 23:59:59.999 y del 1/12 a las 00:00:00.000. Un `ALUMNO_ACTIVO` sin nada de M ni de M+1 sigue pasando a `ALUMNO_VENCIDO`; un `ALUMNO_VENCIDO` que renovó diciembre sigue `ALUMNO_VENCIDO` hasta el 1/12 (criterio 28 de 010, sin cambios). Volver a correr la tarea no cambia nada.
-// Lecturas estrictas elegidas: (1) «M+1» es el mes siguiente al de Lima de «ahora» de la vuelta (`cerrar(ahora)`); solo cuenta una matrícula `VIGENTE` (no `RESERVADA`, `CANCELADA` ni `FINALIZADA`) y solo de M+1 (no de M+2); (2) las matrículas se siembran como dueño (sin solicitud ni pago), como en las pruebas de la 010b; el caso de «pagó diciembre el 27/11» se prueba también con el flujo
+// Criterio 11 (crítico, 8.8, RN-23, D-23, DR-2): la tarea del cierre de mes (criterio 27 de 010) pasa un `ALUMNO_ACTIVO` a `ALUMNO_VENCIDO` solo si no tiene matrícula `VIGENTE` de **ningún mes desde M** (039, criterio 24; D-43 punto 20); el resto de sus reglas no cambia. Con `RELOJ` fijo y `TZ=Asia/Tokyo`: un cliente que pagó diciembre el 27/11 queda `ALUMNO_ACTIVO` después de las
+// vueltas del 27/11, del 30/11 a las 23:59:59.999 y del 1/12 a las 00:00:00.000. Un `ALUMNO_ACTIVO` sin ningún mes desde M sigue pasando a `ALUMNO_VENCIDO`; un `ALUMNO_VENCIDO` que renovó diciembre sigue `ALUMNO_VENCIDO` hasta el 1/12 (criterio 28 de 010, sin cambios). Volver a correr la tarea no cambia nada.
+// Lecturas estrictas elegidas: (1) M es el mes de Lima de «ahora» de la vuelta (`cerrar(ahora)`); cuenta cualquier matrícula `VIGENTE` (no `RESERVADA`, `CANCELADA` ni `FINALIZADA`) de M o posterior, también de M+2 o más; (2) las matrículas se siembran como dueño (sin solicitud ni pago), como en las pruebas de la 010b; el caso de «pagó diciembre el 27/11» se prueba también con el flujo
 // completo (formulario público y cobro en efectivo).
 
 const ZONA_ORIGINAL = process.env['TZ'];
@@ -101,6 +102,17 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         }
       });
 
+      it('039, criterio 24: con solo la matrícula VIGENTE de enero de 2027 (M+2) queda ALUMNO_ACTIVO en la vuelta del 27/11', async () => {
+        const alumno = await sembrarAlumno(esc, {
+          estado: 'ALUMNO_ACTIVO',
+          matriculas: [{ mes: ENERO_2027, estado: 'VIGENTE' }],
+        });
+
+        await ejecutarCierre(ctx, VUELTA_DEL_27);
+
+        expect(await estadoDelAlumno(A(), alumno.alumnoId)).toBe('ALUMNO_ACTIVO');
+      });
+
       it('criterio 11: con noviembre VIGENTE y diciembre VIGENTE sigue ALUMNO_ACTIVO el 27/11 y, el 1/12, con noviembre finalizada', async () => {
         const alumno = await sembrarAlumno(esc, {
           estado: 'ALUMNO_ACTIVO',
@@ -119,10 +131,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
       });
     });
 
-    describe('lo que sigue como antes: sin matrícula VIGENTE de M ni de M+1', () => {
+    describe('lo que sigue como antes: sin ninguna matrícula VIGENTE desde M', () => {
       it.each([
         [
-          'una matrícula antigua de octubre, VIGENTE (nada de M ni de M+1)',
+          'una matrícula antigua de octubre, VIGENTE (ningún mes desde M)',
           [{ mes: OCTUBRE, estado: 'VIGENTE' as const }],
         ],
         [
@@ -131,7 +143,10 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         ],
         ['la de diciembre CANCELADA', [{ mes: DICIEMBRE, estado: 'CANCELADA' as const }]],
         ['la de diciembre FINALIZADA', [{ mes: DICIEMBRE, estado: 'FINALIZADA' as const }]],
-        ['solo la de enero de 2027 VIGENTE (M+2, no M+1)', [{ mes: ENERO_2027, estado: 'VIGENTE' as const }]],
+        [
+          'solo la de enero de 2027 en verificación (RESERVADA): un mes futuro sin pagar no cuenta',
+          [{ mes: ENERO_2027, estado: 'RESERVADA' as const }],
+        ],
       ])(
         'criterio 11: un ALUMNO_ACTIVO con %s pasa a ALUMNO_VENCIDO en la vuelta del 27/11',
         async (_nombre, matriculas) => {

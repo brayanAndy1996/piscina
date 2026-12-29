@@ -20,8 +20,12 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Mensualidades', '/panel/mensualidades'],
     ['Clases particulares', '/panel/clases-particulares'],
     ['Días de cierre', '/panel/cierres'],
-    ['Cambios de nivel', '/panel/cambios-de-nivel'],
+    ['Aprobaciones', '/panel/aprobaciones'],
     ['Asistencia', '/panel/asistencia'],
+    // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago».
+    ['Asistencias sin pago', '/panel/asistencias-sin-pago'],
+    // spec 045b, criterio 33: el menú de recepción suma «Clases por completar».
+    ['Clases por completar', '/panel/clases-por-completar'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
     ['Pagos a entrenadores', '/panel/pagos-entrenadores'],
@@ -29,10 +33,11 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Cajas del día', '/panel/cajas/dia'],
     ['Reportes', '/panel/reportes'],
     ['Usuarios', '/panel/usuarios'],
+    // spec 036a, criterio 19: el menú del administrador suma «Auditoría», después de «Usuarios».
+    ['Auditoría', '/panel/auditoria'],
     ['Restablecer contraseña', '/panel/restablecer'],
     ['Configuración', '/panel/configuracion'],
     ['Planes', '/panel/planes'],
-    ['Códigos de descuento', '/panel/descuentos'],
     ['Clases y horarios', '/panel/clases'],
   ],
   SECRETARIA: [
@@ -41,8 +46,12 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
     ['Alumnos y carnets', '/panel/alumnos'],
     ['Mensualidades', '/panel/mensualidades'],
     ['Clases particulares', '/panel/clases-particulares'],
-    ['Cambios de nivel', '/panel/cambios-de-nivel'],
+    ['Aprobaciones', '/panel/aprobaciones'],
     ['Asistencia', '/panel/asistencia'],
+    // spec 043b, criterio 38: el menú de recepción suma «Asistencias sin pago».
+    ['Asistencias sin pago', '/panel/asistencias-sin-pago'],
+    // spec 045b, criterio 33: el menú de recepción suma «Clases por completar».
+    ['Clases por completar', '/panel/clases-por-completar'],
     ['Nueva inscripción', '/a/delfines/inscripcion'],
     ['Caja', '/panel/caja'],
     ['Historial de caja', '/panel/cajas'],
@@ -52,6 +61,10 @@ const OPCIONES_POR_ROL: Record<Rol, [string, string][]> = {
   ],
   ENTRENADOR: [
     ['Mi horario', '/panel/mi-horario'],
+    // spec 041a, criterio 32: el menú del entrenador suma «Alumnos».
+    ['Alumnos', '/panel/mis-alumnos'],
+    // spec 034, criterio 38: el menú del entrenador suma «Asistencia de mis clases» (de `VER_REPORTES_ASISTENCIA` con `SUS_CLASES`) entre «Mi horario» y «Mis pagos».
+    ['Asistencia de mis clases', '/panel/asistencia-de-mis-clases'],
     ['Mis pagos', '/panel/mis-pagos'],
   ],
   // spec 021c, criterio 116: el menú del Alumno suma «Mi asistencia» y «Mi nivel» después de «Mi carnet» (criterio 94); se amplía lo esperado.
@@ -454,7 +467,7 @@ describe('cambio de contraseña obligatorio (criterio 27)', () => {
       within(menuDeOpciones())
         .getAllByRole('link')
         .map((e) => e.getAttribute('href')),
-    ).toEqual(['/panel/mi-horario', '/panel/mis-pagos']);
+    ).toEqual(['/panel/mi-horario', '/panel/mis-alumnos', '/panel/asistencia-de-mis-clases', '/panel/mis-pagos']);
   });
 });
 

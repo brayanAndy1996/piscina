@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3, 4 y 30 y «Pruebas protegidas existentes que cambian»; D-39): los movimientos sembrados en el escenario de alcance los registra quien abrió la caja (la base lo exige);
 // `reabrirCajaDePrueba` ya no pasa la caja de CERRADA a ABIERTA (la base no deja reabrir): solo marca el cierre con su reapertura, como una fila histórica de antes de la 030, y la caja queda como estaba.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): la forma del último cierre suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió.
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -316,7 +317,13 @@ export interface UltimoCierreApi {
   numero: number;
   montoDeclarado: string;
   diferencia: string;
-  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE';
+  resultado: 'CUADRA' | 'SOBRANTE' | 'FALTANTE' | 'MIXTO';
+  declaradoYape: string;
+  declaradoTransferencia: string;
+  diferenciaYape: string;
+  diferenciaTransferencia: string;
+  diferenciaTotal: string;
+  recibidoPor: string;
   tardio: boolean;
   cerradoPor: PersonaCajaApi;
   cerradoEn: string;

@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import {
+  type AjustarMonto,
   type DatosRenovacionComprobante,
+  puede,
+  type HorarioElegido,
   type NivelNatacion,
-  normalizarCodigoDescuento,
   type RespuestaRenovacion,
 } from '@aquagestion/contratos';
 import type { PinoLogger } from 'nestjs-pino';
@@ -13,23 +15,18 @@ import type { Reloj } from '../../infraestructura/reloj';
 import { ipParaAuditoria } from '../auditoria';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { bloquearActorVigente } from '../autenticacion/actor-vigente';
-import { bloquearClasesParaCupo, marcarClasesNoVigentes } from '../clases';
-import { leerConfiguracion } from '../configuracion/lectura';
-import { exigirDescuento } from '../descuentos/aplicacion';
-import { leerAperturaDelMesSiguiente } from '../inscripciones/aperturas/lectura';
-import { type ClaseElegida, contarOcupacion, contarReservasDePrioridad } from '../matriculas';
-import { confirmarPagoEnTransaccion, type CreadorDeCuentas, descuentoAplicadoDe, totalACobrar } from '../pagos';
-import { estadoDelPlan } from '../planes/dominio/plan';
+import { sinPermiso } from '../autenticacion/errores-de-acceso';
+import { bloquearHorasParaCupo } from '../clases';
+import { guardarBloqueoSiCorresponde } from '../cuentas/bloqueo';
+import { bloquearDnis } from '../inscripciones/bloqueo-dni';
+import { claveDeDiaYHora, insertarMatriculasDelCobro, totalDelCobro } from '../matriculas';
+import { confirmarPagoEnTransaccion, type CreadorDeCuentas } from '../pagos';
 import { cotizarRenovacion } from './dominio/cotizacion';
-import { hayCupo } from './dominio/cupo';
-import {
-  inicioInscripcionMesSiguiente,
-  mesDeTexto,
-  mesesPermitidos,
-  primerDiaDelMes,
-  textoDelMes,
-  ventanaDeRenovacion,
-} from './dominio/ventana';
+import { asistioSinPagar } from './sin-pago-por-cobrar';
+import { cuposDelHorario, mesesSinLugar } from './cupo-del-horario';
+import { horarioOrdenado, mismoHorario } from './dominio/horario';
+import { estaEnElRango, mesesDelRango, mesesSinPlan, rachaDeMeses } from './dominio/meses';
+import { mesDeTexto, mesEnCurso, primerDiaDelMes, textoDelMes } from './dominio/ventana';
 import {
   alumnoInactivo,
   alumnoNoEncontrado,
@@ -43,14 +40,13 @@ import {
   planNoDisponible,
   seleccionNoValida,
   sinClasesEnElMes,
-  sinCupoParaRenovar,
 } from './errores';
-import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
+import { sinCupoEnHoras } from '../../comun/errores';
+import { validarHorario, validarTotalDeLaRacha } from '../inscripciones/dominio/seleccion';
 import { leerPlan } from '../inscripciones/lectura';
 import {
   type AlumnoLeido,
   bloquearMatriculasDelAlumno,
-  clasesDeLaTitularidad,
   leerAlumno,
   leerPagoDeLaClave,
   leerRespuestaDelPago,
@@ -61,13 +57,14 @@ import {
 /**
  * El registro de una renovación, el mismo para el efectivo y para el comprobante (spec 010a, criterios 6 a 8, 12, 13 y 19; D-03, D-04, D-06, RN-11,
  * RN-28). Sin Nest, dentro de la transacción de quien llama (`conAcademia`). Orden de bloqueos (criterio 13): `bloquearActorVigente` (primera
- * sentencia) → el bloqueo consultivo del DNI → el alumno con `FOR UPDATE` → sus matrículas con `FOR UPDATE`, por id → `bloquearClasesParaCupo` con las
- * clases elegidas, en una sola llamada → «ahora», la configuración, la ocupación y las reservas → las escrituras → la caja, al final (solo el efectivo,
+ * sentencia) → el bloqueo consultivo del DNI → el alumno con `FOR UPDATE` → sus matrículas con `FOR UPDATE`, por id (no hay cobro que bloquear: se crea aquí) → `bloquearHorasParaCupo` con las
+ * horas elegidas, en una sola llamada → «ahora», la configuración, la ocupación y las reservas → las escrituras → la caja, al final (solo el efectivo,
  * dentro de `confirmarPagoEnTransaccion`).
  *
+ * Desde la 039c se registra una racha de uno a doce meses (`mes` y `meses`) sin ventana: desde M, cualquier día.
+ *
  * Orden de las decisiones (criterio 8): el alumno (404) → la clave (200 o `CLAVE_YA_USADA`) → `ALUMNO_INACTIVO` → `MES_NO_PERMITIDO` →
- * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` → `SIN_CUPO` → `DESCUENTO_NO_APLICABLE` (015, criterio 24:
- * el código se bloquea después de las clases y antes de la caja) → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
+ * `MENSUALIDAD_YA_REGISTRADA` → `PLAN_NO_DISPONIBLE` → `SELECCION_NO_VALIDA` → `SIN_CLASES_EN_EL_MES` (no vale para quien ya asistió sin pagar en M, 043b) → `SIN_CUPO` → `MONTO_CAMBIO` o `MONTO_DISTINTO` → `FECHA_OPERACION_NO_VALIDA` y `NUMERO_OPERACION_YA_USADO` (solo el comprobante) → la caja (solo el efectivo). Ningún rechazo
  * deja nada escrito: quien llama revierte la transacción.
  *
  * Se bloquean todas las matrículas del alumno y no solo las de M y M+1: M sale de «ahora», que se lee después de los bloqueos (DT-10 de la 007).
@@ -96,12 +93,14 @@ export interface PedidoDeRenovacion {
   readonly actor: { readonly id: string; readonly versionToken: number };
   readonly ip: string | null;
   readonly alumnoIdPedido: string;
+  /** El primer mes de la racha y cuántos meses seguidos (039c). */
   readonly mes: string;
+  readonly meses: number;
   readonly planId: string;
-  readonly claseIds: readonly string[];
+  readonly horario: HorarioElegido;
   readonly via: ViaDelRegistro;
-  /** El código de descuento que escribió la persona, opcional (015, criterio 24): con él, el monto que se compara es el total con descuento. */
-  readonly codigoDescuento?: string;
+  /** El ajuste del total (039, criterio 10), opcional. Quien llama ya comprobó `AJUSTAR_MONTO_COBRO` (`exigirPermisoDeAjuste`). */
+  readonly ajuste?: AjustarMonto;
 }
 
 export interface ResultadoDelRegistro {
@@ -115,24 +114,24 @@ export function claveDelPedido(via: ViaDelRegistro): string {
   return (via.tipo === 'EFECTIVO' ? via.claveIdempotencia : via.datos.claveIdempotencia).toLowerCase();
 }
 
-function mismosIds(a: readonly string[], b: readonly string[]): boolean {
-  const ordenadas = [...a].map((id) => id.toLowerCase()).sort();
-  const otras = [...b].map((id) => id.toLowerCase()).sort();
-  return ordenadas.length === otras.length && ordenadas.every((id, i) => id === otras[i]);
+/** El ajuste de un pedido exige `AJUSTAR_MONTO_COBRO` además de poder cobrar (039, criterios 8 y 10): 403 `SIN_PERMISO`, antes de abrir ninguna transacción. */
+export function exigirPermisoDeAjuste(rol: string, ajuste: AjustarMonto | undefined): void {
+  if (ajuste !== undefined && !puede(rol, 'AJUSTAR_MONTO_COBRO')) throw sinPermiso();
 }
 
-/**
- * El código del pedido tal como queda guardado en la matrícula (015, criterio 29, DT-13): el texto normalizado, o `null` si el pedido no trae código. Un texto que no es un
- * código válido no coincide con ninguno (ni con la ausencia de código): con la misma clave y otro código, `CLAVE_YA_USADA`.
- */
-function codigoDelPedido(pedido: PedidoDeRenovacion): string | null {
-  if (pedido.codigoDescuento === undefined) return null;
-  return normalizarCodigoDescuento(pedido.codigoDescuento) ?? `\u0000${pedido.codigoDescuento}`;
+/** ¿El ajuste guardado en el cobro del pago es el de este pedido? Los dos sin ajuste, o el mismo monto y el mismo motivo (039, criterio 11). */
+function esElMismoAjuste(pago: PagoDeLaClave, ajuste: AjustarMonto | undefined): boolean {
+  if (ajuste === undefined) return pago.montoAjustado === null;
+  return (
+    pago.montoAjustado !== null &&
+    montosIguales(pago.montoAjustado, ajuste.montoAjustado) &&
+    pago.motivoAjuste === ajuste.motivo
+  );
 }
 
 /**
  * ¿El pago de esa clave es el mismo de este pedido? Los mismos datos: el mismo alumno, la misma ruta (efectivo o el mismo método), el mismo mes,
- * plan, clases y monto y, en el comprobante, la misma fecha y el mismo número de operación normalizado. Un pago rechazado nunca se repite: la
+ * plan, horario y monto y, en el comprobante, la misma fecha y el mismo número de operación normalizado. Un pago rechazado nunca se repite: la
  * persona manda otro comprobante con otra clave.
  */
 function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDeRenovacion): boolean {
@@ -141,10 +140,11 @@ function esElMismoPedido(pago: PagoDeLaClave, alumnoId: string, pedido: PedidoDe
     pago.alumnoId === alumnoId &&
     pago.esDeRenovacion &&
     pago.concepto === 'MENSUALIDAD' &&
+    pago.meses === pedido.meses &&
     pago.mes === pedido.mes &&
     pago.planId === pedido.planId.toLowerCase() &&
-    mismosIds(pago.claseIds, pedido.claseIds) &&
-    pago.descuentoCodigo === codigoDelPedido(pedido);
+    mismoHorario(pago.horario, pedido.horario) &&
+    esElMismoAjuste(pago, pedido.ajuste);
   if (!comun) return false;
   if (via.tipo === 'EFECTIVO') {
     return pago.metodo === 'EFECTIVO' && pago.estado === 'CONFIRMADO' && montosIguales(pago.monto, via.montoMostrado);
@@ -208,8 +208,7 @@ export async function registrarRenovacion(
   );
   // 2. El alumno (404 con un id que no es UUID, inexistente, de otra academia o de un `CLIENTE`): lectura sin bloqueo, que da el DNI del consultivo.
   const previo = await leerAlumno(tx, pedido.alumnoIdPedido);
-  await tx.cliente.$executeRaw`
-    SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-dni:${tx.academiaId}:${previo.dni}`}::text, 0))`;
+  await bloquearDnis(tx, [previo.dni]);
   // 3. El alumno con `FOR UPDATE`.
   const alumno = await bloquearAlumno(tx, previo.id);
   // 4. La clave de idempotencia (criterio 12): decide 200 o 409 antes de todo lo demás, también con la caja cerrada.
@@ -217,100 +216,77 @@ export async function registrarRenovacion(
   if (repetida !== null) return { respuesta: repetida, creada: false };
   // 5. Sus matrículas con `FOR UPDATE`, por id.
   const matriculas = await bloquearMatriculasDelAlumno(tx, alumno.id);
-  // 6. Las clases elegidas, en una sola llamada y antes de contar o escribir: quien las tuvo antes ya terminó.
-  const claseIds = [...new Set(pedido.claseIds.map((id) => id.toLowerCase()))];
-  const bloqueadas = await bloquearClasesParaCupo(tx, claseIds);
+  // 6. Las horas elegidas, en una sola llamada y antes de contar o escribir: quien las tuvo antes ya terminó.
+  const horario = horarioOrdenado(pedido.horario);
+  const cupos = await bloquearHorasParaCupo(
+    tx,
+    horario.map((fila) => fila.horaInicio),
+  );
   // 7. «Ahora», después de todos los bloqueos (DT-10 de la 007): toda decisión de la transacción usa este instante.
   const ahora = deps.reloj.ahora();
   const hoy = hoyEnLima(ahora);
-  const configuracion = await leerConfiguracion(tx, { registro: deps.registro });
+  const enCurso = mesEnCurso(ahora);
 
   if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
 
-  // El mes (criterio 3): uno de los permitidos con «ahora»; el detalle del error no lista los que ya tienen su mensualidad.
-  const ventana = ventanaDeRenovacion(ahora, configuracion.diasPrioridadRenovacion);
+  // La racha (039c, criterio 29): su primer mes de M a M+12 y ninguno de sus meses ya registrado (pagado o en verificación).
+  const racha = rachaDeMeses(pedido.mes, pedido.meses);
+  const textos = racha.map(textoDelMes);
   const registrados = new Set(matriculas.filter(registraElMes).map((m) => textoDelMes(m)));
-  // La apertura anticipada de M+1 (031b, criterio 20), leída en esta transacción y sin bloqueo (DT-11).
-  const apertura = await leerAperturaDelMesSiguiente(tx, ahora);
-  const permitidos = mesesPermitidos(ahora, configuracion.diasPrioridadRenovacion, apertura);
-  if (!permitidos.includes(pedido.mes)) throw mesNoPermitido(permitidos.filter((mes) => !registrados.has(mes)));
-  if (registrados.has(pedido.mes)) throw mensualidadYaRegistrada();
-  const esMesSiguiente = pedido.mes !== textoDelMes(ventana.mes);
-  const mes = mesDeTexto(pedido.mes);
-
-  // El plan (criterio 4, DT-5): activo, vigente el día en que empieza la mensualidad y para el nivel actual del alumno.
-  const fechaInicio = esMesSiguiente ? primerDiaDelMes(mes) : hoy;
-  const plan = await leerPlan(tx, pedido.planId);
-  if (!plan || estadoDelPlan(plan, fechaInicio) !== 'VIGENTE' || !planAplicaAlNivel(plan, alumno.nivel)) {
-    throw planNoDisponible();
+  if (!estaEnElRango(pedido.mes, ahora)) {
+    throw mesNoPermitido(mesesDelRango(ahora).filter((mes) => !registrados.has(mes)));
   }
-  // La vigencia se lee de las filas ya bloqueadas (031a, criterio 7, DT-3): una clase que no se dicta en el mes es una clase no disponible (DT-7).
-  const disponibles = await marcarClasesNoVigentes(tx, bloqueadas, mes);
-  const errores = validarSeleccion(plan, alumno.nivel, disponibles, pedido.claseIds, 'claseIds');
+  const repetidos = textos.filter((mes) => registrados.has(mes));
+  if (repetidos.length > 0) throw mensualidadYaRegistrada(repetidos);
+  const esMesFuturo = pedido.mes !== enCurso;
+
+  // El plan (criterio 4, DT-5; 039c): activo, para el nivel actual del alumno y elegible en todos los meses de la racha.
+  const plan = await leerPlan(tx, pedido.planId);
+  const faltan = mesesSinPlan(plan, alumno.nivel, textos, ahora);
+  if (plan === null || faltan === null) throw planNoDisponible();
+  if (faltan.length > 0) throw planNoDisponible(pedido.meses >= 2 ? faltan : undefined);
+
+  // El monto (039, criterios 4 y 10): el precio del plan por los meses hacia arriba al sol entero o, si viene el ajuste, el monto ajustado.
+  const { ajuste } = pedido;
+  const montoAjustado = ajuste === undefined ? null : aDecimal(ajuste.montoAjustado);
+  const total = totalDelCobro({ precioPlan: aDecimal(plan.precio), meses: pedido.meses, montoAjustado });
+  const errores = [
+    ...validarHorario(plan, pedido.horario, 'horario'),
+    ...validarTotalDeLaRacha(total, pedido.meses, 'meses'),
+  ];
   if (errores.length > 0) throw seleccionNoValida(errores);
-  const porId = new Map(bloqueadas.map((clase) => [clase.id, clase]));
-  const elegidas: ClaseElegida[] = claseIds.flatMap((id) => {
-    const clase = porId.get(id);
-    return clase
-      ? [
-          {
-            diaSemana: clase.diaSemana as ClaseElegida['diaSemana'],
-            horaInicio: clase.horaInicio as ClaseElegida['horaInicio'],
-          },
-        ]
-      : [];
+  const cotizacion = cotizarRenovacion(plan, pedido.horario, pedido.mes, ahora, pedido.meses);
+  // Sin clases por delante no se cobra, salvo a quien ya asistió sin pagar este mes (043b, criterio 35).
+  if (cotizacion.clasesRestantes === 0 && !(await asistioSinPagar(tx, alumno.id, pedido.mes, ahora))) {
+    throw sinClasesEnElMes();
+  }
+
+  // El cupo (criterio 9, DT-4; 038b; 039c, criterios 31 y 34): el de cada día y hora en cada mes; en un mes futuro aparta el lugar de los titulares de prioridad y le devuelve al alumno el suyo. Todo o nada.
+  const { libres, titulares } = await cuposDelHorario(tx, {
+    renovacion: true,
+    alumnoId: alumno.id,
+    meses: racha,
+    mesEnCurso: mesDeTexto(enCurso),
+    ahora,
+    horario: pedido.horario,
+    cupos,
+    propias: new Map(),
   });
-  const cotizacion = cotizarRenovacion(plan, elegidas, pedido.mes, ahora);
-  if (cotizacion.clasesRestantes === 0) throw sinClasesEnElMes();
+  const sinLugar = pedido.horario.flatMap((fila) => {
+    const meses = mesesSinLugar(libres.get(claveDeDiaYHora(fila.diaSemana, fila.horaInicio)), racha);
+    return meses.length === 0 ? [] : [{ ...fila, ...(pedido.meses >= 2 ? { meses } : {}) }];
+  });
+  if (sinLugar.length > 0) throw sinCupoEnHoras(sinLugar);
+  const conPrioridad = horario.filter((fila) =>
+    titulares.some((delMes) => delMes.has(claveDeDiaYHora(fila.diaSemana, fila.horaInicio))),
+  );
 
-  // El cupo (criterio 9, DT-4): el del mes siguiente aparta el lugar de los titulares de prioridad y le devuelve al alumno el suyo.
-  const ocupacion = await contarOcupacion(tx, claseIds, mes, ahora);
-  const reservas = esMesSiguiente
-    ? await contarReservasDePrioridad(tx, claseIds, ventana.mes, ahora)
-    : new Map<string, number>();
-  const titulares = new Set(esMesSiguiente ? await clasesDeLaTitularidad(tx, alumno.id, ventana.mes) : []);
-  const sinLugar = bloqueadas
-    .filter(
-      (clase) =>
-        !hayCupo({
-          aforo: clase.aforo,
-          ocupacion: ocupacion.get(clase.id) ?? 0,
-          reservas: reservas.get(clase.id) ?? 0,
-          esTitular: titulares.has(clase.id),
-          esMesSiguiente,
-        }),
-    )
-    .map((clase) => clase.id)
-    .sort();
-  if (sinLugar.length > 0) throw sinCupoParaRenovar(sinLugar);
-  const conPrioridad = claseIds.filter((id) => titulares.has(id)).sort();
-
-  // El código de descuento (015, criterio 24): con las clases ya bloqueadas, se bloquea el código, se valida con «ahora», el plan y el alumno, y se cuentan los usos con el
-  // código bloqueado. Va después de `SIN_CUPO` y antes de `MONTO_CAMBIO` o `MONTO_DISTINTO`, y antes de la caja.
-  const descuento =
-    pedido.codigoDescuento === undefined
-      ? null
-      : await exigirDescuento(tx, { texto: pedido.codigoDescuento, planId: plan.id, alumnoId: alumno.id, ahora });
-
-  // El monto: el total de lo que se va a guardar (D-03, una sola vez hacia arriba), con el descuento si hay (criterio 13: `totalACobrar` lo decide).
-  const datosDelTotal = {
-    montoCalculado: aDecimal(cotizacion.monto),
-    montoAjustado: null,
-    descuento: descuento === null ? null : { tipo: descuento.tipo, valor: descuento.valor },
-    precioPlan: aDecimal(plan.precio),
-    clasesPorMesPlan: plan.clasesPorMes,
-    clasesTotales: cotizacion.clasesTotales,
-  };
-  const total = totalACobrar(datosDelTotal);
-  const descuentoMostrado = descuento === null ? undefined : descuentoAplicadoDe(datosDelTotal, descuento.codigo);
   if (via.tipo === 'EFECTIVO') {
     if (!montosIguales(via.montoMostrado, total)) throw montoCambioDelCobro(aTextoMonto(total));
   } else {
     if (!montosIguales(via.datos.monto, total)) throw montoDistinto(aTextoMonto(total));
-    // La fecha de la operación (DR-1): ni futura ni anterior al inicio de la inscripción de M+1 (el menor entre la apertura y el primer día de la ventana, 031b) o al día 1 del mes en curso.
-    const primerDia = esMesSiguiente
-      ? inicioInscripcionMesSiguiente(ahora, configuracion.diasPrioridadRenovacion, apertura)
-      : primerDiaDelMes(ventana.mes);
+    // La fecha de la operación (DR-1; 039c, criterio 39): ni futura ni anterior al día 1 del mes en curso.
+    const primerDia = primerDiaDelMes(mesDeTexto(enCurso));
     if (via.datos.fechaOperacion > hoy || via.datos.fechaOperacion < primerDia) throw fechaOperacionNoValida();
     // El número de operación sin duplicados entre los pagos abiertos del mismo método (DR-9 de 007). El índice único lo vuelve a decidir
     // si dos renovaciones de alumnos distintos llegan a la vez (cada una tiene su propio bloqueo del alumno).
@@ -323,22 +299,35 @@ export async function registrarRenovacion(
     if (usados.length > 0) throw numeroOperacionYaUsado();
   }
 
-  // Escrituras: la matrícula `RESERVADA` sin solicitud ni vencimiento (DT-2, RN-28) y sus clases.
-  const matriculaId = randomUUID();
+  // Pagar no reactiva (043a, criterio 11): el comprobante deja el pago en revisión, que por sí solo abriría la cuenta; si a esta persona le toca estar bloqueada, el bloqueo se guarda antes. El efectivo lo
+  // guarda la confirmación del pago (`confirmarPagoEnTransaccion`).
+  if (via.tipo === 'COMPROBANTE') await guardarBloqueoSiCorresponde(tx, alumno.id, ahora);
+
+  // Escrituras: el cobro (sin solicitud), sus matrículas `RESERVADA` sin vencimiento, una por mes (DT-2, RN-28), y su horario. El dinero y el ajuste son del cobro (039b).
+  const cobroId = randomUUID();
+  const [primero] = racha;
+  if (!primero) throw new Error('Una racha sin meses.');
   await tx.cliente.$executeRaw`
-    INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, solicitud_id, anio, mes, fecha_inicio, fecha_fin, clases_totales,
-                            clases_usadas, es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado,
-                            reserva_vence_en, creado_en, actualizado_en, descuento_id, descuento_tipo, descuento_valor)
-    VALUES (${matriculaId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, NULL,
-            ${mes.anio}::smallint, ${mes.mes}::smallint, ${cotizacion.fechaInicio}::date, ${cotizacion.fechaFin}::date,
-            ${cotizacion.clasesTotales}::smallint, 0, ${cotizacion.esProporcional}, ${aDecimal(plan.precio)}::numeric(10,2),
-            ${plan.clasesPorMes}::smallint, ${aDecimal(cotizacion.monto)}::numeric(10,2), 'RESERVADA'::estado_matricula,
-            NULL, ${ahora}::timestamptz, ${ahora}::timestamptz, ${descuento?.id ?? null}::uuid, ${descuento?.tipo ?? null}::tipo_descuento,
-            ${descuento === null ? null : descuento.valor.toFixed(2)}::numeric(10,2))`;
-  await tx.cliente.$executeRaw`
-    INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-    SELECT ${tx.academiaId}::uuid, ${matriculaId}::uuid, clase.id
-      FROM unnest(${[...claseIds]}::uuid[]) AS clase(id)`;
+    INSERT INTO cobros (id, academia_id, alumno_id, plan_id, anio, mes, meses, precio_plan, monto_calculado, monto_ajustado, motivo_ajuste,
+                        ajustado_por, ajustado_en, creado_en, actualizado_en)
+    VALUES (${cobroId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${plan.id}::uuid, ${primero.anio}::smallint, ${primero.mes}::smallint,
+            ${pedido.meses}::smallint, ${aDecimal(plan.precio)}::numeric(10,2), ${aDecimal(cotizacion.monto)}::numeric(10,2),
+            ${montoAjustado === null ? null : aTextoMonto(montoAjustado)}::numeric(10,2), ${ajuste?.motivo ?? null},
+            ${ajuste === undefined ? null : pedido.actor.id}::uuid, ${ajuste === undefined ? null : ahora}::timestamptz,
+            ${ahora}::timestamptz, ${ahora}::timestamptz)`;
+  const [matriculaId] = await insertarMatriculasDelCobro(tx, {
+    cobroId,
+    alumnoId: alumno.id,
+    planId: plan.id,
+    meses: racha,
+    inicioDelPrimero: esMesFuturo ? primerDiaDelMes(primero) : hoy,
+    clasesTotales: cotizacion.clasesTotales,
+    reservaVenceEn: null,
+    horario,
+    nivel: alumno.nivel,
+    ahora,
+  });
+  if (!matriculaId) throw new Error('La renovación no creó ninguna matrícula.');
 
   let pagoId: string;
   if (via.tipo === 'EFECTIVO') {
@@ -350,7 +339,7 @@ export async function registrarRenovacion(
       {
         pagoId,
         alumnoId: alumno.id,
-        matriculaId,
+        cobroId,
         solicitudId: null,
         concepto: 'MENSUALIDAD',
         metodo: 'EFECTIVO',
@@ -366,16 +355,16 @@ export async function registrarRenovacion(
     // El pago pendiente: sin caja (el Yape entra al verificarlo, D-04) y sin cambiar el estado del alumno.
     pagoId = via.pagoId;
     await tx.cliente.$executeRaw`
-      INSERT INTO pagos (id, academia_id, alumno_id, matricula_id, concepto, metodo, estado, monto, numero_operacion,
+      INSERT INTO pagos (id, academia_id, alumno_id, cobro_id, concepto, metodo, estado, monto, numero_operacion,
                          numero_operacion_normalizado, fecha_operacion, comprobante_clave, ip_origen, registrado_por,
                          registrado_en, clave_idempotencia, creado_en, actualizado_en)
-      VALUES (${pagoId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${matriculaId}::uuid,
+      VALUES (${pagoId}::uuid, ${tx.academiaId}::uuid, ${alumno.id}::uuid, ${cobroId}::uuid,
               'MENSUALIDAD'::concepto_movimiento_caja, ${via.datos.metodo}::metodo_pago, 'PENDIENTE_VERIFICACION'::estado_pago,
               ${aTextoMonto(total)}::numeric, ${via.datos.numeroOperacion}, ${via.numeroNormalizado}, ${via.datos.fechaOperacion}::date,
               ${via.comprobanteClave}, ${ipParaAuditoria(pedido.ip)}::inet, ${pedido.actor.id}::uuid,
               ${ahora}::timestamptz, ${claveDelPedido(via)}::uuid, ${ahora}::timestamptz, ${ahora}::timestamptz)`;
   }
-  // La auditoría de la renovación (DT-18): quién eligió el mes, el plan, las clases y la prioridad. Sin DNI, nombres ni datos médicos.
+  // La auditoría de la renovación (DT-18): quién eligió el mes, el plan, el horario y la prioridad. Sin DNI, nombres ni datos médicos.
   await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
     actorTipo: 'USUARIO',
     actorId: pedido.actor.id,
@@ -384,27 +373,31 @@ export async function registrarRenovacion(
     entidadId: matriculaId,
     datosDespues: {
       mes: pedido.mes,
+      // En un cobro de varios meses, también el periodo (039c): con uno solo, `mes` ya lo dice.
+      ...(pedido.meses >= 2 ? { periodo: cotizacion.periodo } : {}),
       planId: plan.id,
-      claseIds: [...claseIds].sort(),
+      horario,
       clasesTotales: cotizacion.clasesTotales,
+      montoCalculado: cotizacion.monto,
       total: aTextoMonto(total),
       metodo: via.tipo === 'EFECTIVO' ? 'EFECTIVO' : via.datos.metodo,
       conPrioridad,
-      // El descuento aplicado (015, criterio 24): el id del código y lo que ve la persona. Sin descuento, la clave no existe.
-      ...(descuento === null || descuentoMostrado === undefined
-        ? {}
-        : {
-            descuento: {
-              descuentoId: descuento.id,
-              codigo: descuentoMostrado.codigo,
-              tipo: descuentoMostrado.tipo,
-              valor: descuentoMostrado.valor,
-              montoDescontado: descuentoMostrado.montoDescontado,
-              total: descuentoMostrado.total,
-            },
-          }),
     },
     ip: pedido.ip,
   });
+  // El ajuste hecho al renovar queda como el de una solicitud, sobre el cobro (007; 039, criterios 10 y 13; 039b): lo lee R13. Antes no había ajuste y el total era el calculado.
+  if (ajuste !== undefined) {
+    await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
+      actorTipo: 'USUARIO',
+      actorId: pedido.actor.id,
+      accion: 'MATRICULA_MONTO_AJUSTADO',
+      entidad: 'cobro',
+      entidadId: cobroId,
+      motivo: ajuste.motivo,
+      datosAntes: { montoAjustado: null, total: cotizacion.monto },
+      datosDespues: { montoAjustado: aTextoMonto(total), total: aTextoMonto(total) },
+      ip: pedido.ip,
+    });
+  }
   return { respuesta: await leerRespuestaDelPago(tx, pagoId, false), creada: true };
 }

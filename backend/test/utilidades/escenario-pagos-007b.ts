@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,6 +15,7 @@ import {
 } from './inscripciones';
 import { type AppConAlmacen, archivosBajo, jpeg, type OpcionesSubida, png, subirFoto } from './inscripciones-005b';
 import { filaPagoValida, insertarPago, type MetodoDePago, numeroDeOperacionInventado, T_PAGO } from './pagos';
+import type { Periodo } from './periodo';
 import { rutasRegistradas } from './usuarios';
 
 /**
@@ -304,7 +306,7 @@ export interface PagoPendienteApi {
   enviadoEn: string;
   solicitud: { id: string; codigo: string };
   cliente: { nombres: string; apellidos: string; dni: string };
-  mes: string;
+  periodo: Periodo;
   mesTerminado: boolean;
   [clave: string]: unknown;
 }

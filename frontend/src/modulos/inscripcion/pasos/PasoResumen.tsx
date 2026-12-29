@@ -1,50 +1,40 @@
 import {
-  type ClasePublica,
   type Cotizacion,
-  type DescuentoAplicado,
-  NOMBRE_DIA,
+  type DiaYHora,
   NOMBRE_NIVEL,
   type NivelNatacion,
   type PlanPublico,
   type TextosConsentimiento,
 } from '@aquagestion/contratos';
+import { enlaceTelefono } from '../../../componentes/Telefono';
 import { CampoCasilla } from '../../../componentes/ui';
 import { formatearSoles } from '../../../lib/dinero';
-import { formatearFechaCalendario, formatearMes, formatearMesDesde } from '../../../lib/fechas';
-import { CampoCodigoDescuento } from '../../descuentos/CampoCodigoDescuento';
-import { LineasDeDescuento } from '../../descuentos/LineasDeDescuento';
+import { formatearPeriodo, formatearPeriodoDesde, nombreDelMes, rotuloDeMeses } from '../../../lib/fechas';
+import { claveDeHorario, textoDeDiaYHora } from '../../horario/horario';
 import { type FormularioInscripcion, mensajeDeError } from './comun';
 
 /**
- * El monto a pagar y por qué: proporcional "N de M clases" si entra a mitad de mes, y que el precio ya incluye IGV (D-03, HU-34). Con un código aplicado,
- * el monto grande es el total con descuento y se ven las líneas «Precio · Descuento · Total» que dio la API (015, criterio 34).
+ * Lo que recibe quien paga: el mes completo y las clases del plan; con varios meses, las clases son de cada uno. Si en el primer mes ya quedan
+ * menos fechas de su horario que clases, se dice cuántas (039, criterio 14).
  */
-export function CuadroDeMonto({
-  cotizacion,
-  descuento = null,
-}: {
-  cotizacion: Cotizacion;
-  descuento?: DescuentoAplicado | null;
-}) {
+function textoDelMesCompleto({ periodo, clasesRestantes, clasesTotales }: Cotizacion): string {
+  const clases = clasesTotales === 1 ? 'la clase' : `las ${clasesTotales} clases`;
+  const base =
+    periodo.cantidad > 1
+      ? `Pagas los ${periodo.cantidad} meses completos y recibes ${clases} del plan en cada uno.`
+      : `Pagas el mes completo y recibes ${clases} del plan.`;
+  if (clasesRestantes >= clasesTotales) return base;
+  const fechas = clasesRestantes === 1 ? 'queda 1 fecha' : `quedan ${clasesRestantes} fechas`;
+  return `${base} En ${nombreDelMes(periodo.desde)} ${fechas} de tu horario; consulta con la academia cómo recuperar las demás.`;
+}
+
+/** El monto a pagar y por qué: el precio del mes completo, con el IGV incluido (D-03, D-43 punto 10). */
+export function CuadroDeMonto({ cotizacion }: { cotizacion: Cotizacion }) {
   return (
     <section aria-label="Monto a pagar" className="tarjeta destacada p-4">
-      <p className="text-sm text-pizarra">Monto a pagar por {formatearMes(cotizacion.mes)}</p>
-      <p className="text-3xl font-bold tabular-nums text-noche">
-        {formatearSoles(descuento ? descuento.total : cotizacion.monto)}
-      </p>
-      {descuento ? <LineasDeDescuento descuento={descuento} className="mt-2" /> : null}
-      {cotizacion.esProporcional ? (
-        <p className="mt-1 text-sm tabular-nums text-noche">
-          Proporcional: {cotizacion.clasesTotales} de {cotizacion.clasesPorMes} clases (del{' '}
-          {formatearFechaCalendario(cotizacion.fechaInicio)} al {formatearFechaCalendario(cotizacion.fechaFin)}). El
-          plan completo cuesta {formatearSoles(cotizacion.precioPlan)}.
-        </p>
-      ) : (
-        <p className="mt-1 text-sm tabular-nums text-noche">
-          Mes completo: {cotizacion.clasesTotales} clases (del {formatearFechaCalendario(cotizacion.fechaInicio)} al{' '}
-          {formatearFechaCalendario(cotizacion.fechaFin)}).
-        </p>
-      )}
+      <p className="text-sm text-pizarra">Monto a pagar por {formatearPeriodo(cotizacion.periodo)}</p>
+      <p className="text-3xl font-bold tabular-nums text-noche">{formatearSoles(cotizacion.monto)}</p>
+      <p className="mt-1 text-sm tabular-nums text-noche">{textoDelMesCompleto(cotizacion)}</p>
       <p className="mt-1 text-sm text-pizarra">El precio ya incluye IGV.</p>
     </section>
   );
@@ -55,18 +45,12 @@ interface Propiedades {
   nombreCompleto: string;
   nivel: NivelNatacion;
   plan: PlanPublico;
-  clases: readonly ClasePublica[];
+  horario: readonly DiaYHora[];
   cotizacion: Cotizacion;
-  /** El descuento del código aplicado, si hay uno (015, criterio 34). */
-  descuento: DescuentoAplicado | null;
-  codigo: {
-    ocupado: boolean;
-    error: string | null;
-    alAplicar: (texto: string) => void;
-    alQuitar: () => void;
-  };
   menor: boolean;
   textos: TextosConsentimiento;
+  /** El teléfono de la academia, para consultar el descuento por hermanos (lote 037, criterio 3.1). */
+  telefono: string | null;
 }
 
 /**
@@ -78,12 +62,11 @@ export function PasoResumen({
   nombreCompleto,
   nivel,
   plan,
-  clases,
+  horario,
   cotizacion,
-  descuento,
-  codigo,
   menor,
   textos,
+  telefono,
 }: Propiedades) {
   const errores = form.formState.errors;
   const alCambiar = (ruta: 'consentimientos.datosPersonales' | 'consentimientos.deslinde' | 'consentimientos.imagen') =>
@@ -99,30 +82,40 @@ export function PasoResumen({
           <dd className="mb-2 text-noche sm:mb-0">{NOMBRE_NIVEL[nivel]}</dd>
           <dt className="font-medium text-pizarra sm:text-noche">Plan</dt>
           <dd className="mb-2 break-words text-noche sm:mb-0">{plan.nombre}</dd>
-          <dt className="font-medium text-pizarra sm:text-noche">Mes</dt>
-          <dd className="mb-2 text-noche sm:mb-0">{formatearMesDesde(cotizacion.mes, cotizacion.fechaInicio)}</dd>
-          <dt className="font-medium text-pizarra sm:text-noche">Clases</dt>
+          <dt className="font-medium text-pizarra sm:text-noche">{rotuloDeMeses(cotizacion.periodo)}</dt>
+          <dd className="mb-2 text-noche sm:mb-0">
+            {formatearPeriodoDesde(cotizacion.periodo, cotizacion.fechaInicio)}
+          </dd>
+          <dt className="font-medium text-pizarra sm:text-noche">Horario</dt>
           <dd className="mb-2 text-noche sm:mb-0">
             <ul>
-              {clases.map((clase) => (
-                <li key={clase.id}>
-                  {NOMBRE_DIA[clase.diaSemana]} de {clase.horaInicio} a {clase.horaFin}
-                </li>
+              {horario.map((fila) => (
+                <li key={claveDeHorario(fila)}>{textoDeDiaYHora(fila)}</li>
               ))}
             </ul>
           </dd>
         </dl>
       </section>
 
-      <CampoCodigoDescuento
-        aplicado={descuento?.codigo ?? null}
-        ocupado={codigo.ocupado}
-        error={codigo.error}
-        alAplicar={codigo.alAplicar}
-        alQuitar={codigo.alQuitar}
-      />
+      <CuadroDeMonto cotizacion={cotizacion} />
 
-      <CuadroDeMonto cotizacion={cotizacion} descuento={descuento} />
+      <p className="break-words text-sm text-pizarra">
+        ¿Inscribes a hermanos? Para el descuento por hermanos,{' '}
+        {telefono ? (
+          <>
+            comunícate con la academia al{' '}
+            <a
+              href={enlaceTelefono(telefono)}
+              className="font-medium text-aqua-profundo underline hover:text-aqua-oscuro"
+            >
+              {telefono}
+            </a>{' '}
+            o acércate a ella.
+          </>
+        ) : (
+          'acércate a la academia.'
+        )}
+      </p>
 
       <fieldset className="min-w-0 space-y-4">
         <legend className="titulo-tarjeta">Consentimientos</legend>

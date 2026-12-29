@@ -1,4 +1,5 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): la clase ya no tiene aforo; el PATCH que combina la vigencia con otro cambio lleva el entrenador.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ACCION_CLASE_ACTUALIZADA } from '../../utilidades/clases-lote';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -10,7 +11,7 @@ import { sembrarAgendada } from '../../utilidades/escenario-agenda';
 import { sembrarAlumnoDeRecuperables, sembrarHabilitacion } from '../../utilidades/escenario-recuperables';
 import { DICIEMBRE, NOVIEMBRE, sembrarTitulares } from '../../utilidades/escenario-renovacion';
 import { camposConError, codigoDe, detallesDe, sembrarSolicitud } from '../../utilidades/inscripciones';
-import type { ClaseDePrueba, PlanDePrueba } from '../../utilidades/planes-clases';
+import { type ClaseDePrueba, crearEntrenadorDePrueba, type PlanDePrueba } from '../../utilidades/planes-clases';
 import {
   crearClaseConVigencia,
   crearPlanDeVigencia,
@@ -258,20 +259,22 @@ describe('PATCH /api/clases/{id} con la vigencia (criterio 4)', () => {
       expect(await leerAuditoriaDeAcademia(A(), ACCION_CLASE_ACTUALIZADA)).toEqual([]);
     });
 
-    it('criterio 4: la vigencia se combina con el aforo en el mismo PATCH: un solo CLASE_ACTUALIZADA con los dos campos', async () => {
-      const respuesta = await patch(c.id, { aforo: 40, vigenciaInicio: '2027-01' });
+    it('criterio 4: la vigencia se combina con el entrenador en el mismo PATCH: un solo CLASE_ACTUALIZADA con los dos campos', async () => {
+      const otro = await crearEntrenadorDePrueba(A());
+      const respuesta = await patch(c.id, { entrenadorId: otro.id, vigenciaInicio: '2027-01' });
 
       expect(respuesta.status, respuesta.texto).toBe(200);
       const auditoria = await leerAuditoriaDeAcademia(A(), ACCION_CLASE_ACTUALIZADA);
       expect(auditoria).toHaveLength(1);
-      expect(Object.keys(auditoria[0]?.datos_despues ?? {}).sort()).toEqual(['aforo', 'vigenciaInicio']);
+      expect(Object.keys(auditoria[0]?.datos_despues ?? {}).sort()).toEqual(['entrenadorId', 'vigenciaInicio']);
     });
 
-    it('criterio 4: el 409 de la vigencia no deja a medias otros cambios del mismo PATCH (el aforo no cambia)', async () => {
+    it('criterio 4: el 409 de la vigencia no deja a medias otros cambios del mismo PATCH (el entrenador no cambia)', async () => {
       await ejemploDeLaSpec();
+      const otro = await crearEntrenadorDePrueba(A());
       const antes = await instantanea();
 
-      const respuesta = await patch(c.id, { aforo: 40, vigenciaInicio: '2027-01' });
+      const respuesta = await patch(c.id, { entrenadorId: otro.id, vigenciaInicio: '2027-01' });
 
       expect([respuesta.status, codigoDe(respuesta)]).toEqual([409, 'VIGENCIA_CON_INSCRITOS']);
       expect(await instantanea()).toBe(antes);

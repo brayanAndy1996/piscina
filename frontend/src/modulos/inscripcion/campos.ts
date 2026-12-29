@@ -1,13 +1,17 @@
 import {
-  type ClasePublica,
   enviarInscripcionSchema,
   esMenorDeEdad,
   fechaSchema,
+  NOMBRE_NIVEL,
   nivelNatacionSchema,
-  type PlanPublico,
+  type PlanDeInscripcion,
+  type MesEnCurso,
   validarFechaNacimiento,
 } from '@aquagestion/contratos';
 import type { ZodError } from 'zod';
+import { formatearMes, nombreDelMes } from '../../lib/fechas';
+import { mesesSeguidos } from '../../lib/meses';
+import { horarioDe, SIN_SELECCION, type SeleccionDeHorario } from '../horario/horario';
 
 /**
  * Los campos del formulario de inscripción y su validación por pasos con los esquemas compartidos (criterio 43 de 005). La web no
@@ -18,7 +22,11 @@ import type { ZodError } from 'zod';
  * de la API caen en el campo que corresponde. Todo es texto o casilla: lo vacío no se envía.
  */
 
+/** La respuesta de «¿A quién inscribes?» (038c, criterio 45). Ordena los pasos; no se envía a la API (DT-11). */
+export type Quien = '' | 'MENOR' | 'MAYOR';
+
 export interface CamposInscripcion {
+  quien: Quien;
   alumno: {
     nombres: string;
     apellidos: string;
@@ -37,6 +45,8 @@ export interface CamposInscripcion {
     medicamentos: string;
     seguro: string;
     contactoEmergencia: { nombre: string; telefono: string };
+    /** «Es el apoderado» (lote 037, criterio 4.6): solo cuenta para un menor; el contacto sale de los datos del apoderado. No se envía. */
+    contactoEsApoderado: boolean;
   };
   apoderado: {
     nombres: string;
@@ -46,11 +56,13 @@ export interface CamposInscripcion {
     parentesco: string;
     correo: string;
   };
-  inscripcion: { planId: string; claseIds: string[]; mes: string };
+  /** Lo elegido del plan: desde qué mes y cuántos (039, criterio 29), los días y la hora (038b); en recepción, horas distintas por día. */
+  inscripcion: { planId: string; seleccion: SeleccionDeHorario; mes: string; meses: number };
   consentimientos: { datosPersonales: boolean; deslinde: boolean; imagen: boolean };
 }
 
 export const CAMPOS_INICIALES: CamposInscripcion = {
+  quien: '',
   alumno: {
     nombres: '',
     apellidos: '',
@@ -69,9 +81,10 @@ export const CAMPOS_INICIALES: CamposInscripcion = {
     medicamentos: '',
     seguro: '',
     contactoEmergencia: { nombre: '', telefono: '' },
+    contactoEsApoderado: false,
   },
   apoderado: { nombres: '', apellidos: '', dni: '', telefono: '', parentesco: '', correo: '' },
-  inscripcion: { planId: '', claseIds: [], mes: '' },
+  inscripcion: { planId: '', seleccion: SIN_SELECCION, mes: '', meses: 1 },
   consentimientos: { datosPersonales: false, deslinde: false, imagen: false },
 };
 
@@ -79,27 +92,26 @@ export const CAMPOS_INICIALES: CamposInscripcion = {
 // Pasos
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-export type Paso = 'mes' | 'datos' | 'ficha' | 'apoderado' | 'plan' | 'foto' | 'resumen';
+export type Paso = 'quien' | 'apoderado' | 'datos' | 'ficha' | 'plan' | 'foto' | 'resumen';
 
 export const ETIQUETA_PASO: Readonly<Record<Paso, string>> = {
-  mes: '¿Desde cuándo?',
-  datos: 'Datos personales',
-  ficha: 'Ficha médica',
+  quien: '¿A quién inscribes?',
   apoderado: 'Apoderado',
+  datos: 'Datos personales del alumno',
+  ficha: 'Ficha médica',
   plan: 'Plan y horario',
   foto: 'Foto (opcional)',
   resumen: 'Resumen y confirmación',
 };
 
 /**
- * Los pasos del formulario: el del apoderado solo aparece si la persona es menor de edad (RN-20), y el del mes solo si la API ofrece dos
- * meses (010d, criterio 17); con un solo mes, el formulario es el de siempre.
+ * Los pasos del formulario (038c, criterio 45): primero a quién se inscribe y, para un menor, su apoderado antes que los datos del alumno. Así el
+ * contacto de emergencia puede ser el apoderado (lote 037) y el DNI repetido se avisa en el alumno (criterio 47).
  */
-export function pasosDeInscripcion(menor: boolean, conElegirMes = false): Paso[] {
-  const pasos: Paso[] = menor
-    ? ['datos', 'ficha', 'apoderado', 'plan', 'foto', 'resumen']
-    : ['datos', 'ficha', 'plan', 'foto', 'resumen'];
-  return conElegirMes ? ['mes', ...pasos] : pasos;
+export function pasosDeInscripcion(menor: boolean): Paso[] {
+  return menor
+    ? ['quien', 'apoderado', 'datos', 'ficha', 'plan', 'foto', 'resumen']
+    : ['quien', 'datos', 'ficha', 'plan', 'foto', 'resumen'];
 }
 
 /** ¿Es menor de edad con esta fecha de nacimiento? Una fecha que todavía no es una fecha real no cuenta como menor. */
@@ -107,9 +119,17 @@ export function esMenor(fechaNacimiento: string, hoy: string): boolean {
   return fechaSchema.safeParse(fechaNacimiento).success && esMenorDeEdad(fechaNacimiento, hoy);
 }
 
+/** Lo que no cuadra entre la respuesta de «¿A quién inscribes?» y la fecha de nacimiento (criterio 46), o `null`. */
+export function incoherenciaDeEdad(quien: Quien, fechaNacimiento: string, hoy: string): 'ES_MAYOR' | 'ES_MENOR' | null {
+  if (quien === '' || !fechaSchema.safeParse(fechaNacimiento).success) return null;
+  const menor = esMenorDeEdad(fechaNacimiento, hoy);
+  if (quien === 'MENOR') return menor ? null : 'ES_MAYOR';
+  return menor ? 'ES_MENOR' : null;
+}
+
 /** El paso al que pertenece un campo (por ejemplo, para llevar a la persona al campo que la API rechazó). */
 export function pasoDeCampo(ruta: string): Paso {
-  if (ruta === 'inscripcion.mes') return 'mes';
+  if (ruta === 'quien') return 'quien';
   if (ruta.startsWith('fichaMedica')) return 'ficha';
   if (ruta.startsWith('apoderado')) return 'apoderado';
   if (ruta.startsWith('inscripcion') || ruta === 'alumno.nivel') return 'plan';
@@ -133,24 +153,68 @@ function alumnoDe(campos: CamposInscripcion, incluirNivel: boolean): Record<stri
   return sinVacios(incluirNivel ? { ...resto, nivel } : resto);
 }
 
-/** El contacto de emergencia es opcional (lote 029, cambio 4): sin nombre ni celular no se envía el objeto; con uno de los dos, se envía y la API (o el paso) pide el otro. */
-function fichaDe(campos: CamposInscripcion): Record<string, unknown> {
-  const { contactoEmergencia, ...resto } = campos.fichaMedica;
-  const sinContacto = contactoEmergencia.nombre.trim() === '' && contactoEmergencia.telefono.trim() === '';
-  return sinContacto ? sinVacios(resto) : { ...sinVacios(resto), contactoEmergencia: { ...contactoEmergencia } };
+type Contacto = CamposInscripcion['fichaMedica']['contactoEmergencia'];
+
+/** Los datos del apoderado como contacto de emergencia: su nombre completo (hasta 121 caracteres, DT-3) y su celular. */
+export function contactoDelApoderado(apoderado: CamposInscripcion['apoderado']): Contacto {
+  return {
+    nombre: `${apoderado.nombres.trim()} ${apoderado.apellidos.trim()}`.trim(),
+    telefono: apoderado.telefono,
+  };
 }
+
+/** El contacto que se enviaría: con «Es el apoderado», y solo si es menor, el del apoderado vigente; si no, el escrito (DT-2). */
+function contactoVigente(campos: CamposInscripcion, menor: boolean): Contacto {
+  return menor && campos.fichaMedica.contactoEsApoderado
+    ? contactoDelApoderado(campos.apoderado)
+    : campos.fichaMedica.contactoEmergencia;
+}
+
+function contactoVacio({ nombre, telefono }: Contacto): boolean {
+  return nombre.trim() === '' && telefono.trim() === '';
+}
+
+/** Para un mayor, el contacto de emergencia es opcional (lote 029, cambio 4): sin nombre ni celular no se envía el objeto; con uno de los dos, se envía y la API (o el paso) pide el otro. */
+function fichaDe(campos: CamposInscripcion, menor: boolean): Record<string, unknown> {
+  const resto: Record<string, unknown> = { ...campos.fichaMedica };
+  delete resto['contactoEmergencia'];
+  delete resto['contactoEsApoderado'];
+  const contacto = contactoVigente(campos, menor);
+  return contactoVacio(contacto) ? sinVacios(resto) : { ...sinVacios(resto), contactoEmergencia: { ...contacto } };
+}
+
+/** ¿Hay algo escrito en la ficha médica? La casilla «Es el apoderado» no cuenta (lote 037, criterio 4.7). */
+export function hayAlgoEnLaFicha(ficha: CamposInscripcion['fichaMedica']): boolean {
+  const { contactoEmergencia, tipoSangre, enfermedades, alergias, medicamentos, seguro } = ficha;
+  return (
+    [tipoSangre, enfermedades, alergias, medicamentos, seguro].some((valor) => valor.trim() !== '') ||
+    !contactoVacio(contactoEmergencia)
+  );
+}
+
+/** La ficha que queda al saltar el paso: vacía y, para un menor, con «Es el apoderado» marcado (criterio 4.7, DT-4). */
+export function fichaSaltada(menor: boolean): CamposInscripcion['fichaMedica'] {
+  return {
+    ...CAMPOS_INICIALES.fichaMedica,
+    contactoEmergencia: { nombre: '', telefono: '' },
+    contactoEsApoderado: menor,
+  };
+}
+
+export const MENSAJE_CONTACTO_DEL_MENOR =
+  'Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.';
 
 export interface DatosDelEnvio {
   claveIdempotencia: string;
-  /** El mes y el monto de la cotización que vio la persona (criterio 19). */
+  /** El primer mes, cuántos meses y el monto de la cotización que vio la persona (criterio 19; 039, criterio 29). */
   mes: string;
-  /** El total que vio la persona: con un código aplicado, el total con descuento (015, criterio 19). */
+  meses: number;
   montoMostrado: string;
-  /** El código aplicado (el texto normalizado que devolvió la API), o `null` si no hay. */
-  codigoDescuento?: string | null;
   /** La versión de los textos de consentimiento que vio. */
   version: string;
   menor: boolean;
+  /** Con sesión de recepción: se envían las horas distintas por día, si las eligió (criterio 25). */
+  permiteDistintas?: boolean;
 }
 
 /** El cuerpo de `POST /inscripcion`. Se valida con `enviarInscripcionSchema` antes de enviarlo. */
@@ -158,14 +222,14 @@ export function construirEnvio(campos: CamposInscripcion, datos: DatosDelEnvio):
   return {
     claveIdempotencia: datos.claveIdempotencia,
     alumno: alumnoDe(campos, true),
-    fichaMedica: fichaDe(campos),
+    fichaMedica: fichaDe(campos, datos.menor),
     ...(datos.menor ? { apoderado: sinVacios(campos.apoderado) } : {}),
     inscripcion: {
       planId: campos.inscripcion.planId,
-      claseIds: campos.inscripcion.claseIds,
+      horario: horarioDe(campos.inscripcion.seleccion, datos.permiteDistintas ?? false),
       mes: datos.mes,
+      meses: datos.meses,
       montoMostrado: datos.montoMostrado,
-      ...(datos.codigoDescuento ? { codigoDescuento: datos.codigoDescuento } : {}),
     },
     consentimientos: {
       version: datos.version,
@@ -193,7 +257,6 @@ const ESQUEMA_ALUMNO = enviarInscripcionSchema.shape.alumno;
 const ESQUEMA_DATOS = ESQUEMA_ALUMNO.omit({ nivel: true });
 const ESQUEMA_FICHA = enviarInscripcionSchema.shape.fichaMedica;
 const ESQUEMA_APODERADO = enviarInscripcionSchema.shape.apoderado.unwrap();
-const ESQUEMA_ELECCION = enviarInscripcionSchema.shape.inscripcion.pick({ planId: true, claseIds: true });
 const ESQUEMA_CONSENTIMIENTOS = enviarInscripcionSchema.shape.consentimientos;
 
 function conPrefijo(prefijo: string, errores: Errores): Errores {
@@ -233,18 +296,18 @@ export interface ContextoDePaso {
   /** La fecha de hoy en Lima, de la API. */
   hoy: string;
   /** El plan elegido, si hay uno. */
-  plan: PlanPublico | undefined;
-  /** Los meses que ofrece la API (`AAAA-MM`): el paso del mes exige uno de ellos. */
-  mesesOfrecidos?: readonly string[];
+  plan: PlanDeInscripcion | undefined;
+  /** El primer mes: el único que se puede o el que eligió la persona; `null` si hay varios y falta elegir (criterio 48). */
+  mes?: string | null;
+  /** Con sesión de recepción se puede elegir una hora por día. */
+  permiteDistintas?: boolean;
 }
 
 /** Los errores de un paso, o un objeto vacío si está bien. Valida con los esquemas compartidos. */
 export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: ContextoDePaso): Errores {
   switch (paso) {
-    case 'mes':
-      return contexto.mesesOfrecidos?.includes(campos.inscripcion.mes)
-        ? {}
-        : { 'inscripcion.mes': 'Elige desde cuándo quieres empezar.' };
+    case 'quien':
+      return campos.quien === '' ? { quien: 'Elige a quién inscribes.' } : {};
     case 'datos': {
       const resultado = ESQUEMA_DATOS.safeParse(alumnoDe(campos, false));
       const errores = pedirDato(
@@ -255,17 +318,26 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         const mensaje = validarFechaNacimiento(campos.alumno.fechaNacimiento, contexto.hoy);
         if (mensaje) errores['alumno.fechaNacimiento'] = mensaje;
       }
+      // El apoderado ya está escrito: el DNI repetido se avisa aquí, en el campo del alumno (criterio 47).
+      const conApoderado = campos.quien === 'MENOR' && esMenor(campos.alumno.fechaNacimiento, contexto.hoy);
+      if (conApoderado && !('alumno.dni' in errores) && campos.alumno.dni.trim() === campos.apoderado.dni.trim()) {
+        errores['alumno.dni'] = 'Este DNI es el del apoderado. Escribe el DNI de la persona que se inscribe.';
+      }
       return errores;
     }
     case 'ficha': {
-      const resultado = ESQUEMA_FICHA.safeParse(fichaDe(campos));
-      const errores = pedirDato(
-        conPrefijo('fichaMedica', resultado.success ? {} : erroresDeEsquema(resultado.error)),
-        campos,
-      );
-      pedirElegir(errores, 'fichaMedica.tipoSangre', campos.fichaMedica.tipoSangre);
-      // Si se llena uno de los dos datos del contacto, se pide el otro (criterio 4.5).
-      const { nombre, telefono } = campos.fichaMedica.contactoEmergencia;
+      const menor = esMenor(campos.alumno.fechaNacimiento, contexto.hoy);
+      const contacto = contactoVigente(campos, menor);
+      const resultado = ESQUEMA_FICHA.safeParse(fichaDe(campos, menor));
+      const errores = pedirDato(conPrefijo('fichaMedica', resultado.success ? {} : erroresDeEsquema(resultado.error)), {
+        ...campos,
+        fichaMedica: { ...campos.fichaMedica, contactoEmergencia: contacto },
+      });
+      if (menor && contactoVacio(contacto)) {
+        errores['fichaMedica.contactoEmergencia'] = MENSAJE_CONTACTO_DEL_MENOR;
+      }
+      // Si se llena uno de los dos datos del contacto, se pide el otro (029, criterio 4.5).
+      const { nombre, telefono } = contacto;
       if (nombre.trim() === '' && telefono.trim() !== '') {
         errores['fichaMedica.contactoEmergencia.nombre'] = 'Completa también el nombre del contacto.';
       } else if (telefono.trim() === '' && nombre.trim() !== '') {
@@ -280,9 +352,6 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         campos,
       );
       pedirElegir(errores, 'apoderado.parentesco', campos.apoderado.parentesco);
-      if (!('apoderado.dni' in errores) && campos.apoderado.dni.trim() === campos.alumno.dni.trim()) {
-        errores['apoderado.dni'] = 'El DNI del apoderado no puede ser igual al de la persona que se inscribe.';
-      }
       return errores;
     }
     case 'plan': {
@@ -292,17 +361,18 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
         errores['inscripcion.planId'] = 'Elige un plan.';
         return errores;
       }
-      const resultado = ESQUEMA_ELECCION.safeParse({
-        planId: campos.inscripcion.planId,
-        claseIds: campos.inscripcion.claseIds,
-      });
-      if (!resultado.success) {
-        const deLista = erroresDeEsquema(resultado.error);
-        if (deLista['claseIds']) errores['inscripcion.claseIds'] = deLista['claseIds'];
+      if (contexto.mes === null) {
+        errores['inscripcion.mes'] = 'Elige el mes.';
+        return errores;
       }
-      const cantidad = contexto.plan.vecesPorSemana;
-      if (!('inscripcion.claseIds' in errores) && campos.inscripcion.claseIds.length !== cantidad) {
-        errores['inscripcion.claseIds'] = cantidad === 1 ? 'Elige 1 clase.' : `Elige ${cantidad} clases, una por día.`;
+      const { seleccion } = campos.inscripcion;
+      const veces = contexto.plan.vecesPorSemana;
+      const permite = contexto.permiteDistintas ?? false;
+      if (seleccion.dias.length !== veces) {
+        errores['inscripcion.dias'] = veces === 1 ? 'Elige 1 día.' : `Elige ${veces} días.`;
+      } else if (horarioDe(seleccion, permite).length !== veces) {
+        errores['inscripcion.horario'] =
+          permite && seleccion.distintas ? 'Elige la hora de cada día.' : 'Elige la hora.';
       }
       return errores;
     }
@@ -317,46 +387,66 @@ export function validarPaso(paso: Paso, campos: CamposInscripcion, contexto: Con
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// Oferta: planes y clases
+// Oferta: planes y meses
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/** Los planes que aplican al nivel elegido (RN-07, D-15). */
-export function planesParaNivel(planes: readonly PlanPublico[], nivel: string): PlanPublico[] {
-  return planes.filter((plan) => (plan.nivelesAplicables as readonly string[]).includes(nivel));
+/**
+ * ¿El mes en curso ya no se puede elegir aquí? Desde el día 15 (lo dice la API en `mesEnCurso`, nunca el reloj del navegador) solo se elige
+ * en recepción (039, criterio 30).
+ */
+export function mesCerradoEnLinea(mes: string, mesEnCurso: MesEnCurso, esRecepcion: boolean): boolean {
+  return mes === mesEnCurso.mes && !mesEnCurso.enLinea && !esRecepcion;
 }
 
-/**
- * Las clases que se pueden elegir con un plan y un nivel: del nivel, en un día y una franja del plan (criterio 43). Ordenadas por día y
- * hora, como las muestra la web.
- */
-export function clasesParaPlan(clases: readonly ClasePublica[], plan: PlanPublico, nivel: string): ClasePublica[] {
-  return clases
-    .filter(
-      (clase) =>
-        clase.nivel === nivel &&
-        plan.diasPermitidos.includes(clase.diaSemana) &&
-        plan.franjasPermitidas.includes(clase.horaInicio),
-    )
-    .sort(
-      (a, b) => a.diaSemana - b.diaSemana || (a.horaInicio < b.horaInicio ? -1 : a.horaInicio > b.horaInicio ? 1 : 0),
-    );
+/** Los meses del plan que se pueden elegir aquí: los que dice la API, sin el mes en curso si ya solo se elige en recepción. */
+export function mesesPosibles(plan: PlanDeInscripcion, mesEnCurso: MesEnCurso, esRecepcion: boolean): string[] {
+  return plan.meses.filter((mes) => !mesCerradoEnLinea(mes, mesEnCurso, esRecepcion));
 }
 
-/**
- * Elige o quita una clase: una sola por día (elegir otra del mismo día reemplaza a la anterior). Con todas las que pide el plan ya
- * elegidas, otro día no se agrega. Devuelve la lista nueva.
- */
-export function alternarClase(
-  elegidas: readonly string[],
-  clase: ClasePublica,
-  conocidas: readonly ClasePublica[],
-  vecesPorSemana: number,
-): string[] {
-  if (elegidas.includes(clase.id)) return elegidas.filter((id) => id !== clase.id);
-  const delMismoDia = new Set(conocidas.filter((otra) => otra.diaSemana === clase.diaSemana).map((otra) => otra.id));
-  const resto = elegidas.filter((id) => !delMismoDia.has(id));
-  if (resto.length >= vecesPorSemana) return [...elegidas];
-  return [...resto, clase.id];
+/** El primer mes de la inscripción: el único que se puede o el que eligió la persona entre varios. Nunca se elige por ella (criterio 48). */
+export function mesDeLaInscripcion(posibles: readonly string[], elegido: string): string | null {
+  if (posibles.length === 1) return posibles[0] ?? null;
+  return posibles.includes(elegido) ? elegido : null;
+}
+
+/** Cuántos meses se pagan: los elegidos, sin pasar de los meses seguidos que se pueden desde `mes`. */
+export function mesesDeLaRacha(posibles: readonly string[], mes: string, elegidos: number): number {
+  return Math.max(1, Math.min(elegidos, mesesSeguidos(posibles, mes)));
+}
+
+/** «Diciembre ya no se puede elegir en línea: …» (039, criterio 50), con lo que falta para que termine y a quién llamar. */
+export function textoDelMesCerrado(mesEnCurso: MesEnCurso, telefono: string | null): string {
+  const mes = nombreDelMes(mesEnCurso.mes);
+  const falta = mesEnCurso.aviso === 'UNA_SEMANA' ? 'falta una semana' : 'faltan dos semanas';
+  const contacto = telefono ? `la secretaria al ${telefono}` : 'la academia';
+  return `${mes.charAt(0).toUpperCase()}${mes.slice(1)} ya no se puede elegir en línea: ${falta} para que termine. Si quieres empezar en ${mes}, comunícate con ${contacto}.`;
+}
+
+function aplicaAlNivel(plan: PlanDeInscripcion, nivel: string): boolean {
+  return (plan.nivelesAplicables as readonly string[]).includes(nivel);
+}
+
+/** ¿Se puede elegir este plan con este nivel? (RN-07, D-15; criterio 48). */
+export function esPlanElegible(plan: PlanDeInscripcion, nivel: string): boolean {
+  return aplicaAlNivel(plan, nivel) && plan.meses.length > 0;
+}
+
+/** «Intermedio y Avanzado»; ante un nombre que empieza con «i», «Básico e Intermedio». */
+function enLista(nombres: readonly string[]): string {
+  const ultimo = nombres[nombres.length - 1] ?? '';
+  const union = /^h?i/i.test(ultimo) ? 'e' : 'y';
+  return nombres.length > 1 ? `${nombres.slice(0, -1).join(', ')} ${union} ${ultimo}` : ultimo;
+}
+
+/** Por qué un plan sale desactivado (criterio 48), o `null` si se puede elegir. `hoy` es la fecha de la API. */
+export function motivoNoElegible(plan: PlanDeInscripcion, nivel: string, hoy: string): string | null {
+  if (!aplicaAlNivel(plan, nivel)) {
+    return `Para ${enLista(plan.nivelesAplicables.map((valor) => NOMBRE_NIVEL[valor]))}`;
+  }
+  if (plan.meses.length > 0) return null;
+  const inicio = plan.vigenciaInicio;
+  if (inicio === null || inicio.slice(0, 7) <= hoy.slice(0, 7)) return 'No se puede elegir por ahora';
+  return `Desde ${formatearMes(inicio.slice(0, 7))}`;
 }
 
 export { nuevaClaveUuid as nuevaClaveDeEnvio } from '../../lib/uuid';

@@ -12,27 +12,39 @@ import { anioYMesEnLima } from '../../comun/fechas';
 import { BaseDatos, type TransaccionAcademia } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
+import { quitarExtrasPorCambioDeHorario } from '../recuperables/quitar-extras';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
-import { planAplicaAlNivel, validarSeleccion } from '../inscripciones/dominio/seleccion';
-import { leerClasesPorIds, leerPlan } from '../inscripciones/lectura';
+import { bloquearHorasParaCupo } from '../clases';
+import { planAplicaAlNivel, validarHorario } from '../inscripciones/dominio/seleccion';
+import {
+  claveDeDiaYHora,
+  type FilaDelHorario,
+  leerDiasYHorasDeMatriculas,
+  leerHorarioDeLaMatricula,
+  pasarElNivelALosMesesFuturos,
+  reemplazarHorario,
+} from '../matriculas';
+import { leerPlan } from '../inscripciones/lectura';
 import {
   ACCION_HORARIO_CAMBIADO,
-  clasesDelCambioConVigencia,
-  erroresUniformes,
-  escribirCambioDeClases,
   exigir,
   exigirCupoDeLasQueEntran,
   leerMatriculasConOferta,
   responderMatricula,
 } from '../mensualidades/cambio-de-clases';
-import { diferenciaDeClases, sePuedeCambiarElHorario } from '../mensualidades/dominio/horario';
+import {
+  diferenciaDeHorario,
+  horarioOrdenado,
+  horarioParaAuditar,
+  sePuedeCambiarElHorario,
+} from '../mensualidades/dominio/horario';
 import { matriculaNoModificable, seleccionNoValida } from '../mensualidades/errores';
 import {
   bloquearMatriculaDelAlumno,
+  bloquearMatriculasDelAlumno,
   leerAlumno,
-  leerClaseIdsDeLaMatricula,
+  leerMatriculasFuturas,
   type MatriculaParaElCambio,
 } from '../mensualidades/lectura';
 import { bloquearAlumno } from '../mensualidades/nucleo';
@@ -48,15 +60,15 @@ import {
 import { leerRecomendacionPendienteDelAlumno } from './lectura';
 
 /**
- * El cambio de nivel directo por recepción, con las clases de una matrícula si se quiere (lote 029, cambio 2; HU-03, HU-21, RN-11, RN-22, D-23, DT-2, DT-3). Reutiliza el
- * cambio de horario de la 010c (`../mensualidades/cambio-de-clases`: la oferta, el cupo y la escritura de `matricula_clases`) y el bloqueo de cupos (`bloquearClasesParaCupo`):
- * no duplica la cuenta del aforo.
+ * El cambio de nivel directo por recepción, con el horario de una matrícula si se quiere (lote 029, cambio 2; HU-03, HU-21, RN-11, RN-22, D-23, DT-2, DT-3). Reutiliza el
+ * cambio de horario de la 010c (`../mensualidades/cambio-de-clases`: la oferta y el cupo; la escritura es `reemplazarHorario`) y el bloqueo de cupos (`bloquearHorasParaCupo`):
+ * no duplica la cuenta del cupo.
  *
  * `cambiar` corre en una transacción de la academia de la sesión con el orden de bloqueos del criterio 2.7 (el de 010c y 013, sin ciclos): `bloquearActorVigente` (primera sentencia)
- * → el alumno con `FOR UPDATE` → la matrícula de `horario` con `FOR UPDATE` → `bloquearClasesParaCupo` con las que salen y las que entran en una sola llamada → «ahora» →
- * decisiones → escrituras y auditoría. Orden de las decisiones (criterio 2.4): el alumno (404; de otra academia o `CLIENTE`, igual que uno que no existe) → `ALUMNO_INACTIVO` →
- * `NIVEL_DESACTUALIZADO` → con `horario`: `MATRICULA_NO_MODIFICABLE` → `PLAN_NO_APLICA_AL_NIVEL` → `SELECCION_NO_VALIDA` (el plan de hoy y el nivel NUEVO) → `SIN_CUPO` (solo las
- * clases que entran). Ningún rechazo deja nada escrito. La recomendación pendiente de la 013 no se toca (criterio 2.8).
+ * → el alumno con `FOR UPDATE` → sus matrículas (si tiene meses futuros) y la de `horario` con `FOR UPDATE` → `bloquearHorasParaCupo` con las horas que salen y las que entran, y las de los meses
+ * futuros, en una sola llamada → «ahora» → decisiones → escrituras y auditoría. Las filas de las matrículas posteriores a M pasan al nivel nuevo (039c, criterio 43). Orden de las decisiones (criterio 2.4): el alumno (404; de otra academia o `CLIENTE`, igual que uno que no existe) → `ALUMNO_INACTIVO` →
+ * `NIVEL_DESACTUALIZADO` → con `horario`: `MATRICULA_NO_MODIFICABLE` → `PLAN_NO_APLICA_AL_NIVEL` → `SELECCION_NO_VALIDA` (el plan de hoy) → `SIN_CUPO` (solo los
+ * días y horas que entran). Ningún rechazo deja nada escrito. La recomendación pendiente de la 013 no se toca (criterio 2.8).
  */
 @Injectable()
 export class CambioDeNivelDirectoService {
@@ -121,22 +133,28 @@ export class CambioDeNivelDirectoService {
     if (alumno.estado === 'INACTIVO') throw alumnoInactivo();
     if (alumno.nivel !== datos.nivelActual) throw nivelDesactualizado();
 
-    // 3. Sin `horario`: solo el nivel; las matrículas, las clases y los cupos no se tocan (criterio 2.9).
+    // 3. Las matrículas de meses posteriores a M pasan al nivel nuevo (039c, criterio 43): con alguna, se bloquean todas las del alumno, por id, y las horas de las futuras (cambia quién es afectado de un
+    //    cierre). Sin `horario` y sin meses futuros, las matrículas, el horario y los cupos no se tocan (criterio 2.9).
     const horario = datos.horario;
+    const futuras = await leerMatriculasFuturas(tx, alumno.id, anioYMesEnLima(this.reloj.ahora()));
+    if (futuras.length > 0) await bloquearMatriculasDelAlumno(tx, alumno.id);
     let matricula: MatriculaParaElCambio | null = null;
-    let actuales: string[] = [];
-    let diferencia = diferenciaDeClases([], []);
-    let pedidas: string[] = [];
-    let bloqueadas: Awaited<ReturnType<typeof bloquearClasesParaCupo>> = [];
+    let actual: FilaDelHorario[] = [];
+    let diferencia = diferenciaDeHorario([], []);
+    let cupos = new Map<string, number>();
     if (horario) {
       // La matrícula con `FOR UPDATE`; una que no es de este alumno responde lo mismo que una que no se puede modificar.
       matricula = await bloquearMatriculaDelAlumno(tx, horario.matriculaId.toLowerCase(), alumno.id);
-      actuales = matricula ? await leerClaseIdsDeLaMatricula(tx, matricula.id) : [];
-      // `claseIdsSchema` ya rechaza los ids repetidos (sin distinguir mayúsculas): solo se normalizan y se ordenan.
-      pedidas = horario.claseIds.map((id) => id.toLowerCase()).sort();
-      diferencia = diferenciaDeClases(actuales, pedidas);
-      // 4. Las clases que salen y las que entran, en una sola llamada (el SQL las ordena por id).
-      bloqueadas = await bloquearClasesParaCupo(tx, [...diferencia.salen, ...diferencia.entran]);
+      actual = matricula ? await leerHorarioDeLaMatricula(tx, matricula.id) : [];
+      diferencia = diferenciaDeHorario(actual, horario.horario);
+    }
+    if (horario || futuras.length > 0) {
+      // 4. Las horas que salen y las que entran, y las de los meses futuros, en una sola llamada.
+      const deLosFuturos = await leerDiasYHorasDeMatriculas(tx, futuras);
+      cupos = await bloquearHorasParaCupo(
+        tx,
+        [...diferencia.salen, ...diferencia.entran, ...deLosFuturos].map((fila) => fila.horaInicio),
+      );
     }
     // 5. «Ahora», después de todos los bloqueos.
     const ahora = this.reloj.ahora();
@@ -144,23 +162,34 @@ export class CambioDeNivelDirectoService {
 
     if (horario) {
       if (matricula === null || !sePuedeCambiarElHorario(matricula, mesEnCurso)) throw matriculaNoModificable();
-      // El plan de la matrícula tal como está hoy: si no se ofrece para el nivel nuevo, las clases no se cambian aquí (se cambian al renovar).
+      // El plan de la matrícula tal como está hoy: si no se ofrece para el nivel nuevo, el horario no se cambia aquí (se cambia al renovar).
       const plan = exigir((await leerPlan(tx, matricula.planId)) ?? undefined, 'el plan de la matrícula');
       if (!planAplicaAlNivel(plan, datos.nivel)) throw planNoAplicaAlNivel();
-      // Las clases que entran deben dictarse en el mes de la matrícula (031a, DT-3 y DT-7), igual que en el cambio de horario de la 010c.
-      const mesDeLaMatricula = { anio: matricula.anio, mes: matricula.mes };
-      const quedan = await leerClasesPorIds(tx, diferencia.seQuedan, mesDeLaMatricula);
-      const { disponibles, conPosicion } = await clasesDelCambioConVigencia(tx, bloqueadas, pedidas, mesDeLaMatricula);
-      const errores = validarSeleccion(plan, datos.nivel, [...disponibles, ...quedan], pedidas, 'claseIds');
-      if (errores.length > 0) throw seleccionNoValida(erroresUniformes(errores, conPosicion));
+      const errores = validarHorario(plan, horario.horario, 'horario');
+      if (errores.length > 0) throw seleccionNoValida(errores);
+      // 045a (criterio 22 b): una extra en un día y hora que entra se quita y no cuenta contra él al mirar el cupo; si algo se rechaza, se revierte.
+      await quitarExtrasPorCambioDeHorario(tx, {
+        matriculaId: matricula.id,
+        alumnoId: alumno.id,
+        entran: diferencia.entran,
+        actorId: actor.id,
+        ahora,
+        ip,
+      });
+      // Conservar los mismos días y horas nunca responde `SIN_CUPO` (criterio 28): solo se mira lo que entra.
       await exigirCupoDeLasQueEntran(tx, {
         alumnoId: alumno.id,
-        matricula,
         mesEnCurso,
         ahora,
-        entran: diferencia.entran,
-        aforos: new Map(bloqueadas.map((clase) => [clase.id, clase.aforo])),
-        propias: new Set(actuales),
+        cupos,
+        cambios: [
+          {
+            matricula,
+            entran: diferencia.entran,
+            propias: new Set(actual.map((fila) => claveDeDiaYHora(fila.diaSemana, fila.horaInicio))),
+          },
+        ],
+        conMeses: false,
       });
     }
 
@@ -179,8 +208,11 @@ export class CambioDeNivelDirectoService {
       datosDespues: { nivel: datos.nivel },
       ip,
     });
-    if (matricula !== null && (diferencia.salen.length > 0 || diferencia.entran.length > 0)) {
-      await escribirCambioDeClases(tx, matricula.id, diferencia, ahora);
+    const cambiaElHorario =
+      diferencia.salen.length > 0 || diferencia.entran.length > 0 || actual.some((fila) => fila.nivel !== datos.nivel);
+    if (horario && matricula !== null && cambiaElHorario) {
+      const pedido = horarioOrdenado(horario.horario);
+      await reemplazarHorario(tx, matricula.id, pedido, datos.nivel, ahora);
       await insertarEnAuditoriaDeAcademia(tx.cliente, tx.academiaId, ahora, {
         actorTipo: 'USUARIO',
         actorId: actor.id,
@@ -188,11 +220,13 @@ export class CambioDeNivelDirectoService {
         entidad: 'matricula',
         entidadId: matricula.id,
         motivo: datos.motivo,
-        datosAntes: { claseIds: actuales },
-        datosDespues: { claseIds: pedidas },
+        datosAntes: { horario: horarioParaAuditar(actual) },
+        datosDespues: { horario: pedido.map((fila) => ({ ...fila, nivel: datos.nivel })) },
         ip,
       });
     }
+    // Las filas de los meses posteriores a M pasan al nivel nuevo, sin pedir cupo (039c, criterio 43). Sin meses futuros no se escribe nada más en el horario.
+    if (futuras.length > 0) await pasarElNivelALosMesesFuturos(tx, alumno.id, datos.nivel, mesEnCurso, ahora);
     return {
       alumno: { id: alumno.id, nivel: datos.nivel },
       matricula: matricula === null ? null : await responderMatricula(tx, matricula, mesEnCurso, ahora),

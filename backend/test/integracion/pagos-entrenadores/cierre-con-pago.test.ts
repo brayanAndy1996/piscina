@@ -1,5 +1,6 @@
 // spec: 019-pagos-entrenadores (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 18 y 23 y «Pruebas protegidas existentes que cambian»; D-39 puntos 3 y 6): la caja de las pruebas es la del administrador que paga; la cierran él y el otro administrador (puede cerrar la de otra persona, P1); la secretaria ya no la cierra ni la ve. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 7 y 9): el cierre declara además el Yape de la caja (80.00) para que siga cuadrando. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   type CajaDePrueba,
@@ -70,7 +71,12 @@ describe('criterio 17: el pago desde caja aparece en el cierre, el detalle y el 
     ctx.http.post(
       rutaCaja(caja.id, '/cierre'),
       cookie,
-      cuerpoCierre({ montoDeclarado, ultimoMovimientoVisto: 3, ...(observacion === undefined ? {} : { observacion }) }),
+      cuerpoCierre({
+        montoDeclarado,
+        declaradoYape: '80.00',
+        ultimoMovimientoVisto: 3,
+        ...(observacion === undefined ? {} : { observacion }),
+      }),
     );
   const detalle = () => ctx.http.get(rutaCaja(caja.id), cookies.admin);
   const textoDelPdf = async (numero = 1) => {

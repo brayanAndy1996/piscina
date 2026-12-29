@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): el lote lleva de 1 a 6 días (sin domingo): los casos de siete días pasan a seis. No se quitó ninguna comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { conFilasRetenidas } from '../../utilidades/carreras';
@@ -82,7 +83,7 @@ describe('criterios 12 y 13: carreras del lote sobre el mismo bloque', () => {
   });
 
   const lote = (cookie: string, cuerpo: Record<string, unknown>) => () => http.post('/api/clases/lote', cookie, cuerpo);
-  const hora = (ronda: number): string => BLOQUES[ronda] ?? '08:00';
+  const hora = (ronda: number): string => BLOQUES[ronda + 2] ?? '08:00';
 
   /** Retiene las filas de los administradores, envía las peticiones sin esperarlas y las libera a la vez. */
   async function alineadas(ids: string[], enviar: (() => Promise<RespuestaPC>)[]): Promise<RespuestaPC[]> {
@@ -145,16 +146,16 @@ describe('criterios 12 y 13: carreras del lote sobre el mismo bloque', () => {
       await exigirSinChoquesActivos();
     });
 
-    it('criterio 12 a: con los siete días enviados dos veces a la vez, queda un solo lote de siete clases y siete CLASE_CREADA', async () => {
-      const cuerpo = cuerpoLote(e1.id, { diasSemana: [7, 6, 5, 4, 3, 2, 1], horaInicio: '12:00' });
+    it('criterio 12 a: con los seis días enviados dos veces a la vez, queda un solo lote de seis clases y seis CLASE_CREADA', async () => {
+      const cuerpo = cuerpoLote(e1.id, { diasSemana: [6, 5, 4, 3, 2, 1], horaInicio: '12:00' });
 
       const respuestas = await alineadas([x.id], [lote(cookieX, cuerpo), lote(cookieX, cuerpo)]);
 
-      const { ganadora, perdedora } = exigirUnGanador(respuestas, 201, 'siete días');
-      expect(clasesDeLote(ganadora).map((clase) => clase.diaSemana)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      const { ganadora, perdedora } = exigirUnGanador(respuestas, 201, 'seis días');
+      expect(clasesDeLote(ganadora).map((clase) => clase.diaSemana)).toEqual([1, 2, 3, 4, 5, 6]);
       expect(cuerpoDeLote(perdedora)?.detalles).toEqual({ diaSemana: 1 });
-      // Siete del lote más la clase previa del sábado a las 17:00 (otro bloque).
-      expect(await contar()).toEqual({ filas: 8, creadas: 7, actualizadas: 0 });
+      // Seis del lote más la clase previa del sábado a las 17:00 (otro bloque).
+      expect(await contar()).toEqual({ filas: 7, creadas: 6, actualizadas: 0 });
     });
   });
 

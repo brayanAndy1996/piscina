@@ -130,7 +130,7 @@ export class CobroService {
       {
         pagoId,
         alumnoId: filas.alumno.id,
-        matriculaId: null,
+        cobroId: null,
         claseParticularId: clase.id,
         solicitudId: null,
         concepto: 'CLASE_PARTICULAR',

@@ -1,5 +1,7 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterio 22 f y «Pruebas protegidas existentes que cambian»: 018b, criterio 25 y DR-9; D-43 punto 15, aprobada por Bryan el 26/12/2026): `ALUMNO_CON_SESION_ESE_DIA` pasa a `ALUMNO_CON_SESION_A_ESA_HORA` y solo rechaza a la misma hora; a otra hora del mismo día se agenda. Se conservan el orden de los rechazos y lo demás.
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
@@ -38,8 +40,8 @@ import { crearClaseDePrueba, crearEntrenadorDePrueba, type ClaseDePrueba } from 
 import { llenarClase, type Objeto, type RespuestaApi } from '../../utilidades/inscripciones';
 
 // Criterio 25 (crítico, HU-36, RN-24, DR-6 a DR-9): `POST /api/clases-recuperables/{id}/recuperaciones` con `agendarRecuperacionSchema` (`{ claseId, fecha, claveIdempotencia }`, estricto) responde 201 con `{ recuperacionAgendada }` (claves `id`, `fecha`, `horaInicio`, `horaFin`, `nivel` y `estadoVisible`). En una transacción: actor vigente → consultivo de cierres → la habilitación sin bloquear (404) → el alumno con `FOR UPDATE` → la clave (misma clave y mismo pedido, 200; otro, 409 `CLAVE_YA_USADA`) → la habilitación
-// con `FOR UPDATE` → las clases para el cupo (404 si no la devuelve) → «ahora» → en este orden: `ALUMNO_INACTIVO`; `RECUPERABLE_NO_DISPONIBLE` con `detalles.motivo` `ANULADA`, `VENCIDA`, `SIN_DISPONIBLES` o `FECHA_LIMITE`; `HORARIO_NO_PERMITIDO` con `detalles.motivo` `PASADO`, `DIA_DE_LA_SEMANA` o `CLASE_INACTIVA`; `NIVEL_DISTINTO`; `HORARIO_CERRADO` con `detalles.cierre`; `ALUMNO_CON_SESION_ESE_DIA` con `detalles.sesion` (`{ tipo, horaInicio, horaFin }`); `SIN_CUPO` con
-// `detalles.claseIds` (criterio 21); inserta `AGENDADA`. No exige mensualidad vigente (DR-8) ni las reglas de días y franjas del plan (DR-6). No toca matrículas, asistencias, pagos ni caja. Un 23505 de `recuperaciones_agendadas_una_por_dia_key` responde `ALUMNO_CON_SESION_ESE_DIA`.
+// con `FOR UPDATE` → las clases para el cupo (404 si no la devuelve) → «ahora» → en este orden: `ALUMNO_INACTIVO`; `RECUPERABLE_NO_DISPONIBLE` con `detalles.motivo` `ANULADA`, `VENCIDA`, `SIN_DISPONIBLES` o `FECHA_LIMITE`; `HORARIO_NO_PERMITIDO` con `detalles.motivo` `PASADO`, `DIA_DE_LA_SEMANA` o `CLASE_INACTIVA`; `NIVEL_DISTINTO`; `HORARIO_CERRADO` con `detalles.cierre`; `ALUMNO_CON_SESION_A_ESA_HORA` (045a: antes `ALUMNO_CON_SESION_ESE_DIA`, ahora por hora) con `detalles.sesion` (`{ tipo, horaInicio, horaFin }`); `SIN_CUPO` con
+// `detalles.horas` (criterio 21); inserta `AGENDADA`. No exige mensualidad vigente (DR-8) ni las reglas de días y franjas del plan (DR-6). No toca matrículas, asistencias, pagos ni caja. Un 23505 del único de agendadas (045a: alumno, clase y fecha) responde `ALUMNO_CON_SESION_A_ESA_HORA`.
 // Lecturas estrictas elegidas: (1) el «ahora» es el miércoles 9/12/2026 a las 10:00 de Lima (M−1 es noviembre) y las agendas son del lunes 14/12 y del martes 15/12; el alumno tiene su matrícula de origen de noviembre `FINALIZADA` (4 no usadas) y una habilitación de 2 clases hasta el 31/12/2026, sin matrícula de diciembre; (2) los valores de `detalles.sesion.tipo` son los de las sesiones del plan: `NORMAL`, `RECUPERACION` (de un cierre) y `AGENDADA`; (3) `detalles.cierre` y `detalles.sesion`
 // solo se comprueban por su presencia y, la sesión, por sus horas `HH:MM`; (4) cada rechazo no escribe nada en ninguna tabla ni audita; (5) el orden se prueba con parejas de condiciones que se cumplen a la vez, y gana la que va antes en la lista; (6) `SIN_DISPONIBLES` se prueba con una habilitación de 1 clase y una agendada pendiente en otra fecha; `FECHA_LIMITE`, con la fecha límite 15/12 y la fecha 21/12; (7) `PASADO` con la clase del miércoles de las 10:00 y la fecha de hoy (el inicio no es posterior a «ahora»).
 
@@ -87,12 +89,16 @@ describe('agendar una recuperación (criterio 25)', () => {
   ) => agendarApi(ctx, cookie, habilitacionId, cuerpoAgendar(claseId, fecha, sobre));
   /** Una clase de ese nivel (BASICO por defecto) a esa hora y ese día de la semana, de un entrenador nuevo: el escenario ya le da al de A una clase a esas horas (un entrenador no da dos clases activas en el mismo bloque). */
   const clase = async (dia: number, hora: string, nivel = 'BASICO'): Promise<ClaseDePrueba> =>
-    crearClaseDePrueba(A(), (await crearEntrenadorDePrueba(A())).id, {
-      nivel,
-      dia_semana: dia,
-      hora_inicio: hora,
-      aforo: 20,
-    });
+    crearClaseDePrueba(
+      A(),
+      (await crearEntrenadorDePrueba(A())).id,
+      {
+        nivel,
+        dia_semana: dia,
+        hora_inicio: hora,
+      },
+      { cupo: 20 },
+    );
   /** La respuesta es el rechazo esperado y no cambió nada en ninguna tabla. */
   async function rechazo(llamada: () => Promise<RespuestaApi>, codigo: string, motivo?: string): Promise<RespuestaApi> {
     const antes = await instantaneaTotal(esc);
@@ -366,15 +372,15 @@ describe('agendar una recuperación (criterio 25)', () => {
       expect(respuesta.status, respuesta.texto).toBe(201);
     });
 
-    describe('ALUMNO_CON_SESION_ESE_DIA con detalles.sesion { tipo, horaInicio, horaFin }', () => {
+    describe('ALUMNO_CON_SESION_A_ESA_HORA con detalles.sesion { tipo, horaInicio, horaFin } (045a, criterio 22 f)', () => {
       const sesionDe = (respuesta: RespuestaApi) => detallesDe(respuesta)['sesion'] as Objeto;
 
-      it('su clase normal de la matrícula del mes de D, aunque sea otra hora (lunes de las 18:00): sesión NORMAL de 18:00 a 19:00', async () => {
+      it('su clase normal de la matrícula del mes de D, a la misma hora (lunes de las 18:00): sesión NORMAL de 18:00 a 19:00', async () => {
         const alumnoConClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
 
         const respuesta = await rechazo(
-          () => agendar(alumnoConClase.h.id, esc.lunes19.id, LUNES_14_DIC),
-          'ALUMNO_CON_SESION_ESE_DIA',
+          () => agendar(alumnoConClase.h.id, esc.e.lunes.id, LUNES_14_DIC),
+          'ALUMNO_CON_SESION_A_ESA_HORA',
         );
 
         expect(sesionDe(respuesta)).toMatchObject({ tipo: 'NORMAL' });
@@ -382,18 +388,29 @@ describe('agendar una recuperación (criterio 25)', () => {
         expect(String(sesionDe(respuesta)['horaFin'])).toMatch(/^19:00/);
       });
 
+      it('su clase normal a otra hora (18:00) no impide agendarle la de las 19:00 ese mismo día (201)', async () => {
+        const alumnoConClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
+
+        const respuesta = await agendar(alumnoConClase.h.id, esc.lunes19.id, LUNES_14_DIC);
+
+        expect(respuesta.status, respuesta.texto).toBe(201);
+        expect((await agendadasDe(A(), alumnoConClase.alumnoId)).filter((f) => f.estado === 'AGENDADA')).toHaveLength(
+          1,
+        );
+      });
+
       it('su clase normal, también si es esa misma clase', async () => {
         const alumnoConClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true, claseIds: [esc.lunes19.id] });
 
         const respuesta = await rechazo(
           () => agendar(alumnoConClase.h.id, esc.lunes19.id, LUNES_14_DIC),
-          'ALUMNO_CON_SESION_ESE_DIA',
+          'ALUMNO_CON_SESION_A_ESA_HORA',
         );
 
         expect(sesionDe(respuesta)).toMatchObject({ tipo: 'NORMAL' });
       });
 
-      it('una recuperación de cierre de ese día (el sábado 12/12 a las 19:00): sesión RECUPERACION', async () => {
+      it('una recuperación de cierre a esa hora (el sábado 12/12 a las 19:00): sesión RECUPERACION; a otra hora del sábado se agenda (201)', async () => {
         const cierre = await sembrarCierre(esc, { fecha: LUNES_7_DIC, horaInicio: '19:00', horaFin: '20:00' });
         await sembrarRecuperacion(esc, {
           cierreId: cierre.id,
@@ -402,17 +419,20 @@ describe('agendar una recuperación (criterio 25)', () => {
           horaInicio: '19:00',
         });
         const alumnoConCierre = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true, claseIds: [esc.lunes19.id] });
+        const sabado19 = await clase(6, '19:00');
 
         const respuesta = await rechazo(
-          () => agendar(alumnoConCierre.h.id, esc.sabado17.id, SABADO_12),
-          'ALUMNO_CON_SESION_ESE_DIA',
+          () => agendar(alumnoConCierre.h.id, sabado19.id, SABADO_12),
+          'ALUMNO_CON_SESION_A_ESA_HORA',
         );
 
         expect(sesionDe(respuesta)).toMatchObject({ tipo: 'RECUPERACION' });
         expect(String(sesionDe(respuesta)['horaInicio'])).toMatch(/^19:00/);
+        const otraHora = await agendar(alumnoConCierre.h.id, esc.sabado17.id, SABADO_12);
+        expect(otraHora.status, otraHora.texto).toBe(201);
       });
 
-      it('otra agendada AGENDADA de ese día: sesión AGENDADA con su hora; una cancelada no cuenta', async () => {
+      it('otra agendada AGENDADA de la misma hora: sesión AGENDADA con su hora; a otra hora de ese día se agenda (201)', async () => {
         const { a, h } = await alumno();
         await sembrarAgendada(esc, {
           habilitacionId: h.id,
@@ -420,15 +440,20 @@ describe('agendar una recuperación (criterio 25)', () => {
           claseId: esc.lunes19.id,
           fecha: LUNES_14_DIC,
         });
-        const otra = await clase(1, '16:00');
 
-        const respuesta = await rechazo(() => agendar(h.id, otra.id, LUNES_14_DIC), 'ALUMNO_CON_SESION_ESE_DIA');
+        const respuesta = await rechazo(
+          () => agendar(h.id, esc.lunes19.id, LUNES_14_DIC),
+          'ALUMNO_CON_SESION_A_ESA_HORA',
+        );
 
         expect(sesionDe(respuesta)).toMatchObject({ tipo: 'AGENDADA' });
         expect(String(sesionDe(respuesta)['horaInicio'])).toMatch(/^19:00/);
+        const otra = await clase(1, '16:00');
+        const otraHora = await agendar(h.id, otra.id, LUNES_14_DIC);
+        expect(otraHora.status, otraHora.texto).toBe(201);
       });
 
-      it('una agendada CANCELADA de ese día no cuenta: se agenda otra (201)', async () => {
+      it('una agendada CANCELADA de esa hora no cuenta: se agenda otra vez (201)', async () => {
         const { a, h } = await alumno();
         await sembrarAgendada(esc, {
           habilitacionId: h.id,
@@ -437,14 +462,26 @@ describe('agendar una recuperación (criterio 25)', () => {
           fecha: LUNES_14_DIC,
           estado: 'CANCELADA',
         });
-        const otra = await clase(1, '16:00');
 
-        const respuesta = await agendar(h.id, otra.id, LUNES_14_DIC);
+        const respuesta = await agendar(h.id, esc.lunes19.id, LUNES_14_DIC);
 
         expect(respuesta.status, respuesta.texto).toBe(201);
       });
 
-      it('dos agendas simultáneas del mismo alumno el mismo día en clases distintas: una 201 y la otra 409 ALUMNO_CON_SESION_ESE_DIA, una sola fila AGENDADA', async () => {
+      it('dos agendas simultáneas del mismo alumno a la misma fecha y hora: una 201 y la otra 409 ALUMNO_CON_SESION_A_ESA_HORA, una sola fila AGENDADA', async () => {
+        const { a, h } = await alumno();
+
+        const respuestas = await Promise.all([
+          agendar(h.id, esc.lunes19.id, LUNES_14_DIC),
+          agendar(h.id, esc.lunes19.id, LUNES_14_DIC),
+        ]);
+
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
+        expect(codigoDe(respuestas.find((r) => r.status === 409) as RespuestaApi)).toBe('ALUMNO_CON_SESION_A_ESA_HORA');
+        expect((await agendadasDe(A(), a.alumnoId)).filter((f) => f.estado === 'AGENDADA')).toHaveLength(1);
+      });
+
+      it('dos agendas simultáneas del mismo alumno el mismo día a horas distintas entran las dos (201 y 201)', async () => {
         const { a, h } = await alumno();
         const otra = await clase(1, '16:00');
 
@@ -453,9 +490,8 @@ describe('agendar una recuperación (criterio 25)', () => {
           agendar(h.id, otra.id, LUNES_14_DIC),
         ]);
 
-        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 409]);
-        expect(codigoDe(respuestas.find((r) => r.status === 409) as RespuestaApi)).toBe('ALUMNO_CON_SESION_ESE_DIA');
-        expect((await agendadasDe(A(), a.alumnoId)).filter((f) => f.estado === 'AGENDADA')).toHaveLength(1);
+        expect(respuestas.map((r) => r.status).sort()).toEqual([201, 201]);
+        expect((await agendadasDe(A(), a.alumnoId)).filter((f) => f.estado === 'AGENDADA')).toHaveLength(2);
       });
     });
   });
@@ -517,18 +553,18 @@ describe('agendar una recuperación (criterio 25)', () => {
       await rechazo(() => agendar(h.id, intermedia.id, LUNES_14_DIC), 'NIVEL_DISTINTO');
     });
 
-    it('HORARIO_CERRADO antes que ALUMNO_CON_SESION_ESE_DIA', async () => {
-      const conClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
+    it('HORARIO_CERRADO antes que ALUMNO_CON_SESION_A_ESA_HORA', async () => {
+      const conClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true, claseIds: [esc.lunes19.id] });
       await sembrarCierre(esc, { fecha: LUNES_14_DIC, horaInicio: '19:00', horaFin: '20:00' });
 
       await rechazo(() => agendar(conClase.h.id, esc.lunes19.id, LUNES_14_DIC), 'HORARIO_CERRADO');
     });
 
-    it('ALUMNO_CON_SESION_ESE_DIA antes que SIN_CUPO (la clase además está llena)', async () => {
-      const conClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true });
+    it('ALUMNO_CON_SESION_A_ESA_HORA antes que SIN_CUPO (la clase además está llena)', async () => {
+      const conClase = await crearAlumnoDeAgenda(ctx, esc, { conDiciembre: true, claseIds: [esc.lunes19.id] });
       await llenarClase(A(), esc.lunes19.id, esc.e.plan.id, 20, { ahora: AHORA, mes: DICIEMBRE });
 
-      await rechazo(() => agendar(conClase.h.id, esc.lunes19.id, LUNES_14_DIC), 'ALUMNO_CON_SESION_ESE_DIA');
+      await rechazo(() => agendar(conClase.h.id, esc.lunes19.id, LUNES_14_DIC), 'ALUMNO_CON_SESION_A_ESA_HORA');
     });
   });
 

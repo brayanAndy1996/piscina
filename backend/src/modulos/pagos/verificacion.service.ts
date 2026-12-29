@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   horaFinDeClaseParticular,
   type PagoPendiente,
+  periodoDeMeses,
   type RechazarPago,
   type RespuestaPago,
   type RespuestaPagosPendientes,
@@ -10,6 +11,7 @@ import {
 import { PinoLogger } from 'nestjs-pino';
 import { aTextoMonto } from '../../comun/dinero';
 import { anioYMesEnLima } from '../../comun/fechas';
+import { periodoDelCobro } from '../../comun/periodo';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import { ENVIADOR_CORREO, type EnviadorCorreo, tipoDeError } from '../../infraestructura/correo';
@@ -19,7 +21,7 @@ import { hashearClave } from '../../infraestructura/seguridad';
 import { AuditoriaService } from '../auditoria';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { bloquearClasesParaCupo } from '../clases';
+import { bloquearHorasParaCupo } from '../clases';
 import { UsuariosService } from '../usuarios/usuarios.service';
 import {
   type AcademiaDelAviso,
@@ -38,12 +40,12 @@ import {
   type DatosDelPagoLeido,
   type FilasDeLaClase,
   type FilasDelPago,
+  horasDelCobro,
   leerDatosDelPago,
 } from './bloqueos';
 import { confirmarPagoEnTransaccion } from './confirmacion';
 import { leerPago } from './cobros.service';
 import { decidirAprobacion, decidirRechazo } from './dominio/estado-pago';
-import { descuentoAplicadoDeLaFila, filaDeMatricula } from './dominio/total';
 import { noEncontrado, pagoYaConfirmado, pagoYaRechazado } from './errores';
 
 /** El aviso que se envía después de confirmar: el del cobro de una solicitud o el de una renovación; ninguno en un reintento (200). */
@@ -59,24 +61,16 @@ interface FilaPendiente {
   numero_operacion: string;
   fecha_operacion: string;
   registrado_en: Date;
-  /** Nulo en una renovación (010a): la matrícula no tiene solicitud. */
+  /** Nulo en una renovación (010a): el cobro no tiene solicitud. */
   solicitud_id: string | null;
   codigo: string | null;
   nombres: string;
   apellidos: string;
   dni: string;
-  /** Nulos en el pago de una clase particular (016): no tiene matrícula. */
+  /** El primer mes y la cantidad de meses del cobro; nulos en el pago de una clase particular (016): no tiene cobro. */
   anio: number | null;
   mes: number | null;
-  /** Lo que `totalACobrar` necesita de la matrícula con un descuento aplicado (015, criterio 31) y el código, si lo hay. */
-  monto_calculado: string | null;
-  monto_ajustado: string | null;
-  precio_plan: string | null;
-  clases_por_mes_plan: number | null;
-  clases_totales: number | null;
-  descuento_codigo: string | null;
-  descuento_tipo: 'PORCENTAJE' | 'MONTO_FIJO' | null;
-  descuento_valor: string | null;
+  meses: number | null;
   /** Solo en el pago de una clase particular (016, criterio 22). */
   clase_id: string | null;
   clase_fecha: string | null;
@@ -86,9 +80,9 @@ interface FilaPendiente {
   entrenador_apellidos: string | null;
 }
 
-/** Las filas bloqueadas de un pago: las de su matrícula o las de su clase particular (016), y el pago entre ellas. */
+/** Las filas bloqueadas de un pago: las de su cobro o las de su clase particular (016), y el pago entre ellas. */
 type PagoBloqueadoConSusFilas =
-  | { readonly tipo: 'MATRICULA'; readonly filas: FilasDelPago; readonly pago: FilasDelPago['pagos'][number] }
+  | { readonly tipo: 'COBRO'; readonly filas: FilasDelPago; readonly pago: FilasDelPago['pagos'][number] }
   | { readonly tipo: 'CLASE'; readonly filas: FilasDeLaClase; readonly pago: FilasDeLaClase['pagos'][number] };
 
 /**
@@ -97,9 +91,9 @@ type PagoBloqueadoConSusFilas =
  *
  * - `aprobar`: una lectura corta previa (sin bloqueos) trae el alumno y su DNI desde el pago y, solo si todavía es un cliente, se calcula el
  *   hash argon2 de su contraseña inicial **antes** de abrir la transacción (criterio 23). La transacción toma `usuarios` (actor) → consultivo del
- *   DNI → `alumnos` → `solicitudes_inscripcion` → `matriculas` → `pagos` → la caja, al final (criterio 19): no mueve cupo, así que no bloquea las
- *   clases. Orden de las decisiones: 404 → 200 si ya está `CONFIRMADO` → `PAGO_YA_RECHAZADO` → `DNI_DEL_PERSONAL` → la caja.
- * - `rechazar`: las mismas filas y, como libera el cupo de la matrícula, las clases antes de escribir (`bloquearClasesParaCupo`); no toca la caja.
+ *   DNI → `alumnos` → `solicitudes_inscripcion` → `cobros` → `matriculas` → `pagos` → las horas de todos los meses (`bloquearHorasParaCupo`: confirmada, aparta su lugar para el mes siguiente, D-06) → la caja, al final
+ *   (criterio 19). Orden de las decisiones: 404 → 200 si ya está `CONFIRMADO` → `PAGO_YA_RECHAZADO` → `DNI_DEL_PERSONAL` → la caja.
+ * - `rechazar`: las mismas filas y, como libera el cupo de las matrículas, las horas antes de escribir (`bloquearHorasParaCupo`); no toca la caja.
  *
  * Los correos van después de confirmar, sin esperar (D-19). Un reintento (200) no escribe, no audita y no envía nada.
  */
@@ -130,18 +124,14 @@ export class VerificacionService {
         tx.cliente.$queryRaw<FilaPendiente[]>`
         SELECT p.id::text AS id, p.metodo::text AS metodo, p.monto::text AS monto, p.numero_operacion,
                p.fecha_operacion::text AS fecha_operacion, p.registrado_en, s.id::text AS solicitud_id, s.codigo,
-               a.nombres, a.apellidos, a.dni, m.anio::int AS anio, m.mes::int AS mes,
-               m.monto_calculado::text AS monto_calculado, m.monto_ajustado::text AS monto_ajustado, m.precio_plan::text AS precio_plan,
-               m.clases_por_mes_plan::int AS clases_por_mes_plan, m.clases_totales::int AS clases_totales, d.codigo AS descuento_codigo,
-               m.descuento_tipo::text AS descuento_tipo, m.descuento_valor::text AS descuento_valor,
+               a.nombres, a.apellidos, a.dni, c.anio::int AS anio, c.mes::int AS mes, c.meses::int AS meses,
                cp.id::text AS clase_id, to_char(cp.fecha, 'YYYY-MM-DD') AS clase_fecha, to_char(cp.hora_inicio, 'HH24:MI') AS clase_hora_inicio,
                cp.duracion_minutos::int AS clase_duracion, ue.nombres AS entrenador_nombres, ue.apellidos AS entrenador_apellidos
           FROM pagos p
-          LEFT JOIN matriculas m ON m.academia_id = p.academia_id AND m.id = p.matricula_id
+          LEFT JOIN cobros c ON c.academia_id = p.academia_id AND c.id = p.cobro_id
           LEFT JOIN clases_particulares cp ON cp.academia_id = p.academia_id AND cp.id = p.clase_particular_id
           LEFT JOIN usuarios ue ON ue.academia_id = cp.academia_id AND ue.id = cp.entrenador_id
-          LEFT JOIN descuentos d ON d.academia_id = m.academia_id AND d.id = m.descuento_id
-          LEFT JOIN solicitudes_inscripcion s ON s.academia_id = m.academia_id AND s.id = m.solicitud_id
+          LEFT JOIN solicitudes_inscripcion s ON s.academia_id = c.academia_id AND s.id = c.solicitud_id
           JOIN alumnos a ON a.academia_id = p.academia_id AND a.id = p.alumno_id
          WHERE p.academia_id = ${academiaId}::uuid AND p.estado = 'PENDIENTE_VERIFICACION'::estado_pago
          ORDER BY p.registrado_en, p.id
@@ -166,7 +156,7 @@ export class VerificacionService {
             enviadoEn: fila.registrado_en.toISOString(),
             solicitud: null,
             cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
-            mes: fila.clase_fecha.slice(0, 7),
+            periodo: periodoDeMeses(fila.clase_fecha.slice(0, 7), 1),
             mesTerminado: false,
             claseParticular: {
               id: fila.clase_id,
@@ -177,8 +167,10 @@ export class VerificacionService {
             },
           };
         }
-        const { anio, mes, ...matricula } = filaDeMatricula(fila);
-        const descuento = descuentoAplicadoDeLaFila(matricula);
+        // Es la única comprobación de que un pago pendiente tiene cobro o clase particular.
+        const { anio, mes, meses } = fila;
+        if (anio === null || mes === null || meses === null)
+          throw new Error('Un pago no tiene cobro ni clase particular.');
         return {
           id: fila.id,
           metodo: fila.metodo,
@@ -189,10 +181,9 @@ export class VerificacionService {
           solicitud:
             fila.solicitud_id === null || fila.codigo === null ? null : { id: fila.solicitud_id, codigo: fila.codigo },
           cliente: { nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
-          mes: `${anio}-${String(mes).padStart(2, '0')}`,
+          periodo: periodoDelCobro({ anio, mes, meses }),
+          // El primer mes del cobro (039b): los demás siguen vigentes al aprobarlo.
           mesTerminado: anio * 12 + mes < hoy.anio * 12 + hoy.mes,
-          // Sin descuento, la clave no existe (015, DT-6): la bandeja de hoy no cambia.
-          ...(descuento === undefined ? {} : { descuento }),
         };
       }),
     };
@@ -248,6 +239,11 @@ export class VerificacionService {
       if (decision === 'RECHAZADO_ANTES') throw pagoYaRechazado();
       if (decision === 'YA_CONFIRMADO') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
 
+      // Las horas de todos los meses del cobro (038b, criterio 20; 039b): al confirmarse, la matrícula de este mes aparta su lugar para el siguiente (D-06), así que se ordena con quien cuenta esas horas.
+      if (bloqueadas.tipo === 'COBRO') {
+        await bloquearHorasParaCupo(tx, horasDelCobro(bloqueadas.filas));
+      }
+
       // 3. «Ahora» después de bloquear las filas: toda decisión de la transacción usa este instante (DT-10).
       const ahora = this.reloj.ahora();
       // El pago de una clase particular (016, criterio 22): la confirmación deja la clase `PAGADA`, aunque su fecha ya haya pasado o se haya reprogramado; sin cuenta que crear y
@@ -259,7 +255,7 @@ export class VerificacionService {
           {
             pagoId: pago.id,
             alumnoId: bloqueadas.filas.alumno.id,
-            matriculaId: null,
+            cobroId: null,
             claseParticularId: bloqueadas.filas.clase.id,
             solicitudId: null,
             concepto: pago.concepto,
@@ -282,7 +278,7 @@ export class VerificacionService {
         {
           pagoId: pago.id,
           alumnoId: filas.alumno.id,
-          matriculaId: filas.matricula.id,
+          cobroId: filas.cobro.id,
           solicitudId: filas.solicitud?.id ?? null,
           concepto: pago.concepto,
           metodo: pago.metodo,
@@ -333,21 +329,23 @@ export class VerificacionService {
       if (decision === 'YA_RECHAZADO') return { respuesta: await this.respuestaDelPago(tx, pago.id), aviso: null };
 
       // El pago de una clase particular no libera cupo ni toca matrículas: no hay cupo que liberar (016, criterio 22). La clase sigue `AUTORIZADA` y vuelve a «por cobrar».
-      // Las clases de la matrícula, en una sola llamada y antes de escribir: el rechazo libera su cupo (RN-28, criterio 50). Quien las tuvo
-      // antes (un envío o un cobro por el último cupo) ya terminó.
-      if (bloqueadas.tipo === 'MATRICULA') await bloquearClasesParaCupo(tx, bloqueadas.filas.claseIds);
+      // Las horas de todos los meses del cobro, en una sola llamada y antes de escribir: el rechazo libera su cupo (RN-28, criterio 50; 039b, criterio 20). Quien las
+      // tuvo antes (un envío o un cobro por el último cupo) ya terminó.
+      if (bloqueadas.tipo === 'COBRO') {
+        await bloquearHorasParaCupo(tx, horasDelCobro(bloqueadas.filas));
+      }
       const ahora = this.reloj.ahora();
       await tx.cliente.$executeRaw`
         UPDATE pagos
            SET estado = 'RECHAZADO'::estado_pago, verificado_por = ${actor.id}::uuid, verificado_en = ${ahora}::timestamptz,
                motivo_rechazo = ${datos.motivo}, actualizado_en = ${ahora}::timestamptz
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${pago.id}::uuid`;
-      if (bloqueadas.tipo === 'MATRICULA') {
-        // La matrícula deja de ocupar cupo: `CANCELADA` y sin vencimiento (lo exige `matriculas_reserva_coherente`). La solicitud sigue
-        // `PENDIENTE_PAGO` en la fila y se ve `PAGO_RECHAZADO` (o `VENCIDA` si el mes ya terminó, criterio 52).
+      if (bloqueadas.tipo === 'COBRO') {
+        // Todos los meses del cobro dejan de ocupar cupo a la vez: `CANCELADA` y sin vencimiento (lo exige `matriculas_reserva_coherente`). La solicitud sigue
+        // `PENDIENTE_PAGO` en la fila y se ve `PAGO_RECHAZADO` (o `VENCIDA` si el primer mes ya terminó, criterio 52; 039b, criterio 20).
         await tx.cliente.$executeRaw`
           UPDATE matriculas SET estado = 'CANCELADA'::estado_matricula, reserva_vence_en = NULL, actualizado_en = ${ahora}::timestamptz
-           WHERE academia_id = ${tx.academiaId}::uuid AND id = ${bloqueadas.filas.matricula.id}::uuid`;
+           WHERE academia_id = ${tx.academiaId}::uuid AND cobro_id = ${bloqueadas.filas.cobro.id}::uuid`;
       }
       await this.auditoria.registrarEnAcademia(tx, {
         actorTipo: 'USUARIO',
@@ -402,25 +400,27 @@ export class VerificacionService {
       if (filas === null || pago === undefined) throw noEncontrado();
       return { tipo: 'CLASE', filas, pago };
     }
-    if (leido.matriculaId === null) throw noEncontrado();
+    if (leido.cobroId === null) throw noEncontrado();
     const filas = await bloquearFilasDelPago(tx, {
       pagoId: pagoIdPedido,
-      leido: { ...leido, matriculaId: leido.matriculaId },
+      leido: { ...leido, cobroId: leido.cobroId },
     });
     const pago = filas?.pagos.find((fila) => fila.id === pagoId);
     if (filas === null || pago === undefined) throw noEncontrado();
-    return { tipo: 'MATRICULA', filas, pago };
+    return { tipo: 'COBRO', filas, pago };
   }
 
   /**
    * A quién avisar después de confirmar la aprobación o el rechazo: con solicitud, el aviso del cobro de la 007 (con su código); sin ella (una
-   * renovación, spec 010a, DR-7), el de la renovación (con el mes y el plan). Se lee dentro de la transacción; el envío va después de confirmarla.
+   * renovación, spec 010a, DR-7), el de la renovación (con el periodo y el plan). Se lee dentro de la transacción; el envío va después de confirmarla.
    */
   private async avisoDe(tx: TransaccionAcademia, filas: FilasDelPago, ahora: Date): Promise<AvisoPendiente> {
     if (filas.solicitud !== null) {
-      return { tipo: 'PAGO', aviso: await destinatariosDelAviso(tx, filas.alumno.id, filas.solicitud.codigo, ahora) };
+      const periodo = periodoDelCobro(filas.cobro);
+      const aviso = await destinatariosDelAviso(tx, filas.alumno.id, filas.solicitud.codigo, periodo, ahora);
+      return { tipo: 'PAGO', aviso };
     }
-    return { tipo: 'RENOVACION', aviso: await avisoDeRenovacion(tx, filas.alumno.id, filas.matricula.id, ahora) };
+    return { tipo: 'RENOVACION', aviso: await avisoDeRenovacion(tx, filas.alumno.id, filas.cobro.id, ahora) };
   }
 
   private async respuestaDelPago(tx: TransaccionAcademia, pagoId: string): Promise<RespuestaPago> {

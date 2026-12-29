@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { metodoPagoSchema } from './caja';
 import { montoDeLecturaSchema } from './dinero';
-import { fechaSchema, nivelNatacionSchema } from './horario';
+import { esFechaReal, fechaSchema, nivelNatacionSchema } from './horario';
 import { estadoLlegadaSchema } from './asistencia';
 import { estadoPagoSchema, pagoSchema } from './pagos';
 import { buscarAlumnosSchema } from './carnet';
@@ -28,13 +28,13 @@ export const TOPE_DE_CLASES_POR_REGISTRAR = 200;
 export const DIAS_MAXIMOS_DEL_RANGO = 366;
 export const DIAS_MAXIMOS_ADELANTE = 366;
 
-/** Horario permitido (DR-4, RN-09): empieza de 08:00 a 19:30 en pasos de 15 minutos y dura de 30 a 120 en pasos de 15; termina como mucho a las 20:00. */
+/** Horario permitido (DR-4, RN-09): empieza de 06:00 a 20:30 en pasos de 15 minutos y dura de 30 a 120 en pasos de 15; termina como mucho a las 21:00 (P3). */
 export const DURACION_MINIMA = 30;
 export const DURACION_MAXIMA = 120;
 export const PASO_EN_MINUTOS = 15;
 export const DURACION_POR_OMISION = 60;
-const INICIO_MINIMO = 8 * 60;
-const FIN_MAXIMO = 20 * 60;
+const INICIO_MINIMO = 6 * 60;
+const FIN_MAXIMO = 21 * 60;
 
 /** Los minutos desde la medianoche de `HH:MM`; `null` si no tiene esa forma exacta. */
 function minutosDe(hora: string): number | null {
@@ -74,7 +74,7 @@ export const precioClaseParticularSchema = z
   .string('El precio debe ser un texto, por ejemplo "50".')
   .regex(/^[1-9][0-9]{0,4}$/, 'El precio debe ser un número entero de soles, de 1 a 99999.');
 
-/** La hora de inicio: `HH:MM` exacto, de 08:00 a 19:30 en pasos de 15 minutos. */
+/** La hora de inicio: `HH:MM` exacto, de 06:00 a 20:30 en pasos de 15 minutos. */
 export const horaInicioClaseParticularSchema = z.string('La hora debe ser un texto HH:MM.').refine(
   (hora) => {
     const inicio = minutosDe(hora);
@@ -85,7 +85,7 @@ export const horaInicioClaseParticularSchema = z.string('La hora debe ser un tex
       inicio <= FIN_MAXIMO - DURACION_MINIMA
     );
   },
-  { message: 'La hora debe ser de 08:00 a 19:30, en pasos de 15 minutos, con el formato HH:MM.' },
+  { message: 'La hora debe ser de 06:00 a 20:30, en pasos de 15 minutos, con el formato HH:MM.' },
 );
 
 /** La duración: de 30 a 120 minutos en pasos de 15. */
@@ -96,7 +96,7 @@ export const duracionClaseParticularSchema = z
   .max(DURACION_MAXIMA, `La duración debe ser de ${DURACION_MINIMA} a ${DURACION_MAXIMA} minutos.`)
   .refine((minutos) => minutos % PASO_EN_MINUTOS === 0, { message: 'La duración debe ir en pasos de 15 minutos.' });
 
-/** La hora y la duración juntas: la clase termina a las 20:00 como tarde (RN-09). El error va en `duracionMinutos`. */
+/** La hora y la duración juntas: la clase termina a las 21:00 como tarde (RN-09, P3). El error va en `duracionMinutos`. */
 export const horarioClaseParticularSchema = z
   .strictObject({ horaInicio: horaInicioClaseParticularSchema, duracionMinutos: duracionClaseParticularSchema })
   .superRefine((horario, contexto) => {
@@ -104,16 +104,25 @@ export const horarioClaseParticularSchema = z
       contexto.addIssue({
         code: 'custom',
         path: ['duracionMinutos'],
-        message: 'La clase debe terminar a las 20:00 como tarde.',
+        message: 'La clase debe terminar a las 21:00 como tarde.',
       });
     }
   });
 
+/** `true` si la fecha `AAAA-MM-DD` es un domingo (sin depender de la zona horaria). */
+const esDomingo = (fecha: string): boolean => new Date(`${fecha}T00:00:00Z`).getUTCDay() === 0;
+
+/** La fecha de una clase particular: una fecha real que no sea domingo (P3). Un valor que no es una fecha solo lleva el error de `fechaSchema`. */
+export const fechaDeClaseParticularSchema = fechaSchema.refine(
+  (fecha) => !esFechaReal(fecha) || !esDomingo(fecha),
+  'No hay clases particulares en domingo.',
+);
+
 /** El motivo de una reprogramación o una cancelación: de 3 a 200 caracteres visibles. */
 const motivoSchema = textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 });
 
-/** Agrega el error de «termina después de las 20:00» cuando el cuerpo trae la hora y la duración. */
-function exigirQueTermineAntesDeLas20(
+/** Agrega el error de «termina después de las 21:00» cuando el cuerpo trae la hora y la duración. */
+function exigirQueTermineAntesDeLas21(
   datos: { horaInicio?: string | undefined; duracionMinutos?: number | undefined },
   contexto: z.RefinementCtx,
 ): void {
@@ -122,7 +131,7 @@ function exigirQueTermineAntesDeLas20(
     contexto.addIssue({
       code: 'custom',
       path: ['duracionMinutos'],
-      message: 'La clase debe terminar a las 20:00 como tarde.',
+      message: 'La clase debe terminar a las 21:00 como tarde.',
     });
   }
 }
@@ -136,13 +145,13 @@ export const crearClaseParticularSchema = z
     claveIdempotencia: z.uuid('La clave de la clase no es válida.'),
     alumnoId: z.uuid('La persona no es válida.'),
     entrenadorId: z.uuid('El entrenador no es válido.'),
-    fecha: fechaSchema,
+    fecha: fechaDeClaseParticularSchema,
     horaInicio: horaInicioClaseParticularSchema,
     duracionMinutos: duracionClaseParticularSchema.default(DURACION_POR_OMISION),
     precio: precioClaseParticularSchema,
     autorizar: z.boolean('Autorizar debe ser verdadero o falso.').default(false),
   })
-  .superRefine(exigirQueTermineAntesDeLas20);
+  .superRefine(exigirQueTermineAntesDeLas21);
 export type CrearClaseParticular = z.infer<typeof crearClaseParticularSchema>;
 
 /** `PATCH /api/clases-particulares/{id}` (criterio 11): los campos del alta salvo la clave y `autorizar`, todos opcionales. Estricto. */
@@ -150,24 +159,24 @@ export const actualizarClaseParticularSchema = z
   .strictObject({
     alumnoId: z.uuid('La persona no es válida.').optional(),
     entrenadorId: z.uuid('El entrenador no es válido.').optional(),
-    fecha: fechaSchema.optional(),
+    fecha: fechaDeClaseParticularSchema.optional(),
     horaInicio: horaInicioClaseParticularSchema.optional(),
     duracionMinutos: duracionClaseParticularSchema.optional(),
     precio: precioClaseParticularSchema.optional(),
   })
-  .superRefine(exigirQueTermineAntesDeLas20);
+  .superRefine(exigirQueTermineAntesDeLas21);
 export type ActualizarClaseParticular = z.infer<typeof actualizarClaseParticularSchema>;
 
 /** `POST /api/clases-particulares/{id}/reprogramacion` (criterio 13): el horario y el entrenador nuevos y el motivo. Sin precio ni persona. Estricto. */
 export const reprogramarClaseParticularSchema = z
   .strictObject({
-    fecha: fechaSchema,
+    fecha: fechaDeClaseParticularSchema,
     horaInicio: horaInicioClaseParticularSchema,
     duracionMinutos: duracionClaseParticularSchema,
     entrenadorId: z.uuid('El entrenador no es válido.'),
     motivo: motivoSchema,
   })
-  .superRefine(exigirQueTermineAntesDeLas20);
+  .superRefine(exigirQueTermineAntesDeLas21);
 export type ReprogramarClaseParticular = z.infer<typeof reprogramarClaseParticularSchema>;
 
 /** `POST /api/clases-particulares/{id}/cancelacion` (criterio 14): el motivo. Estricto. */

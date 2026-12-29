@@ -1,4 +1,6 @@
 // spec: 011-panel-alumno (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
+// Actualizada por la 043a (spec 043-pagos-pendientes, «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): la sentencia de la sesión, que nombra `usuarios`, mira ahora los meses pagados del alumno y deja de contar como lectura del panel (como mucho una). Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -98,9 +100,12 @@ describe('el panel solo lee (criterio 14)', () => {
   });
 
   describe('una sola transacción de la academia, sin bloqueos', () => {
-    const TABLAS_DEL_PANEL = /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias)\b/i;
+    const TABLAS_DEL_PANEL =
+      /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias)\b/i;
     const BLOQUEOS = /\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b|\block\s+table\b|advisory/i;
     const ESCRITURAS = /^(insert|update|delete|truncate|merge|alter|drop|create)\b/i;
+    // 043a: la sentencia de la sesión (la única que nombra `usuarios`) mira además los meses pagados del alumno; no es una lectura del panel.
+    const DE_LA_SESION = /\busuarios\b/i;
 
     const CASOS: [string, string, RegExp | undefined][] = [
       ['GET /api/mi-panel', RUTA_MI_PANEL, /\bconfiguraciones\b/i],
@@ -116,8 +121,13 @@ describe('el panel solo lee (criterio 14)', () => {
 
         expect(resultado.status, resultado.texto.slice(0, 200)).toBe(200);
         const conTablasDelPanel = transacciones.filter((transaccion) =>
-          transaccion.some((sentencia) => /\balumnos\b/i.test(sentencia)),
+          transaccion.some((sentencia) => /\balumnos\b/i.test(sentencia) && !DE_LA_SESION.test(sentencia)),
         );
+        // La excepción vale para una sola sentencia: la de la sesión.
+        expect(
+          sentencias.filter((sentencia) => DE_LA_SESION.test(sentencia) && TABLAS_DEL_PANEL.test(sentencia)).length,
+          'como mucho la sentencia de la sesión nombra `usuarios` y las tablas del panel',
+        ).toBeLessThanOrEqual(1);
         expect(conTablasDelPanel, 'la búsqueda del alumno de la sesión ocurre en una sola transacción').toHaveLength(1);
         const unica = conTablasDelPanel[0] as string[];
         expect(unica[0], 'la transacción empieza con BEGIN').toMatch(/^begin\b/i);
@@ -125,6 +135,7 @@ describe('el panel solo lee (criterio 14)', () => {
         const fuera = transacciones
           .filter((transaccion) => transaccion !== unica)
           .flat()
+          .filter((sentencia) => !DE_LA_SESION.test(sentencia))
           .filter((sentencia) => TABLAS_DEL_PANEL.test(sentencia) || (extra?.test(sentencia) ?? false));
         expect(fuera, 'ninguna lectura de las tablas del panel queda fuera de esa transacción').toEqual([]);
         if (extra)

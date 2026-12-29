@@ -1,5 +1,9 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): `SIN_CUPO` informa `detalles.horas` y la hora sin lugar sale con 0 en el formulario.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): `GET …/inscripcion/meses` se elimina (y con él, la prueba de que recepción lo lee).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioDeClases } from '../../utilidades/cupos-por-hora';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { cerrarCajaDePrueba, leerCajas } from '../../utilidades/caja';
 import { conFilaRetenida } from '../../utilidades/carreras';
@@ -15,7 +19,6 @@ import {
   MES_DIC,
   pedirFormulario,
   prepararEscenarioDeMesSiguiente,
-  rutaMeses,
 } from '../../utilidades/escenario-mes-siguiente';
 import {
   codigoDeRespuesta,
@@ -38,6 +41,7 @@ import {
 } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 import { contarAuditoria } from '../../utilidades/usuarios';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 15 (crítico, sección 2.1, criterio 34 de 007, DR-3): un envío para M+1 con la sesión de un `ADMIN` o una `SECRETARIA` de la academia (desde «Nueva inscripción», que es el mismo formulario) hace lo mismo que el público, con las reglas del criterio 34 de 007 (actor vigente como primera sentencia, sin el límite de 5 por conexión, auditoría con actor `USUARIO`), y los mismos
 // cupos: tampoco toma un lugar apartado. El cobro en efectivo de esa solicitud exige la caja abierta de hoy (criterio 9).
@@ -84,7 +88,7 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
         expect(respuesta.status, respuesta.texto).toBe(201);
         const solicitud = solicitudDe(respuesta);
         expect(solicitud.cotizacion).toMatchObject({
-          mes: '2026-12',
+          periodo: periodoDe('2026-12'),
           fechaInicio: '2026-12-01',
           clasesTotales: 12,
           monto: '120.00',
@@ -118,15 +122,6 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
         });
       },
     );
-
-    it('criterio 15: la recepción también lee los meses de inscripción con su sesión (la misma respuesta que el público)', async () => {
-      const publico = await ctx.http.get(rutaMeses());
-      const conSesion = await ctx.http.get(rutaMeses(), { cookie: cookies.secretaria });
-
-      expect(conSesion.status, conSesion.texto).toBe(200);
-      expect(conSesion.body).toEqual(publico.body);
-      expect((conSesion.body?.['meses'] as { mes: string }[]).map((m) => m.mes)).toEqual(['2026-11', '2026-12']);
-    });
   });
 
   describe('sin el límite de 5 por conexión', () => {
@@ -194,7 +189,7 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
   });
 
   describe('los mismos cupos', () => {
-    it('criterio 15: la recepción tampoco toma un lugar apartado para un titular: con 20 titulares en c, el envío de la secretaria y el del administrador para diciembre responden 409 SIN_CUPO con `detalles.clasesSinCupo` y no escriben', async () => {
+    it('criterio 15: la recepción tampoco toma un lugar apartado para un titular: con 20 titulares en c, el envío de la secretaria y el del administrador para diciembre responden 409 SIN_CUPO con `detalles.horas` y no escriben', async () => {
       await sembrarTitulares(A(), esc.planUnDia.id, 20, { claseIds: [esc.c.id] });
       const cuerpoDeC = () => cuerpoParaMes(esc.e, MES_DIC, { plan: esc.planUnDia, clases: [esc.c] });
       const antes = await instantaneaDeLaAcademia(A());
@@ -204,13 +199,13 @@ describe('la inscripción desde recepción para el mes siguiente (criterio 15)',
 
       for (const respuesta of [porSecretaria, porAdmin]) {
         expect([respuesta.status, codigoDeRespuesta(respuesta)], respuesta.texto).toEqual([409, 'SIN_CUPO']);
-        expect(detallesDeRespuesta(respuesta)['clasesSinCupo']).toEqual([esc.c.id]);
+        expect(detallesDeRespuesta(respuesta)['horas']).toEqual(horarioDeClases([esc.c.id]));
       }
       expect(await instantaneaDeLaAcademia(A())).toBe(antes);
       expect(
         cuposDe(await pedirFormulario(ctx, `?mes=${MES_DIC}`), esc.c.id),
-        'el formulario de recepción es el mismo y no la ofrece',
-      ).toBeUndefined();
+        'el formulario de recepción es el mismo y la muestra sin lugar',
+      ).toBe(0);
     });
 
     it('criterio 15: con un lugar libre (19 titulares) la recepción lo toma (201) y, ocupado, el siguiente (de recepción o público) recibe SIN_CUPO', async () => {

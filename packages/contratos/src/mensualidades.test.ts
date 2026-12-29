@@ -1,3 +1,4 @@
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import {
@@ -13,20 +14,23 @@ import {
 // Los esquemas de la renovación (spec 010a, criterios 5 a 7 y 11) y la bandeja con renovaciones (criterio 14, DT-10).
 
 const clase = randomUUID();
-const base = { mes: '2026-12', planId: randomUUID(), claseIds: [clase] };
+const HORARIO = [{ diaSemana: 1, horaInicio: '18:00' }];
+const base = { mes: '2026-12', meses: 1, planId: randomUUID(), horario: HORARIO };
 
 describe('los cuerpos de la renovación (spec 010a)', () => {
   it('la cabecera y su largo máximo son los del contrato', () => {
     expect(CABECERA_DATOS_RENOVACION).toBe('X-Renovacion-Datos');
-    expect(DATOS_RENOVACION_LARGO_MAXIMO).toBe(2048);
+    expect(DATOS_RENOVACION_LARGO_MAXIMO).toBe(4096);
   });
 
-  it('la cotización pide mes, plan y clases, y es estricta', () => {
+  it('la cotización pide mes, plan y horario, y es estricta', () => {
     expect(cotizarRenovacionSchema.safeParse(base).success).toBe(true);
     expect(cotizarRenovacionSchema.safeParse({ ...base, academiaId: randomUUID() }).success).toBe(false);
     expect(cotizarRenovacionSchema.safeParse({ ...base, mes: '12-2026' }).success).toBe(false);
-    expect(cotizarRenovacionSchema.safeParse({ ...base, claseIds: [] }).success).toBe(false);
-    expect(cotizarRenovacionSchema.safeParse({ ...base, claseIds: [clase, clase] }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, meses: 13 }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, meses: 0 }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [] }).success).toBe(false);
+    expect(cotizarRenovacionSchema.safeParse({ ...base, horario: [...HORARIO, ...HORARIO] }).success).toBe(false);
   });
 
   it('el efectivo suma la clave y el total mostrado, sin campos de más', () => {
@@ -72,7 +76,7 @@ describe('las respuestas (spec 010a)', () => {
   };
   const renovacion = {
     matriculaId: randomUUID(),
-    mes: '2026-12',
+    periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
     estado: 'VIGENTE',
     plan: { id: randomUUID(), nombre: 'Plan' },
     clases: [{ id: clase, diaSemana: 1, horaInicio: '18:00', horaFin: '19:00' }],
@@ -80,7 +84,7 @@ describe('las respuestas (spec 010a)', () => {
     fechaFin: '2026-12-31',
     clasesTotales: 12,
     total: '120.00',
-    conPrioridad: [clase],
+    conPrioridad: HORARIO,
   };
 
   it('la respuesta de la renovación es estricta', () => {
@@ -105,7 +109,7 @@ describe('las respuestas (spec 010a)', () => {
       enviadoEn: '2026-11-27T15:00:00.000Z',
       solicitud: null,
       cliente: { nombres: 'Ana', apellidos: 'Pérez', dni: '12345678' },
-      mes: '2026-12',
+      periodo: { desde: '2026-12', hasta: '2026-12', cantidad: 1 },
       mesTerminado: false,
     };
     expect(pagoPendienteSchema.safeParse(elemento).success).toBe(true);

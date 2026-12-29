@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 10, 11 y 13 y «Pruebas protegidas existentes que cambian»; D-39 puntos 1 y 2): cada persona abre la suya, una abierta por persona, y ya no hay una caja por día (`CAJA_DEL_DIA_CERRADA` deja de existir).
 // Los criterios 10 a 12 y 14 de 006 siguen valiendo aplicados a cada caja; el 13 pasa de «por academia» a «por persona» y el 15 se reemplaza por su contrario. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 15 y P-1): el monto inicial va de diez en diez céntimos, así que el máximo que se acepta es "99999.90" (ya no "99999.99"). El borde se sigue probando.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -156,7 +157,7 @@ describe('apertura de la caja (criterios 10, 11, 13, 14 y 15)', () => {
       ['0.00', '0.00'],
       ['150', '150.00'],
       ['150.5', '150.50'],
-      ['99999.99', '99999.99'],
+      ['99999.90', '99999.90'],
     ])(
       'criterio 11: el monto inicial "%s" se acepta, se guarda en numeric(10,2) y se devuelve como "%s"',
       async (enviado, devuelto) => {

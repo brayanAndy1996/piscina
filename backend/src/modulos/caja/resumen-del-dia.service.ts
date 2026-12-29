@@ -11,12 +11,22 @@ import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { condicionDeAlcance } from './alcance';
+import {
+  type ColumnasDeCierreDeCaja,
+  diferenciasDelCierre,
+  filaDelCierreDeCaja,
+  montosDelCierre,
+} from './dominio/cierre';
 import { esDeOtroDia } from './dominio/dia';
-import { calcularDiferencia } from './dominio/esperado';
-import { esperadoDeCaja, sumarTotalesDelDia, type CajaParaTotales } from './dominio/resumen-del-dia';
+import {
+  type CajaParaTotales,
+  esperadoDeCaja,
+  sumarTotalesDelDia,
+  totalesDeCierresATexto,
+} from './dominio/resumen-del-dia';
 import { consultaInvalida } from './errores';
 
-interface FilaDelDia {
+interface FilaDelDia extends ColumnasDeCierreDeCaja {
   id: string;
   estado: 'ABIERTA' | 'CERRADA';
   fecha: string;
@@ -30,9 +40,6 @@ interface FilaDelDia {
   ingresos_transferencia: string;
   egresos_efectivo: string;
   cierre_numero: number | null;
-  cierre_monto_declarado: string | null;
-  cierre_diferencia: string | null;
-  cierre_esperado_efectivo: string | null;
   cierre_tardio: boolean | null;
   cierre_cerrado_por_id: string | null;
   cierre_cerrado_por_nombres: string | null;
@@ -71,7 +78,9 @@ export class ResumenDelDiaService {
                s.ingresos_efectivo::text AS ingresos_efectivo, s.ingresos_yape::text AS ingresos_yape,
                s.ingresos_transferencia::text AS ingresos_transferencia, s.egresos_efectivo::text AS egresos_efectivo,
                uc.numero::int AS cierre_numero, uc.monto_declarado::text AS cierre_monto_declarado,
-               uc.diferencia::text AS cierre_diferencia, uc.esperado_efectivo::text AS cierre_esperado_efectivo,
+               uc.esperado_efectivo::text AS cierre_esperado_efectivo, uc.ingresos_yape::text AS cierre_ingresos_yape,
+               uc.ingresos_transferencia::text AS cierre_ingresos_transferencia, uc.declarado_yape::text AS cierre_declarado_yape,
+               uc.declarado_transferencia::text AS cierre_declarado_transferencia, uc.recibido_por AS cierre_recibido_por,
                uc.tardio AS cierre_tardio, uc.cerrado_por::text AS cierre_cerrado_por_id,
                uc.nombres AS cierre_cerrado_por_nombres, uc.apellidos AS cierre_cerrado_por_apellidos,
                uc.cerrado_en AS cierre_cerrado_en
@@ -86,7 +95,8 @@ export class ResumenDelDiaService {
              WHERE m.academia_id = c.academia_id AND m.caja_id = c.id
           ) s
           LEFT JOIN LATERAL (
-            SELECT k.numero, k.monto_declarado, k.diferencia, k.esperado_efectivo, k.tardio, k.cerrado_por, k.cerrado_en,
+            SELECT k.numero, k.monto_declarado, k.esperado_efectivo, k.ingresos_yape, k.ingresos_transferencia, k.declarado_yape,
+                   k.declarado_transferencia, k.recibido_por, k.tardio, k.cerrado_por, k.cerrado_en,
                    cp.nombres, cp.apellidos
               FROM cierres_caja k
               JOIN usuarios cp ON cp.academia_id = k.academia_id AND cp.id = k.cerrado_por
@@ -118,8 +128,7 @@ export class ResumenDelDiaService {
           yape: aTextoMonto(totales.esperado.yape),
           transferencia: aTextoMonto(totales.esperado.transferencia),
         },
-        declarado: aTextoMonto(totales.declarado),
-        diferencia: aTextoMonto(totales.diferencia),
+        ...totalesDeCierresATexto(totales),
         cajasAbiertas: totales.cajasAbiertas,
         cajasCerradas: totales.cajasCerradas,
       },
@@ -139,23 +148,17 @@ export class ResumenDelDiaService {
 
     let cierre: CajaDelDia['cierre'] = null;
     let cierreDecimal: CajaParaTotales['cierre'] = null;
+    const montos = filaDelCierreDeCaja(fila);
     if (
+      montos !== null &&
       fila.cierre_numero !== null &&
-      fila.cierre_monto_declarado !== null &&
-      fila.cierre_diferencia !== null &&
-      fila.cierre_esperado_efectivo !== null &&
       fila.cierre_tardio !== null &&
       fila.cierre_cerrado_por_id !== null
     ) {
-      const montoDeclarado = aDecimal(fila.cierre_monto_declarado);
-      const diferencia = aDecimal(fila.cierre_diferencia);
-      const { resultado } = calcularDiferencia(montoDeclarado, aDecimal(fila.cierre_esperado_efectivo));
-      cierreDecimal = { montoDeclarado, diferencia };
+      cierreDecimal = diferenciasDelCierre(montos);
       cierre = {
         numero: fila.cierre_numero,
-        montoDeclarado: aTextoMonto(montoDeclarado),
-        diferencia: aTextoMonto(diferencia),
-        resultado,
+        ...montosDelCierre(montos),
         tardio: fila.cierre_tardio,
         cerradoPor: {
           id: fila.cierre_cerrado_por_id,

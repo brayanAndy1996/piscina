@@ -8,10 +8,8 @@ import type {
   RespuestaIngresosDiarios,
   RespuestaPagosEntrenadores,
   RespuestaPagosYapeTransferencia,
-  RespuestaUsoDeDescuentos,
+  RespuestaAjustesDeMonto,
 } from '@aquagestion/contratos';
-import { aTextoMonto } from '../../../comun/dinero';
-import { Decimal } from '../../../infraestructura/prisma';
 import type { LecturaDeReporte } from '../reportes.service';
 import type { EtiquetasDeFiltros } from '../etiquetas';
 import type {
@@ -25,20 +23,20 @@ import type {
 } from './documento';
 import {
   fechaYHoraEnLima,
+  mesesEnPalabras,
   NOMBRE_DE_CONCEPTO,
   NOMBRE_DE_ESTADO_DE_CAJA,
   NOMBRE_DE_ESTADO_DE_PAGO,
   NOMBRE_DE_METODO,
   NOMBRE_DE_ORIGEN_DE_PAGO_A_ENTRENADOR,
   NOMBRE_DE_RESULTADO,
-  NOMBRE_DE_TIPO_DE_DESCUENTO,
   textoDeGeneracion,
   textoDelPeriodo,
   textoDelPeriodoEnMeses,
 } from './formato';
 
 /**
- * Las funciones de documento de R1, R2 y R3 (033a) y de R8, R9 y R14 (033b) (spec 033, criterios 33 y 34, DT-4): convierten la respuesta ya validada del JSON, la misma que se entrega en pantalla, en un
+ * Las funciones de documento de R1, R2 y R3 (033a) y de R8 y R14 (033b) y de R9 (039) (spec 033, criterios 33 y 34, DT-4): convierten la respuesta ya validada del JSON, la misma que se entrega en pantalla, en un
  * `DocumentoDeReporte` común para el Excel y el PDF. Puras: sin Nest, sin base de datos y sin la zona del servidor. Nada de lo que escribe es un id interno ni un DNI: de la
  * respuesta solo toman lo que se ve (nombres, conceptos en palabras, montos y fechas).
  */
@@ -52,10 +50,10 @@ export interface ContextoDeDocumento {
   readonly etiquetas: EtiquetasDeFiltros;
 }
 
-const SIN_DATOS = 'Sin datos en el periodo';
+export const SIN_DATOS = 'Sin datos en el periodo';
 const NO_APLICA = 'No aplica con este filtro';
 
-const col = (titulo: string, tipo: TipoDeColumna, ancho: number): ColumnaDeReporte => ({ titulo, tipo, ancho });
+export const col = (titulo: string, tipo: TipoDeColumna, ancho: number): ColumnaDeReporte => ({ titulo, tipo, ancho });
 
 const COLUMNAS_DE_MONTOS: readonly ColumnaDeReporte[] = [
   col('Efectivo', 'monto', 14),
@@ -74,7 +72,7 @@ const celdasDeMontos = (montos: MontosDeReporte): CeldaDeReporte[] => [
 ];
 
 /** Una tabla con su fila «Total» (la etiqueta va en la primera columna). Sin filas, ni total ni columnas de más: el texto de «sin datos». */
-function tabla(
+export function tabla(
   titulo: string | null,
   columnas: readonly ColumnaDeReporte[],
   filas: readonly (readonly CeldaDeReporte[])[],
@@ -108,13 +106,13 @@ function filtrosEnPalabras(
     'Concepto',
     concepto === undefined ? undefined : NOMBRE_DE_CONCEPTO[concepto as keyof typeof NOMBRE_DE_CONCEPTO],
   );
-  // El plan, la persona y el código salen de las etiquetas leídas en la misma lectura: la respuesta no devuelve los que no existen en la academia.
+  // El plan, la persona y quien ajustó salen de las etiquetas leídas en la misma lectura: la respuesta no devuelve los que no existen en la academia.
   dice('Plan', etiquetas.plan === undefined ? undefined : (etiquetas.plan ?? SIN_COINCIDENCIA));
   // Con `SU_CAJA` la persona solo puede ser la propia y la línea del alcance ya dice de quién son las cajas: no se repite (el archivo es igual con o sin ese filtro, criterio 7 e).
   if (alcance !== 'SU_CAJA') {
     dice('Persona', etiquetas.persona === undefined ? undefined : (etiquetas.persona ?? SIN_COINCIDENCIA));
   }
-  dice('Código', etiquetas.codigo === undefined ? undefined : (etiquetas.codigo ?? SIN_COINCIDENCIA));
+  dice('Ajustado por', etiquetas.ajustador === undefined ? undefined : (etiquetas.ajustador ?? SIN_COINCIDENCIA));
   // R8 (033b): el estado del filtro; R14: el entrenador, leído en la misma lectura.
   const estado = filtros?.['estado'];
   dice(
@@ -163,7 +161,7 @@ function documento(
 // ---------------------------------------------------------------------------------------------------------------------
 
 export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: ContextoDeDocumento): DocumentoDeReporte {
-  const { ingresos, egresos, neto, descuentos } = respuesta;
+  const { ingresos, egresos, neto, ajustes } = respuesta;
   // Criterio 13: sin ningún ingreso ni egreso en el rango, el JSON trae las filas en cero pero el documento dice «Sin datos en el periodo» en cada tabla.
   const sinDatos = ingresos.total.cantidad === 0 && (egresos === null || egresos.porConcepto.length === 0);
   const filasSiHay = <T>(filas: readonly T[]): readonly T[] => (sinDatos ? [] : filas);
@@ -177,15 +175,16 @@ export function documentoDeIngresos(respuesta: RespuestaIngresos, contexto: Cont
         ['Total', ...celdasDeMontos(ingresos.total)],
       ),
       tabla(
-        'Descuentos otorgados',
+        'Ajustes de monto',
         [
-          col('Cobros con código', 'entero', 18),
-          col('Total sin descuento', 'monto', 20),
-          col('Monto descontado', 'monto', 20),
-          col('Total cobrado', 'monto', 18),
+          col('Cobros con ajuste', 'entero', 18),
+          col('Monto calculado', 'monto', 18),
+          col('Rebajas', 'monto', 14),
+          col('Recargos', 'monto', 14),
+          col('Monto cobrado', 'monto', 18),
         ],
         filasSiHay([
-          [descuentos.cantidad, descuentos.totalSinDescuento, descuentos.montoDescontado, descuentos.totalCobrado],
+          [ajustes.cantidad, ajustes.montoCalculado, ajustes.rebajas, ajustes.recargos, ajustes.montoCobrado],
         ]),
         null,
       ),
@@ -257,7 +256,7 @@ function celdasDeCobro(cobro: CobroDeReporte): CeldaDeReporte[] {
     cobro.alumno?.nombres ?? null,
     cobro.alumno?.apellidos ?? null,
     cobro.plan,
-    cobro.mes,
+    mesesEnPalabras(cobro.periodo),
     cobro.numeroOperacion,
     cobro.detalle,
     cobro.monto,
@@ -273,7 +272,7 @@ const COLUMNAS_DE_COBRO: readonly ColumnaDeReporte[] = [
   col('Alumno (nombres)', 'texto', 20),
   col('Alumno (apellidos)', 'texto', 20),
   col('Plan', 'texto', 22),
-  col('Mes', 'mes', 16),
+  col('Mes', 'texto', 16),
   col('N.° de operación', 'texto', 18),
   col('Detalle', 'texto', 30),
   col('Monto', 'monto', 14),
@@ -325,8 +324,8 @@ const COLUMNAS_DE_CAJA: readonly ColumnaDeReporte[] = [
   col('Esperado en efectivo', 'monto', 14),
   col('Esperado en Yape', 'monto', 14),
   col('Esperado en transferencia', 'monto', 16),
-  col('Declarado', 'monto', 14),
-  col('Diferencia', 'montoConSigno', 14),
+  col('Efectivo contado', 'monto', 14),
+  col('Diferencia en efectivo', 'montoConSigno', 14),
   col('Resultado', 'texto', 12),
   col('Cerrada por', 'texto', 24),
   col('Cerrada el', 'fechaHora', 18),
@@ -359,6 +358,43 @@ function celdasDeCaja(caja: CajaDeReporte): CeldaDeReporte[] {
   ];
 }
 
+// La hoja «Cierres» (spec 040, criterio 20; DT-6): lo declarado y las diferencias de los tres métodos, el resultado y quién recibió, solo de las cerradas.
+const COLUMNAS_DE_CIERRE: readonly ColumnaDeReporte[] = [
+  col('Fecha', 'fecha', 12),
+  col('Persona', 'texto', 24),
+  col('Efectivo contado', 'monto', 14),
+  col('Yape declarado', 'monto', 14),
+  col('Transferencia declarada', 'monto', 16),
+  col('Diferencia en efectivo', 'montoConSigno', 14),
+  col('Diferencia en Yape', 'montoConSigno', 14),
+  col('Diferencia en transferencia', 'montoConSigno', 16),
+  col('Diferencia total', 'montoConSigno', 14),
+  col('Resultado', 'texto', 14),
+  col('Recibido por', 'texto', 30),
+];
+
+function filasDeCierres(cajas: readonly CajaDeReporte[]): CeldaDeReporte[][] {
+  return cajas.flatMap(({ fecha, persona, cierre }) =>
+    cierre === null
+      ? []
+      : [
+          [
+            fecha,
+            `${persona.nombres} ${persona.apellidos}`,
+            cierre.montoDeclarado,
+            cierre.declaradoYape,
+            cierre.declaradoTransferencia,
+            cierre.diferencia,
+            cierre.diferenciaYape,
+            cierre.diferenciaTransferencia,
+            cierre.diferenciaTotal,
+            NOMBRE_DE_RESULTADO[cierre.resultado],
+            cierre.recibidoPor,
+          ],
+        ],
+  );
+}
+
 export function documentoDeCierresDeCaja(
   respuesta: RespuestaCierresCaja,
   contexto: ContextoDeDocumento,
@@ -389,7 +425,25 @@ export function documentoDeCierresDeCaja(
     nombre: 'Cajas',
     tablas: [tabla(null, COLUMNAS_DE_CAJA, respuesta.cajas.map(celdasDeCaja), total)],
   };
-  return documento('Cierres de caja', respuesta, contexto, [cajas]);
+  const cierres: HojaDeReporte = {
+    nombre: 'Cierres',
+    tablas: [
+      tabla(null, COLUMNAS_DE_CIERRE, filasDeCierres(respuesta.cajas), [
+        'Total',
+        null,
+        totales.declarado,
+        totales.declaradoYape,
+        totales.declaradoTransferencia,
+        totales.diferencia,
+        totales.diferenciaYape,
+        totales.diferenciaTransferencia,
+        totales.diferenciaTotal,
+        null,
+        null,
+      ]),
+    ],
+  };
+  return documento('Cierres de caja', respuesta, contexto, [cajas, cierres]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -403,7 +457,7 @@ const COLUMNAS_DE_PAGO_YAPE: readonly ColumnaDeReporte[] = [
   col('Alumno (nombres)', 'texto', 20),
   col('Alumno (apellidos)', 'texto', 20),
   col('Concepto', 'texto', 18),
-  col('Mes', 'mes', 16),
+  col('Mes', 'texto', 16),
   col('N.° de operación', 'texto', 18),
   col('Fecha de la operación', 'fecha', 14),
   col('Monto', 'monto', 14),
@@ -429,7 +483,7 @@ export function documentoDePagosYapeTransferencia(
           pago.persona.nombres,
           pago.persona.apellidos,
           NOMBRE_DE_CONCEPTO[pago.concepto],
-          pago.mes,
+          mesesEnPalabras(pago.periodo),
           pago.numeroOperacion,
           pago.fechaOperacion,
           pago.monto,
@@ -463,91 +517,80 @@ export function documentoDePagosYapeTransferencia(
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// R9 · Uso de descuentos
+// R9 · Ajustes de monto (039, criterio 12)
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** El valor de un código en palabras: «15 %» o «S/ 20.00 fijo» (no es un monto de una celda: lo lee quien abre el Excel). */
-function valorDelCodigo(tipo: 'PORCENTAJE' | 'MONTO_FIJO', valor: string): string {
-  return tipo === 'PORCENTAJE' ? `${new Decimal(valor).toString()} %` : `S/ ${aTextoMonto(valor)} fijo`;
-}
+const nombreCompleto = (persona: { nombres: string; apellidos: string }): string =>
+  `${persona.nombres} ${persona.apellidos}`;
 
-export function documentoDeUsoDeDescuentos(
-  respuesta: RespuestaUsoDeDescuentos,
+export function documentoDeAjustesDeMonto(
+  respuesta: RespuestaAjustesDeMonto,
   contexto: ContextoDeDocumento,
 ): DocumentoDeReporte {
   const { totales } = respuesta;
-  const codigos: HojaDeReporte = {
-    nombre: 'Códigos',
+  const porPersona: HojaDeReporte = {
+    nombre: 'Por persona',
     tablas: [
       tabla(
         null,
         [
-          col('Código', 'texto', 18),
-          col('Tipo', 'texto', 14),
-          col('Valor', 'texto', 16),
-          col('Usos', 'entero', 8),
-          col('Total sin descuento', 'monto', 20),
-          col('Monto descontado', 'monto', 20),
-          col('Total cobrado', 'monto', 18),
+          col('Ajustado por', 'texto', 30),
+          col('Cobros', 'entero', 8),
+          col('Monto calculado', 'monto', 18),
+          col('Rebajas', 'monto', 14),
+          col('Recargos', 'monto', 14),
+          col('Monto cobrado', 'monto', 18),
         ],
-        respuesta.codigos.map((codigo) => [
-          codigo.codigo,
-          NOMBRE_DE_TIPO_DE_DESCUENTO[codigo.tipo],
-          valorDelCodigo(codigo.tipo, codigo.valor),
-          codigo.usos,
-          codigo.totalSinDescuento,
-          codigo.montoDescontado,
-          codigo.totalCobrado,
+        respuesta.porPersona.map((fila) => [
+          nombreCompleto(fila.ajustadoPor),
+          fila.cantidad,
+          fila.montoCalculado,
+          fila.rebajas,
+          fila.recargos,
+          fila.montoCobrado,
         ]),
-        ['Total', null, null, totales.usos, totales.totalSinDescuento, totales.montoDescontado, totales.totalCobrado],
+        ['Total', totales.cantidad, totales.montoCalculado, totales.rebajas, totales.recargos, totales.montoCobrado],
       ),
     ],
   };
-  const usos: HojaDeReporte = {
-    nombre: 'Usos',
+  const ajustes: HojaDeReporte = {
+    nombre: 'Ajustes',
     tablas: [
       tabla(
         null,
         [
           col('Fecha', 'fecha', 12),
-          col('Código', 'texto', 18),
           col('Alumno (nombres)', 'texto', 20),
           col('Alumno (apellidos)', 'texto', 20),
           col('Plan', 'texto', 22),
-          col('Mes', 'mes', 16),
+          col('Mes', 'texto', 16),
+          col('Concepto', 'texto', 14),
           col('Método', 'texto', 14),
-          col('Total sin descuento', 'monto', 20),
-          col('Monto descontado', 'monto', 20),
-          col('Total cobrado', 'monto', 18),
+          col('Monto calculado', 'monto', 18),
+          col('Monto cobrado', 'monto', 18),
+          col('Diferencia', 'monto', 14),
+          col('Motivo', 'texto', 30),
+          col('Ajustado por', 'texto', 26),
         ],
-        respuesta.usos.map((uso) => [
-          uso.fecha,
-          uso.codigo,
-          uso.alumno.nombres,
-          uso.alumno.apellidos,
-          uso.plan,
-          uso.mes,
-          NOMBRE_DE_METODO[uso.metodo],
-          uso.totalSinDescuento,
-          uso.montoDescontado,
-          uso.totalCobrado,
+        respuesta.cobros.map((cobro) => [
+          cobro.fecha,
+          cobro.alumno.nombres,
+          cobro.alumno.apellidos,
+          cobro.plan,
+          mesesEnPalabras(cobro.periodo),
+          NOMBRE_DE_CONCEPTO[cobro.concepto],
+          NOMBRE_DE_METODO[cobro.metodo],
+          cobro.montoCalculado,
+          cobro.montoCobrado,
+          cobro.diferencia,
+          cobro.motivo,
+          nombreCompleto(cobro.ajustadoPor),
         ]),
-        [
-          'Total',
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          totales.totalSinDescuento,
-          totales.montoDescontado,
-          totales.totalCobrado,
-        ],
+        ['Total', null, null, null, null, null, null, totales.montoCalculado, totales.montoCobrado, null, null, null],
       ),
     ],
   };
-  return documento('Uso de descuentos', respuesta, contexto, [codigos, usos]);
+  return documento('Ajustes de monto', respuesta, contexto, [porPersona, ajustes]);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -631,8 +674,8 @@ export function documentoDeLectura(
       return documentoDeCierresDeCaja(lectura.respuesta, completo);
     case 'PAGOS_YAPE_TRANSFERENCIA':
       return documentoDePagosYapeTransferencia(lectura.respuesta, completo);
-    case 'DESCUENTOS':
-      return documentoDeUsoDeDescuentos(lectura.respuesta, completo);
+    case 'AJUSTES_DE_MONTO':
+      return documentoDeAjustesDeMonto(lectura.respuesta, completo);
     case 'PAGOS_ENTRENADORES':
       return documentoDePagosAEntrenadores(lectura.respuesta, completo);
   }

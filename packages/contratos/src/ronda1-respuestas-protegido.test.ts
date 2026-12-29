@@ -1,4 +1,8 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
+// Actualizada por la 039a (spec 039-cobro, criterio 4; D-43, aprobada por Bryan el 23/12/2026): la vista del seguimiento no trae `esProporcional`.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23; D-43 punto 9, aprobada por Bryan el 22/12/2026): el envío lleva `horario` en vez de `claseIds`.
+// Actualizada por la 039c (spec 039-cobro, criterios 29, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): los cuerpos piden `meses` y el formulario trae `mesEnCurso` y `horas[].mesesSinCupo`.
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -148,7 +152,13 @@ describe('criterio 12 y 50: enviarInscripcionSchema valida montoMostrado con mon
         tipoSangre: TIPOS_SANGRE[0],
         contactoEmergencia: { nombre: 'Rosa Quispe', telefono: '912345678' },
       },
-      inscripcion: { planId: randomUUID(), claseIds: [randomUUID()], mes: '2026-11', montoMostrado },
+      inscripcion: {
+        planId: randomUUID(),
+        horario: [{ diaSemana: 1, horaInicio: '18:00' }],
+        mes: '2026-11',
+        meses: 1,
+        montoMostrado,
+      },
       consentimientos: { version: VERSION_CONSENTIMIENTOS, datosPersonales: true, deslinde: true },
     };
   }
@@ -194,10 +204,9 @@ describe('criterio 58 e: vistaSolicitudSchema es una unión estricta por estado'
     creadaEn: '2026-11-11T15:00:00.000Z',
     plan: { nombre: 'Plan 3 por semana' },
     clases: [clase],
-    mes: '2026-11',
+    periodo: { desde: '2026-11', hasta: '2026-11', cantidad: 1 },
     clasesTotales: 9,
     monto: '90.00',
-    esProporcional: true,
   };
   const completa = {
     ...reducida,

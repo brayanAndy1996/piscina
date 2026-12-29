@@ -1,20 +1,26 @@
-import type { ClasePublica, PlanPublico } from '@aquagestion/contratos';
+import type { DiaSemana, PlanDeInscripcion } from '@aquagestion/contratos';
 import { describe, expect, it } from 'vitest';
 import {
-  alternarClase,
   CAMPOS_INICIALES,
   type CamposInscripcion,
-  clasesParaPlan,
   construirEnvio,
   esMenor,
+  fichaSaltada,
+  hayAlgoEnLaFicha,
+  incoherenciaDeEdad,
+  mesDeLaInscripcion,
+  mesesDeLaRacha,
+  mesesPosibles,
+  textoDelMesCerrado,
+  motivoNoElegible,
   nuevaClaveDeEnvio,
   pasoDeCampo,
   pasosDeInscripcion,
-  planesParaNivel,
   validarPaso,
 } from './campos';
+import { SIN_SELECCION } from '../horario/horario';
 
-const PLAN: PlanPublico = {
+const PLAN: PlanDeInscripcion = {
   id: 'a1111111-1111-4111-8111-111111111111',
   nombre: 'Plan 2 veces',
   vecesPorSemana: 2,
@@ -24,23 +30,13 @@ const PLAN: PlanPublico = {
   diasPermitidos: [1, 3],
   franjasPermitidas: ['17:00', '18:00'],
   nivelesAplicables: ['BASICO'],
+  vigenciaInicio: null,
+  meses: ['2026-11'],
 };
 
-function clase(
-  id: string,
-  nivel: ClasePublica['nivel'],
-  diaSemana: ClasePublica['diaSemana'],
-  horaInicio: ClasePublica['horaInicio'],
-) {
-  return { id, nivel, diaSemana, horaInicio, horaFin: '20:00', cuposRestantes: 3 } satisfies ClasePublica;
+function elegir(dias: DiaSemana[], hora = '') {
+  return { ...SIN_SELECCION, dias, hora, porDia: {} };
 }
-
-const LUN_17 = clase('c1111111-1111-4111-8111-111111111111', 'BASICO', 1, '17:00');
-const LUN_18 = clase('c2222222-2222-4222-8222-222222222222', 'BASICO', 1, '18:00');
-const MIE_18 = clase('c3333333-3333-4333-8333-333333333333', 'BASICO', 3, '18:00');
-const MIE_19 = clase('c4444444-4444-4444-8444-444444444444', 'BASICO', 3, '19:00');
-const MAR_17 = clase('c5555555-5555-4555-8555-555555555555', 'BASICO', 2, '17:00');
-const INT_LUN_17 = clase('c6666666-6666-4666-8666-666666666666', 'INTERMEDIO', 1, '17:00');
 
 function campos(extra: Partial<CamposInscripcion> = {}): CamposInscripcion {
   return {
@@ -60,9 +56,18 @@ function campos(extra: Partial<CamposInscripcion> = {}): CamposInscripcion {
 const CONTEXTO = { hoy: '2026-11-20', plan: PLAN };
 
 describe('pasos y edad', () => {
-  it('el paso del apoderado solo está para menores', () => {
-    expect(pasosDeInscripcion(false)).toEqual(['datos', 'ficha', 'plan', 'foto', 'resumen']);
-    expect(pasosDeInscripcion(true)).toEqual(['datos', 'ficha', 'apoderado', 'plan', 'foto', 'resumen']);
+  it('primero a quién se inscribe; el apoderado solo está para menores y va antes de los datos (038c, criterio 45)', () => {
+    expect(pasosDeInscripcion(false)).toEqual(['quien', 'datos', 'ficha', 'plan', 'foto', 'resumen']);
+    expect(pasosDeInscripcion(true)).toEqual(['quien', 'apoderado', 'datos', 'ficha', 'plan', 'foto', 'resumen']);
+  });
+
+  it('la fecha de nacimiento se compara con lo respondido: cumplir 18 hoy es ser mayor (038c, criterio 46)', () => {
+    expect(incoherenciaDeEdad('MENOR', '2008-11-20', '2026-11-20')).toBe('ES_MAYOR');
+    expect(incoherenciaDeEdad('MENOR', '2008-11-21', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('MAYOR', '2008-11-21', '2026-11-20')).toBe('ES_MENOR');
+    expect(incoherenciaDeEdad('MAYOR', '2008-11-20', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('', '2008-11-21', '2026-11-20')).toBeNull();
+    expect(incoherenciaDeEdad('MAYOR', '', '2026-11-20')).toBeNull();
   });
 
   it('es menor según la fecha de hoy que se le da, sin usar el reloj del navegador', () => {
@@ -77,11 +82,14 @@ describe('pasos y edad', () => {
   });
 
   it('cada campo pertenece a su paso', () => {
+    expect(pasoDeCampo('quien')).toBe('quien');
+    expect(pasoDeCampo('inscripcion.mes')).toBe('plan');
+    expect(pasoDeCampo('apoderado.dni')).toBe('apoderado');
     expect(pasoDeCampo('alumno.dni')).toBe('datos');
     expect(pasoDeCampo('alumno.nivel')).toBe('plan');
     expect(pasoDeCampo('fichaMedica.contactoEmergencia.telefono')).toBe('ficha');
     expect(pasoDeCampo('apoderado')).toBe('apoderado');
-    expect(pasoDeCampo('inscripcion.claseIds')).toBe('plan');
+    expect(pasoDeCampo('inscripcion.horario')).toBe('plan');
     expect(pasoDeCampo('consentimientos.deslinde')).toBe('resumen');
   });
 });
@@ -134,13 +142,9 @@ describe('validación por paso con los esquemas compartidos', () => {
     expect(errores['alumno.fechaNacimiento']).toBe('La fecha de nacimiento no puede ser de hace más de 100 años.');
   });
 
-  it('ficha: solo el tipo de sangre es obligatorio; el contacto de emergencia es opcional (criterio 4.5)', () => {
-    const errores = validarPaso('ficha', CAMPOS_INICIALES, CONTEXTO);
-    expect(errores['fichaMedica.tipoSangre']).toBe('Elige una opción.');
-    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.nombre');
-    expect(errores).not.toHaveProperty('fichaMedica.contactoEmergencia.telefono');
-    const sinContacto = campos({ fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, tipoSangre: 'NO_SABE' } });
-    expect(validarPaso('ficha', sinContacto, CONTEXTO)).toEqual({});
+  it('ficha: para un mayor todo es opcional, también el tipo de sangre (037, criterios 4.1 y 4.6)', () => {
+    expect(validarPaso('ficha', CAMPOS_INICIALES, CONTEXTO)).toEqual({});
+    expect(validarPaso('ficha', campos(), CONTEXTO)).toEqual({});
     const bien = campos({
       fichaMedica: {
         ...CAMPOS_INICIALES.fichaMedica,
@@ -149,6 +153,76 @@ describe('validación por paso con los esquemas compartidos', () => {
       },
     });
     expect(validarPaso('ficha', bien, CONTEXTO)).toEqual({});
+  });
+
+  const APODERADO = {
+    nombres: ' Marta ',
+    apellidos: 'Quispe Rojas',
+    dni: '41234567',
+    telefono: '955443322',
+    parentesco: 'MADRE',
+    correo: '',
+  };
+
+  function deUnMenor(ficha: Partial<CamposInscripcion['fichaMedica']> = {}) {
+    return campos({
+      alumno: { ...campos().alumno, fechaNacimiento: '2014-05-10' },
+      apoderado: APODERADO,
+      fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, ...ficha },
+    });
+  }
+
+  const ENVIO = { claveIdempotencia: 'clave-1234', mes: '2026-11', meses: 1, montoMostrado: '34.00', version: 'v' };
+  const fichaDelEnvio = (valores: CamposInscripcion, menor: boolean) =>
+    (construirEnvio(valores, { ...ENVIO, menor }) as { fichaMedica: Record<string, unknown> }).fichaMedica;
+
+  it('ficha: un menor sin contacto ni «Es el apoderado» no avanza (037, criterio 4.6)', () => {
+    expect(validarPaso('ficha', deUnMenor(), CONTEXTO)).toEqual({
+      'fichaMedica.contactoEmergencia':
+        'Para un menor de edad, el contacto de emergencia es obligatorio. Puedes usar los datos del apoderado.',
+    });
+    // Un contacto a medias sigue pidiendo el otro dato.
+    expect(
+      validarPaso('ficha', deUnMenor({ contactoEmergencia: { nombre: 'Rosa Prado', telefono: '' } }), CONTEXTO),
+    ).toEqual({ 'fichaMedica.contactoEmergencia.telefono': 'Completa también el celular del contacto.' });
+  });
+
+  it('«Es el apoderado» vale sin escribir nada y envía el nombre y el celular vigentes del apoderado (criterio 4.6)', () => {
+    const marcada = deUnMenor({
+      contactoEsApoderado: true,
+      contactoEmergencia: { nombre: 'Otra persona', telefono: '' },
+    });
+    expect(validarPaso('ficha', marcada, CONTEXTO)).toEqual({});
+    expect(fichaDelEnvio(marcada, true)).toEqual({
+      contactoEmergencia: { nombre: 'Marta Quispe Rojas', telefono: '955443322' },
+    });
+  });
+
+  it('para un mayor la casilla se ignora y la ficha nunca envía la casilla (criterio 4.7)', () => {
+    const mayor = campos({
+      apoderado: APODERADO,
+      fichaMedica: { ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true },
+    });
+    expect(validarPaso('ficha', mayor, CONTEXTO)).toEqual({});
+    expect(fichaDelEnvio(mayor, false)).toEqual({});
+  });
+
+  it('el nombre completo de un apoderado de 60 y 60 letras cabe en el contacto (DT-3)', () => {
+    const largo = deUnMenor({ contactoEsApoderado: true });
+    largo.apoderado = { ...APODERADO, nombres: 'a'.repeat(60), apellidos: 'b'.repeat(60) };
+    expect(validarPaso('ficha', largo, CONTEXTO)).toEqual({});
+  });
+
+  it('hay algo en la ficha solo si se escribió algo; la casilla no cuenta; saltarla la vacía (criterio 4.7)', () => {
+    expect(hayAlgoEnLaFicha(CAMPOS_INICIALES.fichaMedica)).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true })).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, alergias: '  ' })).toBe(false);
+    expect(hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, tipoSangre: 'NO_SABE' })).toBe(true);
+    expect(
+      hayAlgoEnLaFicha({ ...CAMPOS_INICIALES.fichaMedica, contactoEmergencia: { nombre: '', telefono: '9' } }),
+    ).toBe(true);
+    expect(fichaSaltada(true)).toEqual({ ...CAMPOS_INICIALES.fichaMedica, contactoEsApoderado: true });
+    expect(fichaSaltada(false)).toEqual(CAMPOS_INICIALES.fichaMedica);
   });
 
   it('ficha: con solo uno de los dos datos del contacto se pide el otro (criterio 4.5)', () => {
@@ -171,36 +245,53 @@ describe('validación por paso con los esquemas compartidos', () => {
     ).not.toBe('Completa también el celular del contacto.');
   });
 
-  it('apoderado: el DNI no puede ser el de la persona que se inscribe', () => {
-    const apoderado = {
-      nombres: 'Marta',
-      apellidos: 'Quispe',
-      dni: '45678912',
-      telefono: '955443322',
-      parentesco: 'MADRE',
-      correo: '',
-    };
-    expect(validarPaso('apoderado', campos({ apoderado }), CONTEXTO)['apoderado.dni']).toBe(
-      'El DNI del apoderado no puede ser igual al de la persona que se inscribe.',
-    );
-    expect(validarPaso('apoderado', campos({ apoderado: { ...apoderado, dni: '41234567' } }), CONTEXTO)).toEqual({});
+  it('a quién: pide responder', () => {
+    expect(validarPaso('quien', CAMPOS_INICIALES, CONTEXTO)).toEqual({ quien: 'Elige a quién inscribes.' });
+    expect(validarPaso('quien', campos({ quien: 'MAYOR' }), CONTEXTO)).toEqual({});
   });
 
-  it('plan: pide nivel, plan y exactamente tantas clases como veces por semana', () => {
+  it('el DNI repetido se avisa en los datos del alumno, no en el apoderado (038c, criterio 47)', () => {
+    const repetido = { ...APODERADO, dni: '45678912' };
+    const deMenor = (quien: CamposInscripcion['quien']) => ({ ...deUnMenor(), quien, apoderado: repetido });
+    expect(validarPaso('apoderado', deMenor('MENOR'), CONTEXTO)).toEqual({});
+    expect(validarPaso('datos', deMenor('MENOR'), CONTEXTO)).toEqual({
+      'alumno.dni': 'Este DNI es el del apoderado. Escribe el DNI de la persona que se inscribe.',
+    });
+    // Para una persona mayor el apoderado no se envía: lo escrito antes no estorba.
+    expect(validarPaso('datos', campos({ quien: 'MAYOR', apoderado: repetido }), CONTEXTO)).toEqual({});
+  });
+
+  it('plan: pide nivel, plan, tantos días como veces por semana y la hora', () => {
     const errores = validarPaso('plan', CAMPOS_INICIALES, { hoy: CONTEXTO.hoy, plan: undefined });
     expect(errores['alumno.nivel']).toBe('Elige tu nivel.');
     expect(errores['inscripcion.planId']).toBe('Elige un plan.');
 
-    const conUna = campos({
-      alumno: { ...campos().alumno, nivel: 'BASICO' },
-      inscripcion: { planId: PLAN.id, claseIds: [LUN_17.id], mes: '' },
+    const con = (seleccion: ReturnType<typeof elegir>) =>
+      campos({
+        alumno: { ...campos().alumno, nivel: 'BASICO' },
+        inscripcion: { planId: PLAN.id, seleccion, mes: '', meses: 1 },
+      });
+    expect(validarPaso('plan', con(elegir([1])), CONTEXTO)['inscripcion.dias']).toBe('Elige 2 días.');
+    expect(validarPaso('plan', con(elegir([1, 3])), CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
+    expect(validarPaso('plan', con(elegir([1, 3], '17:00')), CONTEXTO)).toEqual({});
+    // Con dos meses y sin elegir, el mes va antes que los días (038c, criterio 48).
+    expect(validarPaso('plan', con(elegir([])), { ...CONTEXTO, mes: null })).toEqual({
+      'inscripcion.mes': 'Elige el mes.',
     });
-    expect(validarPaso('plan', conUna, CONTEXTO)['inscripcion.claseIds']).toBe('Elige 2 clases, una por día.');
-    const completo = campos({
+  });
+
+  it('plan: las horas distintas por día solo cuentan con sesión de recepción', () => {
+    const distintas = campos({
       alumno: { ...campos().alumno, nivel: 'BASICO' },
-      inscripcion: { planId: PLAN.id, claseIds: [LUN_17.id, MIE_18.id], mes: '' },
+      inscripcion: {
+        planId: PLAN.id,
+        seleccion: { dias: [1, 3], hora: '', distintas: true, porDia: { '1': '17:00', '3': '18:00' } },
+        mes: '',
+        meses: 1,
+      },
     });
-    expect(validarPaso('plan', completo, CONTEXTO)).toEqual({});
+    expect(validarPaso('plan', distintas, { ...CONTEXTO, permiteDistintas: true })).toEqual({});
+    expect(validarPaso('plan', distintas, CONTEXTO)['inscripcion.horario']).toBe('Elige la hora.');
   });
 
   it('foto: es opcional, así que el paso no pide nada', () => {
@@ -222,10 +313,12 @@ describe('cuerpo del envío', () => {
     const cuerpo = construirEnvio(campos(), {
       claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
       mes: '2026-11',
+      meses: 1,
       montoMostrado: '34.00',
       version: 'v1',
       menor: false,
     }) as Record<string, Record<string, unknown>>;
+    expect(cuerpo['inscripcion']).toMatchObject({ horario: [] });
     expect(cuerpo['alumno']).not.toHaveProperty('correo');
     expect(cuerpo['alumno']).not.toHaveProperty('direccion');
     expect(cuerpo['alumno']).not.toHaveProperty('gradoColegio');
@@ -237,6 +330,7 @@ describe('cuerpo del envío', () => {
     const datos = {
       claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
       mes: '2026-11',
+      meses: 1,
       montoMostrado: '34.00',
       version: 'v1',
       menor: false,
@@ -277,6 +371,7 @@ describe('cuerpo del envío', () => {
       {
         claveIdempotencia: 'a1111111-1111-4111-8111-111111111111',
         mes: '2026-11',
+        meses: 1,
         montoMostrado: '34.00',
         version: 'v1',
         menor: true,
@@ -292,32 +387,53 @@ describe('cuerpo del envío', () => {
   });
 });
 
-describe('oferta de planes y clases', () => {
-  it('los planes del nivel', () => {
-    expect(planesParaNivel([PLAN], 'BASICO')).toEqual([PLAN]);
-    expect(planesParaNivel([PLAN], 'AVANZADO')).toEqual([]);
-    expect(planesParaNivel([PLAN], '')).toEqual([]);
+describe('planes y meses de la oferta (038c, criterios 44 y 48; 039, criterios 28 a 30 y 50)', () => {
+  const EN_LINEA = { mes: '2026-12', enLinea: true, aviso: null } as const;
+  const CERRADO = { mes: '2026-12', enLinea: false, aviso: 'UNA_SEMANA' } as const;
+  const plan = (extra: Partial<PlanDeInscripcion>): PlanDeInscripcion => ({ ...PLAN, meses: [], ...extra });
+
+  it('desde el día 15 el mes en curso solo se puede con sesión de recepción', () => {
+    const delPlan = plan({ meses: ['2026-12', '2027-01'] });
+    expect(mesesPosibles(delPlan, EN_LINEA, false)).toEqual(['2026-12', '2027-01']);
+    expect(mesesPosibles(delPlan, CERRADO, false)).toEqual(['2027-01']);
+    expect(mesesPosibles(delPlan, CERRADO, true)).toEqual(['2026-12', '2027-01']);
   });
 
-  it('las clases del nivel en los días y franjas del plan, por día y hora', () => {
-    const todas = [MIE_18, LUN_18, MIE_19, MAR_17, INT_LUN_17, LUN_17];
-    expect(clasesParaPlan(todas, PLAN, 'BASICO').map((c) => c.id)).toEqual([LUN_17.id, LUN_18.id, MIE_18.id]);
+  it('con varios meses no se elige por la persona y con uno solo se toma', () => {
+    expect(mesDeLaInscripcion([], '')).toBeNull();
+    expect(mesDeLaInscripcion(['2027-01'], '')).toBe('2027-01');
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '')).toBeNull();
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '2027-01')).toBe('2027-01');
+    expect(mesDeLaInscripcion(['2026-12', '2027-01'], '2026-11')).toBeNull();
   });
 
-  it('una sola clase por día: otra del mismo día reemplaza a la anterior', () => {
-    const conocidas = [LUN_17, LUN_18, MIE_18];
-    expect(alternarClase([LUN_17.id], LUN_18, conocidas, 2)).toEqual([LUN_18.id]);
-    expect(alternarClase([LUN_17.id], MIE_18, conocidas, 2)).toEqual([LUN_17.id, MIE_18.id]);
-    // Quitar la elegida.
-    expect(alternarClase([LUN_17.id, MIE_18.id], MIE_18, conocidas, 2)).toEqual([LUN_17.id]);
+  it('la cantidad no pasa de los meses seguidos que hay desde el elegido', () => {
+    const posibles = ['2026-12', '2027-01', '2027-02', '2027-04'];
+    expect(mesesDeLaRacha(posibles, '2026-12', 2)).toBe(2);
+    expect(mesesDeLaRacha(posibles, '2026-12', 12)).toBe(3);
+    expect(mesesDeLaRacha(posibles, '2027-04', 5)).toBe(1);
   });
 
-  it('no agrega un día más que las veces por semana del plan', () => {
-    const viernes = clase('c7777777-7777-4777-8777-777777777777', 'BASICO', 5, '18:00');
-    const conocidas = [LUN_17, MIE_18, viernes];
-    expect(alternarClase([LUN_17.id, MIE_18.id], viernes, conocidas, 2)).toEqual([LUN_17.id, MIE_18.id]);
-    // Pero cambiar la hora de un día ya elegido sí se puede.
-    expect(alternarClase([LUN_17.id, MIE_18.id], LUN_18, [...conocidas, LUN_18], 2)).toEqual([MIE_18.id, LUN_18.id]);
+  it('el mensaje del día 15 dice cuánto falta y a quién llamar', () => {
+    expect(textoDelMesCerrado({ mes: '2026-12', enLinea: false, aviso: 'DOS_SEMANAS' }, '987 654 321')).toBe(
+      'Diciembre ya no se puede elegir en línea: faltan dos semanas para que termine. Si quieres empezar en diciembre, comunícate con la secretaria al 987 654 321.',
+    );
+    expect(textoDelMesCerrado(CERRADO, null)).toBe(
+      'Diciembre ya no se puede elegir en línea: falta una semana para que termine. Si quieres empezar en diciembre, comunícate con la academia.',
+    );
+  });
+
+  it('un plan del nivel con meses se puede elegir', () => {
+    expect(motivoNoElegible(plan({ meses: ['2026-12'] }), 'BASICO', '2026-12-22')).toBeNull();
+  });
+
+  it.each<[string, Partial<PlanDeInscripcion>, string]>([
+    ['de otro nivel', { nivelesAplicables: ['AVANZADO'], meses: ['2026-12'] }, 'Para Avanzado'],
+    ['de dos niveles más', { nivelesAplicables: ['INTERMEDIO', 'AVANZADO'] }, 'Para Intermedio y Avanzado'],
+    ['desde después de M+12', { vigenciaInicio: '2028-03-01' }, 'Desde marzo de 2028'],
+    ['sin meses y ya vigente', { vigenciaInicio: '2026-01-01' }, 'No se puede elegir por ahora'],
+  ])('un plan %s dice por qué no', (_caso, extra, motivo) => {
+    expect(motivoNoElegible(plan(extra), 'BASICO', '2026-12-22')).toBe(motivo);
   });
 });
 

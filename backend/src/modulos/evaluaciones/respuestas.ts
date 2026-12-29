@@ -1,4 +1,5 @@
 import {
+  type CampoDeLaEvaluacion,
   type Evaluacion,
   type EvaluacionParaNiveles,
   type NivelesPorEstilo,
@@ -10,8 +11,11 @@ import type { EvaluacionLeida, RecomendacionLeida } from './lectura';
 
 /** Del modelo leído a lo que dicen los contratos: el mes como `AAAA-MM` y las fechas en ISO 8601 UTC. Sin ids. */
 
+/** Los nueve campos como se leen de una evaluación confirmada o de una versión pendiente. */
+export type CamposLeidos = Pick<EvaluacionLeida, CampoDeLaEvaluacion>;
+
 /** Los nueve campos de la evaluación (los que el entrenador guarda), sin el mes ni quién la hizo. */
-export function camposDeLaEvaluacion(fila: EvaluacionLeida) {
+export function camposDeLaEvaluacion(fila: CamposLeidos) {
   return {
     crol: fila.crol,
     espalda: fila.espalda,

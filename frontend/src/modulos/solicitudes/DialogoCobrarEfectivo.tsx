@@ -4,12 +4,11 @@ import { Link } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
 import { Alerta, Aviso, Cargando, ESTILO_BOTON, IconoResultado, Modal } from '../../componentes/ui';
 import { useRecienPedida } from '../../lib/base-de-llenado';
-import { formatearSoles, sonMismoMonto } from '../../lib/dinero';
+import { formatearSoles } from '../../lib/dinero';
 import { mensajeGeneral } from '../../lib/errores';
 import { formatearFechaCalendario } from '../../lib/fechas';
 import { nuevaClaveUuid } from '../../lib/uuid';
 import { useCajaActual, useHoyEnLima } from '../caja/hooks';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { esErrorDeCambioDeSesion, useAlPerderSesion } from '../sesion/hooks';
 import { useCobrarEnEfectivo } from './hooks';
 import { esCobroSinSalida, esErrorDeCajaAlCobrar, mensajeDeCobro, totalDelCambioDeMonto } from './mensajes';
@@ -27,7 +26,7 @@ interface CobroHecho {
 
 /**
  * Cobrar una solicitud en efectivo (HU-07, criterios 13 a 19 y 54 de 007). Muestra el total que se va a cobrar y lo envía como
- * `montoMostrado`: si el administrador lo cambió mientras el diálogo estaba abierto, la API responde 409 `MONTO_CAMBIO` con el total nuevo,
+ * `montoMostrado`: si se ajustó mientras el diálogo estaba abierto, la API responde 409 `MONTO_CAMBIO` con el total nuevo,
  * que se muestra y obliga a confirmar otra vez (nunca se cobra un monto que quien cobra no vio). La clave de idempotencia se genera al abrir
  * y no cambia entre intentos, y mientras el cobro va en camino no se envía otro: un doble clic no cobra dos veces. Sin la caja de hoy
  * abierta avisa «Abre tu caja antes de cobrar» y no deja confirmar. Al terminar ofrece imprimir el ticket.
@@ -131,10 +130,6 @@ export function DialogoCobrarEfectivo({ solicitud, alCerrar }: Propiedades) {
           <span className="block text-3xl font-extrabold tabular-nums text-noche">{formatearSoles(total)}</span>
           <span className="block text-sm text-pizarra">En efectivo. El precio ya incluye IGV.</span>
         </p>
-        {/* Las líneas del descuento solo se muestran si siguen siendo las del total que se va a cobrar (un MONTO_CAMBIO trae un total nuevo). */}
-        {solicitud.descuento && sonMismoMonto(total, solicitud.descuento.total) ? (
-          <LineasDeDescuento descuento={solicitud.descuento} className="tarjeta p-3" />
-        ) : null}
 
         {!cajaRevisada && !falloLaCaja ? <Cargando texto="Revisando la caja…" variante="linea" textoVisible /> : null}
         {falloLaCaja ? (

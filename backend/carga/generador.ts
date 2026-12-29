@@ -472,9 +472,14 @@ export interface ClaseGenerada {
   readonly nivel: Nivel;
   readonly diaSemana: number;
   readonly hora: number;
-  readonly aforo: number;
   /** Índice del entrenador en `personal.entrenadores`. */
   readonly entrenador: number;
+}
+
+/** El cupo de una hora (038b): igual todos los días y para todos los niveles. */
+export interface CupoGenerado {
+  readonly hora: number;
+  readonly cupo: number;
 }
 
 export interface AlumnoGenerado {
@@ -516,6 +521,7 @@ export interface AcademiaGenerada {
   readonly apellidosMaternos: readonly string[];
   readonly personal: PersonalGenerado;
   readonly clases: readonly ClaseGenerada[];
+  readonly cupos: readonly CupoGenerado[];
   readonly alumnos: readonly AlumnoGenerado[];
 }
 
@@ -533,7 +539,7 @@ export function cantidadDeEntrenadores(alumnos: number): number {
   return Math.max(3, Math.ceil(alumnos / 50));
 }
 
-/** Los alumnos de la franja pico de una academia: el 15 % de los alumnos, con el tope de lo que caben en sus tres clases (criterio 15). */
+/** Los alumnos de la franja pico de una academia: el 15 % de los alumnos, con el tope de lo que caben en sus tres clases (criterio 15). El cupo de la hora pico es ese tope. */
 export function alumnosEnFranjaPico(alumnos: number): number {
   return Math.min(Math.round(alumnos * 0.15), 3 * 50);
 }
@@ -544,23 +550,29 @@ function aforosPosibles(alumnos: number): readonly number[] {
   return [50];
 }
 
-function armarClases(
+/** El cupo de cada hora: el de sus tres clases juntas (una por nivel). La hora pico admite las tres llenas. */
+function armarCupos(
   semilla: number,
   indiceDeAcademia: number,
   alumnos: number,
-  entrenadores: number,
   franja: FranjaPico | null,
-): ClaseGenerada[] {
-  const rng = rngDe(semilla, 'clases', indiceDeAcademia);
+): CupoGenerado[] {
+  const rng = rngDe(semilla, 'cupos', indiceDeAcademia);
   const aforos = aforosPosibles(alumnos);
+  return HORAS_DE_CLASE.map((hora) => ({
+    hora,
+    cupo: NIVELES.length * (franja && hora === franja.hora ? 50 : elegir(rng, aforos)),
+  }));
+}
+
+function armarClases(entrenadores: number): ClaseGenerada[] {
   const clases: ClaseGenerada[] = [];
   for (const diaSemana of DIAS_DE_CLASE) {
     for (const hora of HORAS_DE_CLASE) {
       NIVELES.forEach((nivel, indiceDeNivel) => {
         // Tres entrenadores distintos en la misma franja (el índice único de entrenador y bloque de la 004).
         const entrenador = (diaSemana * 7 + hora + indiceDeNivel) % entrenadores;
-        const aforo = franja && hora === franja.hora ? 50 : elegir(rng, aforos);
-        clases.push({ nivel, diaSemana, hora, aforo, entrenador });
+        clases.push({ nivel, diaSemana, hora, entrenador });
       });
     }
   }
@@ -579,26 +591,30 @@ function añadir(mapa: Map<string, number>, clave: string, cantidad = 1): void {
   mapa.set(clave, (mapa.get(clave) ?? 0) + cantidad);
 }
 
+export function claveDeHora(dia: number, hora: number): string {
+  return `${dia}|${hora}`;
+}
+
 /**
- * La ocupación de cada clase (nivel, día y hora) con los alumnos de la academia, para un mes cualquiera: todos los alumnos con matrícula
- * de ese mes ocupan las mismas clases (criterio 13: ninguna clase pasa su aforo en ningún mes).
+ * La ocupación de cada hora (día y hora) con los alumnos de la academia, de todos los niveles, para un mes cualquiera: todos los alumnos con matrícula
+ * de ese mes ocupan las mismas horas (criterio 13: ninguna hora pasa su cupo en ningún mes).
  */
-export function ocupacionPorClase(academia: AcademiaGenerada): Map<string, number> {
+export function ocupacionPorHora(academia: AcademiaGenerada): Map<string, number> {
   const ocupacion = new Map<string, number>();
   for (const alumno of academia.alumnos) {
-    for (const dia of alumno.dias) añadir(ocupacion, claveDeClase(alumno.nivel, dia, alumno.hora));
+    for (const dia of alumno.dias) añadir(ocupacion, claveDeHora(dia, alumno.hora));
   }
   return ocupacion;
 }
 
-/** Las clases que pasan su aforo (vacío si el horario es válido). */
-export function clasesQuePasanSuAforo(academia: AcademiaGenerada): string[] {
-  const ocupacion = ocupacionPorClase(academia);
+/** Las horas que pasan su cupo (vacío si el horario es válido). */
+export function horasQuePasanSuCupo(academia: AcademiaGenerada): string[] {
+  const cupos = new Map(academia.cupos.map((fila) => [fila.hora, fila.cupo]));
   const pasan: string[] = [];
-  for (const clase of academia.clases) {
-    const ocupada = ocupacion.get(claveDeClase(clase.nivel, clase.diaSemana, clase.hora)) ?? 0;
-    if (ocupada > clase.aforo)
-      pasan.push(`${clase.nivel} día ${clase.diaSemana} ${clase.hora}:00 (${ocupada} de ${clase.aforo})`);
+  for (const [clave, ocupada] of ocupacionPorHora(academia)) {
+    const [dia = '', hora = ''] = clave.split('|');
+    const cupo = cupos.get(Number(hora)) ?? 0;
+    if (ocupada > cupo) pasan.push(`día ${dia} ${hora}:00 (${ocupada} de ${cupo})`);
   }
   return pasan;
 }
@@ -636,22 +652,19 @@ interface Ubicacion {
   readonly hora: number;
 }
 
-function cabe(ocupacion: Map<string, number>, aforos: Map<string, number>, u: Ubicacion): boolean {
-  return u.dias.every(
-    (dia) =>
-      (ocupacion.get(claveDeClase(u.nivel, dia, u.hora)) ?? 0) < (aforos.get(claveDeClase(u.nivel, dia, u.hora)) ?? 0),
-  );
+function cabe(ocupacion: Map<string, number>, cupos: Map<number, number>, u: Ubicacion): boolean {
+  return u.dias.every((dia) => (ocupacion.get(claveDeHora(dia, u.hora)) ?? 0) < (cupos.get(u.hora) ?? 0));
 }
 
 function ocupar(ocupacion: Map<string, number>, u: Ubicacion): void {
-  for (const dia of u.dias) añadir(ocupacion, claveDeClase(u.nivel, dia, u.hora));
+  for (const dia of u.dias) añadir(ocupacion, claveDeHora(dia, u.hora));
 }
 
 /** Busca dónde poner a un alumno: primero al azar (hasta 40 intentos) y, si todo está lleno, recorriendo todas las posibilidades. */
 function ubicar(
   rng: Aleatorio,
   ocupacion: Map<string, number>,
-  aforos: Map<string, number>,
+  cupos: Map<number, number>,
   nivelFijo: Nivel | null,
   horaFija: number | null,
   diaObligatorio: number | null,
@@ -677,7 +690,7 @@ function ubicar(
     const hora = horaFija ?? horaAlAzar(rng);
     const { plan, dias } = elegirConPeso(rng, opciones);
     const candidata: Ubicacion = { nivel, plan, dias, hora };
-    if (cabe(ocupacion, aforos, candidata)) return candidata;
+    if (cabe(ocupacion, cupos, candidata)) return candidata;
   }
   const niveles = nivelFijo ? [nivelFijo] : NIVELES;
   const horas = horaFija ? [horaFija] : HORAS_DE_CLASE;
@@ -685,7 +698,7 @@ function ubicar(
     for (const nivel of niveles) {
       for (const { valor } of opciones) {
         const candidata: Ubicacion = { nivel, plan: valor.plan, dias: valor.dias, hora };
-        if (cabe(ocupacion, aforos, candidata)) return candidata;
+        if (cabe(ocupacion, cupos, candidata)) return candidata;
       }
     }
   }
@@ -722,8 +735,9 @@ function generarAcademia(
   const entrenadores = cantidadDeEntrenadores(cantidadDeAlumnos);
   const dnisUsados = new Set<string>();
   const equipo = personal(semilla, indice, entrenadores, dnisUsados);
-  const clases = armarClases(semilla, indice, cantidadDeAlumnos, entrenadores, franja);
-  const aforos = new Map(clases.map((clase) => [claveDeClase(clase.nivel, clase.diaSemana, clase.hora), clase.aforo]));
+  const clases = armarClases(entrenadores);
+  const cupos = armarCupos(semilla, indice, cantidadDeAlumnos, franja);
+  const cupoDeHora = new Map(cupos.map((fila) => [fila.hora, fila.cupo]));
   const ocupacion = new Map<string, number>();
   const { anio: anioActual } = momentoEnLima(p.ahora);
 
@@ -756,7 +770,7 @@ function generarAcademia(
     }
   }
 
-  // Los alumnos de la franja pico primero: ocupan sus clases antes que nadie y por eso nunca pasan el aforo (criterio 15).
+  // Los alumnos de la franja pico primero: ocupan su hora antes que nadie y por eso nunca pasan el cupo (criterio 15).
   const niveles = NIVELES;
   const alumnos: AlumnoGenerado[] = [];
   for (let i = 0; i < cantidadDeAlumnos; i += 1) {
@@ -767,7 +781,7 @@ function generarAcademia(
     const ubicacion = ubicar(
       rng,
       ocupacion,
-      aforos,
+      cupoDeHora,
       enFranjaPico ? (niveles[i % niveles.length] as Nivel) : null,
       enFranjaPico && franja ? franja.hora : null,
       enFranjaPico && franja ? franja.diaSemana : null,
@@ -828,6 +842,7 @@ function generarAcademia(
     apellidosMaternos: apellidosMaternosDe(indice),
     personal: equipo,
     clases,
+    cupos,
     alumnos,
   };
 }

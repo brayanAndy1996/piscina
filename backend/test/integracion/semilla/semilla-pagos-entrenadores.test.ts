@@ -109,7 +109,7 @@ describe('semilla: pagos a entrenadores de ejemplo (criterio 26)', () => {
   );
 
   it(
-    'la caja de ejemplo no cambia: sigue con su único egreso menor y sin movimientos de pago a entrenadores (DT-18); el único otro movimiento es el ajuste de ejemplo de la 030',
+    'la caja de ejemplo no cambia: sigue con su único egreso menor y sin movimientos de pago a entrenadores (DT-18); los otros movimientos son el ajuste de ejemplo de la 030 la renovación con rebaja de la 039 y el pago de la cuenta por reactivar de la 043a',
     async () => {
       expect(ejecutarComando('db:semilla', variables()).estado).toBe(0);
       const delfinesId = await idDe('delfines');
@@ -121,7 +121,13 @@ describe('semilla: pagos a entrenadores de ejemplo (criterio 26)', () => {
         { academiaId: delfinesId },
       );
 
-      expect((rows as { concepto: string }[]).map((fila) => fila.concepto).sort()).toEqual(['AJUSTE', 'EGRESO_MENOR']);
+      expect((rows as { concepto: string }[]).map((fila) => fila.concepto).sort()).toEqual([
+        'AJUSTE',
+        'EGRESO_MENOR',
+        'MENSUALIDAD',
+        // 043a, criterio 21: el efectivo de la cuenta de ejemplo por reactivar.
+        'MENSUALIDAD',
+      ]);
     },
     TIMEOUT,
   );

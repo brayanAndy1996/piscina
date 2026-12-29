@@ -1,4 +1,8 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
+// Actualizada por la 039a (spec 039-cobro, criterio 13; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R1 cambia el bloque `descuentos` por `ajustes`.
+// Actualizada por la 040 (spec 040-cierre-caja, criterios 5, 18 y 20): R3 suma los declarados y las diferencias de Yape y transferencia, la total y quién recibió; el resultado es el de los tres métodos
+// (con `MIXTO`), los totales cuentan las cajas que no cuadran y el Excel suma la hoja «Cierres».
 import type ExcelJS from 'exceljs';
 import { expect } from 'vitest';
 import { centimos, montoTexto, type Objeto } from './caja';
@@ -42,14 +46,15 @@ import {
   NOMBRE_DEL_REPORTE,
   type SembradoDeAcademia,
   sumarTextos,
+  totalesDeAjustes,
 } from './reportes';
+import { periodoDe } from './periodo';
 
 /**
  * Las comprobaciones de la forma y de las cifras de R1, R2 y R3 contra el modelo de referencia (`reportes.ts`): lo que recibe cada lector, calculado aparte en
  * céntimos enteros a partir de lo sembrado. Solo usan el contrato de la sección «Contrato» de `spec.md`.
  *
- * Suposición: en el sembrado, todo cobro con código usa la matrícula de apoyo de las utilidades de la 007 (precio S/ 120.00, 12 clases de 12), así que su total sin
- * descuento es S/ 120.00 (criterio 19: `totalACobrar` de la 015).
+ * En el sembrado, todo cobro con el monto ajustado usa la matrícula de apoyo de las utilidades de la 007 (precio S/ 120.00), así que su monto calculado es S/ 120.00.
  */
 
 export type PersonasPorId = Readonly<Record<string, { nombres: string; apellidos: string }>>;
@@ -64,8 +69,6 @@ export function personasDeEscenario(e: EscenarioPagos): PersonasPorId {
     ]),
   );
 }
-
-const TOTAL_SIN_DESCUENTO_DE_APOYO = '120.00';
 
 /** Las claves de una fila de montos más las que se indiquen, ordenadas. */
 const clavesDeMontosMas = (...otras: string[]): string[] => [...CLAVES_DE_MONTOS, ...otras].sort();
@@ -131,7 +134,7 @@ export function comprobarCabecera(
 // R1
 // ---------------------------------------------------------------------------------------------------------------------
 
-/** R1 contra el modelo: forma exacta, totales por método y concepto, días, semanas, meses, descuentos, egresos y neto. */
+/** R1 contra el modelo: forma exacta, totales por método y concepto, días, semanas, meses, ajustes, egresos y neto. */
 export function comprobarR1(cuerpo: Objeto, a: SembradoDeAcademia, f: FiltroDeModelo, alcance: Alcance): void {
   expect(claves(cuerpo)).toEqual(CLAVES_R1);
   comprobarCabecera(cuerpo, 'ingresos', f, alcance);
@@ -209,15 +212,9 @@ export function comprobarR1(cuerpo: Objeto, a: SembradoDeAcademia, f: FiltroDeMo
     );
   }
 
-  const conCodigo = ingresos.filter((m) => m.codigo !== null);
-  const totalCobrado = sumarTextos('0.00', ...conCodigo.map((m) => m.monto));
-  const sinDescuento = sumarTextos('0.00', ...conCodigo.map(() => TOTAL_SIN_DESCUENTO_DE_APOYO));
-  expect(cuerpo['descuentos']).toEqual({
-    cantidad: conCodigo.length,
-    totalSinDescuento: sinDescuento,
-    montoDescontado: montoTexto(centimos(sinDescuento) - centimos(totalCobrado)),
-    totalCobrado,
-  });
+  expect(cuerpo['ajustes'], 'los totales de los ajustes de monto (039, criterio 13)').toEqual(
+    totalesDeAjustes(ingresos),
+  );
 
   const bloqueDeEgresos = cuerpo['egresos'] as Objeto;
   expect(claves(bloqueDeEgresos)).toEqual(['porConcepto', 'total']);
@@ -275,10 +272,10 @@ export function comprobarR2(
     else expect(typeof cobro['numeroOperacion'], contexto).toBe('string');
     if (esperado.concepto === 'AJUSTE') {
       expect(cobro['plan'], contexto).toBeNull();
-      expect(cobro['mes'], contexto).toBeNull();
+      expect(cobro['periodo'], contexto).toBeNull();
     } else if (esperado.concepto !== 'CLASE_PARTICULAR') {
       expect(typeof cobro['plan'], contexto).toBe('string');
-      expect(cobro['mes'], contexto).toBe('2026-11');
+      expect(cobro['periodo'], contexto).toEqual(periodoDe('2026-11'));
     }
   }
   const ingresos = ingresosDe(movimientos);
@@ -305,9 +302,19 @@ const tresMetodos = (valor: unknown): { efectivo: unknown; yape: unknown; transf
   return { efectivo: objeto['efectivo'], yape: objeto['yape'], transferencia: objeto['transferencia'] };
 };
 
-export function resultadoDe(diferencia: string): 'CUADRA' | 'SOBRANTE' | 'FALTANTE' {
-  const centimosDeDiferencia = centimos(diferencia);
-  return centimosDeDiferencia === 0n ? 'CUADRA' : centimosDeDiferencia > 0n ? 'SOBRANTE' : 'FALTANTE';
+/** El resultado por las diferencias de los tres métodos (spec 040, «Definiciones»): la diferencia total no decide. */
+export function resultadoDe(...diferencias: string[]): 'CUADRA' | 'SOBRANTE' | 'FALTANTE' | 'MIXTO' {
+  const sobra = diferencias.some((diferencia) => centimos(diferencia) > 0n);
+  const falta = diferencias.some((diferencia) => centimos(diferencia) < 0n);
+  return sobra && falta ? 'MIXTO' : sobra ? 'SOBRANTE' : falta ? 'FALTANTE' : 'CUADRA';
+}
+
+/** Las tres diferencias y la total de una caja cerrada del modelo. */
+export function diferenciasDe(caja: CajaModelo) {
+  const efectivo = caja.diferencia as string;
+  const yape = caja.diferenciaYape as string;
+  const transferencia = caja.diferenciaTransferencia as string;
+  return { efectivo, yape, transferencia, total: sumarTextos('0.00', efectivo, yape, transferencia) };
 }
 
 /** Las cajas visibles en el orden de R3: fecha, hora de apertura e id. */
@@ -358,7 +365,16 @@ export function comprobarR3(
       expect(claves(cierre), contexto).toEqual([...CLAVES_DE_CIERRE_R3].sort());
       expect(cierre['montoDeclarado'], contexto).toBe(esperada.declarado);
       expect(cierre['diferencia'], contexto).toBe(esperada.diferencia);
-      expect(cierre['resultado'], contexto).toBe(resultadoDe(esperada.diferencia as string));
+      const diferencias = diferenciasDe(esperada);
+      expect(cierre['declaradoYape'], contexto).toBe(esperada.declaradoYape);
+      expect(cierre['declaradoTransferencia'], contexto).toBe(esperada.declaradoTransferencia);
+      expect(cierre['diferenciaYape'], contexto).toBe(diferencias.yape);
+      expect(cierre['diferenciaTransferencia'], contexto).toBe(diferencias.transferencia);
+      expect(cierre['diferenciaTotal'], contexto).toBe(diferencias.total);
+      expect(cierre['recibidoPor'], contexto).toBe(esperada.recibidoPor);
+      expect(cierre['resultado'], contexto).toBe(
+        resultadoDe(diferencias.efectivo, diferencias.yape, diferencias.transferencia),
+      );
       expect(cierre['tardio'], contexto).toBe(false);
       expect(cierre['cerradoPor'], contexto).toEqual(personas[esperada.cerradaPor as string]);
       expect(new Date(String(cierre['cerradoEn'])).getTime(), contexto).toBe((esperada.cerradoEn as Date).getTime());
@@ -388,6 +404,18 @@ export function comprobarR3(
   });
   expect(totales['declarado']).toBe(sumarTextos('0.00', ...cerradas.map((caja) => caja.declarado as string)));
   expect(totales['diferencia']).toBe(sumarTextos('0.00', ...cerradas.map((caja) => caja.diferencia as string)));
+  const sumaDeCerradas = (valor: (caja: CajaModelo) => string) => sumarTextos('0.00', ...cerradas.map(valor));
+  expect(totales['declaradoYape']).toBe(sumaDeCerradas((caja) => caja.declaradoYape as string));
+  expect(totales['declaradoTransferencia']).toBe(sumaDeCerradas((caja) => caja.declaradoTransferencia as string));
+  expect(totales['diferenciaYape']).toBe(sumaDeCerradas((caja) => diferenciasDe(caja).yape));
+  expect(totales['diferenciaTransferencia']).toBe(sumaDeCerradas((caja) => diferenciasDe(caja).transferencia));
+  expect(totales['diferenciaTotal']).toBe(sumaDeCerradas((caja) => diferenciasDe(caja).total));
+  expect(totales['cajasConDiferencia']).toBe(
+    cerradas.filter((caja) => {
+      const d = diferenciasDe(caja);
+      return resultadoDe(d.efectivo, d.yape, d.transferencia) !== 'CUADRA';
+    }).length,
+  );
 }
 
 export { CERO as MONTOS_EN_CERO };
@@ -414,6 +442,7 @@ const PALABRAS: Readonly<Record<string, string>> = {
   CUADRA: 'cuadra',
   SOBRANTE: 'sobrante',
   FALTANTE: 'faltante',
+  MIXTO: 'sobra y falta',
 };
 
 const montosDeJson = (fila: Objeto, campos: readonly string[]): number[] =>
@@ -448,7 +477,7 @@ function sinCodigosCrudos(fila: FilaLeida, contexto: string) {
   for (const celda of fila.celdas) {
     if (typeof celda.valor === 'string')
       expect(celda.valor, `${contexto}: los conceptos y métodos van en palabras`).not.toMatch(
-        /^(INSCRIPCION|MENSUALIDAD|CLASE_PARTICULAR|AJUSTE|EFECTIVO|YAPE|TRANSFERENCIA|CUADRA|SOBRANTE|FALTANTE|ABIERTA|CERRADA)$/,
+        /^(INSCRIPCION|MENSUALIDAD|CLASE_PARTICULAR|AJUSTE|EFECTIVO|YAPE|TRANSFERENCIA|CUADRA|SOBRANTE|FALTANTE|MIXTO|ABIERTA|CERRADA)$/,
       );
   }
 }
@@ -502,12 +531,74 @@ export function comprobarExcelDeR2(libro: ExcelJS.Workbook, json: Objeto): void 
   }
 }
 
-/** El Excel de R3 coincide con su JSON: cada caja con sus montos y su cierre, y la fila «Total». */
+/**
+ * La hoja «Cierres» del Excel de R3 (spec 040, criterio 20): una fila con montos por cada caja cerrada, en el orden del JSON (fecha, persona, los tres declarados, las cuatro diferencias, resultado y
+ * recibido por) y la fila «Total». Las cajas abiertas, si aparecen, no llevan montos.
+ */
+export function comprobarHojaDeCierres(libro: ExcelJS.Workbook, json: Objeto): void {
+  const cerradas = (json['cajas'] as Objeto[]).filter((caja) => caja['cierre'] !== null);
+  const hoja = hojaDe(libro, 'Cierres');
+  const filas = filasDeDatos(hoja);
+  expect(filas, 'Cierres: una fila por caja cerrada').toHaveLength(cerradas.length);
+  for (const [i, caja] of cerradas.entries()) {
+    const fila = filas[i] as (typeof filas)[number];
+    const contexto = `Cierres, fila ${i + 1}`;
+    const cierre = caja['cierre'] as Objeto;
+    expect(ordenados(montosDeLaFila(fila)), `${contexto}: tres declarados y cuatro diferencias`).toEqual(
+      ordenados(
+        montosDeJson(cierre, [
+          'montoDeclarado',
+          'declaradoYape',
+          'declaradoTransferencia',
+          'diferencia',
+          'diferenciaYape',
+          'diferenciaTransferencia',
+          'diferenciaTotal',
+        ]),
+      ),
+    );
+    expect(fechasDeLaFila(fila), `${contexto}: la fecha de la caja`).toContain(String(caja['fecha']));
+    const persona = caja['persona'] as Objeto;
+    filaConTodo(
+      fila,
+      [
+        String(persona['nombres']),
+        String(persona['apellidos']),
+        PALABRAS[String(cierre['resultado'])],
+        String(cierre['recibidoPor']),
+      ],
+      contexto,
+    );
+    sinCodigosCrudos(fila, contexto);
+  }
+  const total = filaDeTotal(hoja);
+  expect(total, 'la fila «Total» de Cierres').toBeDefined();
+  expect(ordenados(montosDeLaFila(total as NonNullable<typeof total>)), 'el total de Cierres').toEqual(
+    ordenados(
+      montosDeJson(json['totales'] as Objeto, [
+        'declarado',
+        'declaradoYape',
+        'declaradoTransferencia',
+        'diferencia',
+        'diferenciaYape',
+        'diferenciaTransferencia',
+        'diferenciaTotal',
+      ]),
+    ),
+  );
+}
+
+/** El Excel de R3 coincide con su JSON: cada caja con sus montos y su cierre, la fila «Total» y la hoja «Cierres». */
 export function comprobarExcelDeR3(libro: ExcelJS.Workbook, json: Objeto): void {
-  comprobarHojas(libro, ['Cajas']);
+  comprobarHojas(libro, ['Cajas', 'Cierres']);
   comprobarQueLosMontosSonNumeros(libro);
   const cajas = json['cajas'] as Objeto[];
   const hoja = hojaDe(libro, 'Cajas');
+  const encabezados = filasDe(hoja).map((fila) => sinTildes(textoDeLaFila(fila)));
+  expect(
+    encabezados.some((texto) => texto.includes('efectivo contado') && texto.includes('diferencia en efectivo')),
+    'los títulos «Efectivo contado» y «Diferencia en efectivo» de la hoja Cajas',
+  ).toBe(true);
   const filas = filasDeDatos(hoja);
   expect(filas, 'una fila por caja, sin filas de más ni de menos').toHaveLength(cajas.length);
   for (const [i, caja] of cajas.entries()) {
@@ -560,6 +651,7 @@ export function comprobarExcelDeR3(libro: ExcelJS.Workbook, json: Objeto): void 
     ]).falta,
     'la fila «Total» de Cajas',
   ).toEqual([]);
+  comprobarHojaDeCierres(libro, json);
 }
 
 /** El Excel de R1 coincide con su JSON: resumen, días, semanas y meses. */
@@ -567,14 +659,15 @@ export function comprobarExcelDeR1(libro: ExcelJS.Workbook, json: Objeto): void 
   comprobarHojas(libro, ['Resumen', 'Por día', 'Por semana', 'Por mes']);
   comprobarQueLosMontosSonNumeros(libro);
   const ingresos = json['ingresos'] as Objeto;
-  const descuentos = json['descuentos'] as Objeto;
+  const ajustes = json['ajustes'] as Objeto;
   const egresos = json['egresos'] as Objeto | null;
   const esperados = [
     ...montosDeJson(ingresos['total'] as Objeto, CAMPOS_DE_MONTOS),
     ...(ingresos['porConcepto'] as Objeto[]).flatMap((fila) => montosDeJson(fila, CAMPOS_DE_MONTOS)),
-    numeroDe(descuentos['totalSinDescuento']),
-    numeroDe(descuentos['montoDescontado']),
-    numeroDe(descuentos['totalCobrado']),
+    numeroDe(ajustes['montoCalculado']),
+    numeroDe(ajustes['rebajas']),
+    numeroDe(ajustes['recargos']),
+    numeroDe(ajustes['montoCobrado']),
     ...(egresos
       ? [numeroDe(egresos['total']), ...(egresos['porConcepto'] as Objeto[]).map((fila) => numeroDe(fila['monto']))]
       : []),

@@ -1,9 +1,18 @@
-import type { Caja, CierreCaja, MetodoPago, MovimientoCaja, PersonaCaja, ResumenCaja } from '@aquagestion/contratos';
+import {
+  type Caja,
+  type CierreCaja,
+  type ClaveDenominacion,
+  type MetodoPago,
+  type MovimientoCaja,
+  type PersonaCaja,
+  type ResumenCaja,
+} from '@aquagestion/contratos';
 import { aDecimal, aTextoMonto } from '../../comun/dinero';
 import { fechaDeBase, fechaDeBaseONula } from '../../comun/fechas';
 import { Decimal, type TransaccionAcademia } from '../../infraestructura/prisma';
+import { desgloseDeFila, montosDelCierre } from './dominio/cierre';
 import { esDeOtroDia } from './dominio/dia';
-import { calcularDiferencia, calcularResumen, type MontosPorMetodo, type ResumenDeMontos } from './dominio/esperado';
+import { calcularResumen, type MontosPorMetodo, type ResumenDeMontos } from './dominio/esperado';
 
 /**
  * Lectura de la caja (spec 006, criterios 25 y 28): la caja con su resumen, sus movimientos y sus cierres, con una consulta por parte y dentro
@@ -109,7 +118,10 @@ interface FilaDeMovimiento {
   corregida_por_apellidos: string | null;
 }
 
-interface FilaDeCierre {
+interface FilaDeCierre extends Record<ClaveDenominacion, number> {
+  declarado_yape: string;
+  declarado_transferencia: string;
+  recibido_por: string;
   numero: number;
   cerrado_por_id: string;
   cerrado_por_nombres: string;
@@ -122,7 +134,6 @@ interface FilaDeCierre {
   egresos_efectivo: string;
   esperado_efectivo: string;
   monto_declarado: string;
-  diferencia: string;
   observacion: string | null;
   tardio: boolean;
   movimientos_hasta: number;
@@ -167,8 +178,6 @@ function movimientoDeFila(fila: FilaDeMovimiento): MovimientoCaja {
 }
 
 function cierreDeFila(fila: FilaDeCierre): CierreCaja {
-  const esperado = aDecimal(fila.esperado_efectivo);
-  const { resultado } = calcularDiferencia(aDecimal(fila.monto_declarado), esperado);
   const reabiertoEn = fechaDeBaseONula(fila.reabierto_en);
   return {
     numero: fila.numero,
@@ -182,13 +191,12 @@ function cierreDeFila(fila: FilaDeCierre): CierreCaja {
     },
     egresos: { efectivo: aTextoMonto(fila.egresos_efectivo) },
     esperado: {
-      efectivo: aTextoMonto(esperado),
+      efectivo: aTextoMonto(fila.esperado_efectivo),
       yape: aTextoMonto(fila.ingresos_yape),
       transferencia: aTextoMonto(fila.ingresos_transferencia),
     },
-    montoDeclarado: aTextoMonto(fila.monto_declarado),
-    diferencia: aTextoMonto(fila.diferencia),
-    resultado,
+    desglose: desgloseDeFila(fila),
+    ...montosDelCierre(fila),
     observacion: fila.observacion,
     tardio: fila.tardio,
     movimientosHasta: fila.movimientos_hasta,
@@ -243,7 +251,11 @@ export async function leerCaja(tx: TransaccionAcademia, cajaId: string, ahora: D
            k.ingresos_efectivo::text AS ingresos_efectivo, k.ingresos_yape::text AS ingresos_yape,
            k.ingresos_transferencia::text AS ingresos_transferencia, k.egresos_efectivo::text AS egresos_efectivo,
            k.esperado_efectivo::text AS esperado_efectivo, k.monto_declarado::text AS monto_declarado,
-           k.diferencia::text AS diferencia, k.observacion, k.tardio, k.movimientos_hasta,
+           k.observacion, k.tardio, k.movimientos_hasta, k.declarado_yape::text AS declarado_yape,
+           k.declarado_transferencia::text AS declarado_transferencia, k.recibido_por,
+           k.moneda_010::int AS moneda010, k.moneda_020::int AS moneda020, k.moneda_050::int AS moneda050, k.moneda_1::int AS moneda1,
+           k.moneda_2::int AS moneda2, k.moneda_5::int AS moneda5, k.billete_10::int AS billete10, k.billete_20::int AS billete20,
+           k.billete_50::int AS billete50, k.billete_100::int AS billete100, k.billete_200::int AS billete200,
            k.reabierto_por::text AS reabierto_por_id, rp.nombres AS reabierto_por_nombres,
            rp.apellidos AS reabierto_por_apellidos, k.reabierto_en, k.motivo_reapertura
       FROM cierres_caja k

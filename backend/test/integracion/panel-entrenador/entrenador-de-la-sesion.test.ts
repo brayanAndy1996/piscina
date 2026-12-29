@@ -1,4 +1,5 @@
 // spec: 012-panel-entrenador (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2 y 5; D-43, punto 16): la ficha de un alumno de otro entrenador pasa de 404 a 200 con `clases: []` (con los mismos agregados, idéntica); su asistencia sigue en 404. El 404 de la ficha se comprueba ahora con un alumno de B).
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -6,6 +7,7 @@ import {
   crearAlumnoDe012,
   conParametro,
   type EscenarioDelEntrenador,
+  fichaDelEntrenadorDe,
   prepararEscenarioDelEntrenador,
   RUTA_MI_HORARIO,
   rutaMiAlumno,
@@ -25,6 +27,7 @@ describe('el entrenador sale de la sesión (criterio 3)', () => {
   let sesiones: ReturnType<typeof sesionesDe012>;
   let deE1: AlumnoDeAsistencia;
   let deE2: AlumnoDeAsistencia;
+  let deB: AlumnoDeAsistencia;
 
   beforeAll(async () => {
     ctx = await crearAppCarnet();
@@ -32,6 +35,7 @@ describe('el entrenador sale de la sesión (criterio 3)', () => {
     sesiones = sesionesDe012(ctx, esc);
     deE1 = await crearAlumnoDe012(esc, { claseIds: [esc.c1.id], nombres: 'Ana', apellidos: 'DeElenaZq' });
     deE2 = await crearAlumnoDe012(esc, { claseIds: [esc.c2.id], nombres: 'Bruno', apellidos: 'DeZulemaZq' });
+    deB = await crearAlumnoDe012(esc, { academia: 'B', claseIds: [esc.e.lunesB.id], nombres: 'Cora' });
   }, 60_000);
   afterAll(async () => {
     await ctx?.cerrarTodo();
@@ -128,25 +132,35 @@ describe('el entrenador sale de la sesión (criterio 3)', () => {
     });
 
     it.each([
-      ['GET /api/mis-alumnos/{id}', rutaMiAlumno],
-      ['GET /api/mis-alumnos/{id}/asistencias', (id: string) => rutaMiAsistencia(id, '2026-11')],
-    ])(
-      '%s con un alumno de E2 sigue en 404 aunque la petición diga que es E2, la clase de E2 o la academia',
-      async (_nombre, ruta) => {
+      ['GET /api/mis-alumnos/{id}', rutaMiAlumno, 200],
+      ['GET /api/mis-alumnos/{id}/asistencias', (id: string) => rutaMiAsistencia(id, '2026-11'), 404],
+    ] as const)(
+      '%s con un alumno de E2 da lo mismo (la ficha, sin clases; la asistencia, 404) aunque la petición diga que es E2, la clase de E2 o la academia',
+      async (_nombre, ruta, esperado) => {
         const base = await pedirCrudo(ctx.app, 'GET', ruta(deE2.alumnoId), { cookie: sesiones.e1 });
-        expect([base.status, codigoDe(base)], base.texto.slice(0, 200)).toEqual([404, 'NO_ENCONTRADO']);
+        expect(base.status, base.texto.slice(0, 200)).toBe(esperado);
+        if (esperado === 200) expect(fichaDelEntrenadorDe(base).clases).toEqual([]);
+        else expect(codigoDe(base)).toBe('NO_ENCONTRADO');
 
         for (const variante of variantesDe(esc.E2.id, deE2.alumnoId, esc.c2.id)) {
           const respuesta = await pedirVariante(variante, ruta(deE2.alumnoId), sesiones.e1);
 
-          expect([respuesta.status, respuesta.texto], variante.nombre).toEqual([404, base.texto]);
+          expect([respuesta.status, respuesta.texto], variante.nombre).toEqual([esperado, base.texto]);
         }
       },
     );
+
+    it('la ficha de un alumno de B sigue en 404 aunque la petición diga la academia B, su entrenador o su clase', async () => {
+      for (const variante of variantesDe(esc.E2.id, deB.alumnoId, esc.e.lunesB.id)) {
+        const respuesta = await pedirVariante(variante, rutaMiAlumno(deB.alumnoId), sesiones.e1);
+
+        expect([respuesta.status, codigoDe(respuesta)], variante.nombre).toEqual([404, 'NO_ENCONTRADO']);
+      }
+    });
   });
 
   describe('con la sesión de E2, los agregados con el id de E1 no cambian ninguna respuesta', () => {
-    it('GET /api/mi-horario, y el alumno de E1 sigue en 404 para E2', async () => {
+    it('GET /api/mi-horario, y del alumno de E1 E2 solo tiene la ficha sin clases: su asistencia sigue en 404', async () => {
       const base = await pedirCrudo(ctx.app, 'GET', RUTA_MI_HORARIO, { cookie: sesiones.e2 });
       expect(base.status, base.texto.slice(0, 300)).toBe(200);
       expect(base.texto).toContain(deE2.alumnoId);
@@ -156,8 +170,10 @@ describe('el entrenador sale de la sesión (criterio 3)', () => {
         const respuesta = await pedirVariante(variante, RUTA_MI_HORARIO, sesiones.e2);
         expect([respuesta.status, respuesta.texto], variante.nombre).toEqual([200, base.texto]);
 
-        const ajeno = await pedirVariante(variante, rutaMiAlumno(deE1.alumnoId), sesiones.e2);
-        expect([ajeno.status, codigoDe(ajeno)], `${variante.nombre}: el alumno de E1`).toEqual([404, 'NO_ENCONTRADO']);
+        const ficha = await pedirVariante(variante, rutaMiAlumno(deE1.alumnoId), sesiones.e2);
+        expect(fichaDelEntrenadorDe(ficha).clases, `${variante.nombre}: la ficha del alumno de E1`).toEqual([]);
+        const ajeno = await pedirVariante(variante, rutaMiAsistencia(deE1.alumnoId, '2026-11'), sesiones.e2);
+        expect([ajeno.status, codigoDe(ajeno)], `${variante.nombre}: su asistencia`).toEqual([404, 'NO_ENCONTRADO']);
       }
     });
   });

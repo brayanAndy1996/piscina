@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 6 a 8 y P4; D-43 punto 9, aprobada por Bryan el 22/12/2026): desactivar la clase ya no quita la sesión: el día y la hora siguen en el horario del alumno, que marca sin clase (antes `FUERA_DE_HORARIO` con `claseDeHoy` null). No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
@@ -23,7 +24,7 @@ import {
 // Criterio 9 (crítico, D-16, HU-14): solo mientras dura la clase, con la ventana `[inicio, fin)` en America/Lima. Con `RELOJ` fijo, para la clase de 18:00 a 19:00 del alumno: 17:59:59.999 responde `FUERA_DE_HORARIO` con `detalles.claseDeHoy`
 // `{ horaInicio: '18:00', horaFin: '19:00' }`; 18:00:00.000 y 18:59:59.999 registran; 19:00:00.000 responde `FUERA_DE_HORARIO`. Para la de 19:00 a 20:00: 19:00:00.000 registra y 20:00:00.000 no. Un día sin clase suya responde `FUERA_DE_HORARIO` con `claseDeHoy: null`.
 // La clase de otro nivel o de otro alumno a la misma hora no cuenta: solo la de su matrícula (la asistencia en otro horario es de la 020, HU-38). Todo con el proceso en UTC y en Asia/Tokyo.
-// Casos límite: el alumno que llega antes de su clase (17:55) recibe el aviso amarillo con la hora de inicio y puede volver a escanear desde las 18:00 (DR-5); una clase desactivada no cuenta como clase del día. Lecturas estrictas elegidas: la ventana es la misma por las dos vías
+// Casos límite: el alumno que llega antes de su clase (17:55) recibe el aviso amarillo con la hora de inicio y puede volver a escanear desde las 18:00 (DR-5); una clase desactivada deja la sesión sin clase. Lecturas estrictas elegidas: la ventana es la misma por las dos vías
 // (QR y manual); un rechazo por horario no escribe, no descuenta ni audita; llegar a las 18:59:59.999 es válido (tarde), porque la puntualidad (criterio 10) no cierra la ventana.
 
 const ZONA_ORIGINAL = process.env['TZ'];
@@ -222,14 +223,15 @@ describe.each(['UTC', 'Asia/Tokyo'])(
         expect((await asistenciasDe(esc.e.A.id, alumno.alumnoId))[0]?.clase_id).toBe(esc.e.intermedioLunes.id);
       });
 
-      it('criterio 9 («Clase desactivada»): una clase desactivada no cuenta como clase del día: FUERA_DE_HORARIO con claseDeHoy null', async () => {
+      it('criterio 9 («Clase desactivada», 038a P4): el día y la hora siguen en su horario: se marca sin clase (201, `clase.id` null y la fila con `clase_id` nulo)', async () => {
         const alumno = await crearAlumnoDeAsistencia(ctx, esc);
         await desactivarClase(esc.e.A.id, esc.e.lunes.id);
         const cookie = en(ctx, esc, enLima(LUNES, '18:30')).secretaria;
 
-        const detalles = rechazoDe(await marcar(ctx, 'QR', cookie, alumno), 'FUERA_DE_HORARIO', 'AMARILLA');
+        const resultado = resultadoDe(await marcar(ctx, 'QR', cookie, alumno), 201);
 
-        expect(detalles.claseDeHoy).toBeNull();
+        expect(resultado.clase).toMatchObject({ id: null, horaInicio: '18:00', horaFin: '19:00' });
+        expect((await asistenciasDe(esc.e.A.id, alumno.alumnoId)).map((fila) => fila.clase_id)).toEqual([null]);
       });
     });
 

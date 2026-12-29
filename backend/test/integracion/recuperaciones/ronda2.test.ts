@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -58,7 +59,7 @@ describe('a una misma hora, una sola falta y la sesión que P-1 elige (017b, ron
     });
     await ejecutarComo(
       'propietario',
-      'UPDATE matricula_clases SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
+      'UPDATE matricula_horarios SET agregada_en = $3 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid',
       [A(), alumno.matriculaId, enLima('2026-11-26', '10:00')],
       { academiaId: A() },
     );
@@ -168,7 +169,9 @@ describe('a una misma hora, una sola falta y la sesión que P-1 elige (017b, ron
       const alumno = await alumnoQueRenueva();
       await ejecutarComo(
         'propietario',
-        'UPDATE matricula_clases SET agregada_en = $4 WHERE academia_id = $1::uuid AND matricula_id = $2::uuid AND clase_id = $3::uuid',
+        `UPDATE matricula_horarios mh SET agregada_en = $4 FROM clases c
+          WHERE mh.academia_id = $1::uuid AND mh.matricula_id = $2::uuid AND c.academia_id = mh.academia_id AND c.id = $3::uuid
+            AND c.dia_semana = mh.dia_semana AND c.hora_inicio = mh.hora_inicio`,
         [A(), alumno.matriculaId, esc.e.miercoles.id, EN('18:30')],
         { academiaId: A() },
       );

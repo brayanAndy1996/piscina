@@ -104,8 +104,18 @@ export const evaluacionSchema = z.strictObject({
 });
 export type Evaluacion = z.infer<typeof evaluacionSchema>;
 
-/** `{ evaluacion }`, la respuesta del `PUT` (criterio 7). */
-export const respuestaEvaluacionSchema = z.strictObject({ evaluacion: evaluacionSchema });
+/**
+ * Cómo quedó lo que el entrenador envió (041a, criterios 12 y 13): `PENDIENTE` hasta que recepción lo confirme; `CONFIRMADA` si mandó lo mismo que ya está confirmado y no había
+ * nada pendiente.
+ */
+export const ESTADOS_DE_LA_EVALUACION_ENVIADA = ['PENDIENTE', 'CONFIRMADA'] as const;
+
+/** La evaluación como la devuelve el `PUT`: la de siempre más su estado. `actualizadaEn` es cuándo la escribió el entrenador. */
+export const evaluacionEnviadaSchema = evaluacionSchema.extend({ estado: z.enum(ESTADOS_DE_LA_EVALUACION_ENVIADA) });
+export type EvaluacionEnviada = z.infer<typeof evaluacionEnviadaSchema>;
+
+/** `{ evaluacion }`, la respuesta del `PUT` (criterio 7; 041a, criterio 12). */
+export const respuestaEvaluacionSchema = z.strictObject({ evaluacion: evaluacionEnviadaSchema });
 export type RespuestaEvaluacion = z.infer<typeof respuestaEvaluacionSchema>;
 
 const nombreDePersonaSchema = z.strictObject({ nombres: z.string(), apellidos: z.string() });
@@ -160,19 +170,33 @@ const camposDeLaRecomendacion = {
   resueltaEn: z.iso.datetime().nullable(),
 };
 
-/** La recomendación más reciente en el progreso del entrenador (criterio 12): sin ids, con `esMia`. */
+/** La recomendación más reciente del entrenador de la sesión (criterio 12; 041a, criterio 27): sin ids ni quién la resolvió. */
 export const recomendacionDelEntrenadorSchema = z.strictObject({ ...camposDeLaRecomendacion, esMia: z.boolean() });
 export type RecomendacionDelEntrenador = z.infer<typeof recomendacionDelEntrenadorSchema>;
 
-/** `GET /api/mis-alumnos/{id}/evaluaciones` (criterio 12). */
+/** Los estados de la última versión del mes del entrenador (041a, criterio 27): una reemplazada no se muestra. */
+export const ESTADOS_DE_MI_EVALUACION = ['PENDIENTE', 'CONFIRMADA', 'RECHAZADA'] as const;
+
+/** La última versión del mes del entrenador de la sesión, con su estado y, si se rechazó, el motivo (041a, criterio 27). */
+export const miEvaluacionDelMesSchema = evaluacionSchema.extend({
+  estado: z.enum(ESTADOS_DE_MI_EVALUACION),
+  motivoRechazo: z.string().nullable(),
+});
+export type MiEvaluacionDelMes = z.infer<typeof miEvaluacionDelMesSchema>;
+
+/**
+ * `GET /api/mis-alumnos/{id}/evaluaciones` (criterio 12; 041a, criterio 27): `evaluaciones` y `estilos` salen solo de lo confirmado; `miEvaluacionDelMes` y `recomendacion` son las del
+ * entrenador de la sesión; de otro solo se sabe que hay un cambio de nivel pendiente y a qué nivel (`pendienteDeOtro`).
+ */
 export const progresoDelEntrenadorSchema = z.strictObject({
   /** El mes en curso de Lima, `AAAA-MM`. */
   mesEnCurso: mesSchema,
   alumno: alumnoDelProgresoSchema,
   estilos: estilosSchema,
-  miEvaluacionDelMes: evaluacionSchema.nullable(),
+  miEvaluacionDelMes: miEvaluacionDelMesSchema.nullable(),
   evaluaciones: z.array(evaluacionDeLaListaDelEntrenadorSchema),
   recomendacion: recomendacionDelEntrenadorSchema.nullable(),
+  pendienteDeOtro: z.strictObject({ nivelPropuesto: nivelNatacionSchema }).nullable(),
 });
 export type ProgresoDelEntrenador = z.infer<typeof progresoDelEntrenadorSchema>;
 

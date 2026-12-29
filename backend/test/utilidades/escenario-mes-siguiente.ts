@@ -1,7 +1,10 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
+// Actualizada por la 039c (spec 039-cobro, criterio 41; D-43 punto 6): salen las ayudas de `GET …/inscripcion/meses`, que se elimina.
+// Actualizada por la 039c (spec 039-cobro, criterio 29; D-43 punto 6, aprobada por Bryan el 23/12/2026): la cotización, el envío y la renovación piden `meses`; los cuerpos llevan 1.
 import { randomUUID } from 'node:crypto';
-import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases } from './cupos-por-hora';
 import type { AppCarnet } from './escenario-carnet';
 import { prepararEscenarioDeCierre } from './escenario-cierre';
 import { ampliarEscenarioDeHorario, type EscenarioDeHorario } from './escenario-horario';
@@ -19,12 +22,11 @@ import {
   variante,
 } from './inscripciones';
 import { type ClaseDePrueba, crearClaseDePrueba, crearPlanDePrueba, type PlanDePrueba } from './planes-clases';
-import { rutasRegistradas } from './usuarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 010d (inscripción pública al mes siguiente). Solo usan SQL, HTTP y los contratos públicos: no importan
  * nada de la implementación interna. Reutilizan el escenario de la 010c (A y B con sus usuarios, el plan de 3 por semana de S/ 120.00, el plan de una
- * clase por semana de S/ 40.00, la caja de hoy, el cierre de mes y la tarea de faltas) y le suman la clase c de los sábados a las 10:00 (aforo 20) de A
+ * clase por semana de S/ 40.00, la caja de hoy, el cierre de mes y la tarea de faltas) y le suman la clase c de los sábados a las 10:00 (cupo de siembra) de A
  * y de B, que es la clase de los ejemplos de la spec. Con «ahora» el 27/11/2026 y N = 5, el mes en curso (M) es noviembre y el siguiente (M+1), diciembre.
  */
 
@@ -53,28 +55,17 @@ export const INSTANTE = {
 // Rutas y contratos
 // ---------------------------------------------------------------------------------------------------------------------
 
-export const rutaMeses = (nombreCorto = 'academia-a'): string => rutaPublica(nombreCorto, '/inscripcion/meses');
 export const rutaFormulario = (nombreCorto = 'academia-a', consulta = ''): string =>
   rutaPublica(nombreCorto, `/inscripcion${consulta}`);
 export const rutaCotizacion = (nombreCorto = 'academia-a'): string =>
   rutaPublica(nombreCorto, '/inscripcion/cotizacion');
 export const rutaEnvio = (nombreCorto = 'academia-a'): string => rutaPublica(nombreCorto, '/inscripcion');
 
-/** Falla con un mensaje claro si `GET /api/a/:nombreCorto/inscripcion/meses` no está registrada (la funcionalidad no existe todavía). */
-export function exigirRutaDeMeses(app: NestExpressApplication): void {
-  const registradas = rutasRegistradas(app).map(([metodo, ruta]) => `${metodo} ${ruta}`);
-  const patron = /^GET \/api\/a\/:\w+\/inscripcion\/meses$/;
-  if (!registradas.some((ruta) => patron.test(ruta))) {
-    throw new Error(`Falta la funcionalidad de la 010d: ninguna ruta registrada coincide con ${String(patron)}.`);
-  }
-}
-
 interface EsquemaDePrueba {
   safeParse(valor: unknown): { success: boolean; error?: unknown };
 }
 
 export interface ContratosDe010d {
-  mesesInscripcionSchema: EsquemaDePrueba;
   consultaFormularioSchema: EsquemaDePrueba;
   cotizarInscripcionSchema: EsquemaDePrueba;
   respuestaFormularioInscripcionSchema: EsquemaDePrueba;
@@ -83,7 +74,7 @@ export interface ContratosDe010d {
 /** Los esquemas de `@aquagestion/contratos` que agrega la 010d (criterio 16). Falla con un mensaje claro si faltan. */
 export async function cargarContratosDe010d(): Promise<ContratosDe010d> {
   const modulo = (await import('@aquagestion/contratos')) as Record<string, unknown>;
-  for (const nombre of ['mesesInscripcionSchema', 'consultaFormularioSchema']) {
+  for (const nombre of ['consultaFormularioSchema']) {
     if (modulo[nombre] === undefined) {
       throw new Error(`Falta la funcionalidad de la 010d: @aquagestion/contratos no exporta ${nombre}.`);
     }
@@ -96,7 +87,7 @@ export async function cargarContratosDe010d(): Promise<ContratosDe010d> {
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface EscenarioMesSiguiente extends EscenarioDeHorario {
-  /** La clase c de los ejemplos de la spec: sábado BASICO a las 10:00, aforo 20, de A. */
+  /** La clase c de los ejemplos de la spec: sábado BASICO a las 10:00, de A. */
   c: ClaseDePrueba;
   /** La misma clase en B. */
   cB: ClaseDePrueba;
@@ -111,18 +102,26 @@ export interface EscenarioMesSiguiente extends EscenarioDeHorario {
 export async function prepararEscenarioDeMesSiguiente(ctx: AppCarnet): Promise<EscenarioMesSiguiente> {
   const esc = await ampliarEscenarioDeHorario(ctx, await prepararEscenarioDeCierre(ctx));
   const { e } = esc;
-  const c = await crearClaseDePrueba(e.A.id, e.entrenadorA.id, {
-    nivel: 'BASICO',
-    dia_semana: 6,
-    hora_inicio: '10:00',
-    aforo: 20,
-  });
-  const cB = await crearClaseDePrueba(e.B.id, e.lunesB.entrenador_id, {
-    nivel: 'BASICO',
-    dia_semana: 6,
-    hora_inicio: '10:00',
-    aforo: 20,
-  });
+  const c = await crearClaseDePrueba(
+    e.A.id,
+    e.entrenadorA.id,
+    {
+      nivel: 'BASICO',
+      dia_semana: 6,
+      hora_inicio: '10:00',
+    },
+    { cupo: 20 },
+  );
+  const cB = await crearClaseDePrueba(
+    e.B.id,
+    e.lunesB.entrenador_id,
+    {
+      nivel: 'BASICO',
+      dia_semana: 6,
+      hora_inicio: '10:00',
+    },
+    { cupo: 20 },
+  );
   const planUnDiaB = await crearPlanDePrueba(e.B.id, {
     nombre: 'Plan de una clase por semana',
     veces_por_semana: 1,
@@ -187,7 +186,8 @@ export function cuerpoDeCotizacion(
   const cuerpo: Objeto = {
     planId: opciones.planId,
     nivel: opciones.nivel ?? 'BASICO',
-    claseIds: [...opciones.claseIds],
+    horario: horarioDeClases(opciones.claseIds),
+    meses: 1,
     ...(opciones.mes === undefined ? {} : { mes: opciones.mes }),
     ...sobre,
   };
@@ -209,9 +209,6 @@ interface Cliente {
     ): Promise<RespuestaApi>;
   };
 }
-
-export const pedirMeses = (ctx: Cliente, nombreCorto = 'academia-a'): Promise<RespuestaApi> =>
-  ctx.http.get(rutaMeses(nombreCorto));
 
 export const pedirFormulario = (ctx: Cliente, consulta = '', nombreCorto = 'academia-a'): Promise<RespuestaApi> =>
   ctx.http.get(rutaFormulario(nombreCorto, consulta));
@@ -241,46 +238,31 @@ export const cambiarConfiguracion = (
 // Lecturas de las respuestas
 // ---------------------------------------------------------------------------------------------------------------------
 
-export interface MesDeInscripcion {
-  mes: string;
-  fechaInicio: string;
-  inscripcionHasta: string;
-}
-
-export interface RespuestaDeMeses {
-  hoy: string;
-  meses: MesDeInscripcion[];
-  aperturaMesSiguiente: string | null;
-}
-
-/** El cuerpo de `GET …/inscripcion/meses` (falla con el estado y el texto recibidos si no es un 200). */
-export function mesesDe(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>): RespuestaDeMeses {
-  expect(respuesta.status, `se esperaba 200 y fue HTTP ${respuesta.status}: ${respuesta.texto.slice(0, 400)}`).toBe(
-    200,
-  );
-  expect(respuesta.body, 'la respuesta no es un objeto JSON').toBeTruthy();
-  return respuesta.body as unknown as RespuestaDeMeses;
-}
-
-export interface ClaseDelFormulario {
-  id: string;
+/** Una hora abierta del formulario público (038b, criterio 24): el cupo de una inscripción nueva en ese día y hora. */
+export interface HoraDelFormulario {
+  diaSemana: number;
+  horaInicio: string;
   cuposRestantes: number;
-  [clave: string]: unknown;
 }
 
-/** Las clases del formulario público de una respuesta 200. */
-export function clasesDelFormulario(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>): ClaseDelFormulario[] {
+/** Las horas del formulario público de una respuesta 200. */
+export function horasDelFormulario(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>): HoraDelFormulario[] {
   expect(respuesta.status, `se esperaba 200 y fue HTTP ${respuesta.status}: ${respuesta.texto.slice(0, 400)}`).toBe(
     200,
   );
-  return (respuesta.body?.['clases'] ?? []) as ClaseDelFormulario[];
+  expect(Array.isArray(respuesta.body?.['horas']), 'el formulario debe traer `horas` (038b, criterio 24)').toBe(true);
+  return respuesta.body?.['horas'] as HoraDelFormulario[];
 }
 
-/** Los cupos restantes de una clase en el formulario (`undefined` si la clase no aparece). */
-export const cuposDe = (
+/** Los cupos restantes, en el formulario, del día y la hora de una clase (`undefined` si esa hora no está abierta). */
+export function cuposDe(
   respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>,
   claseId: string,
-): number | undefined => clasesDelFormulario(respuesta).find((clase) => clase.id === claseId)?.cuposRestantes;
+): number | undefined {
+  const { diaSemana, horaInicio } = diaYHoraDeClase(claseId);
+  return horasDelFormulario(respuesta).find((h) => h.diaSemana === diaSemana && h.horaInicio === horaInicio)
+    ?.cuposRestantes;
+}
 
 export function planesDelFormulario(respuesta: Pick<RespuestaApi, 'status' | 'body' | 'texto'>): Objeto[] {
   expect(respuesta.status, `se esperaba 200 y fue HTTP ${respuesta.status}: ${respuesta.texto.slice(0, 400)}`).toBe(

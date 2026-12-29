@@ -1,4 +1,5 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): desaparecen `GET …/inscripcion/meses`, la ventana y `diasPrioridadRenovacion`.
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
 import {
@@ -8,14 +9,12 @@ import {
   INSTANTE,
   MES_DIC,
   rutaFormulario,
-  rutaMeses,
 } from '../../utilidades/escenario-mes-siguiente';
 import {
   type AppInscripciones,
   codigoDe,
   crearAppInscripciones,
   crearEscenarioInscripcion,
-  cuerpoInscripcion,
   type EscenarioInscripcion,
   exigirTablasDeInscripcion,
   leerSolicitudes,
@@ -33,7 +32,7 @@ import { contarAuditoria, fijarEstadoDeAcademia } from '../../utilidades/usuario
 const IP = '203.0.113.10';
 const OTRA_IP = '203.0.113.77';
 
-describe('el límite de lectura de /inscripcion/meses y del formulario con ?mes= (criterio 14)', () => {
+describe('el límite de lectura del formulario con ?mes= (criterio 14)', () => {
   let ctx: AppInscripciones;
   let e: EscenarioInscripcion;
 
@@ -63,35 +62,26 @@ describe('el límite de lectura de /inscripcion/meses y del formulario con ?mes=
     expect(respuesta.cacheControl, descripcion).toBe('no-store');
   }
 
-  it('criterio 14: 60 GET de /inscripcion/meses no reciben 429 y el 61.º sí (DEMASIADAS_SOLICITUDES con Cache-Control: no-store)', async () => {
-    const estados = await repetir(60, () => get(rutaMeses()));
+  const formulario = (nombreCorto = 'academia-a') => rutaFormulario(nombreCorto, '?mes=2026-12&meses=3');
 
-    expect(
-      estados.filter((estado) => estado !== 200),
-      'las 60 primeras responden 200',
-    ).toEqual([]);
-    esLimite(await get(rutaMeses()), 'GET /inscripcion/meses');
-  });
-
-  it('criterio 14: /inscripcion/meses comparte el contador `lectura` con GET de la academia y GET del formulario (con y sin `?mes=`): 20 de cada una suman 60 y la siguiente de cualquiera responde 429', async () => {
-    const formas = [() => get(raiz()), () => get(rutaFormulario('academia-a', '?mes=2026-12')), () => get(rutaMeses())];
-    const estados = await repetir(60, (i) => (formas[i % 3] as () => Promise<RespuestaApi>)());
+  it('criterio 14: el formulario con `?mes=&meses=` comparte el contador `lectura` con GET de la academia: 30 de cada uno suman 60 y la siguiente de cualquiera responde 429 (con Cache-Control: no-store)', async () => {
+    const formas = [() => get(raiz()), () => get(formulario())];
+    const estados = await repetir(60, (i) => (formas[i % 2] as () => Promise<RespuestaApi>)());
 
     expect(
       estados.filter((estado) => estado === 429),
       'las 60 primeras no reciben 429',
     ).toEqual([]);
-    esLimite(await get(rutaMeses()), 'meses');
+    esLimite(await get(formulario()), 'formulario con meses');
     esLimite(await get(raiz()), 'academia');
-    esLimite(await get(rutaFormulario('academia-a')), 'formulario');
   });
 
   it('criterio 14: también cuentan HEAD, otras mayúsculas y la barra final: 15 GET, 15 HEAD, 15 con otras mayúsculas y 15 con barra final suman 60, y la siguiente (GET o HEAD) responde 429', async () => {
     const formas = [
-      () => get(rutaMeses()),
-      () => head(rutaMeses()),
-      () => get('/api/a/academia-a/Inscripcion/MESES'),
-      () => get(`${rutaMeses()}/`),
+      () => get(rutaFormulario()),
+      () => head(rutaFormulario()),
+      () => get('/api/a/academia-a/Inscripcion'),
+      () => get(`${rutaFormulario()}/`),
     ];
     const estados = await repetir(60, (i) => (formas[i % 4] as () => Promise<RespuestaApi>)());
 
@@ -99,24 +89,24 @@ describe('el límite de lectura de /inscripcion/meses y del formulario con ?mes=
       estados.filter((estado) => estado === 429),
       'las 60 primeras no reciben 429',
     ).toEqual([]);
-    esLimite(await head(rutaMeses()), 'HEAD');
-    esLimite(await get(rutaMeses()), 'GET');
-    esLimite(await get('/api/a/ACADEMIA-A/inscripcion/meses/'), 'mayúsculas y barra');
+    esLimite(await head(rutaFormulario()), 'HEAD');
+    esLimite(await get(rutaFormulario()), 'GET');
+    esLimite(await get('/api/a/ACADEMIA-A/inscripcion/'), 'mayúsculas y barra');
   });
 
   it('criterio 14: pasado el límite, el 429 llega antes de buscar la academia: una suspendida o inexistente también da 429 (no 403 ni 404)', async () => {
     await fijarEstadoDeAcademia(e.B.id, 'SUSPENDIDA');
-    await repetir(60, () => get(rutaMeses()));
+    await repetir(60, () => get(formulario()));
 
-    esLimite(await get(rutaMeses('academia-b')), 'suspendida');
-    esLimite(await get(rutaMeses('no-existe')), 'inexistente');
-    esLimite(await head(rutaMeses('no-existe')), 'HEAD inexistente');
+    esLimite(await get(formulario('academia-b')), 'suspendida');
+    esLimite(await get(formulario('no-existe')), 'inexistente');
+    esLimite(await head(formulario('no-existe')), 'HEAD inexistente');
   });
 
   it('criterio 14: el contador es por conexión: agotado el de una IP, otra IP sigue leyendo (200), y el de la cotización no se gasta con las lecturas', async () => {
-    await repetir(60, () => get(rutaMeses()));
+    await repetir(60, () => get(formulario()));
 
-    const otraIp = await get(rutaMeses(), OTRA_IP);
+    const otraIp = await get(formulario(), OTRA_IP);
     const cotizacion = await ctx.http.post(
       rutaPublica('academia-a', '/inscripcion/cotizacion'),
       cuerpoDeCotizacion({ planId: e.plan.id, claseIds: [e.lunes.id, e.miercoles.id, e.viernes.id], mes: MES_DIC }),
@@ -145,7 +135,6 @@ describe('el límite de lectura de /inscripcion/meses y del formulario con ?mes=
         esLimite(await get(rutaFormulario('academia-a', consulta)), `con ${consulta}`);
         esLimite(await get(rutaFormulario('academia-a')), 'sin mes');
         esLimite(await head(rutaFormulario('academia-a', '?mes=2026-12')), 'HEAD con mes');
-        esLimite(await get(rutaMeses()), 'meses');
       },
     );
 
@@ -182,7 +171,8 @@ describe('las solicitudes de M+1 y el límite de 5 reservas sin pagar por conexi
   });
 
   const deDiciembre = async () => enviarPublico(ctx, await cuerpoParaMes(e, MES_DIC));
-  const deNoviembre = async () => enviarPublico(ctx, await cuerpoInscripcion(e, { ahora: INSTANTE.viernes27 }));
+  // Desde el día 15, noviembre (M) solo se inscribe en recepción (039, criterio 30): el otro mes público es enero.
+  const deEnero = async () => enviarPublico(ctx, await cuerpoParaMes(e, '2027-01'));
 
   it('criterio 14: con 5 solicitudes de diciembre activas desde la misma conexión, la sexta responde 409 LIMITE_DE_RESERVAS_PENDIENTES y no escribe ni audita', async () => {
     for (let i = 0; i < 5; i++) {
@@ -199,17 +189,17 @@ describe('las solicitudes de M+1 y el límite de 5 reservas sin pagar por conexi
     );
   });
 
-  it('criterio 14: las solicitudes de noviembre y de diciembre suman en el mismo límite: 2 de noviembre y 3 de diciembre dejan sin lugar a la sexta, sea del mes que sea', async () => {
-    for (const enviar of [deNoviembre, deNoviembre, deDiciembre, deDiciembre, deDiciembre]) {
+  it('criterio 14: las solicitudes de enero y de diciembre suman en el mismo límite: 2 de enero y 3 de diciembre dejan sin lugar a la sexta, sea del mes que sea', async () => {
+    for (const enviar of [deEnero, deEnero, deDiciembre, deDiciembre, deDiciembre]) {
       const respuesta = await enviar();
       expect(respuesta.status, respuesta.texto).toBe(201);
     }
 
     const deDic = await deDiciembre();
-    const deNov = await deNoviembre();
+    const deEne = await deEnero();
 
     expect([deDic.status, codigoDe(deDic)]).toEqual([409, 'LIMITE_DE_RESERVAS_PENDIENTES']);
-    expect([deNov.status, codigoDe(deNov)]).toEqual([409, 'LIMITE_DE_RESERVAS_PENDIENTES']);
+    expect([deEne.status, codigoDe(deEne)]).toEqual([409, 'LIMITE_DE_RESERVAS_PENDIENTES']);
   });
 
   it('criterio 14: las reservas de diciembre vencidas (pasadas las 24 horas) ya no cuentan: la sexta entra', async () => {

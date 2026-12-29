@@ -125,7 +125,23 @@ describe('/panel/alumnos/{id}: sección «Ficha» (criterio 26)', () => {
     expect(within(medicos).queryByRole('link', { name: '987 654 321' })).not.toBeInTheDocument();
   });
 
-  it('es de solo lectura: no agrega campos y su único botón es «Cambiar nivel» (lote 029, criterio 2.10)', async () => {
+  it.each([
+    [null, 'Tipo de sangreNo registrado'],
+    ['NO_SABE', 'Tipo de sangreNo sé'],
+  ])('tipo de sangre %s se muestra como «%s» (lote 037, criterio 4.4)', async (tipoSangre, texto) => {
+    servidor('ADMIN', {
+      [RUTA_FICHA]: () => ({
+        estado: 200,
+        cuerpo: { ...FICHA, fichaMedica: { ...FICHA.fichaMedica, tipoSangre } },
+      }),
+    });
+    mostrar(`/panel/alumnos/${ID_ALUMNO}`);
+    const ficha = await screen.findByRole('region', { name: 'Ficha' });
+    const medicos = await within(ficha).findByRole('region', { name: 'Datos médicos' });
+    expect(within(medicos).getByText('Tipo de sangre').closest('div')).toHaveTextContent(texto);
+  });
+
+  it('es de solo lectura: no agrega campos, su único botón es «Cambiar nivel» y «Editar datos» lleva a otra página (029, 2.10; 042, 31)', async () => {
     servidor('ADMIN');
     mostrar(`/panel/alumnos/${ID_ALUMNO}`);
     const ficha = await screen.findByRole('region', { name: 'Ficha' });
@@ -140,7 +156,7 @@ describe('/panel/alumnos/{id}: sección «Ficha» (criterio 26)', () => {
       within(ficha)
         .getAllByRole('link')
         .map((l) => l.getAttribute('href')),
-    ).toEqual(['tel:987654321', 'tel:987111222', 'tel:912345678']);
+    ).toEqual([`/panel/alumnos/${ID_ALUMNO}/editar`, 'tel:987654321', 'tel:987111222', 'tel:912345678']);
   });
 
   it('con un error de la ficha, el carnet sigue y se puede volver a intentar', async () => {

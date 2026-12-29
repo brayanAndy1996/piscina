@@ -1,4 +1,5 @@
 // spec: 013-evaluaciones-nivel (pruebas protegidas)
+// Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 2, 12, 17 y 27; D-43, punto 16): el alumno de otro entrenador, el de M−1 y el de M+1 pasan de 404 a 200 (201 al recomendar), y sus lugares entre los siete 404 los ocupan el `CLIENTE` con matrícula vigente y dos `INACTIVO`; el `PUT` escribe en `propuestas_evaluacion`).
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -20,20 +21,22 @@ import {
   exigirFuncionalidadDe013,
   leerEvaluaciones,
   leerSolicitudes,
+  propuestasDe,
   rutaEvaluacion,
   rutaEvaluaciones,
   rutaRecomendar,
 } from '../../utilidades/escenario-evaluaciones';
 import { codigoDe, instantaneaDeTodasLasTablas, pedirCrudo } from '../../utilidades/escenario-panel';
+import { leerPropuestas } from '../../utilidades/propuestas-041';
 
-// Criterio 4 (crítico, RN-18, D-23, DR-2 de 012): el entrenador sale de la sesión y solo ve a los suyos. En las tres rutas del entrenador (`GET …/evaluaciones`, `PUT …/evaluacion` y `POST …/recomendacion-nivel`), un `{id}` que no es UUID, que no existe, de otra academia, de un `CLIENTE`, de un
+// Criterio 4 (crítico, RN-18, D-23; cambiado por la 041a): el entrenador sale de la sesión y ve a los alumnos visibles de su academia. En las tres rutas del entrenador (`GET …/evaluaciones`, `PUT …/evaluacion` y `POST …/recomendacion-nivel`), un `{id}` que no es UUID, que no existe, de otra academia, de un `CLIENTE`, de un
 // alumno de otro entrenador, de uno que fue suyo en M−1 y ya no lo es o de uno que será suyo en M+1 responde 404 `NO_ENCONTRADO` con el cuerpo de la 008 (`alumnoNoEncontrado`), idéntico byte a byte en los siete casos, y no escribe nada. Agregar `?entrenadorId=`, `?usuarioId=`, `?academiaId=`, `?mes=` o las
 // cabeceras `X-Usuario-Id`, `X-Entrenador-Id` y `X-Academia-Id` con datos de otro entrenador o de otra academia no cambia la respuesta ni lo que se escribe. Un alumno con clases de E1 y de E2 es de los dos.
 // Lecturas estrictas elegidas: «el mismo cuerpo de la 008» es el texto que recibe el administrador con `GET /api/alumnos/{id}/carnet` de un id que no existe; el `PUT` y el `POST` llevan un cuerpo válido (el cuerpo se valida antes que el alumno: criterio 3) con el mes en curso; el «cliente» tiene una solicitud con la
 // reserva de 24 horas en c1; el que «fue suyo en M−1» tiene una matrícula `VIGENTE` de octubre en c1 y ninguna de noviembre; el que «será suyo en M+1» tiene una `VIGENTE` de diciembre en c1; «no escribe nada» es la instantánea de todas las tablas de A y de B; los agregados no cambian lo escrito: tras un `PUT` y un
 // `POST` con agregados, la base tiene exactamente la fila de E1 (con el contenido pedido) y ninguna de E2, y repetir el mismo cuerpo con agregados devuelve el mismo texto (el mismo contenido no se escribe de nuevo).
 
-describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio 4)', () => {
+describe('un alumno que no es visible es un 404 igual a uno que no existe (criterio 4; 041a, criterio 2)', () => {
   let ctx: AppCarnet;
   let esc: EscenarioDelEntrenador;
   let sesiones: ReturnType<typeof sesionesDe012>;
@@ -69,6 +72,11 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
         apellidos: 'DeDiciembreZq',
       })
     ).alumnoId;
+    const invisible = async (claseId: string, estadoDelAlumno: 'CLIENTE' | 'INACTIVO', apellidos: string) =>
+      (await crearAlumnoDe012(esc, { claseIds: [claseId], estadoDelAlumno, nombres: 'Gina', apellidos })).alumnoId;
+    ids['CLIENTE con matrícula VIGENTE en su clase'] = await invisible(esc.c1.id, 'CLIENTE', 'ClienteVigenteZq');
+    ids['INACTIVO de su clase'] = await invisible(esc.c1.id, 'INACTIVO', 'InactivoPropioZq');
+    ids['INACTIVO de otro entrenador'] = await invisible(esc.c2.id, 'INACTIVO', 'InactivoAjenoZq');
     await exigirFuncionalidadDe013(ctx);
   }, 60_000);
   afterAll(async () => {
@@ -80,11 +88,20 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
     'no existe',
     'de otra academia',
     'es un CLIENTE',
-    'de otro entrenador',
-    'fue suyo en M−1',
-    'será suyo en M+1',
+    'CLIENTE con matrícula VIGENTE en su clase',
+    'INACTIVO de su clase',
+    'INACTIVO de otro entrenador',
   ] as const;
-  const APELLIDOS = ['DeBZq', 'ClienteZq', 'DeE2Zq', 'DeOctubreZq', 'DeDiciembreZq'];
+  const APELLIDOS = [
+    'DeBZq',
+    'ClienteZq',
+    'DeE2Zq',
+    'DeOctubreZq',
+    'DeDiciembreZq',
+    'ClienteVigenteZq',
+    'InactivoPropioZq',
+    'InactivoAjenoZq',
+  ];
   const instantanea = () => instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
 
   /** Las tres rutas del entrenador con el id de un alumno: método, ruta y cuerpo (válido). */
@@ -154,14 +171,20 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
     expect([...cabeceras], 'las cabeceras que describen el cuerpo no distinguen los casos').toHaveLength(1);
   });
 
-  it('E2 sí ve a su alumno y E1 sigue sin verlo: el 404 es de quien pregunta, no del alumno', async () => {
-    const deE2 = ids['de otro entrenador'] as string;
+  it('el alumno de otro entrenador, el que fue suyo en M−1 y el que será suyo en M+1 son visibles: GET y PUT 200, POST 201, y lo enviado queda pendiente a nombre de E1', async () => {
+    for (const caso of ['de otro entrenador', 'fue suyo en M−1', 'será suyo en M+1']) {
+      const id = ids[caso] as string;
+      const estados: number[] = [];
+      for (const [, metodo, ruta, cuerpo] of rutasDe(id)) {
+        estados.push((await pedir(metodo, ruta, sesiones.e1, cuerpo)).status);
+      }
 
-    const comoE2 = await pedir('GET', rutaEvaluaciones(deE2), sesiones.e2);
-    const comoE1 = await pedir('GET', rutaEvaluaciones(deE2), sesiones.e1);
-
-    expect(comoE2.status, comoE2.texto.slice(0, 200)).toBe(200);
-    expect([comoE1.status, codigoDe(comoE1)]).toEqual([404, 'NO_ENCONTRADO']);
+      expect(estados, caso).toEqual([200, 200, 201]);
+      expect((await propuestasDe(esc.e.A.id, id)).map((fila) => [fila.entrenador_id, fila.estado])).toEqual([
+        [esc.E1.id, 'PENDIENTE'],
+      ]);
+    }
+    expect(await leerEvaluaciones(esc.e.A.id), 'nada confirmado').toEqual([]);
   });
 
   describe('lo que manda quien pide no cambia la respuesta ni lo que se escribe', () => {
@@ -188,7 +211,7 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
       expect([conCabeceras.status, conCabeceras.texto]).toEqual([200, sin.texto]);
     });
 
-    it('PUT …/evaluacion: con los agregados se guarda la evaluación de E1 para el alumno de la dirección en el mes en curso, y repetirla da el mismo texto sin crear otra fila', async () => {
+    it('PUT …/evaluacion: con los agregados se guarda la evaluación de E1 para el alumno de la dirección en el mes en curso, y repetirla da el mismo texto sin crear otra versión', async () => {
       const cuerpo = cuerpoEvaluacion();
 
       const primera = await pedirCrudo(ctx.app, 'PUT', conAgregados(rutaEvaluacion(propio)), {
@@ -200,11 +223,18 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
 
       expect(primera.status, primera.texto.slice(0, 300)).toBe(200);
       expect([repetida.status, repetida.texto]).toEqual([200, primera.texto]);
-      const filas = await leerEvaluaciones(esc.e.A.id);
-      expect(filas, 'una sola fila en toda la academia').toHaveLength(1);
-      expect(filas[0]).toMatchObject({ alumno_id: propio, entrenador_id: esc.E1.id, anio: 2026, mes: 11 });
+      const filas = await leerPropuestas(esc.e.A.id);
+      expect(filas, 'una sola propuesta en toda la academia').toHaveLength(1);
+      expect(filas[0]).toMatchObject({
+        alumno_id: propio,
+        entrenador_id: esc.E1.id,
+        anio: 2026,
+        mes: 11,
+        estado: 'PENDIENTE',
+      });
       expect(contenidoDeLaFila(filas[0]!)).toEqual(camposDelCuerpo(cuerpo));
-      expect(await leerEvaluaciones(esc.e.B.id), 'B no recibe nada').toEqual([]);
+      expect(await leerEvaluaciones(esc.e.A.id), 'nada confirmado').toEqual([]);
+      expect(await leerPropuestas(esc.e.B.id), 'B no recibe nada').toEqual([]);
     });
 
     it('POST …/recomendacion-nivel: con los agregados se crea la recomendación de E1 para el alumno de la dirección, y repetirla devuelve la misma sin crear otra fila', async () => {
@@ -244,7 +274,8 @@ describe('un alumno que no es suyo es un 404 igual a uno que no existe (criterio
 
       expect(guardaE1.status, guardaE1.texto.slice(0, 200)).toBe(200);
       expect(guardaE2.status, guardaE2.texto.slice(0, 200)).toBe(200);
-      const filas = await evaluacionesDe(esc.e.A.id, deLosDos);
+      const filas = await propuestasDe(esc.e.A.id, deLosDos);
+      expect(await evaluacionesDe(esc.e.A.id, deLosDos), 'nada confirmado').toEqual([]);
       expect(filas.map((fila) => fila.entrenador_id).sort()).toEqual([esc.E1.id, esc.E2.id].sort());
       expect(contenidoDeLaFila(filas.find((f) => f.entrenador_id === esc.E1.id)!)).toEqual(camposDelCuerpo(deE1));
       expect(contenidoDeLaFila(filas.find((f) => f.entrenador_id === esc.E2.id)!)).toEqual(camposDelCuerpo(deE2));

@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 19): la auditoría de confirmar un pago de un cobro lleva `cobroId` y `periodo`.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 15 y 20 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): cada persona cobra con su propia caja (quien cobra y no es la secretaria de la caja de la escena abre la suya) y el número del ticket lo ordena el bloqueo del ticket de la academia, no la caja. Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { crearCajaDePrueba, leerMovimientos } from '../../utilidades/caja';
@@ -20,10 +21,12 @@ import {
   type AppInscripciones,
   crearAppInscripciones,
   leerAlumnos,
+  leerMatriculas,
   type SolicitudSembrada,
   sembrarSolicitud,
 } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
+import { periodoDe } from '../../utilidades/periodo';
 
 // Criterio 13 (crítico, HU-07, RN-04, RN-01, D-03; HU-26): dada una solicitud con estado visible `PENDIENTE_PAGO` y la caja de hoy abierta, cuando una `SECRETARIA` o un
 // `ADMIN` envía `POST /api/solicitudes/{id}/pago-efectivo` con `{ claveIdempotencia, montoMostrado }` (`cobrarEnEfectivoSchema`, estricto), responde 201 con `{ pago,
@@ -203,13 +206,21 @@ describe('cobro en efectivo en recepción (criterios 13 y 25)', () => {
         actor_tipo: 'USUARIO',
         actor_id: e.secretariaA.id,
       });
-      expect(registrados[0]?.datos_despues).toEqual({
-        matriculaId: cliente.matriculaId,
+      expect(registrados[0]?.datos_despues).toMatchObject({
+        cobroId: (await leerMatriculas(e.A.id))[0]?.cobro_id,
+        periodo: periodoDe('2026-11'),
         metodo: 'EFECTIVO',
         monto: '42.00',
         concepto: 'INSCRIPCION',
         numeroTicket: 1,
       });
+      expect(
+        Object.keys(registrados[0]?.datos_despues as object).filter(
+          (clave) =>
+            !['cobroId', 'periodo', 'matriculaId', 'metodo', 'monto', 'concepto', 'numeroTicket'].includes(clave),
+        ),
+        'nada de más en la auditoría',
+      ).toEqual([]);
       expect(JSON.stringify(registrados[0]), 'sin el DNI').not.toContain(cliente.dni);
       expect(await leerAuditoriaDeAcademia(e.A.id, 'CAJA_INGRESO_REGISTRADO')).toHaveLength(1);
       const cuenta = await leerAuditoriaDeAcademia(e.A.id, 'USUARIO_CREADO');

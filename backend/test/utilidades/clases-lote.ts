@@ -1,4 +1,5 @@
 // spec: 024-clase-varios-dias (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { leerAuditoriaDeAcademia } from './datos';
@@ -50,9 +51,9 @@ export function camposConErrorDeLote(respuesta: { body: unknown }): string[] {
   return (cuerpoDeLote(respuesta)?.detalles?.errores ?? []).map((error) => error.campo);
 }
 
-/** Un cuerpo válido de `crearClasesLoteSchema` (lunes, miércoles y viernes a las 08:00, nivel básico, aforo 30). */
+/** Un cuerpo válido de `crearClasesLoteSchema` (lunes, miércoles y viernes a las 08:00, nivel básico). Sin aforo (038b, criterio 31). */
 export function cuerpoLote(entrenadorId: string, sobrescribir: Record<string, unknown> = {}): Record<string, unknown> {
-  return { nivel: 'BASICO', diasSemana: [1, 3, 5], horaInicio: '08:00', entrenadorId, aforo: 30, ...sobrescribir };
+  return { nivel: 'BASICO', diasSemana: [1, 3, 5], horaInicio: '08:00', entrenadorId, ...sobrescribir };
 }
 
 /**

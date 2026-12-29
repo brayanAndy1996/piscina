@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { diaSemanaSchema, fechaSchema, nivelNatacionSchema } from './horario';
+import { diaDelCalendarioSchema, fechaSchema, nivelNatacionSchema } from './horario';
 import { textoVisibleSchema } from './texto';
 
 /**
@@ -34,9 +34,9 @@ export const OPCIONES_QR = { errorCorrectionLevel: 'M', margin: 4 } as const;
 
 const horaSchema = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/, 'La hora debe tener el formato HH:MM.');
 
-/** Una clase de la matrícula del carnet: día de la semana (1 a 7) y horas de inicio y de fin. */
+/** Una clase de la matrícula del carnet: día de la semana y horas de inicio y de fin. */
 export const claseDelCarnetSchema = z.strictObject({
-  diaSemana: diaSemanaSchema,
+  diaSemana: diaDelCalendarioSchema,
   horaInicio: horaSchema,
   horaFin: horaSchema,
 });

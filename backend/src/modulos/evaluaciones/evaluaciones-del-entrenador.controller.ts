@@ -17,8 +17,9 @@ import { ProgresoService } from './progreso.service';
 import { RecomendacionService } from './recomendacion.service';
 
 /**
- * Lo que el entrenador hace con sus alumnos (spec 013, criterios 3, 4, 7 a 12, 14 y 15; HU-21, RN-18): ver su progreso (`GET /api/mis-alumnos/{id}/evaluaciones`), guardar la
- * evaluación del mes (`PUT …/evaluacion`) y recomendar un cambio de nivel (`POST …/recomendacion-nivel`). Las tres son de `EDITAR_RENDIMIENTO` con alcance `SUS_ALUMNOS` (DT-2): el
+ * Lo que el entrenador hace con un alumno visible (spec 013, criterios 3, 4, 7 a 12, 14 y 15, con la 041a, criterios 2, 12 a 17 y 27; HU-21): ver su progreso
+ * (`GET /api/mis-alumnos/{id}/evaluaciones`), enviar la evaluación del mes (`PUT …/evaluacion`, queda pendiente) y recomendar un cambio de nivel (`POST …/recomendacion-nivel`). Las
+ * tres son de `EDITAR_RENDIMIENTO` con alcance `CON_APROBACION`: el
  * `ADMIN`, la `SECRETARIA` y el `ALUMNO` reciben 403 `SIN_PERMISO`. El entrenador y la academia salen de la sesión: ninguna ruta los recibe en la dirección, la consulta, las
  * cabeceras o el cuerpo (los esquemas son estrictos). Orden de las comprobaciones (el de 002): sesión → academia activa → cambio obligatorio → permiso → alcance → cuerpo y
  * parámetros (400) → recurso (404, el de la 008). El cuerpo se valida a mano, después del alcance, para que ese orden sea el del criterio 3. El `{id}` no pasa por pipes: lo
@@ -40,7 +41,7 @@ export class EvaluacionesDelEntrenadorController {
   @Permiso('EDITAR_RENDIMIENTO')
   @Header('Cache-Control', 'no-store')
   leer(@SesionActual() sesion: SesionVerificada, @Param('id') id: string): Promise<ProgresoDelEntrenador> {
-    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'SUS_ALUMNOS');
+    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'CON_APROBACION');
     return this.progreso.delEntrenador(sesion.usuario.academiaId, sesion.usuario.id, id);
   }
 
@@ -54,7 +55,7 @@ export class EvaluacionesDelEntrenadorController {
     @Body() cuerpo: unknown,
     @Req() solicitud: Request,
   ): Promise<RespuestaEvaluacion> {
-    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'SUS_ALUMNOS');
+    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'CON_APROBACION');
     const datos = this.validarEvaluacion.transform(cuerpo);
     return this.evaluaciones.guardar(sesion, id, datos, solicitud.ip ?? null);
   }
@@ -70,7 +71,7 @@ export class EvaluacionesDelEntrenadorController {
     @Req() solicitud: Request,
     @Res({ passthrough: true }) respuesta: Response,
   ): Promise<RespuestaRecomendacion> {
-    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'SUS_ALUMNOS');
+    exigirCeldaDelPermiso(sesion, 'EDITAR_RENDIMIENTO', 'CON_APROBACION');
     const datos = this.validarRecomendacion.transform(cuerpo);
     const resultado = await this.recomendaciones.recomendar(sesion, id, datos, solicitud.ip ?? null);
     respuesta.status(resultado.creada ? 201 : 200);

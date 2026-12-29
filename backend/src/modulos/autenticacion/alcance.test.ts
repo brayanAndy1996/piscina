@@ -29,10 +29,11 @@ function resultado(
 
 describe('exigirCeldaDelPermiso (criterio 3, DT-13)', () => {
   it.each([
-    ['EDITAR_RENDIMIENTO', 'SUS_ALUMNOS', ['ENTRENADOR']],
+    ['EDITAR_RENDIMIENTO', 'CON_APROBACION', ['ENTRENADOR']],
     ['MODIFICAR_HORARIO_ALUMNO', 'TODO', ['ADMIN', 'SECRETARIA']],
     ['VER_FICHA_ALUMNO', 'TODO', ['ADMIN', 'SECRETARIA']],
-    ['VER_FICHA_ALUMNO', 'SUS_ALUMNOS', ['ENTRENADOR']],
+    ['VER_FICHA_ALUMNO', 'DATOS_LIMITADOS', ['ENTRENADOR']],
+    ['APROBAR_PROPUESTAS', 'TODO', ['ADMIN', 'SECRETARIA']],
     ['VER_CARNET', 'PROPIO', ['ALUMNO']],
     ['VER_CARNET', 'TODO', ['ADMIN', 'SECRETARIA']],
   ] as const)('%s con alcance %s: solo pasan %j, y el resto recibe 403 SIN_PERMISO', (permiso, alcance, quienes) => {
@@ -45,7 +46,7 @@ describe('exigirCeldaDelPermiso (criterio 3, DT-13)', () => {
 
   it('un rol que no existe en la matriz (por ejemplo, uno heredado del prototipo) no pasa', () => {
     for (const rol of ['constructor', '__proto__', 'toString', 'SUPERADMIN']) {
-      expect(resultado(rol as RolUsuario, 'EDITAR_RENDIMIENTO', 'SUS_ALUMNOS'), rol).toEqual([403, 'SIN_PERMISO']);
+      expect(resultado(rol as RolUsuario, 'EDITAR_RENDIMIENTO', 'CON_APROBACION'), rol).toEqual([403, 'SIN_PERMISO']);
     }
   });
 });

@@ -54,6 +54,8 @@ function fila(
       ...mensualidad,
     },
     siguiente: null,
+    pagadoHasta: null,
+    proximoInicio: null,
     ...extra,
   };
 }
@@ -144,7 +146,11 @@ describe('/panel/mensualidades: listado (criterio 32)', () => {
       expect(tercera.getByText('Mes siguiente, diciembre de 2026: pago por verificar')).toBeInTheDocument();
 
       // Sin DNI ni datos de la academia en la dirección: solo el mes.
-      expect(pedidas(api).filter((p) => p.startsWith('GET /api/mensualidades'))).toEqual([RUTA_LISTADO]);
+      // «Por empezar» y «Por reactivar» (043a) son una petición aparte, sin parámetros.
+      expect(pedidas(api).filter((p) => p.startsWith('GET /api/mensualidades'))).toEqual([
+        RUTA_LISTADO,
+        'GET /api/mensualidades/aparte',
+      ]);
       expect(screen.getByRole('status')).toHaveTextContent('Mensualidades de noviembre de 2026. Hoy es 27/11/2026.');
     },
   );
@@ -328,6 +334,25 @@ describe('/panel/mensualidades: listado (criterio 32)', () => {
   });
 });
 
+describe('/panel/mensualidades: «Pagado hasta» (039, criterios 46 y 51)', () => {
+  it('cada alumno dice hasta cuándo pagó y desde cuándo vuelve a tener un mes pagado', async () => {
+    servidor('SECRETARIA', {
+      'GET /api/mensualidades?mes=2026-11': () => ({
+        estado: 200,
+        cuerpo: listado({
+          alumnos: [
+            fila(ID_ALUMNO, 'Prado Quispe', 'AL_DIA', { pagadoHasta: '2027-01-31', proximoInicio: '2027-03-01' }),
+          ],
+        }),
+      }),
+    });
+    mostrar('/panel/mensualidades');
+    expect(
+      await screen.findByText(/Pagado hasta el 31\/01\/2027 · Próximo mes pagado desde el 01\/03\/2027/),
+    ).toBeInTheDocument();
+  });
+});
+
 describe('inicio del panel: opción «Mensualidades»', () => {
   it.each(['ADMIN', 'SECRETARIA'] as const)('el rol %s la ve y lleva a /panel/mensualidades', async (rol) => {
     servidor(rol);
@@ -359,10 +384,11 @@ function oferta(extra: Record<string, unknown> = {}) {
     },
     mesesPermitidos: ['2026-12'],
     mes: '2026-12',
-    ventana: { desde: '2026-11-26', hasta: '2026-11-30' },
+    pagadoHasta: null,
+    proximoInicio: null,
     mensualidadActual: { mes: '2026-11', plan: { id: PLAN3, nombre: 'Plan 3 veces' }, clases: CLASES_BASICO },
     planes: [],
-    clases: [],
+    horas: [],
     ...extra,
   };
 }
@@ -513,5 +539,26 @@ describe('/panel/alumnos/{id}: estado de la mensualidad (criterio 31)', () => {
     const region = await seccion();
     expect(await within(region).findByText('No pudimos consultar el estado de la mensualidad.')).toBeInTheDocument();
     expect(within(region).getByRole('button', { name: 'Renovar' })).toBeEnabled();
+  });
+});
+
+describe('un día y hora sin entrenador en el listado (038a, criterio 12)', () => {
+  it('la tarjeta lo marca y el filtro «Horario» no lo ofrece como clase', async () => {
+    const conSinClase = fila(
+      A1,
+      'Prado Quispe',
+      'AL_DIA',
+      {},
+      { clases: [CLASES_BASICO[0], { id: null, diaSemana: 2, horaInicio: '07:00', horaFin: '08:00' }] },
+    );
+    servidor('ADMIN', {
+      [RUTA_LISTADO]: () => ({ estado: 200, cuerpo: listado({ alumnos: [conSinClase] }) }),
+    });
+    mostrar('/panel/mensualidades');
+    expect(
+      await screen.findByText('Lunes 18:00 a 19:00 · Martes 07:00 a 08:00 (sin entrenador asignado)'),
+    ).toBeInTheDocument();
+    const horarios = within(screen.getByLabelText('Horario')).getAllByRole('option');
+    expect(horarios.map((opcion) => opcion.textContent)).toEqual(['Todos', 'Lunes 18:00 a 19:00']);
   });
 });

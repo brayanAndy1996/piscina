@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
-import { randomUUID } from 'node:crypto';
+// Actualizada por la 039c (spec 039-cobro, criterio 42; D-43 punto 6, aprobada por Bryan el 23/12/2026): se puede cambiar cualquier matrícula desde M, así que la de enero de 2027 (M+2) pasa del rechazo 409 a cambiarse.
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración (y un ajuste sembrado lleva quién y cuándo). No cambia lo que comprueban las pruebas.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 27; D-43 punto 9, aprobada por Bryan el 22/12/2026): el contrato del cambio de horario es `horario` (un `claseIds` es 400).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { enLima, leerCajas, leerMovimientos } from '../../utilidades/caja';
@@ -43,7 +45,7 @@ import {
 import { leerMatriculas } from '../../utilidades/inscripciones';
 import { leerPagos } from '../../utilidades/pagos';
 
-// Criterio 35 (crítico, HU-03, RN-08): `POST /api/matriculas/{id}/horario` con `cambiarHorarioSchema` (`{ claseIds, motivo }`, estricto; motivo de 3 a 200 caracteres visibles) cambia las clases de una matrícula de un alumno (no `CLIENTE`) que es de M o de M+1 y está `VIGENTE` o en verificación; las demás (`FINALIZADA`, `CANCELADA`,
+// Criterio 35 (crítico, HU-03, RN-08): `POST /api/matriculas/{id}/horario` con `cambiarHorarioSchema` (`{ horario, motivo }`, estricto; motivo de 3 a 200 caracteres visibles) cambia las clases de una matrícula de un alumno (no `CLIENTE`) que es de M o de M+1 y está `VIGENTE` o en verificación; las demás (`FINALIZADA`, `CANCELADA`,
 // de otro mes, una reserva de 24 horas) responden 409 `MATRICULA_NO_MODIFICABLE`. Las clases nuevas cumplen el criterio 4 con el plan de la matrícula tal como está hoy y el nivel actual del alumno (DT-20). Borra las filas de las clases que salen e inserta las que entran con `agregada_en` = «ahora»; las que se quedan no
 // cambian. Responde 200 con `{ matricula }` (`id`, `mes`, `clases`, `clasesTotales`, `clasesUsadas` y `ocurrenciasRestantes`: las clases del nuevo horario que quedan en el mes desde «ahora»).
 // Criterio 37 (prueba obligatoria, DR-9, DT-16): el cambio no toca `clases_totales`, `clases_usadas`, `monto_calculado`, los pagos ni la caja; si las clases pedidas son las que ya tiene, responde 200 sin escribir ni auditar (un doble clic no duplica nada).
@@ -225,6 +227,25 @@ describe('el cambio de horario (criterio 35)', () => {
       ).toBe(INSTANTES.viernes27.toISOString());
     });
 
+    it('criterio 35 y 039, criterio 42: la matrícula VIGENTE de enero de 2027 (M+2) también se cambia: mes 2027-01, `mesesCambiados` con ese mes, 13 ocurrencias restantes y una auditoría', async () => {
+      const alumno = await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2027, mes: 1 } });
+      const galletas = en(ctx, esc, INSTANTES.viernes27);
+
+      const cambio = cambioDe(
+        await cambiarHorario(ctx, galletas.secretaria, alumno.matriculaId, CAMBIO_LUNES_A_LUNES17(esc)),
+      );
+
+      expect(cambio.matricula).toMatchObject({ id: alumno.matriculaId, mes: '2027-01', ocurrenciasRestantes: 13 });
+      expect(cambio).toMatchObject({ mesesCambiados: ['2027-01'] });
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(ordenados(CAMBIO_LUNES_A_LUNES17(esc)));
+      expect(
+        (await filasDeClases(A(), alumno.matriculaId))
+          .find((fila) => fila.clase_id === esc.e.lunes17.id)
+          ?.agregada_en?.toISOString(),
+      ).toBe(INSTANTES.viernes27.toISOString());
+      expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toHaveLength(1);
+    });
+
     it('criterio 35: la renovación de diciembre por Yape (en verificación) también se cambia, y su pago sigue pendiente y sin cambios', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       const galletas = en(ctx, esc, INSTANTES.viernes27);
@@ -265,14 +286,12 @@ describe('el cambio de horario (criterio 35)', () => {
   });
 
   describe('las matrículas que no se pueden cambiar (409 MATRICULA_NO_MODIFICABLE)', () => {
-    type Cual = 'finalizada' | 'cancelada' | 'deOctubre' | 'deEnero' | 'reserva';
+    type Cual = 'finalizada' | 'cancelada' | 'deOctubre' | 'reserva';
 
     /** La matrícula de noviembre (o la del mes dado) de un alumno nuevo, dejada en el estado que pide el caso. */
     async function matricula(cual: Cual): Promise<string> {
       if (cual === 'deOctubre')
         return (await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2026, mes: 10 } })).matriculaId;
-      if (cual === 'deEnero')
-        return (await crearAlumnoDeHorario(ctx, esc, { mes: { anio: 2027, mes: 1 } })).matriculaId;
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       if (cual === 'reserva') {
         await cambiarMatricula(A(), alumno.matriculaId, {
@@ -288,8 +307,7 @@ describe('el cambio de horario (criterio 35)', () => {
     it.each([
       ['FINALIZADA de noviembre', 'finalizada'],
       ['CANCELADA de noviembre', 'cancelada'],
-      ['VIGENTE de octubre (un mes que ya no es M ni M+1)', 'deOctubre'],
-      ['VIGENTE de enero de 2027 (dos meses adelante: ni M ni M+1)', 'deEnero'],
+      ['VIGENTE de octubre (un mes anterior a M)', 'deOctubre'],
       ['una reserva de 24 horas (RESERVADA con vencimiento) de un alumno que no es CLIENTE', 'reserva'],
     ] as const)(
       'criterio 35: la matrícula %s responde 409 MATRICULA_NO_MODIFICABLE y no escribe ni audita',
@@ -344,14 +362,9 @@ describe('el cambio de horario (criterio 35)', () => {
         'una clase en una franja que el plan no permite (lunes de 08:00)',
         (e) => [e.e.lunes08.id, e.e.miercoles.id, e.e.viernes.id],
       ],
-      [
-        'una clase de otro nivel (intermedio) para un alumno básico',
-        (e) => [e.e.intermedioLunes.id, e.e.miercoles.id, e.e.viernes.id],
-      ],
-      ['una clase que no existe', () => [randomUUID(), randomUUID(), randomUUID()]],
     ];
 
-    it.each(rechazadas)(
+    it.each(rechazadas.filter(([nombre]) => !nombre.startsWith('dos clases el mismo día')))(
       'criterio 35: %s responde 409 SELECCION_NO_VALIDA y no escribe ni audita',
       async (_nombre, clases) => {
         const alumno = await crearAlumnoDeHorario(ctx, esc);
@@ -365,14 +378,31 @@ describe('el cambio de horario (criterio 35)', () => {
       },
     );
 
-    it('criterio 35: una clase desactivada responde 409 SELECCION_NO_VALIDA', async () => {
+    it('038b, criterio 23: dos horas el mismo día (lunes de 17:00 y de 19:00) responden 400 y no escriben ni auditan', async () => {
+      const alumno = await crearAlumnoDeHorario(ctx, esc);
+      const antes = await instantaneaDeHorario(esc);
+
+      const respuesta = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [
+        esc.e.lunes17.id,
+        esc.lunes19.id,
+        esc.e.viernes.id,
+      ]);
+
+      expect(resumen(respuesta), respuesta.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
+      expect(await instantaneaDeHorario(esc)).toBe(antes);
+      expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toEqual([]);
+    });
+
+    it('038b, criterio 27: una clase desactivada ya no impide elegir su día y hora: 200 y ese día queda sin clase', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc);
       await desactivarClase(A(), esc.e.lunes17.id);
 
       const respuesta = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, CAMBIO_LUNES_A_LUNES17(esc));
 
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(clasesDeNoviembre());
+      expect(respuesta.status, respuesta.texto).toBe(200);
+      const unidas = await clasesDeLaMatricula(A(), alumno.matriculaId);
+      expect(unidas).toHaveLength(3);
+      expect(unidas.filter(Boolean)).toEqual(ordenados([esc.e.miercoles.id, esc.e.viernes.id]));
     });
 
     it('criterio 35: vale el plan tal como está hoy: si el plan ya no permite la franja de las 17:00, el lunes de las 17:00 se rechaza y el de las 19:00 se acepta', async () => {
@@ -398,22 +428,21 @@ describe('el cambio de horario (criterio 35)', () => {
       );
     });
 
-    it('criterio 35: vale el nivel actual del alumno: pasó a intermedio y su matrícula es de una clase por semana; la clase intermedia se acepta y la básica se rechaza', async () => {
+    it('criterio 35 y 038b, criterio 13: el horario no es de un nivel; el cambio deja las filas con el nivel actual y las une a la clase de ese nivel si existe', async () => {
       const alumno = await crearAlumnoDeHorario(ctx, esc, { plan: esc.planUnDia, claseIds: [esc.sabado17.id] });
-      const antesDelNivel = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [
-        esc.e.intermedioLunes.id,
-      ]);
+      // Siendo básico, el lunes a las 18:00 lo une a la clase básica (la intermedia es a la misma hora).
+      const deBasico = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
+      expect(deBasico.status, deBasico.texto).toBe(200);
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([esc.e.lunes.id]);
       await cambiarAlumno(A(), alumno.alumnoId, { nivel: 'INTERMEDIO' });
 
-      const basica = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.lunes17.id]);
-      const intermedia = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
+      // Sin clase intermedia el lunes a las 17:00: se acepta y queda sin clase.
+      const sinClase = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.lunes17.id]);
+      expect(sinClase.status, sinClase.texto).toBe(200);
+      expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([null]);
+      const conClase = await cambiarHorario(ctx, cookies.secretaria, alumno.matriculaId, [esc.e.intermedioLunes.id]);
 
-      expect(resumen(antesDelNivel), 'siendo básico, la clase intermedia no es suya').toEqual([
-        409,
-        'SELECCION_NO_VALIDA',
-      ]);
-      expect(resumen(basica), 'siendo intermedio, la clase básica ya no es suya').toEqual([409, 'SELECCION_NO_VALIDA']);
-      expect(intermedia.status, intermedia.texto).toBe(200);
+      expect(conClase.status, conClase.texto).toBe(200);
       expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual([esc.e.intermedioLunes.id]);
     });
 
@@ -448,10 +477,21 @@ describe('el cambio de horario (criterio 35)', () => {
       ['un motivo con el patrón Braille en blanco', { motivo: '⠀⠀⠀⠀' }],
       ['un motivo con un carácter de control', { motivo: 'Cambio\u0000' }],
       ['un motivo que no es texto', { motivo: 12345 }],
-      ['sin claseIds', { claseIds: undefined }],
-      ['claseIds vacío', { claseIds: [] }],
-      ['claseIds que no es una lista', { claseIds: 'no-es-una-lista' }],
-      ['un claseId que no es UUID', { claseIds: ['no-es-un-uuid'] }],
+      ['sin horario', { horario: undefined }],
+      ['horario vacío', { horario: [] }],
+      ['horario que no es una lista', { horario: 'no-es-una-lista' }],
+      ['un día que no es de lunes a sábado', { horario: [{ diaSemana: 7, horaInicio: '17:00' }] }],
+      ['una hora que no es un bloque', { horario: [{ diaSemana: 1, horaInicio: '17:30' }] }],
+      [
+        'dos horas el mismo día',
+        {
+          horario: [
+            { diaSemana: 1, horaInicio: '17:00' },
+            { diaSemana: 1, horaInicio: '18:00' },
+          ],
+        },
+      ],
+      ['claseIds', { claseIds: ['3f2b8c1e-5d4a-4b6c-8e7f-9a0b1c2d3e4f'] }],
     ];
 
     it.each([...CAMPOS_DE_MAS, ...INVALIDOS])(
@@ -516,12 +556,12 @@ describe('el cambio de horario (criterio 35)', () => {
       'fecha_fin',
       'clases_totales',
       'clases_usadas',
-      'es_proporcional',
       'precio_plan',
-      'clases_por_mes_plan',
       'monto_calculado',
       'monto_ajustado',
       'motivo_ajuste',
+      'ajustado_por',
+      'ajustado_en',
       'estado',
     ] as const;
 

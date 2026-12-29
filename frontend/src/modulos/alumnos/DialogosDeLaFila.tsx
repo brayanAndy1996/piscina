@@ -289,7 +289,7 @@ function DialogoRenovarDeLaFila({
 }
 
 /**
- * «Cambiar horario»: las matrículas de este mes y del siguiente con «Cambiar horario de {mes}». Al elegir una, esta ventana se reemplaza por
+ * «Cambiar horario»: las matrículas de este mes en adelante con «Cambiar horario de {mes}». Al elegir una, esta ventana se reemplaza por
  * `DialogoCambiarHorario` (no hay un diálogo dentro de otro: cada uno atrapa el foco y se cierra con Escape).
  */
 function DialogoHorarioDeLaFila({

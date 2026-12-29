@@ -35,7 +35,7 @@ export function CampoLectora({ alLeer, control }: Propiedades) {
       <CampoTexto
         ref={entrada}
         etiqueta="Lectora de QR"
-        ayuda="Acerca el QR del carnet a la lectora. Si no escribe, haz clic en este campo."
+        ayuda="Acerca el QR del carnet o del entrenador a la lectora. Si no escribe, haz clic en este campo."
         autoComplete="off"
         autoCapitalize="off"
         spellCheck={false}

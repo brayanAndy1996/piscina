@@ -1,6 +1,9 @@
 // spec: 009-asistencia (pruebas protegidas)
 // Actualizada por la 016b (spec 016-clases-particulares, criterio 29 y cambio A3; aprobado por Bryan el 30/11/2026): `matricula_id` y `clase_id` pasan a nulas (la asistencia de una clase particular no tiene matrícula ni clase grupal; D-07 y 4.4) y la lista exacta de llaves de `asistencias`
 // suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 6; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `asistencias` suma `nivel` y `hora_inicio`, nulas (las de una clase particular). No se quitó ni se cambió nada más.
+// Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): `tipo_asistencia` pasa de cuatro a cinco valores (suma `SIN_PAGO`). No se quitó ni se cambió nada más.
+// Actualizada por la 045a (spec 045-clases-extra, criterio 1; D-43 punto 15, aprobada por Bryan el 26/12/2026): el único parcial `asistencias_un_dia_key` se reemplaza por `asistencias_una_por_hora_key`, con `hora_inicio`. No se quitó ni se cambió nada más.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { conTransaccionRevertida, ejecutarComo } from '../../utilidades/base-datos';
 import { exigirTablaDeAsistencias } from '../../utilidades/escenario-asistencia';
@@ -10,7 +13,7 @@ import { type PoliticaLeida, problemasDeLaPolitica } from '../../utilidades/poli
 // (`QR`, `MANUAL`), `tipo_asistencia` (`NORMAL`, `RECUPERACION`, `FUERA_HORARIO`, `PARTICULAR`; DT-6) y `estado_llegada` (`PUNTUAL`, `TARDE`), y la tabla `asistencias` con las
 // columnas de la spec (`tipo` por defecto `NORMAL`, `registro_posterior` por defecto `false`, `motivo` nulo, las dos marcas de tiempo `timestamptz(3)`), `academia_id`, RLS activada y forzada,
 // políticas de SELECT e INSERT con la forma exacta del criterio 132 de la 001 (sin UPDATE ni DELETE), los cuatro únicos (`(academia_id, id)`, `(academia_id, id, alumno_id, fecha)`,
-// `asistencias_un_dia_key` parcial sobre `(academia_id, alumno_id, fecha)` donde `tipo <> 'PARTICULAR'` y `asistencias_academia_id_clave_idempotencia_key`), las cuatro llaves compuestas
+// `asistencias_una_por_hora_key` (045a) parcial sobre `(academia_id, alumno_id, fecha, hora_inicio)` sin `PARTICULAR` ni `RECUPERACION` y `asistencias_academia_id_clave_idempotencia_key`), las cuatro llaves compuestas
 // `(academia_id, …)` (matrícula junto con el alumno, alumno, clase y usuario que registra) y los tres CHECK con su nombre. Todo con el catálogo; no depende de qué rol es el dueño de las tablas.
 // El comportamiento de los CHECK, los únicos y las llaves, como app y como dueño, está en `tabla-checks-unicos.test.ts`; los privilegios, en `privilegios.test.ts`; la RLS en ejecución, en `tabla-rls.test.ts`.
 
@@ -134,8 +137,14 @@ describe('criterio 1: los tipos', () => {
     expect(await valoresDe('metodo_asistencia')).toEqual(['MANUAL', 'QR']);
   });
 
-  it('criterio 1: tipo_asistencia nace con los cuatro valores de D-07: NORMAL, RECUPERACION, FUERA_HORARIO y PARTICULAR (DT-6)', async () => {
-    expect(await valoresDe('tipo_asistencia')).toEqual(['FUERA_HORARIO', 'NORMAL', 'PARTICULAR', 'RECUPERACION']);
+  it('criterio 1: tipo_asistencia tiene los cuatro valores de D-07 (NORMAL, RECUPERACION, FUERA_HORARIO y PARTICULAR; DT-6) y SIN_PAGO (043b, criterio 22)', async () => {
+    expect(await valoresDe('tipo_asistencia')).toEqual([
+      'FUERA_HORARIO',
+      'NORMAL',
+      'PARTICULAR',
+      'RECUPERACION',
+      'SIN_PAGO',
+    ]);
   });
 
   it('criterio 1: estado_llegada tiene exactamente PUNTUAL y TARDE (D-11)', async () => {
@@ -153,6 +162,8 @@ describe('criterio 1: columnas', () => {
       alumno_id: UUID,
       matricula_id: { tipo: /^uuid$/, obligatoria: false },
       clase_id: { tipo: /^uuid$/, obligatoria: false },
+      nivel: { tipo: /nivel_natacion$/, obligatoria: false },
+      hora_inicio: { tipo: /^time(\(0\))? without time zone$/, obligatoria: false },
       fecha: { tipo: /^date$/, obligatoria: true },
       llegada_en: MARCA_MS,
       registrado_en: MARCA_MS,
@@ -198,15 +209,21 @@ describe('criterio 1: claves, únicos y llaves foráneas', () => {
     expect(indice?.columnas).toEqual(['academia_id', 'clave_idempotencia']);
   });
 
-  it("criterio 1: asistencias_un_dia_key es un único parcial sobre (academia_id, alumno_id, fecha) donde tipo <> 'PARTICULAR' (RN-16)", async () => {
-    const indice = (await indicesDe('asistencias')).find((i) => i.nombre === 'asistencias_un_dia_key');
+  it("criterio 1 (045a): asistencias_una_por_hora_key es un único parcial sobre (academia_id, alumno_id, fecha, hora_inicio) donde tipo <> 'PARTICULAR' y <> 'RECUPERACION'; asistencias_un_dia_key ya no existe", async () => {
+    const indices = await indicesDe('asistencias');
+    const indice = indices.find((i) => i.nombre === 'asistencias_una_por_hora_key');
 
-    expect(indice, 'falta el índice asistencias_un_dia_key').toBeDefined();
+    expect(indice, 'falta el índice asistencias_una_por_hora_key').toBeDefined();
     expect(indice?.unico).toBe(true);
-    expect(indice?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha']);
+    expect(indice?.columnas).toEqual(['academia_id', 'alumno_id', 'fecha', 'hora_inicio']);
     expect(indice?.parcial).toMatch(/tipo/);
-    expect(indice?.parcial).toMatch(/PARTICULAR/);
     expect(indice?.parcial).toMatch(/<>|!=/);
+    expect(indice?.parcial, 'el predicado excluye PARTICULAR').toMatch(/PARTICULAR/);
+    expect(indice?.parcial, 'el predicado excluye RECUPERACION').toMatch(/RECUPERACION/);
+    expect(
+      indices.map((i) => i.nombre),
+      'el único de «una por día» se reemplaza',
+    ).not.toContain('asistencias_un_dia_key');
   });
 
   /** Las llaves foráneas que no van a `academias`, como `columnas->destino(destinos)`. */

@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 13; D-43 punto 13): `codigos` pasa a `ajustadores` en las opciones.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import { type Objeto } from '../../utilidades/caja';
@@ -181,7 +182,8 @@ describe('los reportes no llevan datos personales sensibles (criterio 9)', () =>
     for (const entrenador of opciones['entrenadores'] as Objeto[])
       expect(claves(entrenador)).toEqual(['apellidos', 'id', 'nombres']);
     for (const plan of opciones['planes'] as Objeto[]) expect(claves(plan)).toEqual(['activo', 'id', 'nombre']);
-    for (const codigo of opciones['codigos'] as unknown[]) expect(typeof codigo).toBe('string');
+    for (const persona of opciones['ajustadores'] as Objeto[])
+      expect(claves(persona)).toEqual(['apellidos', 'id', 'nombres']);
   });
 
   it('criterio 9: el número de operación que escribió la persona viaja en R2 en un Yape y en una transferencia, y en efectivo es null; no hay ninguna otra clave de número de operación', async () => {

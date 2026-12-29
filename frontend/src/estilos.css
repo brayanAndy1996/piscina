@@ -588,3 +588,18 @@
     margin: 0 auto;
   }
 }
+
+/*
+ * «Imprimir» de «Mi QR» (spec 035a, criterio 22 c). Mientras la marca está puesta, en el papel queda solo el recuadro del QR: se quita todo lo
+ * que no es él ni lo contiene. Imprimir la página de otra forma no cambia.
+ */
+@media print {
+  html[data-imprimir='mi-qr'] body *:not(.hoja-mi-qr):not(.hoja-mi-qr *):not(:has(.hoja-mi-qr)) {
+    display: none;
+  }
+  html[data-imprimir='mi-qr'] .hoja-mi-qr {
+    box-shadow: none;
+    background: #fff;
+    color: #000;
+  }
+}

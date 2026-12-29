@@ -1,7 +1,10 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 045a (spec 045-clases-extra, criterios 15 y 18 y «Pruebas protegidas existentes que cambian»: 020, criterio 13; D-43 punto 15, aprobada por Bryan el 26/12/2026): la autorización y el marcado o el registro posterior de otra hora entran los dos (dos descuentos). Lo demás no cambia.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ejecutarComo } from '../../utilidades/base-datos';
 import {
   type AlumnoDeAsistencia,
+  asistenciasDe,
   clasesUsadasDe,
   crearAlumnoDeAsistencia,
   en,
@@ -39,12 +42,42 @@ import {
 
 // Criterio 11 (crítico, DT-16 de 009, R1-2 de 019): una sola transacción de la academia con este orden de bloqueos (actor, consultivo de cierres compartido, alumno `FOR SHARE`, clave, matrícula `FOR UPDATE`, clave otra vez, clases para cupo, faltas del día) y «ahora» leído después de todos los bloqueos; si el día de Lima del «ahora» definitivo no es el provisional, la matrícula bloqueada
 // no es la del día (paso d); si la espera cruza el fin de la clase, `YA_TERMINO` y ninguna fila.
-// Criterio 13 (crítico, RN-16, D-08): pruebas deterministas, sin `40P01` ni 500: la autorización y el marcado en su clase (su clase empieza justo al terminar C: la espera cruza el inicio) dejan una sola asistencia del día y la otra responde `ASISTENCIA_YA_REGISTRADA`; la autorización y el registro posterior de su clase del día, lo mismo; la autorización y la tarea de faltas sobre su clase terminada hoy (si gana la tarea, la falta queda cubierta; si
+// Criterio 13 (crítico, D-08; 045a, criterios 15 y 18): pruebas deterministas, sin `40P01` ni 500: la autorización y el marcado en su clase, a otra hora (su clase empieza justo al terminar C: la espera cruza el inicio), entran las dos y descuentan dos; con el marcado primero, la autorización que lee un «ahora» posterior, fuera de su sesión, también entra; la autorización y el registro posterior de su clase del día entran las dos; la autorización y la tarea de faltas sobre su clase terminada hoy (si gana la tarea, la falta queda cubierta; si
 // gana la autorización, la tarea no crea la falta); la autorización en C y en otra clase D dejan una sola autorizada.
 // Cómo se prueba (como en la 009 y la 018): la prueba retiene con `SELECT … FOR UPDATE` la matrícula (o el recurso que se pide), envía las operaciones en orden de llegada, comprueba con `pg_blocking_pids` que esperan y recién entonces suelta; gana la primera en llegar.
 // Lecturas estrictas elegidas: (1) «ahora» se lee después de todos los bloqueos: una autorización que espera con el reloj en 19:30 y se suelta con el reloj en 20:00:00.000 responde `YA_TERMINO` (y con 18:59:59.999 → 19:00:00.000 se autoriza); (2) cuando el día de Lima cambia mientras espera (lunes 30/11 a las 19:30 → martes 1/12 a las 00:10 de Lima), responde `MENSUALIDAD_NO_VIGENTE`
-// y no escribe; (3) la carrera «autorización y marcado» necesita que la autorización lea «ahora» antes de las 18:00 y el marcado después: se logra con un disparador temporal que detiene el `INSERT` de la autorizada después de decidir (la prueba mueve el reloj a las 18:00:05 y lo suelta): la autorización registra con las 17:59:59.999 y el marcado, que esperaba la matrícula, lee las 18:00:05 y responde
-// `ASISTENCIA_YA_REGISTRADA` con la asistencia de la autorizada en `asistenciaDeHoy`; con el marcado primero (a las 18:00:05), la autorización responde `ASISTENCIA_YA_REGISTRADA`; (4) C es la clase de los lunes de 17:00 a 18:00 y su clase es la de las 18:00; (5) con la tarea de faltas se usa `ejecutarFaltas` a las 19:30 y su clase de las 18:00 ya terminó.
+// y no escribe; (3) la carrera «autorización y marcado» necesita que la autorización lea «ahora» antes de las 18:00 y el marcado después: se logra con un disparador temporal que detiene el `INSERT` de la autorizada después de decidir (la prueba mueve el reloj a las 18:00:05 y lo suelta): la autorización registra con las 17:59:59.999 y el marcado, que esperaba la matrícula, lee las 18:00:05 y registra
+// la clase de las 18:00 (045a: otra hora); con el marcado primero (a las 18:00:05), la autorización, que lee su «ahora» después (19:30, ya fuera de su sesión), registra en C (un disparador temporal detiene el `INSERT` del marcado mientras la prueba mueve el reloj); (4) C es la clase de los lunes de 17:00 a 18:00 y su clase es la de las 18:00; (5) con la tarea de faltas se usa `ejecutarFaltas` a las 19:30 y su clase de las 18:00 ya terminó.
+
+/**
+ * Como `detenerLaEscrituraDeAutorizadas`, pero para el `INSERT` `NORMAL` del marcado: deja al marcado detenido después de leer «ahora», con sus bloqueos tomados.
+ */
+async function detenerLaEscrituraDelMarcado(academiaId: string) {
+  const sufijo = academiaId.replaceAll('-', '').slice(0, 12);
+  const funcion = `zz_detiene_045_${sufijo}`;
+  await ejecutarComo(
+    'propietario',
+    `CREATE FUNCTION public.${funcion}() RETURNS trigger LANGUAGE plpgsql SECURITY INVOKER SET search_path = pg_catalog, public
+     AS $$ BEGIN PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext('detiene-045:' || NEW.academia_id::text)); RETURN NEW; END $$`,
+  );
+  await ejecutarComo('propietario', `REVOKE ALL ON FUNCTION public.${funcion}() FROM PUBLIC`);
+  await ejecutarComo(
+    'propietario',
+    `CREATE TRIGGER ${funcion} BEFORE INSERT ON public.asistencias FOR EACH ROW
+       WHEN (NEW.academia_id = '${academiaId}'::uuid AND NEW.tipo = 'NORMAL'::tipo_asistencia) EXECUTE FUNCTION public.${funcion}()`,
+  );
+  const retenedor = await abrirRetenedor(academiaId);
+  await retenedor.consultar('SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext($1::text))', [
+    `detiene-045:${academiaId}`,
+  ]);
+  return {
+    retenedor,
+    quitar: async () => {
+      await ejecutarComo('propietario', `DROP TRIGGER IF EXISTS ${funcion} ON public.asistencias`);
+      await ejecutarComo('propietario', `DROP FUNCTION IF EXISTS public.${funcion}()`);
+    },
+  };
+}
 
 describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 11 y 13)', () => {
   const { destino, lineas } = crearDestinoDeRegistro();
@@ -215,7 +248,7 @@ describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 
       // La clase de los lunes de 17:00 a 18:00 termina justo cuando empieza la del alumno (18:00 a 19:00).
       const lunes17 = () => esc.e.lunes17;
 
-      it('la autorización llega primero y lee 17:59:59.999; el marcado espera detrás, la espera cruza el inicio (18:00:05) y responde ASISTENCIA_YA_REGISTRADA con la autorizada en asistenciaDeHoy; una sola asistencia del día', async () => {
+      it('045a: la autorización llega primero y lee 17:59:59.999; el marcado espera detrás, la espera cruza el inicio (18:00:05) y registra su clase: entran las dos y descuentan dos', async () => {
         const antes = en(ctx, esc, enLima(LUNES_14, '17:59:59.999'));
         const detenida = await detenerLaEscrituraDeAutorizadas(A());
         const retenedor = await abrirRetenedor(A());
@@ -258,10 +291,11 @@ describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 
 
           expect(respuestaA.status, respuestaA.texto.slice(0, 300)).toBe(201);
           expect((respuestaA.body?.['asistencia'] as { horaLlegada: string }).horaLlegada).toBe('17:59');
-          expect(resumen(respuestaM), respuestaM.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-          expect(detallesDe(respuestaM)['asistenciaDeHoy']).toMatchObject({ horaLlegada: '17:59', metodo: 'QR' });
+          expect(respuestaM.status, respuestaM.texto.slice(0, 300)).toBe(201);
+          expect((respuestaM.body?.['asistencia'] as { horaLlegada: string }).horaLlegada).toBe('18:00');
           expect(await autorizadasDe(A(), alumno.alumnoId)).toHaveLength(1);
-          expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
+          expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(2);
+          expect(await usadasDe(A(), alumno.matriculaId)).toBe(2);
           sinInterbloqueo([respuestaA, respuestaM]);
         } finally {
           await retenedor.liberar('ROLLBACK');
@@ -270,19 +304,45 @@ describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 
         }
       });
 
-      it('el marcado llega primero (a las 18:00:05, ya en su clase) y la autorización espera detrás: responde ASISTENCIA_YA_REGISTRADA y no descuenta otra vez; una sola asistencia del día', async () => {
+      it('045a: el marcado llega primero (a las 18:00:05, en su clase) y la autorización, que espera detrás y lee las 19:30, entra en C: las dos entran y descuentan dos', async () => {
         const dentro = en(ctx, esc, enLima(LUNES_14, '18:00:05'));
+        const detenida = await detenerLaEscrituraDelMarcado(A());
+        try {
+          const marcado = observar(marcar(ctx, 'QR', dentro.secretaria, alumno));
+          expect(
+            await esperarEspera(
+              async () => (await detenida.retenedor.sesionesEsperando()) >= 1,
+              [marcado],
+              'el marcado ni respondió ni quedó esperando al escribir.',
+            ),
+            'el marcado debía quedar detenido al escribir, con la matrícula bloqueada',
+          ).toBe(true);
+          const autorizacion = observar(autorizar(ctx, dentro.secretaria, alumno, C()));
+          expect(
+            await esperarEspera(
+              async () => (await detenida.retenedor.sesionesEsperando()) >= 2,
+              [marcado, autorizacion],
+              'la autorización ni respondió ni quedó esperando detrás del marcado.',
+            ),
+            'la autorización debía esperar la matrícula del alumno',
+          ).toBe(true);
+          ctx.reloj.fijar(AHORA_020);
+          await detenida.retenedor.liberar('COMMIT');
+          const [respuestaM, respuestaA] = await conLimite(
+            Promise.all([marcado.resultado, autorizacion.resultado]),
+            'Límite de seguridad: las operaciones no respondieron tras soltar.',
+          );
 
-        const [marcado, autorizacion] = (await carrera(alumno, [
-          () => marcar(ctx, 'QR', dentro.secretaria, alumno),
-          () => autorizar(ctx, dentro.secretaria, alumno, lunes17().id),
-        ])) as [RespuestaApi, RespuestaApi];
-
-        expect(marcado.status, marcado.texto.slice(0, 300)).toBe(201);
-        expect(resumen(autorizacion), autorizacion.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-        expect(await autorizadasDe(A(), alumno.alumnoId)).toEqual([]);
-        expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(1);
-        sinInterbloqueo([marcado, autorizacion]);
+          expect(respuestaM.status, respuestaM.texto.slice(0, 300)).toBe(201);
+          expect(respuestaA.status, respuestaA.texto.slice(0, 300)).toBe(201);
+          expect((respuestaA.body?.['asistencia'] as { horaLlegada: string }).horaLlegada).toBe('19:30');
+          expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(2);
+          expect(await clasesUsadasDe(A(), alumno.matriculaId)).toBe(2);
+          sinInterbloqueo([respuestaM, respuestaA]);
+        } finally {
+          await detenida.retenedor.liberar('ROLLBACK');
+          await detenida.quitar();
+        }
       });
     });
 
@@ -290,7 +350,7 @@ describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 
       ['la autorización llega primero', true],
       ['el registro posterior llega primero', false],
     ] as const)('la autorización y el registro posterior de su clase del día: %s', (_nombre, autorizacionPrimero) => {
-      it('uno gana (201) y el otro responde 409 ASISTENCIA_YA_REGISTRADA; una sola asistencia del día y un solo descuento', async () => {
+      it('045a: las dos entran (201 y 201), a horas distintas: dos asistencias y dos descuentos', async () => {
         const autorizacion = () => autorizar(ctx, cookies.secretaria, alumno, C());
         const posterior = () => registrarPosterior(ctx, cookies.secretaria, alumno.alumnoId, LUNES_14, '18:20');
 
@@ -299,10 +359,10 @@ describe('el orden de bloqueos, «ahora» y el mismo alumno a la vez (criterios 
           autorizacionPrimero ? [autorizacion, posterior] : [posterior, autorizacion],
         )) as [RespuestaApi, RespuestaApi];
         expect(primera.status, primera.texto.slice(0, 300)).toBe(201);
-        expect(resumen(segunda), segunda.texto.slice(0, 300)).toEqual([409, 'ASISTENCIA_YA_REGISTRADA']);
-        expect(await usadasDe(A(), alumno.matriculaId)).toBe(1);
-        const filas = (await autorizadasDe(A(), alumno.alumnoId)).length;
-        expect(filas).toBe(autorizacionPrimero ? 1 : 0);
+        expect(segunda.status, segunda.texto.slice(0, 300)).toBe(201);
+        expect(await usadasDe(A(), alumno.matriculaId)).toBe(2);
+        expect(await asistenciasDe(A(), alumno.alumnoId)).toHaveLength(2);
+        expect(await autorizadasDe(A(), alumno.alumnoId)).toHaveLength(1);
         sinInterbloqueo([primera, segunda]);
       });
     });

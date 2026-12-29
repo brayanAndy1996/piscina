@@ -265,7 +265,7 @@ describe('«Registrar cierre» (criterio 20)', () => {
     expect(screen.getByRole('button', { name: 'Registrar cierre' })).toBeInTheDocument();
   });
 
-  it('una franja se envía con horas enteras, y las opciones son de 08:00 a 20:00', async () => {
+  it('una franja se envía con horas enteras, y las opciones son de 06:00 a 21:00', async () => {
     const { api, usuario } = await abrir();
     await usuario.click(screen.getByLabelText('Todo el día'));
     const inicio = screen.getByLabelText('Hora de inicio');
@@ -276,9 +276,11 @@ describe('«Registrar cierre» (criterio 20)', () => {
         .map((o) => o.textContent),
     ).toEqual([
       'Elige la hora',
-      ...['08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19'].map((h) => `${h}:00`),
+      ...['06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20'].map(
+        (h) => `${h}:00`,
+      ),
     ]);
-    expect(within(fin).getAllByRole('option').at(-1)).toHaveTextContent('20:00');
+    expect(within(fin).getAllByRole('option').at(-1)).toHaveTextContent('21:00');
     fireEvent.change(screen.getByLabelText('Fecha', { exact: true }), { target: { value: '2026-12-16' } });
     await usuario.selectOptions(inicio, '10:00');
     await usuario.selectOptions(fin, '12:00');
@@ -375,6 +377,36 @@ describe('el detalle del cierre (criterios 12 y 20)', () => {
     mostrar(`/panel/cierres/${ID_CIERRE}`);
     expect(await screen.findByText('Este cierre no afecta a ninguna clase.')).toBeInTheDocument();
     expect(screen.getByText('Ninguna clase particular se cruza con este cierre.')).toBeInTheDocument();
+  });
+
+  const HORARIO_SIN_CLASE = {
+    nivel: 'INTERMEDIO',
+    diaSemana: 2,
+    horaInicio: '07:00',
+    horaFin: '08:00',
+    alumnos: [{ id: '5f1d9a3e-1111-4222-8333-944455556666', nombres: 'Diego', apellidos: 'Paz', pagoPendiente: true }],
+  };
+
+  it('muestra los horarios sin entrenador con sus alumnos y avisa que no llevan recuperación hasta que exista su clase (038a)', async () => {
+    servidor({
+      detalle: { cierre: cierre(), clases: [], clasesParticulares: [], horariosSinClase: [HORARIO_SIN_CLASE] },
+    });
+    mostrar(`/panel/cierres/${ID_CIERRE}`);
+    const seccion = within(await screen.findByRole('region', { name: 'Horarios sin entrenador asignado' }));
+    expect(seccion.getByText(/07:00 a 08:00/)).toHaveTextContent('07:00 a 08:00 · Intermedio · Martes');
+    expect(seccion.getByText('Sin entrenador asignado')).toBeInTheDocument();
+    expect(seccion.getByText('Diego Paz')).toBeInTheDocument();
+    expect(seccion.getByText('Pago por verificar')).toBeInTheDocument();
+    expect(seccion.getByText(/no llevan recuperación hasta que exista su clase/)).toBeInTheDocument();
+    expect(seccion.queryByRole('button', { name: /recuperación/i })).not.toBeInTheDocument();
+    expect(screen.getByText('Este cierre no afecta a ninguna clase con entrenador.')).toBeInTheDocument();
+  });
+
+  it('sin horarios sin entrenador, la sección no aparece', async () => {
+    servidor({ detalle: { cierre: cierre(), clases: [CLASE], clasesParticulares: [], horariosSinClase: [] } });
+    mostrar(`/panel/cierres/${ID_CIERRE}`);
+    await screen.findByRole('region', { name: 'Clases afectadas' });
+    expect(screen.queryByRole('region', { name: 'Horarios sin entrenador asignado' })).not.toBeInTheDocument();
   });
 
   it('un cierre anulado muestra su anulación, no ofrece anular y no lista alumnos', async () => {

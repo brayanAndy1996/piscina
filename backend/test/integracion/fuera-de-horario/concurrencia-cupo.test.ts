@@ -1,5 +1,7 @@
 // spec: 020-asistencia-otro-horario (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 19, 29 y 32; D-43 punto 9, aprobada por Bryan el 22/12/2026): el cupo del otro horario es el de la hora (`detalles.horas`) y el `PATCH` del aforo pasa a ser el `PUT` del cupo.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { diaYHoraDeClase, horarioDeClases, ponerCupo } from '../../utilidades/cupos-por-hora';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -7,7 +9,6 @@ import { detallesDe, resumen, sinErroresDelServidor } from '../../utilidades/esc
 import { conRetencion, type RespuestaApi, retenerClases } from '../../utilidades/inscripciones';
 import { lineasJson } from '../../utilidades/inscripciones-005b';
 import { crearDestinoDeRegistro } from '../../utilidades/modulos';
-import { actualizarFila } from '../../utilidades/planes-clases';
 import {
   AHORA_020,
   autorizadasDe,
@@ -83,7 +84,7 @@ describe('el último cupo de C hoy: la autorización frente a las demás operaci
     const orden = <T>(autorizacion: T, otra: T): readonly [T, T] =>
       autorizacionPrimero ? [autorizacion, otra] : [otra, autorizacion];
 
-    it('dos autorizaciones de alumnos distintos con un lugar libre: la primera en llegar 201 y la otra 409 SIN_CUPO con la clase en detalles.claseIds; una sola fila nueva y la ocupación en 20', async () => {
+    it('dos autorizaciones de alumnos distintos con un lugar libre: la primera en llegar 201 y la otra 409 SIN_CUPO con el día y la hora en detalles.horas; una sola fila nueva y la ocupación en 20', async () => {
       await ocuparClase(esc, C(), 19);
       const uno = await crearAlumno020(ctx, esc);
       const otro = await crearAlumno020(ctx, esc);
@@ -95,7 +96,7 @@ describe('el último cupo de C hoy: la autorización frente a las demás operaci
 
       expect(primera?.status, primera?.texto.slice(0, 300)).toBe(201);
       expect(resumen(segunda as RespuestaApi), segunda?.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(segunda as RespuestaApi)).toEqual({ claseIds: [C()] });
+      expect(detallesDe(segunda as RespuestaApi)).toEqual({ horas: horarioDeClases([C()]) });
       expect(await autorizadasDe(A(), uno.alumnoId)).toHaveLength(1);
       expect(await autorizadasDe(A(), otro.alumnoId)).toEqual([]);
       expect(await usadasDe(A(), otro.matriculaId), 'la perdedora no descuenta').toBe(0);
@@ -124,7 +125,7 @@ describe('el último cupo de C hoy: la autorización frente a las demás operaci
             operacion!.estadoSiGana,
           );
           expect(resumen(deLaAutorizacion), deLaAutorizacion.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-          expect(detallesDe(deLaAutorizacion)).toEqual({ claseIds: [C()] });
+          expect(detallesDe(deLaAutorizacion)).toEqual({ horas: horarioDeClases([C()]) });
           expect(await autorizadasDe(A(), alumno.alumnoId), 'la autorización perdida no escribe').toEqual([]);
           expect(await usadasDe(A(), alumno.matriculaId)).toBe(0);
         }
@@ -133,29 +134,33 @@ describe('el último cupo de C hoy: la autorización frente a las demás operaci
       },
     );
 
-    it('la autorización y un PATCH que baja el aforo sin confirmar (aforo 21, 20 matrículas): si la autorización entra primero, el PATCH responde 409 AFORO_MENOR_QUE_INSCRITOS con inscritos 21 y no escribe; si el PATCH entra primero (200), la autorización responde 409 SIN_CUPO', async () => {
-      await actualizarFila('propietario', 'clases', A(), C(), { aforo: 21 });
+    it('la autorización y un PUT que baja el cupo sin confirmar (cupo 21, 20 matrículas): si la autorización entra primero, el PUT responde 409 CUPO_MENOR_QUE_INSCRITOS con inscritos 21 y no escribe; si el PUT entra primero (200), la autorización responde 409 SIN_CUPO', async () => {
+      const { horaInicio } = diaYHoraDeClase(C());
+      await ponerCupo(A(), horaInicio, 21);
       await ocuparClase(esc, C(), 20);
       const alumno = await crearAlumno020(ctx, esc);
       const bajar = () =>
-        ctx.http.enviar('PATCH', `/api/clases/${C()}`, { cookie: cookies.admin, cuerpo: { aforo: 20 } });
+        ctx.http.enviar('PUT', '/api/configuracion/cupos-por-hora', {
+          cookie: cookies.admin,
+          cuerpo: { cupos: [{ horaInicio, cupo: 20 }] },
+        });
       const autorizacion = () => autorizar(ctx, cookies.secretaria, alumno, C());
 
       const [primera, segunda] = (await cruzar(orden(autorizacion, bajar))) as [RespuestaApi, RespuestaApi];
 
       if (autorizacionPrimero) {
         expect(primera.status, primera.texto.slice(0, 300)).toBe(201);
-        expect(resumen(segunda), segunda.texto.slice(0, 300)).toEqual([409, 'AFORO_MENOR_QUE_INSCRITOS']);
-        expect(detallesDe(segunda)['inscritos']).toBe(21);
-        expect(await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA')).toHaveLength(0);
+        expect(resumen(segunda), segunda.texto.slice(0, 300)).toEqual([409, 'CUPO_MENOR_QUE_INSCRITOS']);
+        expect(detallesDe(segunda)['horas']).toEqual([{ horaInicio, inscritos: 21 }]);
+        expect(await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS')).toHaveLength(0);
       } else {
         expect(primera.status, primera.texto.slice(0, 300)).toBe(200);
         expect(resumen(segunda), segunda.texto.slice(0, 300)).toEqual([409, 'SIN_CUPO']);
-        expect(await leerAuditoriaDeAcademia(A(), 'CLASE_ACTUALIZADA')).toHaveLength(1);
+        expect(await leerAuditoriaDeAcademia(A(), 'CUPOS_POR_HORA_ACTUALIZADOS')).toHaveLength(1);
         expect(await autorizadasDe(A(), alumno.alumnoId)).toEqual([]);
       }
-      const aforo = autorizacionPrimero ? 21 : 20;
-      expect(await ocupacion(), 'la ocupación no pasa del aforo vigente').toBeLessThanOrEqual(aforo);
+      const cupo = autorizacionPrimero ? 21 : 20;
+      expect(await ocupacion(), 'la ocupación no pasa del cupo vigente').toBeLessThanOrEqual(cupo);
       sinInterbloqueo([primera, segunda]);
     });
   });

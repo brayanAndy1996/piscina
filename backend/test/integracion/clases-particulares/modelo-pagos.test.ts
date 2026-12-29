@@ -1,4 +1,5 @@
 // spec: 016-clases-particulares (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 17): `pagos.cobro_id` reemplaza a `matricula_id` (columna, CHECK «de cobro o clase particular» e índice del pago abierto). No se cambió nada más.
 // A4 aprobado por Bryan el 03/12/2026: la siembra de REALIZADA lleva su asistencia (criterio 29).
 import { randomUUID } from 'node:crypto';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -35,7 +36,7 @@ import { crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/esc
 import { crearMatriculaDeApoyo, ejecutarTransaccion, leerPagos } from '../../utilidades/pagos';
 
 // Criterio 3 (crítico, RN-13, HU-24, D-03, D-23): la misma migración, en `pagos`: `matricula_id` admite nulos; suma `clase_particular_id uuid` nulo con la llave compuesta `(academia_id, clase_particular_id, alumno_id)` → `clases_particulares (academia_id, id, alumno_id)`, sin
-// cascada; `CHECK pagos_de_matricula_o_clase_particular` (exactamente una de las dos columnas no nula) y `CHECK pagos_clase_particular_concepto` (con `clase_particular_id`, el concepto es `CLASE_PARTICULAR`; DT-3); el índice único parcial `pagos_un_abierto_por_clase_particular` (`academia_id,
+// cascada; `CHECK pagos_de_cobro_o_clase_particular` (exactamente una de las dos columnas no nula) y `CHECK pagos_clase_particular_concepto` (con `clase_particular_id`, el concepto es `CLASE_PARTICULAR`; DT-3); el índice único parcial `pagos_un_abierto_por_clase_particular` (`academia_id,
 // clase_particular_id`, con `PENDIENTE_VERIFICACION` o `CONFIRMADO`). Y dos triggers: `pagos_clase_particular_cobrable` (`BEFORE INSERT`, por fila: con `clase_particular_id`, lee la clase con `FOR SHARE` y rechaza con 23514 si no está `AUTORIZADA` o si `monto` no es igual a su `precio`) y
 // `clases_particulares_pago_coherente` (de restricción, diferido, en `clases_particulares` y en `pagos`: al confirmar, una clase `PAGADA` o `REALIZADA` tiene exactamente un pago `CONFIRMADO`; una `AUTORIZADA` no tiene pago `CONFIRMADO`; una `CREADA` o `CANCELADA` no tiene pago abierto; cierra por
 // defecto). Los privilegios de `aquagestion_app` sobre `pagos` no cambian. Prueba como app y como dueño: un pago con las dos columnas o con ninguna (23514); uno de clase particular con concepto `MENSUALIDAD` (23514); de una clase `CREADA`, `PAGADA` o `CANCELADA`, o con un monto distinto del
@@ -69,10 +70,10 @@ async function triggersDiferidosDe(
 describe('criterio 3: lo que cambia en pagos (catálogo)', () => {
   beforeEach(exigirTablaDeClasesParticulares);
 
-  it('criterio 3: matricula_id admite nulos y clase_particular_id es un uuid nulo', async () => {
+  it('criterio 3: cobro_id admite nulos y clase_particular_id es un uuid nulo', async () => {
     const columnas = await columnasDe('pagos');
 
-    expect(columnas.get('matricula_id')).toMatchObject({ tipo: 'uuid', obligatoria: false });
+    expect(columnas.get('cobro_id')).toMatchObject({ tipo: 'uuid', obligatoria: false });
     expect(columnas.get('clase_particular_id')).toMatchObject({ tipo: 'uuid', obligatoria: false });
   });
 
@@ -85,10 +86,10 @@ describe('criterio 3: lo que cambia en pagos (catálogo)', () => {
     expect(['a', 'r'], `ON DELETE ${llave?.al_borrar}`).toContain(llave?.al_borrar);
   });
 
-  it('criterio 3: existen los CHECK pagos_de_matricula_o_clase_particular y pagos_clase_particular_concepto', async () => {
+  it('criterio 3: existen los CHECK pagos_de_cobro_o_clase_particular y pagos_clase_particular_concepto', async () => {
     const restricciones = await restriccionesDe('pagos');
 
-    expect(restricciones).toContain('pagos_de_matricula_o_clase_particular');
+    expect(restricciones).toContain('pagos_de_cobro_o_clase_particular');
     expect(restricciones).toContain('pagos_clase_particular_concepto');
   });
 
@@ -103,11 +104,11 @@ describe('criterio 3: lo que cambia en pagos (catálogo)', () => {
     expect(indice?.parcial, 'un RECHAZADO no cuenta').not.toMatch(/RECHAZADO/);
   });
 
-  it('criterio 3: pagos_un_abierto_por_matricula no cambia: sigue siendo un único parcial sobre (academia_id, matricula_id)', async () => {
-    const indice = (await indicesDe('pagos')).find((i) => i.nombre === 'pagos_un_abierto_por_matricula');
+  it('criterio 3: el pago abierto por cobro (039b) es un único parcial sobre (academia_id, cobro_id)', async () => {
+    const indice = (await indicesDe('pagos')).find((i) => i.nombre === 'pagos_un_abierto_por_cobro');
 
     expect(indice?.unico).toBe(true);
-    expect(indice?.columnas).toEqual(['academia_id', 'matricula_id']);
+    expect(indice?.columnas).toEqual(['academia_id', 'cobro_id']);
   });
 
   it('criterio 3: pagos_clase_particular_cobrable es BEFORE INSERT por fila, un trigger común, SECURITY INVOKER, con search_path fijo y sin EXECUTE para PUBLIC', async () => {
@@ -288,27 +289,17 @@ describe.each(ROLES)('criterio 3: pagos de una clase particular, como %s', (rol)
   });
 
   describe('exactamente una de las dos columnas y el concepto', () => {
-    it('un pago con matricula_id y clase_particular_id a la vez se rechaza con 23514 (pagos_de_matricula_o_clase_particular)', async () => {
+    it('un pago de un cobro y de una clase particular a la vez se rechaza con 23514 (pagos_de_cobro_o_clase_particular)', async () => {
       const clase = await sembrar();
       const { matriculaId } = await crearMatriculaDeApoyo(e.A.id, clase.alumnoId);
 
-      await rechazado(
-        clase,
-        { sobre: { matricula_id: matriculaId } },
-        '23514',
-        'pagos_de_matricula_o_clase_particular',
-      );
+      await rechazado(clase, { sobre: { matricula_id: matriculaId } }, '23514', 'pagos_de_cobro_o_clase_particular');
     });
 
-    it('un pago sin matricula_id ni clase_particular_id se rechaza con 23514 (pagos_de_matricula_o_clase_particular)', async () => {
+    it('un pago sin cobro ni clase particular se rechaza con 23514 (pagos_de_cobro_o_clase_particular)', async () => {
       const clase = await sembrar();
 
-      await rechazado(
-        clase,
-        { sobre: { clase_particular_id: null } },
-        '23514',
-        'pagos_de_matricula_o_clase_particular',
-      );
+      await rechazado(clase, { sobre: { clase_particular_id: null } }, '23514', 'pagos_de_cobro_o_clase_particular');
     });
 
     it.each(['MENSUALIDAD', 'INSCRIPCION'])(

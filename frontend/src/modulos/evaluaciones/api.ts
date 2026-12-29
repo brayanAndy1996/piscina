@@ -1,18 +1,15 @@
 import {
-  bandejaCambiosDeNivelSchema,
   type GuardarEvaluacion,
   miProgresoSchema,
   progresoDelEntrenadorSchema,
   progresoDelPersonalSchema,
-  type RechazarCambioNivel,
   type RecomendarNivel,
-  respuestaAprobacionSchema,
   respuestaEvaluacionSchema,
   respuestaRecomendacionSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirJson } from '../../api/cliente';
 
-/** Llamadas de las evaluaciones y los cambios de nivel (spec 013). El entrenador, el alumno y la academia salen de la sesión; las respuestas se validan con los contratos. */
+/** Llamadas de las evaluaciones y las recomendaciones de cambio de nivel (spec 013). Recepción las resuelve en `aprobaciones` (041a). El entrenador, el alumno y la academia salen de la sesión; las respuestas se validan con los contratos. */
 
 /** `GET /api/mis-alumnos/{id}/evaluaciones`: el progreso de un alumno suyo (404 si no lo es). */
 export async function obtenerProgresoDelEntrenador(alumnoId: string) {
@@ -40,21 +37,4 @@ export async function obtenerMiProgreso() {
 /** `GET /api/alumnos/{id}/progreso`: el progreso de un alumno para el personal, en solo lectura (criterio 24). */
 export async function obtenerProgresoDelPersonal(alumnoId: string) {
   return (await pedirJson(`/api/alumnos/${encodeURIComponent(alumnoId)}/progreso`, progresoDelPersonalSchema)).datos;
-}
-
-/** `GET /api/cambios-de-nivel`: la bandeja de recomendaciones pendientes (criterio 16). */
-export async function listarCambiosDeNivel() {
-  return (await pedirJson('/api/cambios-de-nivel', bandejaCambiosDeNivelSchema)).datos;
-}
-
-/** `POST /api/cambios-de-nivel/{id}/aprobacion`: pasa el nivel del alumno al propuesto (criterio 17). El cuerpo es `{}`. */
-export async function aprobarCambioDeNivel(id: string) {
-  const ruta = `/api/cambios-de-nivel/${encodeURIComponent(id)}/aprobacion`;
-  return (await enviarJson('POST', ruta, {}, respuestaAprobacionSchema, [200])).datos;
-}
-
-/** `POST /api/cambios-de-nivel/{id}/rechazo`: la rechaza con un motivo (criterio 18). */
-export async function rechazarCambioDeNivel({ id, datos }: { id: string; datos: RechazarCambioNivel }) {
-  const ruta = `/api/cambios-de-nivel/${encodeURIComponent(id)}/rechazo`;
-  return (await enviarJson('POST', ruta, datos, respuestaRecomendacionSchema, [200])).datos.recomendacion;
 }

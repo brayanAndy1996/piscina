@@ -1,5 +1,6 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
 // A4 aprobado por Bryan el 06/12/2026 (solo montaje: lo que se esperaba no cambia).
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16 y 29; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases ya no llevan aforo; el cupo se siembra en la hora.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { desactivarClase, en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -101,18 +102,26 @@ describe('la oferta y el detalle de la agenda (criterio 24)', () => {
     it('solo trae clases del día de la semana de la fecha y del nivel del alumno, activas', async () => {
       const { h } = await alumno();
       const otroEntrenador = await crearEntrenadorDePrueba(A());
-      const intermedia = await crearClaseDePrueba(A(), otroEntrenador.id, {
-        nivel: 'INTERMEDIO',
-        dia_semana: 1,
-        hora_inicio: '17:00',
-        aforo: 20,
-      });
-      const inactiva = await crearClaseDePrueba(A(), esc.e.entrenadorA.id, {
-        nivel: 'BASICO',
-        dia_semana: 1,
-        hora_inicio: '16:00',
-        aforo: 20,
-      });
+      const intermedia = await crearClaseDePrueba(
+        A(),
+        otroEntrenador.id,
+        {
+          nivel: 'INTERMEDIO',
+          dia_semana: 1,
+          hora_inicio: '17:00',
+        },
+        { cupo: 20 },
+      );
+      const inactiva = await crearClaseDePrueba(
+        A(),
+        esc.e.entrenadorA.id,
+        {
+          nivel: 'BASICO',
+          dia_semana: 1,
+          hora_inicio: '16:00',
+        },
+        { cupo: 20 },
+      );
       await desactivarClase(A(), inactiva.id);
 
       const ids = await idsDeLaOferta(h.id, LUNES_14_DIC);

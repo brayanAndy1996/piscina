@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterios 3 y 4 y «Pruebas protegidas existentes que cambian»; D-39): los movimientos sembrados los registra quien abrió la caja; la caja reabierta con movimientos posteriores (PQ4) se siembra como quedó antes de la 030
 // (la caja ABIERTA con su cierre 1 ya reabierto) porque una caja cerrada no vuelve a abrirse. Lo que comprueban (totales, último cierre, claves del contrato) no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 18): las claves exactas del último cierre suman los declarados y diferencias de Yape y transferencia, la diferencia total y quién recibió (sin el desglose). No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   AYER,
@@ -55,9 +56,15 @@ const CLAVES_DE_CAJA = [
 const CLAVES_DE_ULTIMO_CIERRE = [
   'cerradoEn',
   'cerradoPor',
+  'declaradoTransferencia',
+  'declaradoYape',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'montoDeclarado',
   'numero',
+  'recibidoPor',
   'resultado',
   'tardio',
 ];

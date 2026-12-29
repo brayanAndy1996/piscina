@@ -1,4 +1,5 @@
 // spec: 033-reportes-dinero (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 7 y 12; D-43 puntos 11 y 13, aprobada por Bryan el 23/12/2026): R9 es `ajustes-de-monto`; la premisa de la RLS mira `usuarios` (quién ajustó) en lugar de `descuentos`, que desaparece.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { type Objeto } from '../../utilidades/caja';
 import { cookiesDePagos, crearEscenarioDePagos, type EscenarioPagos } from '../../utilidades/escenario-pagos';
@@ -61,12 +62,12 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
 
   const exigirEnCero = (reporte: (typeof REPORTES_033B)[number], cuerpo: Objeto | null, contexto: string) => {
     if (reporte === 'pagos-yape-transferencia') comprobarR8EnCero(cuerpo, contexto);
-    if (reporte === 'descuentos') comprobarR9EnCero(cuerpo, contexto);
+    if (reporte === 'ajustes-de-monto') comprobarR9EnCero(cuerpo, contexto);
     if (reporte === 'pagos-entrenadores') comprobarR14EnCero(cuerpo, contexto);
   };
 
   it('la premisa: dentro de una transacción de A, ni siquiera preguntando por el academia_id de B se ve una fila de B (la RLS lo impide) en las tablas que leen R8, R9 y R14', async () => {
-    const tablas = ['pagos', 'matriculas', 'descuentos', 'pagos_entrenadores', 'movimientos_caja', 'cajas', 'alumnos'];
+    const tablas = ['pagos', 'matriculas', 'usuarios', 'pagos_entrenadores', 'movimientos_caja', 'cajas', 'alumnos'];
     const filas = await ctx.baseDatos().conAcademia(e.A.id, async (tx) => {
       const resultado: Record<string, number> = {};
       for (const tabla of tablas) {
@@ -166,7 +167,10 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
       rutaDe('pagos-yape-transferencia', undefined, consultaDe033b('pagos-yape-transferencia')),
       cookies.admin,
     );
-    const r9 = await ctx.http.get(rutaDe('descuentos', undefined, consultaDe033b('descuentos')), cookies.admin);
+    const r9 = await ctx.http.get(
+      rutaDe('ajustes-de-monto', undefined, consultaDe033b('ajustes-de-monto')),
+      cookies.admin,
+    );
     const r14 = await ctx.http.get(
       rutaDe('pagos-entrenadores', undefined, consultaDe033b('pagos-entrenadores')),
       cookies.admin,
@@ -186,7 +190,7 @@ describe('dos capas, filtro y RLS: una transacción de A con el academiaId de B 
       rutaDe('pagos-yape-transferencia', undefined, `academiaId=${e.B.id}`),
       cookies.admin,
     );
-    const secretariaEnR9 = await ctx.http.get(rutaDe('descuentos'), cookies.secretaria);
+    const secretariaEnR9 = await ctx.http.get(rutaDe('ajustes-de-monto'), cookies.secretaria);
     const secretariaEnR14 = await ctx.http.get(rutaDe('pagos-entrenadores'), cookies.secretaria);
     const entrenador = await ctx.http.get(rutaDe('pagos-yape-transferencia'), cookies.entrenador);
 

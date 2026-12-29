@@ -18,11 +18,10 @@ export function useClavesMultimedia() {
   };
 }
 
-/** Las fotos de un alumno que la sesión ve (administrador: todas; entrenador: las suyas). Siempre se vuelve a pedir al entrar; un 404 no se arregla pidiendo otra vez. */
-export function useFotosDelAlumno(alumnoId: string, habilitada = true) {
+/** Las fotos de un alumno que la sesión ve (administrador y secretaria: aprobadas y pendientes; entrenador: las aprobadas y las suyas). Siempre se vuelve a pedir al entrar; un 404 no se arregla pidiendo otra vez. */
+export function useFotosDelAlumno(alumnoId: string) {
   const claves = useClavesMultimedia();
   return useQuery({
-    enabled: habilitada,
     queryKey: claves.delAlumno(alumnoId),
     queryFn: () => api.obtenerFotosDelAlumno(alumnoId),
     retry: false,

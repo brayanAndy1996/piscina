@@ -23,7 +23,7 @@ interface Campos {
 const CAMPOS = ['montoAjustado', 'motivo'] as const;
 
 /**
- * Ajustar el monto de una solicitud sin pagar (HU-34, RN-25, criterio 11 de 007): solo el administrador, en soles enteros de 1 en
+ * Ajustar el monto de una solicitud sin pagar (HU-34, RN-25, criterio 11 de 007): el administrador o la secretaria, en soles enteros de 1 en
  * adelante y con un motivo. Valida con el esquema compartido; el ajuste queda en la auditoría. El mismo monto con el mismo motivo es
  * idempotente en la API, así que un doble clic no cambia nada, y el botón se desactiva mientras espera.
  */

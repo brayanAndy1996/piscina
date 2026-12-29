@@ -16,11 +16,11 @@ import { mensajeGeneral } from '../../lib/errores';
 import {
   formatearFechaCalendario,
   formatearFechaHora,
-  formatearMes,
-  formatearMesDeInscripcion,
+  formatearPeriodo,
+  formatearPeriodoDeInscripcion,
+  rotuloDeMeses,
 } from '../../lib/fechas';
 import { ETIQUETA_METODO } from '../caja/montos';
-import { LineasDeDescuento } from '../descuentos/LineasDeDescuento';
 import { useAnchoDePagina } from '../panel/ancho';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
@@ -41,6 +41,13 @@ export function PaginaPagos() {
       <ContenidoPagos />
     </RequierePermiso>
   );
+}
+
+/** `mesTerminado` es del primer mes del cobro: con varios, los demás pueden no haber terminado (039, criterios 18 y 20). */
+function textoDelMesTerminado(periodo: PagoPendiente['periodo']): string {
+  return periodo.cantidad > 1
+    ? `Es de ${formatearPeriodo(periodo)} y el primer mes ya terminó.`
+    : `Es de ${formatearPeriodo(periodo)}, un mes que ya terminó.`;
 }
 
 type Accion = { tipo: 'ver' | 'aprobar' | 'rechazar'; pago: PagoPendiente };
@@ -146,7 +153,7 @@ function ContenidoPagos() {
               esClaseParticular(rechazado)
                 ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. La clase vuelve a «Por cobrar» con el motivo.`
                 : esRenovacion(rechazado)
-                  ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. Se liberó el cupo y el alumno puede renovar de nuevo ese mes.`
+                  ? `Pago de ${nombre} (${rotuloDelPago(rechazado).toLowerCase()}) rechazado. Se liberó el cupo y el alumno puede renovar de nuevo ${rechazado.periodo.cantidad > 1 ? 'esos meses' : 'ese mes'}.`
                   : `Pago de ${nombre} (${rechazado.solicitud?.codigo ?? ''}) rechazado. El cliente verá el motivo en su seguimiento.`,
             );
             setAccion(null);
@@ -190,23 +197,14 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
 
       {pago.mesTerminado ? (
         <p className="rounded-control border border-atencion/30 bg-atencion-fondo px-3 py-2 text-sm text-atencion">
-          {renovacion
-            ? `Es de ${formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar o rechazar.`
-            : `Es de ${formatearMes(pago.mes)}, un mes que ya terminó. Se puede aprobar o rechazar; si lo rechazas, el cliente ya no podrá volver a pagar.`}
+          {textoDelMesTerminado(pago.periodo)} Se puede aprobar o rechazar
+          {renovacion ? '.' : '; si lo rechazas, el cliente ya no podrá volver a pagar.'}
         </p>
       ) : null}
 
       <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-4 gap-y-2 text-sm">
         <dt className="font-semibold text-pizarra">Monto</dt>
         <dd className="text-2xl font-extrabold tabular-nums text-noche">{formatearSoles(pago.monto)}</dd>
-        {pago.descuento ? (
-          <>
-            <dt className="font-semibold text-pizarra">Descuento</dt>
-            <dd>
-              <LineasDeDescuento descuento={pago.descuento} className="max-w-xs" />
-            </dd>
-          </>
-        ) : null}
         <dt className="font-semibold text-pizarra">N.º de operación</dt>
         <dd className="break-all font-mono tabular-nums text-noche">{pago.numeroOperacion}</dd>
         <dt className="font-semibold text-pizarra">DNI</dt>
@@ -224,8 +222,8 @@ function TarjetaPago({ pago, alVer, alAprobar, alRechazar }: PropiedadesTarjeta)
           </>
         ) : (
           <>
-            <dt className="font-semibold text-pizarra">Mes</dt>
-            <dd className="tabular-nums text-noche">{formatearMesDeInscripcion(pago.mes)}</dd>
+            <dt className="font-semibold text-pizarra">{rotuloDeMeses(pago.periodo)}</dt>
+            <dd className="tabular-nums text-noche">{formatearPeriodoDeInscripcion(pago.periodo)}</dd>
           </>
         )}
         <dt className="font-semibold text-pizarra">Fecha de la operación</dt>

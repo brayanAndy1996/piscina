@@ -1,5 +1,7 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 1 y 6; D-43 punto 10): las matrículas se siembran sin las columnas que borra la migración (`es_proporcional`, `clases_por_mes_plan` y las del descuento).
 // Ajuste por el criterio 34 de 010-mensualidades (trigger de matricula_clases), consecuencia directa de A2, decidido por el orquestador el 27/11/2026: los sembradores
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
 // de matrículas cerradas (`sembrarSolicitud`; `sembrarEnMasa` en la 005b; `sembrarAlumno` en escenario-cierre) siembran la matrícula abierta (`VIGENTE`), insertan sus clases y
 // después la pasan a su estado final (mismas columnas y valores que antes).
 import { randomUUID } from 'node:crypto';
@@ -8,12 +10,14 @@ import { pathToFileURL } from 'node:url';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { expect } from 'vitest';
 import { ejecutarComo } from './base-datos';
+import { sqlMatriculasConCobro } from './cobros-sql';
 import type { AppCarnet } from './escenario-carnet';
 import { type EscenarioDeAsistencia } from './escenario-asistencia';
 import { exigirRutasDe010a } from './escenario-renovacion';
 import { prepararEscenarioDe009b } from './escenario-faltas';
 import { leerAlumnos, leerMatriculas, type RespuestaApi } from './inscripciones';
 import { dniInventado, rutasRegistradas } from './usuarios';
+import { insertarHorariosDeClases } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 010b (cierre de mes y listado de mensualidades). Solo usan SQL, HTTP y los contratos públicos
@@ -191,12 +195,16 @@ export async function sembrarAlumno(
     const id = randomUUID();
     matriculaIds.push(id);
     const ultimo = new Date(Date.UTC(matricula.mes.anio, matricula.mes.mes, 0)).getUTCDate();
+    const conCobro = sqlMatriculasConCobro(
+      `SELECT $1::uuid AS id, $2::uuid AS academia_id, $3::uuid AS alumno_id, $4::uuid AS plan_id, NULL::uuid AS solicitud_id,
+              $5::smallint AS anio, $6::smallint AS mes, $7::date AS fecha_inicio, $8::date AS fecha_fin, $9::smallint AS clases_totales,
+              $10::smallint AS clases_usadas, 120.00::numeric AS precio_plan, 120.00::numeric AS monto_calculado,
+              'VIGENTE'::estado_matricula AS estado, NULL::timestamptz AS reserva_vence_en, $11::timestamptz AS creado_en,
+              $11::timestamptz AS actualizado_en`,
+    );
     await ejecutarComo(
       'propietario',
-      `INSERT INTO matriculas (id, academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                              es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado, reserva_vence_en, creado_en, actualizado_en)
-       VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::smallint, $6::smallint, $7::date, $8::date, $9, $10,
-               false, 120.00, 12, 120.00, 'VIGENTE'::estado_matricula, NULL, $11, $11)`,
+      `WITH ${conCobro.ctes} ${conCobro.insertar}`,
       [
         id,
         academiaId,
@@ -212,13 +220,7 @@ export async function sembrarAlumno(
       ],
       { academiaId },
     );
-    await ejecutarComo(
-      'propietario',
-      `INSERT INTO matricula_clases (academia_id, matricula_id, clase_id)
-       SELECT $1::uuid, $2::uuid, c FROM unnest($3::uuid[]) AS c`,
-      [academiaId, id, [...claseIds]],
-      { academiaId },
-    );
+    await insertarHorariosDeClases(academiaId, id, claseIds);
     // 010c (criterio 34): las clases de una matrícula cerrada no se insertan; se siembra `VIGENTE` y, con sus clases ya puestas, pasa a su estado final.
     if (matricula.estado !== 'VIGENTE') {
       await ejecutarComo(

@@ -8,7 +8,7 @@ import { ProgresoService } from './progreso.service';
 
 /**
  * El progreso de un alumno en la ficha de recepción (spec 013, criterios 3 y 24; HU-21, DR-9): `GET /api/alumnos/{id}/progreso`, de `VER_FICHA_ALUMNO` con alcance `TODO`
- * (`ADMIN` y `SECRETARIA`). El entrenador (`SUS_ALUMNOS`, que usa `/api/mis-alumnos/{id}/evaluaciones`) y el alumno reciben 403 `SIN_PERMISO`. Solo lectura. Orden: sesión →
+ * (`ADMIN` y `SECRETARIA`). El entrenador (`DATOS_LIMITADOS`, que usa `/api/mis-alumnos/{id}/evaluaciones`) y el alumno reciben 403 `SIN_PERMISO`. Solo lectura. Orden: sesión →
  * academia activa → cambio obligatorio → permiso → alcance → alumno (404: no es UUID, no existe, es de otra academia o es un `CLIENTE`). `no-store`; `HEAD` responde 404
  * (`/alumnos` está en `PREFIJOS_SIN_HEAD`).
  */

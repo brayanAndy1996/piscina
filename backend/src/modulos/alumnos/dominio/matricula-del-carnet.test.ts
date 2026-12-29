@@ -64,4 +64,13 @@ describe('elegirMatriculaDelCarnet', () => {
     const nueva = matricula({ id: 'nueva', estado: 'FINALIZADA', creadoEn: new Date('2026-11-05T10:00:00.000Z') });
     expect(elegirMatriculaDelCarnet([vieja, nueva], '2026-12-15')?.id).toBe('nueva');
   });
+
+  it('sin una de hoy, la PRÓXIMA pagada, no la más lejana (039b, criterio 25); las pasadas solo si no hay próxima', () => {
+    const noviembre = matricula({ id: 'nov', estado: 'FINALIZADA' });
+    const meses = [1, 2, 3].map((mes) =>
+      matricula({ id: `2027-${mes}`, anio: 2027, mes, desde: `2027-0${mes}-01`, hasta: `2027-0${mes}-28` }),
+    );
+    expect(elegirMatriculaDelCarnet([noviembre, ...meses], '2026-12-28')?.id).toBe('2027-1');
+    expect(elegirMatriculaDelCarnet([noviembre, ...meses], '2027-05-10')?.id).toBe('2027-3');
+  });
 });

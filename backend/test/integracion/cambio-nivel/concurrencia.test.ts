@@ -1,5 +1,7 @@
 // spec: 029-ajustes-pruebas (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 28 y 34; D-43 punto 9, aprobada por Bryan el 22/12/2026): las horas no dependen del nivel: el cambio de horario ya no se rechaza tras el cambio de nivel y la auditoría lleva `horario`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { horarioOrdenado } from '../../utilidades/cupos-por-hora';
 import { conFilaRetenida } from '../../utilidades/carreras';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { asistenciasDe, clasesUsadasDe, en, enLima, marcarManual } from '../../utilidades/escenario-asistencia';
@@ -228,20 +230,18 @@ describe('el orden de bloqueos del cambio de nivel directo (criterio 2.7)', () =
         const delHorario = resultados[nivelPrimero ? 1 : 0] as Respuesta;
         expect(delNivel.status, delNivel.texto.slice(0, 300)).toBe(200);
         expect(await nivelDelAlumno(A(), alumno.alumnoId)).toBe('INTERMEDIO');
-        if (nivelPrimero) {
-          // El cambio de horario valida con el nivel que lee en su transacción: ya es INTERMEDIO y las clases BASICO no valen.
-          expect(resumen({ status: delHorario.status, body: delHorario.body }), delHorario.texto).toEqual([
-            409,
-            'SELECCION_NO_VALIDA',
-          ]);
-          expect(await leerAuditoriaDeAcademia(A(), ACCION_HORARIO)).toHaveLength(1);
-        } else {
-          expect(delHorario.status, delHorario.texto.slice(0, 300)).toBe(200);
-          const filas = await leerAuditoriaDeAcademia(A(), ACCION_HORARIO);
-          expect(filas, 'dos cambios de clases, uno después del otro').toHaveLength(2);
-          expect(ordenados((filas[1]?.datos_antes as { claseIds: string[] }).claseIds)).toEqual(ordenados(delLunes17));
-        }
-        expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(ordenados(delIntermedio(esc)));
+        // 038b: las horas no dependen del nivel, así que el cambio de horario entra en los dos órdenes y las filas quedan INTERMEDIO.
+        expect(delHorario.status, delHorario.texto.slice(0, 300)).toBe(200);
+        const filas = await leerAuditoriaDeAcademia(A(), ACCION_HORARIO);
+        expect(filas, 'dos cambios de horario, uno después del otro').toHaveLength(2);
+        const antesDeLaSegunda = nivelPrimero
+          ? horarioOrdenado(delIntermedio(esc)).map((h) => ({ ...h, nivel: 'INTERMEDIO' }))
+          : horarioOrdenado(delLunes17).map((h) => ({ ...h, nivel: 'BASICO' }));
+        expect((filas[1]?.datos_antes as { horario: unknown }).horario).toEqual(antesDeLaSegunda);
+        const finales = nivelPrimero
+          ? [esc.interLunes17.id, esc.interMiercoles.id, esc.interViernes.id]
+          : delIntermedio(esc);
+        expect(await clasesDeLaMatricula(A(), alumno.matriculaId)).toEqual(ordenados(finales));
         expect(await leerAuditoriaDeAcademia(A(), ACCION_NIVEL)).toHaveLength(1);
       });
     });

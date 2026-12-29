@@ -721,6 +721,8 @@ export async function conAlumnoRetenido<T>(opciones: {
     let maximoEnEspera = 0;
     const limite = Date.now() + 15_000;
     while (!peticiones.some((peticion) => peticion.terminada())) {
+      // `pg_stat_activity` queda fija desde su primera lectura en la transacción: sin refrescarla no se ve a una petición que abrió su conexión después.
+      await retenedor.consultar('SELECT pg_stat_clear_snapshot()');
       const [{ n }] = (await retenedor.consultar(SQL_BLOQUEOS_EN_ESPERA, [usuario])) as [{ n: number }];
       maximoEnEspera = Math.max(maximoEnEspera, n);
       if (n >= opciones.esperando) {

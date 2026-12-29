@@ -1,6 +1,7 @@
 // spec: 006-caja (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 14 y «Pruebas protegidas existentes que cambian»; D-39): `GET /api/cajas/actual` es la caja de quien pide: los movimientos de la caja de la secretaria los registra ella misma (la base lo exige) y
 // las pruebas que pedían la caja de la secretaria con la sesión del administrador piden con la de ella. Lo nuevo (la caja de cada persona, nunca la de otra) está en `caja-turnos/caja-actual-propia`. Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 17): las claves exactas de cada cierre suman el desglose, los declarados y diferencias de Yape y transferencia, la diferencia total y quién recibió. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
@@ -62,7 +63,13 @@ const CLAVES_DE_MOVIMIENTO = [
 const CLAVES_DE_CIERRE = [
   'cerradoEn',
   'cerradoPor',
+  'declaradoTransferencia',
+  'declaradoYape',
+  'desglose',
   'diferencia',
+  'diferenciaTotal',
+  'diferenciaTransferencia',
+  'diferenciaYape',
   'egresos',
   'esperado',
   'ingresos',
@@ -72,6 +79,7 @@ const CLAVES_DE_CIERRE = [
   'numero',
   'observacion',
   'reapertura',
+  'recibidoPor',
   'resultado',
   'tardio',
 ];

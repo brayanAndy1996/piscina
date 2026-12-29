@@ -1,18 +1,25 @@
-import type { Multimedia } from '@aquagestion/contratos';
+import type { Multimedia, MultimediaDelPersonal } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { ESTILO_BOTON } from '../../componentes/ui';
 import { formatearFecha, formatearMes } from '../../lib/fechas';
+import { EstadoDePropuesta } from '../aprobaciones/EstadoDePropuesta';
 import { tituloDelMes } from '../evaluaciones/etiquetas';
 import { type OrigenDeFotos, rutaDeFoto } from './api';
-import { TEXTO_FOTO_NO_CARGA } from './mensajes';
+import { TEXTO_FOTO_NO_CARGA, TEXTO_FOTO_RECHAZADA } from './mensajes';
+
+/**
+ * Una foto de la galería. El personal recibe además su estado (041b, criterio 46): `PENDIENTE` espera a recepción y `RECHAZADA` (solo en la lista de su autor)
+ * ya no tiene imagen. La galería de la familia no los trae: todo lo que recibe está aprobado.
+ */
+export type FotoDeGaleria = Multimedia & Partial<Pick<MultimediaDelPersonal, 'estado' | 'motivoRechazo'>>;
 
 export function nombreDelAutor(foto: Multimedia): string {
   return `${foto.subidoPor.nombres} ${foto.subidoPor.apellidos}`;
 }
 
 /** Las fotos agrupadas por mes en el orden en que llegan (la API las ordena por mes y por hora de subida, de la más nueva a la más vieja). */
-export function agruparPorMes(fotos: readonly Multimedia[]): { mes: string; fotos: Multimedia[] }[] {
-  const grupos: { mes: string; fotos: Multimedia[] }[] = [];
+export function agruparPorMes<F extends Multimedia>(fotos: readonly F[]): { mes: string; fotos: F[] }[] {
+  const grupos: { mes: string; fotos: F[] }[] = [];
   for (const foto of fotos) {
     const ultimo = grupos[grupos.length - 1];
     if (ultimo && ultimo.mes === foto.mes) ultimo.fotos.push(foto);
@@ -62,23 +69,33 @@ export function ImagenDeFoto({
   );
 }
 
-interface Propiedades {
-  fotos: readonly Multimedia[];
+interface Propiedades<F extends FotoDeGaleria> {
+  fotos: readonly F[];
   origen: OrigenDeFotos;
   /** Se llama con la foto cuya miniatura se tocó. */
-  alAbrir: (foto: Multimedia) => void;
-  /** Dice quién subió cada foto debajo de la miniatura (administrador y alumno; el entrenador solo ve las suyas). */
+  alAbrir: (foto: F) => void;
+  /** Dice quién subió cada foto debajo de la miniatura (el personal y el alumno). */
   mostrarAutor: boolean;
-  /** Sin esta función no hay botón «Borrar» (el panel del alumno es de solo lectura, D-14). */
-  alBorrar?: (foto: Multimedia) => void;
+  /** Sin esta función no hay botón «Borrar» (la secretaria y el panel del alumno son de solo lectura, D-14). */
+  alBorrar?: (foto: F) => void;
+  /** Cuáles se pueden borrar cuando hay `alBorrar`; sin ella, todas. */
+  puedeBorrar?: (foto: F) => boolean;
 }
 
 /**
- * Las fotos de un alumno por mes (spec 014a, criterios 28 y 29): miniaturas que abren la foto completa, con el nombre de quien la subió si se pide y
- * «Borrar» si se pasa `alBorrar`. La comparten la sección «Fotos» del entrenador y del administrador y «Mis fotos» del alumno. No usa el reloj del
- * navegador: el mes sale de la API y la fecha se muestra en hora de Lima.
+ * Las fotos de un alumno por mes (spec 014a, criterios 28 y 29; 041b, criterio 48): miniaturas que abren la foto completa, con el nombre de quien la subió
+ * si se pide, «Pendiente» o «Rechazada: {motivo}» en lo que no está aprobado (una rechazada no tiene imagen ni se pide) y «Borrar» donde se puede. La
+ * comparten la sección «Fotos» del personal y «Mis fotos» del alumno. No usa el reloj del navegador: el mes sale de la API y la fecha se muestra en hora
+ * de Lima.
  */
-export function GaleriaPorMes({ fotos, origen, alAbrir, mostrarAutor, alBorrar }: Propiedades) {
+export function GaleriaPorMes<F extends FotoDeGaleria>({
+  fotos,
+  origen,
+  alAbrir,
+  mostrarAutor,
+  alBorrar,
+  puedeBorrar,
+}: Propiedades<F>) {
   return (
     <div className="space-y-4">
       {agruparPorMes(fotos).map(({ mes, fotos: delMes }) => (
@@ -90,27 +107,38 @@ export function GaleriaPorMes({ fotos, origen, alAbrir, mostrarAutor, alBorrar }
           >
             {delMes.map((foto) => {
               const fecha = formatearFecha(foto.subidaEn);
+              const pendiente = foto.estado === 'PENDIENTE';
+              const rechazada = foto.estado === 'RECHAZADA';
               return (
                 <li key={foto.id} className="min-w-0 space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => alAbrir(foto)}
-                    aria-label={`Ver la foto del ${fecha}, subida por ${nombreDelAutor(foto)}`}
-                    className="block w-full overflow-hidden rounded-control border border-borde-suave focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
-                  >
-                    <ImagenDeFoto
-                      origen={origen}
-                      id={foto.id}
-                      tipo="miniatura"
-                      alt=""
-                      className="aspect-square w-full bg-hundido object-cover"
-                    />
-                  </button>
+                  {rechazada ? (
+                    <p className="flex aspect-square w-full items-center justify-center rounded-control border border-dashed border-borde-campo bg-hundido p-2 text-center text-sm text-pizarra">
+                      {TEXTO_FOTO_RECHAZADA}
+                    </p>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => alAbrir(foto)}
+                      aria-label={`Ver la foto del ${fecha}, subida por ${nombreDelAutor(foto)}${pendiente ? ', pendiente' : ''}`}
+                      className="block w-full overflow-hidden rounded-control border border-borde-suave focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-aqua-profundo"
+                    >
+                      <ImagenDeFoto
+                        origen={origen}
+                        id={foto.id}
+                        tipo="miniatura"
+                        alt=""
+                        className="aspect-square w-full bg-hundido object-cover"
+                      />
+                    </button>
+                  )}
                   <p className="text-sm text-pizarra">{fecha}</p>
                   {mostrarAutor ? (
                     <p className="break-words text-sm text-noche">Subida por {nombreDelAutor(foto)}</p>
                   ) : null}
-                  {alBorrar ? (
+                  {pendiente || rechazada ? (
+                    <EstadoDePropuesta estado={pendiente ? 'PENDIENTE' : 'RECHAZADA'} motivo={foto.motivoRechazo} />
+                  ) : null}
+                  {alBorrar && !rechazada && (puedeBorrar?.(foto) ?? true) ? (
                     <button
                       type="button"
                       onClick={() => alBorrar(foto)}

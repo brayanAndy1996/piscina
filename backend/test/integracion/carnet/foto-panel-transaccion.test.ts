@@ -1,4 +1,5 @@
 // spec: 008-carnet-qr (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): la solicitud es del cobro: las matrículas de una solicitud se eligen por `cobro_id`. No cambia lo que se comprueba.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ejecutarComo } from '../../utilidades/base-datos';
 import {
@@ -102,7 +103,7 @@ describe('la foto del panel: archivo y transacción, sin restos visibles (criter
     );
     await ejecutarComo(
       'propietario',
-      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL, actualizado_en = now() WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid",
+      "UPDATE matriculas SET estado = 'CANCELADA', reserva_vence_en = NULL, actualizado_en = now() WHERE academia_id = $1::uuid AND cobro_id IN (SELECT id FROM cobros WHERE academia_id = $1::uuid AND solicitud_id = $2::uuid)",
       [esc.e.A.id, solicitudId],
       { academiaId: esc.e.A.id },
     );

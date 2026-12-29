@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): sin `clases_por_mes_plan`, `clases_totales` solo tiene que ser al menos 1.
 // Actualizada por la 010a (spec 010-mensualidades, criterio 1: `CHECK matriculas_renovacion_sin_vencimiento`): en la prueba de una matrícula que ocupa cupo por alumno y mes, la `RESERVADA` de cada fila no tiene solicitud y, por eso, ya no puede
 // llevar `reserva_vence_en` (sería un 23514 antes que el 23505 que se prueba); queda sin vencimiento, como un pago en verificación. No cambia lo que se comprueba (dos matrículas que ocupan cupo del mismo alumno y mes fallan con 23505).
 import { randomUUID } from 'node:crypto';
@@ -24,8 +25,8 @@ import { crearClaseDePrueba, crearEntrenadorDePrueba, crearPlanDePrueba } from '
 // tablas, falla con 23514 (CHECK) o 23505 (único) en cada caso:
 //   a) DNI que no sean 8 dígitos; dos alumnos de A con el mismo DNI (en B se acepta, D-28);
 //   b) fecha de nacimiento no finita;
-//   c) matrículas: mes fuera de 1 a 12, clases_totales < 1 o mayor que clases_por_mes_plan, clases_usadas negativas o mayores que
-//      clases_totales, precio_plan o monto_calculado <= 0 o NaN, clases_por_mes_plan < 1, fecha_fin anterior a fecha_inicio o fuera del mes,
+//   c) matrículas: mes fuera de 1 a 12, clases_totales < 1, clases_usadas negativas o mayores que
+//      clases_totales, precio_plan o monto_calculado <= 0 o NaN, fecha_fin anterior a fecha_inicio o fuera del mes,
 //      reserva_vence_en no nula en una matrícula que no está RESERVADA;
 //   d) dos matrículas que ocupan cupo del mismo alumno en el mismo mes;
 //   e) dos solicitudes PENDIENTE_PAGO del mismo alumno; dos solicitudes de A con el mismo código o el mismo hash de token;
@@ -147,18 +148,15 @@ describe('criterio 4: invariantes de las tablas de la inscripción', () => {
       }
     });
 
-    it.each(ROLES)(
-      'criterio 4 c: clases_totales menor que 1 o mayor que clases_por_mes_plan falla con 23514 (%s)',
-      async (rol) => {
-        for (const clases_totales of [0, -1, 13, 100]) {
-          await rechaza(rol, 'matriculas', { clases_totales }, '23514', `clases_totales ${clases_totales}`);
-        }
-        await expect(
-          insertarFila(rol, 'matriculas', A.id, await fila('matriculas', { clases_totales: 12 })),
-          'clases_totales igual al plan se acepta',
-        ).resolves.toBeUndefined();
-      },
-    );
+    it.each(ROLES)('criterio 4 c: clases_totales menor que 1 falla con 23514 (%s)', async (rol) => {
+      for (const clases_totales of [0, -1]) {
+        await rechaza(rol, 'matriculas', { clases_totales }, '23514', `clases_totales ${clases_totales}`);
+      }
+      await expect(
+        insertarFila(rol, 'matriculas', A.id, await fila('matriculas', { clases_totales: 31 })),
+        'ya no hay tope contra las clases del plan',
+      ).resolves.toBeUndefined();
+    });
 
     it.each(ROLES)(
       'criterio 4 c: clases_usadas negativas o mayores que clases_totales fallan con 23514 (%s)',
@@ -182,18 +180,6 @@ describe('criterio 4: invariantes de las tablas de la inscripción', () => {
         }
       },
     );
-
-    it.each(ROLES)('criterio 4 c: clases_por_mes_plan menor que 1 falla con 23514 (%s)', async (rol) => {
-      for (const clases_por_mes_plan of [0, -1]) {
-        await rechaza(
-          rol,
-          'matriculas',
-          { clases_por_mes_plan },
-          '23514',
-          `clases_por_mes_plan ${clases_por_mes_plan}`,
-        );
-      }
-    });
 
     it.each(ROLES)(
       'criterio 4 c: fecha_fin anterior a fecha_inicio, o fuera del mes de anio y mes, falla con 23514 (%s)',

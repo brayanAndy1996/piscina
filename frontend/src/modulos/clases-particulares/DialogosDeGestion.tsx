@@ -271,6 +271,7 @@ export function DialogoReprogramarClase({ clase, alCerrar, alTerminar }: Propied
               etiqueta="Fecha"
               type="date"
               min={hoy}
+              ayuda="De lunes a sábado."
               error={error('fecha')}
               {...register('fecha', { onChange: limpiar })}
             />

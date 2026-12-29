@@ -1,3 +1,4 @@
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): un plan tiene de 1 a 6 veces por semana, de lunes a sábado, con franjas de 06:00 a 20:00. No se quitó ninguna otra comprobación.
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
@@ -161,7 +162,10 @@ describe('planes: API de la academia', () => {
       ['franjasPermitidas vacía', { franjasPermitidas: [] }, 'franjasPermitidas'],
       ['franjasPermitidas con repetidas', { franjasPermitidas: ['08:00', '08:00'] }, 'franjasPermitidas'],
       ['franjasPermitidas con 08:30', { franjasPermitidas: ['08:30'] }, 'franjasPermitidas'],
-      ['franjasPermitidas con 20:00', { franjasPermitidas: ['20:00'] }, 'franjasPermitidas'],
+      ['franjasPermitidas con 05:00', { franjasPermitidas: ['05:00'] }, 'franjasPermitidas'],
+      ['franjasPermitidas con 21:00', { franjasPermitidas: ['21:00'] }, 'franjasPermitidas'],
+      ['diasPermitidos con el domingo', { diasPermitidos: [1, 3, 7] }, 'diasPermitidos'],
+      ['vecesPorSemana 7', { vecesPorSemana: 7 }, 'vecesPorSemana'],
       ['nivelesAplicables vacío', { nivelesAplicables: [] }, 'nivelesAplicables'],
       ['nivelesAplicables con repetidos', { nivelesAplicables: ['BASICO', 'BASICO'] }, 'nivelesAplicables'],
       ['nivelesAplicables con un nivel desconocido', { nivelesAplicables: ['EXPERTO'] }, 'nivelesAplicables'],
@@ -200,9 +204,9 @@ describe('planes: API de la academia', () => {
       expect(await estadoDeA()).toEqual(antes);
     });
 
-    it('criterio 9: un plan de 7 veces por semana exige los 7 días y con los 7 se acepta', async () => {
-      const incompleto = await crear(cuerpoPlan({ vecesPorSemana: 7, diasPermitidos: [1, 2, 3, 4, 5, 6] }));
-      const completo = await crear(cuerpoPlan({ vecesPorSemana: 7, diasPermitidos: [1, 2, 3, 4, 5, 6, 7] }));
+    it('criterio 9: un plan de 6 veces por semana exige los 6 días y con los 6 se acepta', async () => {
+      const incompleto = await crear(cuerpoPlan({ vecesPorSemana: 6, diasPermitidos: [1, 2, 3, 4, 5] }));
+      const completo = await crear(cuerpoPlan({ vecesPorSemana: 6, diasPermitidos: [1, 2, 3, 4, 5, 6] }));
 
       expect(incompleto.status).toBe(400);
       expect(completo.status, JSON.stringify(completo.body)).toBe(201);
@@ -436,14 +440,13 @@ describe('planes: API de la academia', () => {
       );
     });
 
-    it('criterio 13: DELETE /api/planes/{id} y DELETE /api/clases/{id} responden 404 y no tocan nada', async () => {
+    // Lote 037a (D-43, punto 18): los planes ya tienen `DELETE` (lo cubre `eliminar-plan-037a.test.ts`); las clases siguen sin él.
+    it('criterio 13: DELETE /api/clases/{id} responde 404 y no toca nada', async () => {
       const plan = await crearPlanDePrueba(e.A.id);
       const antes = await estadoDeA();
 
-      const planes = await pedir(app, 'delete', `/api/planes/${plan.id}`, { cookie: admin });
       const clases = await pedir(app, 'delete', `/api/clases/${plan.id}`, { cookie: admin });
 
-      expect(planes.status).toBe(404);
       expect(clases.status).toBe(404);
       expect(await estadoDeA()).toEqual(antes);
     });

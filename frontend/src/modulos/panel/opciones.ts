@@ -1,9 +1,11 @@
 import { type Alcance, type Permiso, puede, type RolUsuario } from '@aquagestion/contratos';
 import {
   BadgeCheck,
+  BellRing,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
+  CalendarPlus,
   CalendarRange,
   CalendarX,
   ChartColumn,
@@ -15,12 +17,13 @@ import {
   IdCard,
   KeyRound,
   Layers,
+  ListChecks,
   Medal,
-  Percent,
   Receipt,
   ScanLine,
+  ScrollText,
+  Search,
   Settings,
-  TrendingUp,
   UserPlus,
   UserRound,
   UsersRound,
@@ -100,11 +103,11 @@ export const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/cierres',
   },
   {
-    permiso: 'MODIFICAR_HORARIO_ALUMNO',
-    texto: 'Cambios de nivel',
-    etiquetaCorta: 'Cambios',
-    icono: TrendingUp,
-    ruta: () => '/panel/cambios-de-nivel',
+    permiso: 'APROBAR_PROPUESTAS',
+    texto: 'Aprobaciones',
+    etiquetaCorta: 'Aprobaciones',
+    icono: ListChecks,
+    ruta: () => '/panel/aprobaciones',
   },
   {
     permiso: 'REGISTRAR_ASISTENCIA',
@@ -112,6 +115,22 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Asistencia',
     icono: ScanLine,
     ruta: () => '/panel/asistencia',
+  },
+  {
+    // A quién falta avisar que asistió sin pagar (043b, criterio 38).
+    permiso: 'REGISTRAR_INSCRIPCION_Y_COBRO',
+    texto: 'Asistencias sin pago',
+    etiquetaCorta: 'Sin pago',
+    icono: BellRing,
+    ruta: () => '/panel/asistencias-sin-pago',
+  },
+  {
+    // A quién le faltan clases por programar o por pasar al mes (045b, criterio 33). Administración y secretaria.
+    permiso: 'AGENDAR_RECUPERACION',
+    texto: 'Clases por completar',
+    etiquetaCorta: 'Por completar',
+    icono: CalendarPlus,
+    ruta: () => '/panel/clases-por-completar',
   },
   {
     permiso: 'VER_CARNET',
@@ -144,12 +163,31 @@ export const OPCIONES: readonly Opcion[] = [
   },
   {
     permiso: 'VER_FICHA_ALUMNO',
-    alcance: 'SUS_ALUMNOS',
+    alcance: 'DATOS_LIMITADOS',
     texto: 'Mi horario',
     etiquetaCorta: 'Horario',
     icono: CalendarDays,
     principalEnCelular: true,
     ruta: () => '/panel/mi-horario',
+  },
+  {
+    // Cualquier alumno de la academia, con datos limitados (041a, criterio 32; D-43).
+    permiso: 'VER_FICHA_ALUMNO',
+    alcance: 'DATOS_LIMITADOS',
+    texto: 'Alumnos',
+    etiquetaCorta: 'Alumnos',
+    icono: Search,
+    principalEnCelular: true,
+    ruta: () => '/panel/mis-alumnos',
+  },
+  {
+    // El entrenador ve la asistencia de sus clases (034, criterio 38; D-42 punto 2). Administración y secretaria la ven en «Reportes».
+    permiso: 'VER_REPORTES_ASISTENCIA',
+    alcance: 'SUS_CLASES',
+    texto: 'Asistencia de mis clases',
+    etiquetaCorta: 'Asistencia',
+    icono: ChartColumn,
+    ruta: () => '/panel/asistencia-de-mis-clases',
   },
   {
     permiso: 'REGISTRAR_INSCRIPCION_Y_COBRO',
@@ -213,6 +251,14 @@ export const OPCIONES: readonly Opcion[] = [
     ruta: () => '/panel/usuarios',
   },
   {
+    // Solo el administrador: quién hizo cada operación y qué cambió (036, criterio 19).
+    permiso: 'VER_AUDITORIA',
+    texto: 'Auditoría',
+    etiquetaCorta: 'Auditoría',
+    icono: ScrollText,
+    ruta: () => '/panel/auditoria',
+  },
+  {
     permiso: 'RESTABLECER_CLAVE',
     texto: 'Restablecer contraseña',
     etiquetaCorta: 'Restablecer',
@@ -232,13 +278,6 @@ export const OPCIONES: readonly Opcion[] = [
     etiquetaCorta: 'Planes',
     icono: Layers,
     ruta: () => '/panel/planes',
-  },
-  {
-    permiso: 'CREAR_CODIGOS_DESCUENTO',
-    texto: 'Códigos de descuento',
-    etiquetaCorta: 'Códigos',
-    icono: Percent,
-    ruta: () => '/panel/descuentos',
   },
   {
     permiso: 'CONFIGURAR_PLANES_HORARIOS_AFORO',

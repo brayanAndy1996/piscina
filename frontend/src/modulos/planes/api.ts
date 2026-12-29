@@ -4,7 +4,7 @@ import {
   respuestaListaPlanesSchema,
   respuestaPlanSchema,
 } from '@aquagestion/contratos';
-import { enviarJson, pedirJson } from '../../api/cliente';
+import { enviarJson, enviarSinRespuesta, pedirJson } from '../../api/cliente';
 
 /** Llamadas de los planes. La academia sale de la sesión: ninguna ruta la lleva (criterio 6 de 004). */
 
@@ -19,4 +19,9 @@ export async function crearPlan(datos: CrearPlan) {
 export async function actualizarPlan({ id, cambios }: { id: string; cambios: ActualizarPlan }) {
   const ruta = `/api/planes/${encodeURIComponent(id)}`;
   return (await enviarJson('PATCH', ruta, cambios, respuestaPlanSchema, [200])).datos.plan;
+}
+
+/** `DELETE /api/planes/{id}` (lote 037, criterio 7.5): 204. Solo un plan que nunca tuvo matrículas. */
+export async function eliminarPlan(id: string): Promise<void> {
+  await enviarSinRespuesta('DELETE', `/api/planes/${encodeURIComponent(id)}`);
 }

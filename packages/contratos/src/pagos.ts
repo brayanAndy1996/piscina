@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { conceptoMovimientoSchema, metodoPagoSchema } from './caja';
-import { descuentoAplicadoSchema } from './descuentos';
 import { montoCotizadoSchema, montoDeLecturaSchema, montoSchema } from './dinero';
 import { fechaSchema } from './horario';
+import { periodoSchema } from './periodo';
 import { dniSchema } from './sesion';
 import { textoVisibleSchema } from './texto';
 import { cuerpoVacioSchema } from './usuarios';
@@ -65,12 +65,12 @@ export const cobrarEnEfectivoSchema = z.strictObject({
 });
 export type CobrarEnEfectivo = z.infer<typeof cobrarEnEfectivoSchema>;
 
-/** Monto ajustado: soles enteros de `"1"` a `"99999"` (DR-11). Sin ceros a la izquierda, sin céntimos y sin `"0"` (las becas llegan con la 015). */
+/** Monto ajustado: soles enteros de `"1"` a `"99999"` (DR-11). Sin ceros a la izquierda, sin céntimos y sin `"0"`. */
 const montoAjustadoSchema = z
   .string('El monto debe ser un texto, por ejemplo "35".')
   .regex(/^[1-9][0-9]{0,4}$/, 'El monto ajustado debe ser un número entero de soles, de 1 a 99999.');
 
-/** `POST /api/solicitudes/{id}/ajuste-monto` (criterio 11): solo el administrador, con un motivo de 3 a 200 caracteres visibles. */
+/** El ajuste de un cobro (007, criterio 11; 039, criterios 9 y 10): el de `POST /api/solicitudes/{id}/ajuste-monto` y el `ajuste` de una renovación. El motivo, de 3 a 200 caracteres visibles. */
 export const ajustarMontoSchema = z.strictObject({
   montoAjustado: montoAjustadoSchema,
   motivo: textoVisibleSchema({ sujeto: 'El motivo', min: 3, max: 200 }),
@@ -124,25 +124,20 @@ export const ticketSchema = z
     concepto: conceptoMovimientoSchema,
     /** Solo el pago de una matrícula (016, DT-9): el de una clase particular lleva `claseParticular` en su lugar. */
     plan: z.strictObject({ nombre: z.string() }).optional(),
-    /** `AAAA-MM`. Solo el pago de una matrícula. */
-    mes: z
-      .string()
-      .regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/)
-      .optional(),
+    /** Los meses que cubre el pago (039b, criterio 18). Solo el pago de una matrícula. */
+    periodo: periodoSchema.optional(),
     /** Solo el pago de una clase particular (016, criterio 27): «Clase particular · 15/12/2026, 10:00 a 11:00 · Entrenador …». */
     claseParticular: claseParticularDelTicketSchema.optional(),
     metodo: metodoPagoSchema,
     /** Solo Yape o transferencia. */
     numeroOperacion: z.string().nullable(),
     monto: montoDeLecturaSchema,
-    /** Solo si la matrícula tiene un código aplicado (015, criterio 31): «Precio · Descuento VERANO10 (10 %) · Total»; `monto` es el total. */
-    descuento: descuentoAplicadoSchema.optional(),
     /** Quién cobró (efectivo) o verificó (Yape y transferencia). */
     cobradoPor: personaDelTicketSchema,
     leyenda: z.literal(LEYENDA_TICKET),
   })
   .superRefine((ticket, contexto) => {
-    // Con `CLASE_PARTICULAR`, `claseParticular` y sin `plan` ni `mes`; con otro concepto, al revés (016, DT-9).
+    // Con `CLASE_PARTICULAR`, `claseParticular` y sin `plan` ni `periodo`; con otro concepto, al revés (016, DT-9).
     if (ticket.concepto === 'CLASE_PARTICULAR') {
       if (ticket.claseParticular === undefined) {
         contexto.addIssue({
@@ -151,19 +146,19 @@ export const ticketSchema = z
           message: 'Falta la clase particular del ticket.',
         });
       }
-      for (const campo of ['plan', 'mes'] as const) {
+      for (const campo of ['plan', 'periodo'] as const) {
         if (ticket[campo] !== undefined) {
           contexto.addIssue({
             code: 'custom',
             path: [campo],
-            message: 'El ticket de una clase particular no lleva plan ni mes.',
+            message: 'El ticket de una clase particular no lleva plan ni periodo.',
           });
         }
       }
     } else {
-      for (const campo of ['plan', 'mes'] as const) {
+      for (const campo of ['plan', 'periodo'] as const) {
         if (ticket[campo] === undefined) {
-          contexto.addIssue({ code: 'custom', path: [campo], message: 'Falta el plan y el mes del ticket.' });
+          contexto.addIssue({ code: 'custom', path: [campo], message: 'Falta el plan y el periodo del ticket.' });
         }
       }
       if (ticket.claseParticular !== undefined) {
@@ -228,17 +223,15 @@ export const pagoPendienteSchema = z.strictObject({
   fechaOperacion: fechaSchema,
   /** Cuándo se subió el comprobante. */
   enviadoEn: z.iso.datetime(),
-  /** `null` en una renovación (010a, DT-10): la matrícula no tiene solicitud. */
+  /** `null` en una renovación (010a, DT-10): el cobro no tiene solicitud. */
   solicitud: z.strictObject({ id: z.uuid(), codigo: z.string() }).nullable(),
   cliente: z.strictObject({ nombres: z.string(), apellidos: z.string(), dni: dniSchema }),
-  /** `AAAA-MM` de la matrícula. */
-  mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-  /** Si «hoy» en Lima ya no es del mes de la matrícula (criterio 52). */
+  /** Los meses que cubre el pago (039b, criterio 18). */
+  periodo: periodoSchema,
+  /** Si «hoy» en Lima ya no es del primer mes del cobro (criterio 52). */
   mesTerminado: z.boolean(),
-  /** Solo si la matrícula tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
   /**
-   * Solo en el pago de una clase particular (016, criterio 22): `solicitud` es `null`, `mes` es el de la fecha de la clase y `mesTerminado` es `false`. En los pagos de una
+   * Solo en el pago de una clase particular (016, criterio 22): `solicitud` es `null`, `periodo` es el mes de la fecha de la clase y `mesTerminado` es `false`. En los pagos de una
    * matrícula la clave no existe: la bandeja de hoy no cambia.
    */
   claseParticular: z

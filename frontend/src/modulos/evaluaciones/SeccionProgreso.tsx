@@ -2,7 +2,6 @@ import {
   type EstadoRecomendacion,
   ESTILOS,
   type EvaluacionDelAlumno,
-  formatearTiempo,
   NIVELES,
   NOMBRE_ESTILO,
   NOMBRE_NIVEL,
@@ -12,9 +11,11 @@ import {
 import { useId, type ReactNode } from 'react';
 import { BarraDeProgreso, Insignia } from '../../componentes/ui';
 import { formatearFecha } from '../../lib/fechas';
+import { EstadoDePropuesta } from '../aprobaciones/EstadoDePropuesta';
 import {
   COLOR_ESTADO_RECOMENDACION,
   ETIQUETA_ESTADO_RECOMENDACION,
+  filasDeLaEvaluacion,
   posicionDelNivel,
   textoDeNivel,
   tituloDelMes,
@@ -46,6 +47,8 @@ export interface RecomendacionMostrada {
   esMia?: boolean;
   entrenador?: Nombre;
   resueltaPor?: Nombre | null;
+  /** El botón del entrenador para corregir y enviar de nuevo una rechazada del mes (041a, criterio 32). */
+  accion?: ReactNode;
 }
 
 interface Propiedades {
@@ -63,6 +66,10 @@ interface Propiedades {
   aviso?: ReactNode;
   /** Las acciones del entrenador (evaluar, recomendar); el panel del alumno y la ficha de recepción no pasan nada. */
   acciones?: ReactNode;
+  /** Lo que el entrenador envió y todavía no está confirmado (spec 041a, criterio 32); solo lo pasa su ficha. */
+  propuestas?: ReactNode;
+  /** Algo que va al final de la sección: los comentarios confirmados en «Mi progreso» (spec 041a, criterio 34). */
+  alFinal?: ReactNode;
   /** Solo «Mi progreso» del alumno (spec 021c, criterio 91; DT-47): una barra con el nivel general entre los tres, debajo de «Nivel». */
   barraDeNivel?: boolean;
 }
@@ -71,17 +78,29 @@ function nombreCompleto({ nombres, apellidos }: Nombre): string {
   return `${nombres} ${apellidos}`;
 }
 
+/**
+ * El estado de una recomendación. La del entrenador (con `esMia`) usa las mismas palabras que el resto de lo que él envía (spec 041a, criterio 32):
+ * «Pendiente», «Confirmada» o «Rechazada: {motivo}». Recepción conserva «Aprobada» y el motivo aparte (criterio 28).
+ */
+function EstadoDeLaRecomendacion({ recomendacion }: { recomendacion: RecomendacionMostrada }) {
+  const { estado, motivoRechazo, esMia } = recomendacion;
+  if (esMia === undefined) {
+    return <Insignia color={COLOR_ESTADO_RECOMENDACION[estado]}>{ETIQUETA_ESTADO_RECOMENDACION[estado]}</Insignia>;
+  }
+  return <EstadoDePropuesta estado={estado === 'APROBADA' ? 'CONFIRMADA' : estado} motivo={motivoRechazo} />;
+}
+
 function Recomendacion({ recomendacion }: { recomendacion: RecomendacionMostrada }) {
-  const { estado } = recomendacion;
+  const { estado, esMia } = recomendacion;
   return (
     <li className="space-y-1 rounded-control border border-separador bg-suave p-3">
-      <p className="flex flex-wrap items-center gap-2 font-medium text-noche">
+      <div className="flex flex-wrap items-center gap-2 font-medium text-noche">
         <span>
           {NOMBRE_NIVEL[recomendacion.nivelActual]} → {NOMBRE_NIVEL[recomendacion.nivelPropuesto]}
         </span>
-        <Insignia color={COLOR_ESTADO_RECOMENDACION[estado]}>{ETIQUETA_ESTADO_RECOMENDACION[estado]}</Insignia>
-        {recomendacion.esMia ? <Insignia color="gris">Tuya</Insignia> : null}
-      </p>
+        <EstadoDeLaRecomendacion recomendacion={recomendacion} />
+        {esMia ? <Insignia color="gris">Tuya</Insignia> : null}
+      </div>
       <p className="break-words text-noche">Motivo: {recomendacion.motivo}</p>
       <p className="text-sm text-pizarra">
         Recomendada el {formatearFecha(recomendacion.creadaEn)}
@@ -89,49 +108,31 @@ function Recomendacion({ recomendacion }: { recomendacion: RecomendacionMostrada
       </p>
       {recomendacion.resueltaEn ? (
         <p className="text-sm text-pizarra">
-          {estado === 'APROBADA' ? 'Aprobada' : 'Rechazada'} el {formatearFecha(recomendacion.resueltaEn)}
+          {estado === 'APROBADA' ? (esMia === undefined ? 'Aprobada' : 'Confirmada') : 'Rechazada'} el{' '}
+          {formatearFecha(recomendacion.resueltaEn)}
           {recomendacion.resueltaPor ? ` por ${nombreCompleto(recomendacion.resueltaPor)}` : ''}
         </p>
       ) : null}
-      {recomendacion.motivoRechazo ? (
+      {recomendacion.motivoRechazo && esMia === undefined ? (
         <p className="break-words text-noche">Motivo del rechazo: {recomendacion.motivoRechazo}</p>
       ) : null}
+      {recomendacion.accion}
     </li>
   );
 }
 
 /** Los datos de una evaluación que sí se llenaron: los niveles, los tiempos y las observaciones. Lo que quedó «Sin evaluar» no se repite. */
-function Evaluacion({ evaluacion }: { evaluacion: EvaluacionMostrada }) {
-  const niveles: [string, NivelNatacion | null][] = [
-    ...ESTILOS.map((estilo): [string, NivelNatacion | null] => [NOMBRE_ESTILO[estilo], evaluacion[estilo]]),
-    ['Resistencia', evaluacion.resistencia],
-    ['Respiración', evaluacion.respiracion],
-  ];
-  const datos: [string, string][] = [
-    ...niveles.flatMap(([nombre, nivel]): [string, string][] =>
-      nivel === null ? [] : [[nombre, textoDeNivel(nivel)]],
-    ),
-    ...(evaluacion.tiempo25m === null
-      ? []
-      : [['Tiempo en 25 m', formatearTiempo(evaluacion.tiempo25m)] satisfies [string, string]]),
-    ...(evaluacion.tiempo50m === null
-      ? []
-      : [['Tiempo en 50 m', formatearTiempo(evaluacion.tiempo50m)] satisfies [string, string]]),
-  ];
+export function DatosDeLaEvaluacion({ evaluacion }: { evaluacion: Omit<EvaluacionMostrada, 'entrenador' | 'esMia'> }) {
+  const datos = filasDeLaEvaluacion(evaluacion).filter((fila) => fila.valor !== null && fila.campo !== 'observaciones');
   return (
-    <li className="space-y-2 rounded-control border border-separador bg-suave p-3">
-      <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="titulo-tarjeta">{tituloDelMes(evaluacion.mes)}</span>
-        <span className="break-words text-noche">Entrenador: {nombreCompleto(evaluacion.entrenador)}</span>
-        {evaluacion.esMia ? <Insignia color="gris">Tuya</Insignia> : null}
-      </p>
+    <>
       {datos.length > 0 ? (
         <ul
           aria-label={`Datos de ${tituloDelMes(evaluacion.mes)}`}
           className="grid gap-x-4 gap-y-1 text-noche sm:grid-cols-2"
         >
-          {datos.map(([nombre, valor]) => (
-            <li key={nombre}>
+          {datos.map(({ campo, nombre, valor }) => (
+            <li key={campo}>
               {nombre}: {valor}
             </li>
           ))}
@@ -140,6 +141,24 @@ function Evaluacion({ evaluacion }: { evaluacion: EvaluacionMostrada }) {
       {evaluacion.observaciones ? (
         <p className="whitespace-pre-line break-words text-noche">Observaciones: {evaluacion.observaciones}</p>
       ) : null}
+    </>
+  );
+}
+
+function Evaluacion({ evaluacion }: { evaluacion: EvaluacionMostrada }) {
+  return (
+    <li className="space-y-2 rounded-control border border-separador bg-suave p-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className="titulo-tarjeta">{tituloDelMes(evaluacion.mes)}</span>
+        <span className="break-words text-noche">Entrenador: {nombreCompleto(evaluacion.entrenador)}</span>
+        {evaluacion.esMia ? (
+          <>
+            <Insignia color="gris">Tuya</Insignia>
+            <EstadoDePropuesta estado="CONFIRMADA" />
+          </>
+        ) : null}
+      </div>
+      <DatosDeLaEvaluacion evaluacion={evaluacion} />
     </li>
   );
 }
@@ -159,6 +178,8 @@ export function SeccionProgreso({
   recomendaciones,
   aviso,
   acciones,
+  propuestas,
+  alFinal,
   barraDeNivel = false,
 }: Propiedades) {
   const id = useId();
@@ -199,6 +220,8 @@ export function SeccionProgreso({
         </div>
       ) : null}
 
+      {propuestas}
+
       {acciones ? <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">{acciones}</div> : null}
 
       <div className="space-y-2">
@@ -213,6 +236,8 @@ export function SeccionProgreso({
           </ul>
         )}
       </div>
+
+      {alFinal}
     </section>
   );
 }

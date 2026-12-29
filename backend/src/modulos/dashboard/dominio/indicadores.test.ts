@@ -1,15 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Decimal } from '../../../infraestructura/prisma';
-import {
-  armarClases,
-  contarAlumnos,
-  cuposLibres,
-  inicioDePorVencer,
-  ingresosParaLaRespuesta,
-  type ClaseLeida,
-} from './indicadores';
+import { contarAlumnos, inicioDePorVencer, ingresosParaLaRespuesta } from './indicadores';
 
-// Criterios 10, 12, 13 y 14 de la 032: activos y por vencer desde las mensualidades agrupadas, el inicio de «por vencer», los libres y los totales con `Decimal`,
+// Criterios 10, 12, 13 y 14 de la 032: activos y por vencer desde las mensualidades agrupadas, el inicio de «por vencer» y los totales con `Decimal`,
 // también con `TZ=Asia/Tokyo` (nada depende de la zona del proceso).
 
 const TZ_ORIGINAL = process.env['TZ'];
@@ -151,53 +144,5 @@ describe('ingresosParaLaRespuesta (criterio 8 f)', () => {
       transferencia: new Decimal('37.30'),
     });
     expect(resultado.total).toBe('212.65');
-  });
-});
-
-describe('cupos libres y clases (criterio 14)', () => {
-  it('libres es aforo − ocupados y nunca negativo', () => {
-    expect(cuposLibres(20, 6)).toBe(14);
-    expect(cuposLibres(20, 20)).toBe(0);
-    expect(cuposLibres(20, 23)).toBe(0);
-  });
-
-  const clase = (id: string, diaSemana: number, horaInicio: string, nivel: ClaseLeida['nivel']): ClaseLeida => ({
-    id,
-    nivel,
-    diaSemana,
-    horaInicio,
-    horaFin: '20:00',
-    aforo: 20,
-    nombres: 'Mario',
-    apellidos: 'Castro',
-  });
-
-  it('las ordena por día, hora de inicio, nivel e id, con ocupados 0 y libres igual al aforo si nadie ocupa', () => {
-    const lista = armarClases(
-      [
-        clase('d', 3, '18:00', 'BASICO'),
-        clase('c', 1, '18:00', 'INTERMEDIO'),
-        clase('b', 1, '18:00', 'BASICO'),
-        clase('a', 1, '08:00', 'AVANZADO'),
-      ],
-      new Map([['b', 6]]),
-    );
-    expect(lista.map((c) => c.id)).toEqual(['a', 'b', 'c', 'd']);
-    expect(lista.find((c) => c.id === 'a')).toMatchObject({ ocupados: 0, libres: 20 });
-    expect(lista.find((c) => c.id === 'b')).toMatchObject({ ocupados: 6, libres: 14 });
-  });
-
-  it('una ocupación mayor que el aforo se muestra tal cual y libres es 0', () => {
-    const [una] = armarClases([clase('a', 1, '18:00', 'BASICO')], new Map([['a', 23]]));
-    expect(una).toMatchObject({ ocupados: 23, libres: 0 });
-  });
-
-  it('el entrenador lleva solo nombres y apellidos', () => {
-    const [una] = armarClases([clase('a', 1, '18:00', 'BASICO')], new Map());
-    expect(una?.entrenador).toEqual({ nombres: 'Mario', apellidos: 'Castro' });
-  });
-
-  it('sin clases, la lista está vacía', () => {
-    expect(armarClases([], new Map())).toEqual([]);
   });
 });

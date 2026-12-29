@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria, leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import { type AlumnoDeAsistencia } from '../../utilidades/escenario-asistencia';
@@ -64,7 +65,7 @@ describe('criterio 35: las rutas del personal siguen cerradas para el entrenador
   const instantanea = () => instantaneaDeTodasLasTablas([esc.e.A, esc.e.B]);
   const pedir = (cookie: string = sesiones.e1) => pedirAsistenciaDeHoy(ctx.app, cookie);
   const TABLAS_DEL_NEGOCIO =
-    /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
+    /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
 
   describe('el entrenador no entra a las rutas del personal de la 025', () => {
     const CUERPOS: [string, () => unknown][] = [
@@ -182,7 +183,7 @@ describe('criterio 35: las rutas del personal siguen cerradas para el entrenador
 
   describe('una sola transacción de la academia REPEATABLE READ, sin bloqueos', () => {
     const TABLAS_DE_LA_LECTURA =
-      /\b(clases|alumnos|matriculas|matricula_clases|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
+      /\b(clases|alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|fichas_medicas|apoderados)\b/i;
     const BLOQUEOS = /\bfor\s+(update|share|no\s+key\s+update|key\s+share)\b|\block\s+table\b|advisory/i;
     const ESCRITURAS = /^(insert|update|delete|truncate|merge|alter|drop|create)\b/i;
 

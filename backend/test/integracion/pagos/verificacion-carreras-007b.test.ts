@@ -1,8 +1,9 @@
 // spec: 007-pagos (pruebas protegidas)
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 15 y «Pruebas protegidas existentes que cambian»; D-39 punto 3): en las dos pruebas de la aprobación simultánea de la secretaria y del administrador, el administrador abre también su caja (cada persona verifica con la suya). Lo demás no cambia.
+// Actualizada por la 040 (spec 040-cierre-caja, criterio 7): el cuerpo del cierre de la carrera con la aprobación es el nuevo (desglose, declarados y quién recibió; ya no `montoDeclarado`). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { leerMovimientos, retenerCaja } from '../../utilidades/caja';
+import { cuerpoCierre, leerMovimientos, retenerCaja } from '../../utilidades/caja';
 import { leerAuditoriaDeAcademia } from '../../utilidades/datos';
 import {
   abrirCajaDeHoy,
@@ -310,12 +311,7 @@ describe('aprobar y rechazar a la vez: sin interbloqueos y con un solo ganador (
         otra: () =>
           ctx.http.post(
             `/api/cajas/${cajaId}/cierre`,
-            {
-              claveIdempotencia: randomUUID(),
-              montoDeclarado: '100.00',
-              ultimoMovimientoVisto: 0,
-              observacion: 'Conteo de la prueba',
-            },
+            cuerpoCierre({ montoDeclarado: '100.00', observacion: 'Conteo de la prueba' }),
             { cookie: cookies.admin },
           ),
         validar: (aprobacion, cierre) => {

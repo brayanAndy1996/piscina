@@ -1,4 +1,5 @@
 // spec: 025-lista-alumnos (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { MATRIZ_PERMISOS, puede } from '@aquagestion/contratos';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -164,7 +165,7 @@ describe('criterio 1: permisos y orden de las respuestas de acceso de POST /api/
 
     it('criterio 1: el cuerpo se valida antes de leer: un cuerpo inválido del administrador (400) no lee ninguna tabla del negocio', async () => {
       const TABLAS =
-        /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
+        /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
 
       const { resultado, sentencias } = await grabarSentencias(() => pedirComo(cookies.admin, { pagina: 0 }));
 
@@ -345,7 +346,7 @@ describe('criterio 1: permisos y orden de las respuestas de acceso de POST /api/
 
     it('criterio 1: HEAD sobre /api/alumnos/lista responde 404 sin cuerpo y sin leer las tablas del negocio, con la sesión del personal y con la del entrenador; sin sesión responde lo mismo que otra ruta sin HEAD', async () => {
       const TABLAS =
-        /\b(alumnos|matriculas|matricula_clases|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
+        /\b(alumnos|matriculas|matricula_horarios|horarios_con_clase|asistencias|inasistencias|configuraciones|pagos|planes|clases|fichas_medicas|apoderados)\b/i;
 
       for (const [nombre, cookie] of [
         ['administrador', cookies.admin],

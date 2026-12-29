@@ -1,4 +1,5 @@
 // spec: 017-dias-cierre-recuperacion (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 14; D-43 punto 9 y P3, aprobada por Bryan el 22/12/2026): las horas van de 06:00 a 20:00 (antes de 08:00 a 19:00) y las recuperaciones en domingo 13/12 pasan al sábado 19/12; las consultas a `matricula_clases` pasan a `matricula_horarios` (P4). No se quitó ninguna otra comprobación.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { cambiarMatricula, crearAlumnoConPagoEnVerificacion, enLima, en } from '../../utilidades/escenario-asistencia';
@@ -76,7 +77,7 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       const clasesAntes = await ejecutarComo('propietario', 'SELECT * FROM clases ORDER BY id');
       const matriculaClasesAntes = await ejecutarComo(
         'propietario',
-        'SELECT * FROM matricula_clases ORDER BY matricula_id, clase_id',
+        'SELECT * FROM matricula_horarios ORDER BY matricula_id, dia_semana, hora_inicio',
       );
 
       const respuesta = await asignar(cierre.id, esc.lunes19.id);
@@ -99,7 +100,12 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       });
       expect((await ejecutarComo('propietario', 'SELECT * FROM clases ORDER BY id')).rows).toEqual(clasesAntes.rows);
       expect(
-        (await ejecutarComo('propietario', 'SELECT * FROM matricula_clases ORDER BY matricula_id, clase_id')).rows,
+        (
+          await ejecutarComo(
+            'propietario',
+            'SELECT * FROM matricula_horarios ORDER BY matricula_id, dia_semana, hora_inicio',
+          )
+        ).rows,
       ).toEqual(matriculaClasesAntes.rows);
     });
 
@@ -132,16 +138,16 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       const respuesta = await asignar(
         cierre.id,
         esc.lunes19.id,
-        cuerpoCambioDeRecuperacion({ fecha: '2026-12-13', horaInicio: '09:00' }),
+        cuerpoCambioDeRecuperacion({ fecha: '2026-12-19', horaInicio: '09:00' }),
         sesiones.admin2,
       );
 
       const cambiada = recuperacionDe(respuesta);
-      expect(cambiada).toMatchObject({ fecha: '2026-12-13', asignadaEn: primera.asignadaEn });
+      expect(cambiada).toMatchObject({ fecha: '2026-12-19', asignadaEn: primera.asignadaEn });
       expect(cambiada.horaInicio).toMatch(hora('09:00'));
       expect(new Date(cambiada.actualizadaEn).toISOString()).toBe(luego.toISOString());
       expect(await leerRecuperacionDe(A(), cierre.id, esc.lunes19.id)).toMatchObject({
-        fecha: '2026-12-13',
+        fecha: '2026-12-19',
         hora_inicio: '09:00',
         hora_fin: '10:00',
         asignada_por: esc.e.adminA.id,
@@ -223,7 +229,7 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       const sinMotivo = await asignar(
         cierre.id,
         esc.lunes19.id,
-        cuerpoRecuperacion({ fecha: '2026-12-13' }),
+        cuerpoRecuperacion({ fecha: '2026-12-19' }),
         alInicio.admin,
       );
       expect(codigo(repetida), repetida.texto.slice(0, 200)).toEqual([409, 'RECUPERACION_YA_EMPEZO']);
@@ -240,11 +246,11 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       await asignar(cierre.id, esc.lunes19.id);
       const antes = await instantanea();
 
-      const sinMotivo = await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-13' }));
+      const sinMotivo = await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-19' }));
 
       expect(codigo(sinMotivo), sinMotivo.texto.slice(0, 200)).toEqual([409, 'MOTIVO_OBLIGATORIO']);
       expect(await instantanea()).toBe(antes);
-      const conMotivo = await asignar(cierre.id, esc.lunes19.id, cuerpoCambioDeRecuperacion({ fecha: '2026-12-13' }));
+      const conMotivo = await asignar(cierre.id, esc.lunes19.id, cuerpoCambioDeRecuperacion({ fecha: '2026-12-19' }));
       expect(conMotivo.status, conMotivo.texto.slice(0, 200)).toBe(200);
     });
 
@@ -328,15 +334,15 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
     it('HORARIO_CERRADO: la ventana que se cruza con otro cierre vigente responde 409 con ese cierre, y la que lo toca sin cruzarlo, un cierre anulado o el de otra academia no la impiden', async () => {
       const cierre = await cierre19();
       const otro = await sembrarCierre(esc, { fecha: SABADO_12_DIC, horaInicio: '19:00', horaFin: '20:00' });
-      await sembrarCierre(esc, { academia: 'B', fecha: '2026-12-13', todoElDia: true });
-      await sembrarCierre(esc, { fecha: '2026-12-13', todoElDia: true, estado: 'ANULADO' });
+      await sembrarCierre(esc, { academia: 'B', fecha: '2026-12-19', todoElDia: true });
+      await sembrarCierre(esc, { fecha: '2026-12-19', todoElDia: true, estado: 'ANULADO' });
 
       const cerrada = await asignar(cierre.id, esc.lunes19.id);
       const contigua = await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ horaInicio: '18:00' }));
       const deB = await asignar(
         cierre.id,
         esc.lunes19.id,
-        cuerpoCambioDeRecuperacion({ fecha: '2026-12-13', horaInicio: '10:00' }),
+        cuerpoCambioDeRecuperacion({ fecha: '2026-12-19', horaInicio: '10:00' }),
       );
 
       expect(codigo(cerrada), cerrada.texto.slice(0, 200)).toEqual([409, 'HORARIO_CERRADO']);
@@ -373,10 +379,10 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
     it('ENTRENADOR_OCUPADO: una clase particular del entrenador que se cruza (no cancelada) responde 409 con tipo CLASE_PARTICULAR; una cancelada no choca', async () => {
       const cierre = await cierre19();
       await sembrarClase(esc, { estado: 'AUTORIZADA', fecha: SABADO_12_DIC, horaInicio: '19:00' });
-      await sembrarClase(esc, { estado: 'CANCELADA', fecha: '2026-12-13', horaInicio: '19:00' });
+      await sembrarClase(esc, { estado: 'CANCELADA', fecha: '2026-12-19', horaInicio: '19:00' });
 
       const choca = await asignar(cierre.id, esc.lunes19.id);
-      const cancelada = await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-13' }));
+      const cancelada = await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-19' }));
 
       expect(codigo(choca), choca.texto.slice(0, 200)).toEqual([409, 'ENTRENADOR_OCUPADO']);
       expect(choqueDe(choca)).toEqual({
@@ -574,9 +580,9 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       await asignar(
         cierre.id,
         esc.lunes19.id,
-        cuerpoCambioDeRecuperacion({ fecha: '2026-12-13', horaInicio: '09:00', motivo: 'Se cambió por el torneo' }),
+        cuerpoCambioDeRecuperacion({ fecha: '2026-12-19', horaInicio: '09:00', motivo: 'Se cambió por el torneo' }),
       );
-      await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-13', horaInicio: '09:00' }));
+      await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-19', horaInicio: '09:00' }));
       await asignar(cierre.id, esc.lunes19.id, cuerpoRecuperacion({ fecha: '2026-12-14' }));
       await asignar(cierre.id, esc.lunes19B.id);
 
@@ -590,7 +596,7 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       });
       expect(filas[0]?.ip).toMatch(IP_RE);
       expect(filas[0]?.datos_antes).toMatchObject({ claseId: esc.lunes19.id, fecha: SABADO_12_DIC });
-      expect(filas[0]?.datos_despues).toMatchObject({ claseId: esc.lunes19.id, fecha: '2026-12-13' });
+      expect(filas[0]?.datos_despues).toMatchObject({ claseId: esc.lunes19.id, fecha: '2026-12-19' });
       expect(String((filas[0]?.datos_despues as Objeto)['horaInicio'])).toMatch(hora('09:00'));
       expect(await leerAuditoriaDeAcademia(A(), ACCION_RECUPERACION_ASIGNADA)).toHaveLength(1);
     });
@@ -602,8 +608,8 @@ describe('asignar o cambiar la recuperación de una clase afectada (criterios 25
       ['con la fecha en otro formato', { fecha: '12/12/2026' }, 'fecha'],
       ['sin horaInicio', { horaInicio: undefined }, 'horaInicio'],
       ['con una hora que no es en punto (19:30)', { horaInicio: '19:30' }, 'horaInicio'],
-      ['con una hora antes de las 08:00', { horaInicio: '07:00' }, 'horaInicio'],
-      ['con una hora de las 20:00 (después de la última)', { horaInicio: '20:00' }, 'horaInicio'],
+      ['con una hora antes de las 06:00', { horaInicio: '05:00' }, 'horaInicio'],
+      ['con una hora de las 21:00 (después de la última)', { horaInicio: '21:00' }, 'horaInicio'],
       ['con segundos', { horaInicio: '19:00:00' }, 'horaInicio'],
       ['con un campo de más', { horaFin: '20:00' }, 'horaFin'],
     ])('el cuerpo %s responde 400 SOLICITUD_INVALIDA con el campo, sin escribir', async (_nombre, sobre, campo) => {

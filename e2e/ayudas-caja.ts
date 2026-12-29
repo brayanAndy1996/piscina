@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { SUPERADMIN_E2E } from './datos-e2e';
 
 // Pasos que comparten las pruebas E2E de la caja (006a y 006b): cada prueba crea su propia academia y su propio administrador.
@@ -90,4 +90,34 @@ export async function ingresarYCambiarClave(page: Page, nombreCorto: string, dni
   await page.getByLabel('Confirma la contraseña nueva').fill(claveNueva);
   await page.getByRole('button', { name: 'Guardar contraseña nueva' }).click();
   await expect(page).toHaveURL(/\/panel$/);
+}
+
+/** Las monedas y billetes de un monto en soles, de mayor a menor (040): lo que se escribe en el conteo del diálogo «Cerrar caja». */
+const DENOMINACIONES_EN_CENTIMOS = [20_000, 10_000, 5_000, 2_000, 1_000, 500, 200, 100, 50, 20, 10] as const;
+
+function nombreDeDenominacion(centimos: number): string {
+  const tipo = centimos >= 1_000 ? 'billetes' : 'monedas';
+  const valor = centimos >= 100 ? String(centimos / 100) : (centimos / 100).toFixed(2);
+  return `Cantidad de ${tipo} de S/ ${valor}`;
+}
+
+/** Cuenta `monto` (múltiplo de S/ 0.10, con los billetes más grandes) en el diálogo «Cerrar caja». */
+export async function contarEfectivo(dialogo: Locator, monto: string) {
+  let resto = Math.round(Number(monto) * 100);
+  for (const centimos of DENOMINACIONES_EN_CENTIMOS) {
+    const cantidad = Math.floor(resto / centimos);
+    resto -= cantidad * centimos;
+    if (cantidad > 0) {
+      await dialogo.getByLabel(nombreDeDenominacion(centimos), { exact: true }).fill(String(cantidad));
+    }
+  }
+  expect(resto, `el monto ${monto} no se puede contar con monedas`).toBe(0);
+}
+
+/** Cuenta el efectivo, declara que no hubo Yape ni transferencia y escribe quién recibe (040). */
+export async function contarYDeclarar(dialogo: Locator, monto: string, recibe = 'Marta Salas') {
+  await contarEfectivo(dialogo, monto);
+  await dialogo.getByLabel('Yape declarado (S/)').fill('0');
+  await dialogo.getByLabel('Transferencia declarada (S/)').fill('0');
+  await dialogo.getByLabel('Nombre de quien recibe el efectivo').fill(recibe);
 }

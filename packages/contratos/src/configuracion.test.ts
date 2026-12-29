@@ -12,22 +12,20 @@ import {
   telefonoAcademiaSchema,
 } from './index';
 
-// Spec 003 (criterios 1, 8 y 10): la tabla de claves, el teléfono y el cuerpo del PATCH. Los valores esperados están escritos a mano.
+// Spec 003 (criterios 1, 8 y 10): la tabla de claves, el teléfono y el cuerpo del PATCH. Los valores esperados están escritos a mano. Desde la 039c no hay días de prioridad.
 
 const LIMITES_ESPERADOS = {
   toleranciaTardanzaMinutos: [0, 30],
   diasPorVencer: [1, 15],
-  diasPrioridadRenovacion: [1, 15],
   intentosInicioSesion: [3, 10],
   minutosBloqueo: [5, 60],
 } as const;
 
 describe('tabla de claves de la configuración (criterio 1, DR-1)', () => {
-  it('trae los seis campos con su clave en la base', () => {
+  it('trae los cinco campos con su clave en la base', () => {
     expect([...CAMPOS_CONFIGURACION]).toEqual([
       'toleranciaTardanzaMinutos',
       'diasPorVencer',
-      'diasPrioridadRenovacion',
       'intentosInicioSesion',
       'minutosBloqueo',
       'telefono',
@@ -35,7 +33,6 @@ describe('tabla de claves de la configuración (criterio 1, DR-1)', () => {
     expect(CAMPOS_CONFIGURACION.map((campo) => CLAVES_CONFIGURACION[campo].clave)).toEqual([
       'tolerancia_tardanza_minutos',
       'dias_por_vencer',
-      'dias_prioridad_renovacion',
       'intentos_inicio_sesion',
       'minutos_bloqueo',
       'telefono',
@@ -46,7 +43,6 @@ describe('tabla de claves de la configuración (criterio 1, DR-1)', () => {
     expect(CONFIGURACION_POR_DEFECTO).toEqual({
       toleranciaTardanzaMinutos: 10,
       diasPorVencer: 5,
-      diasPrioridadRenovacion: 5,
       intentosInicioSesion: 5,
       minutosBloqueo: 15,
       telefono: null,
@@ -117,13 +113,12 @@ describe('actualizarConfiguracionSchema: enteros (criterio 8)', () => {
 });
 
 describe('actualizarConfiguracionSchema: forma del cuerpo (criterio 8)', () => {
-  it('acepta un campo, varios o los seis', () => {
+  it('acepta un campo, varios o los cinco', () => {
     expect(actualizarConfiguracionSchema.parse({ minutosBloqueo: 30 })).toEqual({ minutosBloqueo: 30 });
     expect(
       actualizarConfiguracionSchema.parse({
         toleranciaTardanzaMinutos: 0,
         diasPorVencer: 15,
-        diasPrioridadRenovacion: 1,
         intentosInicioSesion: 10,
         minutosBloqueo: 5,
         telefono: null,
@@ -131,7 +126,6 @@ describe('actualizarConfiguracionSchema: forma del cuerpo (criterio 8)', () => {
     ).toEqual({
       toleranciaTardanzaMinutos: 0,
       diasPorVencer: 15,
-      diasPrioridadRenovacion: 1,
       intentosInicioSesion: 10,
       minutosBloqueo: 5,
       telefono: null,
@@ -204,7 +198,7 @@ describe('telefonoAcademiaSchema (criterio 10)', () => {
 });
 
 describe('respuestas', () => {
-  it('respuestaConfiguracionSchema exige los seis campos y nada más', () => {
+  it('respuestaConfiguracionSchema exige los cinco campos y nada más', () => {
     expect(respuestaConfiguracionSchema.safeParse({ configuracion: CONFIGURACION_POR_DEFECTO }).success).toBe(true);
     const sinTelefono: Record<string, unknown> = { ...CONFIGURACION_POR_DEFECTO };
     delete sinTelefono['telefono'];

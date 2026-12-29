@@ -1,4 +1,5 @@
 // spec: 005-inscripcion-publica (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterio 1; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): `matricula_horarios` (y la vista `horarios_con_clase` para leer la clase) reemplaza a `matricula_clases` en las consultas y listas de tablas de este archivo. No se quitó ni se debilitó ninguna comprobación.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fijarEstadoDeAcademia } from '../../utilidades/usuarios';
 import {
@@ -117,7 +118,7 @@ describe('límites por IP de las rutas públicas (criterio 33)', () => {
       consentimientos: 0,
       solicitudes_inscripcion: 0,
       matriculas: 0,
-      matricula_clases: 0,
+      matricula_horarios: 0,
     });
   });
 

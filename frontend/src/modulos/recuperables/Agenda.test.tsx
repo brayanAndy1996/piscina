@@ -359,7 +359,9 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     await elegirFechaYClase(dialogo, usuario);
     expect(llamadas(api, RUTA_OFERTA)).toHaveLength(1);
     await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
-    expect(await dialogo.findByText('Esa clase ya no tiene cupos para ese día. Elige otra.')).toBeInTheDocument();
+    expect(
+      await dialogo.findByText('La hora de esa clase ya no tiene cupo ese día. Elige otra hora.'),
+    ).toBeInTheDocument();
     await waitFor(() => expect(llamadas(api, RUTA_OFERTA)).toHaveLength(2));
     expect(await dialogo.findByRole('option', { name: /18:00 a 19:00/ })).toHaveTextContent('1 cupo');
     expect(dialogo.getByRole('option', { name: /17:00 a 18:00/ })).toHaveTextContent('sin cupos');
@@ -367,10 +369,10 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     expect(dialogo.getByRole('button', { name: 'Confirmar recuperación' })).toBeEnabled();
   });
 
-  it('un 409 de día ocupado se muestra junto a la fecha, con el horario de lo que ya tiene', async () => {
+  it('un 409 de hora ocupada se muestra junto a la fecha, con el horario de lo que ya tiene', async () => {
     const { usuario, dialogo } = await abrirDialogoDeAgendar({
       [RUTA_AGENDAR]: () =>
-        error('ALUMNO_CON_SESION_ESE_DIA', 409, {
+        error('ALUMNO_CON_SESION_A_ESA_HORA', 409, {
           sesion: { tipo: 'NORMAL', horaInicio: '18:00', horaFin: '19:00' },
         }),
     });
@@ -378,7 +380,7 @@ describe('«Agendar» en la ficha (criterio 39)', () => {
     await usuario.click(dialogo.getByRole('button', { name: 'Confirmar recuperación' }));
     expect(
       await dialogo.findByText(
-        'El alumno ya tiene una clase de su mensualidad ese día, de 18:00 a 19:00. Elige otro día.',
+        'El alumno ya tiene una clase de su mensualidad a esa hora ese día, de 18:00 a 19:00. Elige otra hora u otro día.',
       ),
     ).toBeInTheDocument();
     expect(dialogo.getAllByRole('alert')).toHaveLength(1);
@@ -514,7 +516,7 @@ describe('«Recuperación» en el escaneo (criterio 39)', () => {
     repetida: false,
   };
 
-  it('la recuperación agendada lleva la etiqueta, su horario y «Le quedan X de Y recuperables»', () => {
+  it('la recuperación agendada lleva la etiqueta, su horario y «Le queda X de Y recuperables»', () => {
     render(
       <ResultadoAsistencia
         respuesta={
@@ -531,7 +533,7 @@ describe('«Recuperación» en el escaneo (criterio 39)', () => {
     expect(
       tarjeta.getByText('Recupera una clase no usada de octubre de 2026, que vence el 15/12.'),
     ).toBeInTheDocument();
-    expect(tarjeta.getByText('Le quedan 1 de 2 recuperables')).toBeInTheDocument();
+    expect(tarjeta.getByText('Le queda 1 de 2 recuperables')).toBeInTheDocument();
     expect(tarjeta.queryByText(/Clase de/)).not.toBeInTheDocument();
   });
 
@@ -602,7 +604,7 @@ describe('«Mis recuperaciones» en el panel del alumno (criterio 39)', () => {
       edad: 11,
       estado: 'ALUMNO_ACTIVO',
     },
-    mensualidad: { estado: null, actual: null, siguiente: null },
+    mensualidad: { estado: null, actual: null, siguiente: null, pagadoHasta: null, proximoInicio: null },
     mesesDeAsistencia: ['2026-11'],
   };
   const MIA = {

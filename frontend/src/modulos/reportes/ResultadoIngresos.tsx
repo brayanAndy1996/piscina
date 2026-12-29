@@ -5,6 +5,7 @@ import { formatearSoles } from '../../lib/dinero';
 import { formatearDiaYMes, formatearFechaCalendario } from '../../lib/fechas';
 import { BloqueDeTotales, Dato, SinDatos } from './Bloques';
 import { ETIQUETA_DE_CONCEPTO, formatearSolesConSigno, mesEnPalabras, rangoEnPalabras } from './formato';
+import { TotalesDeLosAjustes } from './ResultadoAjustesDeMonto';
 import { type Columna, Tabla } from './Tabla';
 
 const NO_APLICA = 'No aplica con este filtro';
@@ -29,7 +30,7 @@ const PERIODOS: readonly { valor: Periodo; texto: string }[] = [
 ];
 
 /**
- * R1 · Ingresos y finanzas (spec 033, criterios 16 a 20 y 42): los totales por método y concepto, los descuentos, los egresos y el neto arriba, y
+ * R1 · Ingresos y finanzas (spec 033, criterios 16 a 20 y 42): los totales por método y concepto, los ajustes de monto, los egresos y el neto arriba, y
  * los ingresos por día, semana o mes debajo. Todas las cifras las calcula la API; aquí solo se escriben, los montos con `formatearSoles`.
  */
 export function ResultadoIngresos({ datos }: { datos: RespuestaIngresos }) {
@@ -58,12 +59,7 @@ export function ResultadoIngresos({ datos }: { datos: RespuestaIngresos }) {
         <Dato titulo="Neto">{datos.neto === null ? NO_APLICA : formatearSolesConSigno(datos.neto)}</Dato>
       </BloqueDeTotales>
 
-      <BloqueDeTotales titulo="Descuentos otorgados" indice={3}>
-        <Dato titulo="Cobros con código">{String(datos.descuentos.cantidad)}</Dato>
-        <Dato titulo="Total sin descuento">{formatearSoles(datos.descuentos.totalSinDescuento)}</Dato>
-        <Dato titulo="Monto descontado">{formatearSoles(datos.descuentos.montoDescontado)}</Dato>
-        <Dato titulo="Total cobrado">{formatearSoles(datos.descuentos.totalCobrado)}</Dato>
-      </BloqueDeTotales>
+      <TotalesDeLosAjustes titulo="Ajustes de monto" indice={3} totales={datos.ajustes} />
 
       <Tabla
         titulo="Ingresos por concepto"

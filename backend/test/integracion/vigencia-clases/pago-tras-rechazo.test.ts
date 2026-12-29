@@ -1,5 +1,8 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 26 y «Impacto en especificaciones anteriores»; D-43 punto 9 y P4, aprobada por Bryan el 22/12/2026): la vigencia de la clase ya no impide pagar otra vez; lo que puede impedirlo es el cupo de la hora (`detalles.horas`).
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { ponerCupo } from '../../utilidades/cupos-por-hora';
+import { vistaDe } from '../../utilidades/dia-y-hora';
 import { en, enLima } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import { type EscenarioMesSiguiente, prepararEscenarioDeMesSiguiente } from '../../utilidades/escenario-mes-siguiente';
@@ -23,11 +26,9 @@ import {
   type VigenciaSembrada,
 } from '../../utilidades/vigencia-clases';
 
-// Criterio 8 (crítico, RN-28, D-05): cuando un nuevo comprobante o el cobro en efectivo de una solicitud rechazada vuelven a pedir el cupo (criterios 18 c y 41 de 007; criterio 10 de 010d), una clase de la matrícula que ya no está vigente en su mes cuenta como sin cupo: 409
-// `SIN_CUPO` con esa clase en `detalles.clasesSinCupo`, sin pago, sin archivo, sin movimiento de caja y sin auditoría.
-// Lecturas elegidas: (1) la solicitud rechazada se siembra (matrícula `CANCELADA`, pago `RECHAZADO`) con la clase x sin vigencia, y después el administrador le pone la vigencia (con la matrícula cancelada ya no hay ocupación: el cambio se permite, criterio 4); (2) se prueban las dos puertas
-// (comprobante y efectivo), los dos lados de la vigencia (termina antes del mes o empieza después) y los dos meses (diciembre, con «ahora» el 20/12, y enero, con «ahora» el 27/12, dentro de la ventana); (3) «sin movimiento de caja» y «sin auditoría» se comprueban con una
-// instantánea de la academia (incluida la caja), los archivos del almacén y la cuenta de la auditoría; (4) el control (x sigue vigente en el mes) fija que sin la vigencia el mismo pedido entra: comprobante 201 `EN_VERIFICACION`, efectivo 201 con la matrícula `VIGENTE`.
+// Criterio 26 (crítico, RN-28, D-05; cambia el criterio 8 de la 031a): un nuevo comprobante o el cobro en efectivo de una solicitud rechazada vuelven a pedir el cupo de sus horas. Que la clase de la matrícula ya no esté vigente en su mes ya no lo impide (queda sin
+// entrenador); sin lugar en la hora (aquí, cerrada), 409 `SIN_CUPO` con la hora en `detalles.horas`, sin pago, sin archivo, sin movimiento de caja y sin auditoría.
+// Lecturas elegidas: (1) la solicitud rechazada se siembra (matrícula `CANCELADA`, pago `RECHAZADO`) con la clase x sin vigencia, y después el administrador le pone la vigencia; (2) se prueban las dos puertas (comprobante y efectivo), los dos lados de la vigencia y los dos meses.
 
 const T20_DIC = enLima('2026-12-20', '10:00');
 
@@ -84,7 +85,7 @@ describe.each(CASOS)(
       cookies = en(ctx, esc, caso.ahora);
       await abrirCajaPara(esc, caso.ahora);
       plan = await crearPlanDeVigencia(esc.e.A.id);
-      x = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '10:00', aforo: 30 });
+      x = await crearClaseConVigencia(esc.e.A.id, { dia: 4, hora: '10:00' });
     });
     afterAll(async () => {
       await ctx?.cerrarTodo();
@@ -109,30 +110,47 @@ describe.each(CASOS)(
     const cobrar = (solicitudId: string): Promise<RespuestaApi> =>
       ctx.http.post(rutaCobro(solicitudId), cuerpoCobro('40.00'), { cookie: cookies.secretaria });
 
-    it('criterio 8: con la clase fuera de su vigencia, un nuevo comprobante responde 409 SIN_CUPO con la clase en `detalles.clasesSinCupo`, sin pago, sin archivo y sin auditoría', async () => {
+    const horaCerrada = [{ diaSemana: 4, horaInicio: '10:00' }];
+    const sinClase = async (solicitud: Awaited<ReturnType<typeof rechazada>>) =>
+      (await vistaDe(A(), solicitud.matriculaId)).map((fila) => fila.clase_id);
+
+    it('criterio 26: con la clase fuera de su vigencia, un nuevo comprobante entra (201, EN_VERIFICACION) y la matrícula queda sin clase', async () => {
       const solicitud = await rechazada();
       await ponerVigencia(A(), x.id, caso.fuera);
-      const antes = await foto();
 
       const respuesta = await subir(solicitud);
 
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([x.id]);
-      expect(await foto()).toBe(antes);
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect(vistaDeRespuesta(respuesta)['estado']).toBe('EN_VERIFICACION');
+      expect(await sinClase(solicitud)).toEqual([null]);
     });
 
-    it('criterio 8: con la clase fuera de su vigencia, el cobro en efectivo responde 409 SIN_CUPO con la clase en `detalles.clasesSinCupo`, sin pago, sin movimiento de caja y sin auditoría', async () => {
+    it('criterio 26: con la clase fuera de su vigencia, el cobro en efectivo entra (201) y la matrícula queda VIGENTE y sin clase', async () => {
       const solicitud = await rechazada();
       await ponerVigencia(A(), x.id, caso.fuera);
-      const antes = await foto();
 
       const respuesta = await cobrar(solicitud.solicitudId);
 
-      expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
-      expect(detallesDe(respuesta)['clasesSinCupo']).toEqual([x.id]);
-      expect(await foto()).toBe(antes);
-      expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['CANCELADA']);
+      expect(respuesta.status, respuesta.texto).toBe(201);
+      expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['VIGENTE']);
+      expect(await sinClase(solicitud)).toEqual([null]);
     });
+
+    it.each(['comprobante', 'efectivo'] as const)(
+      'criterio 26: con la hora cerrada, el %s responde 409 SIN_CUPO con la hora en `detalles.horas`, sin pago, sin archivo, sin caja y sin auditoría',
+      async (puerta) => {
+        const solicitud = await rechazada();
+        await ponerCupo(A(), '10:00', null);
+        const antes = await foto();
+
+        const respuesta = puerta === 'comprobante' ? await subir(solicitud) : await cobrar(solicitud.solicitudId);
+
+        expect(resumen(respuesta), respuesta.texto).toEqual([409, 'SIN_CUPO']);
+        expect(detallesDe(respuesta)['horas']).toEqual(horaCerrada);
+        expect(await foto()).toBe(antes);
+        expect((await leerMatriculas(A())).map((m) => m.estado)).toEqual(['CANCELADA']);
+      },
+    );
 
     it('criterio 8 (control): con la clase todavía vigente en el mes de la matrícula, el nuevo comprobante entra (201, EN_VERIFICACION)', async () => {
       const solicitud = await rechazada();

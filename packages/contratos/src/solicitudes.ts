@@ -1,11 +1,10 @@
 import { z } from 'zod';
 import { metodoPagoSchema } from './caja';
-import { datosDePagoSchema } from './configuracion';
-import { descuentoAplicadoSchema } from './descuentos';
+import { datosDePagoPublicosSchema } from './qr-yape';
 import { montoDeLecturaSchema } from './dinero';
 import { diaSemanaSchema, fechaSchema, horaBloqueSchema, nivelNatacionSchema } from './horario';
-import { clasePublicaSchema } from './inscripcion';
 import { estadoPagoSchema, pagoSchema } from './pagos';
+import { periodoSchema } from './periodo';
 import { textoVisibleSchema, tieneControles } from './texto';
 
 /**
@@ -74,13 +73,18 @@ const baseVistaSolicitud = {
   codigo: z.string(),
   creadaEn: z.iso.datetime(),
   plan: z.strictObject({ nombre: z.string() }),
-  clases: z.array(clasePublicaSchema.pick({ nivel: true, diaSemana: true, horaInicio: true, horaFin: true })),
-  mes: z.string(),
+  clases: z.array(
+    z.strictObject({
+      nivel: nivelNatacionSchema,
+      diaSemana: diaSemanaSchema,
+      horaInicio: horaBloqueSchema,
+      horaFin: z.string(),
+    }),
+  ),
+  periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int(),
   monto: z.string(),
-  esProporcional: z.boolean(),
-  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): su `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
 };
 
 /**
@@ -170,7 +174,7 @@ export const respuestaConsultaSolicitudSchema = z.strictObject({
     nombre: z.string(),
     telefono: z.string().nullable(),
     /** Los datos de pago de la academia que tienen valor, solo con la solicitud `PENDIENTE_PAGO` o `PAGO_RECHAZADO` (007b, criterio 53). */
-    datosDePago: datosDePagoSchema.optional(),
+    datosDePago: datosDePagoPublicosSchema.optional(),
   }),
 });
 export type RespuestaConsultaSolicitud = z.infer<typeof respuestaConsultaSolicitudSchema>;
@@ -243,22 +247,21 @@ export const solicitudPanelSchema = z.strictObject({
   plan: z.strictObject({ id: z.uuid(), nombre: z.string() }),
   clases: z.array(
     z.strictObject({
-      id: z.uuid(),
+      /** `null` si el día y la hora aún no tienen clase con entrenador (038a, criterio 12). */
+      id: z.uuid().nullable(),
       nivel: nivelNatacionSchema,
       diaSemana: diaSemanaSchema,
       horaInicio: horaBloqueSchema,
       horaFin: z.string(),
     }),
   ),
-  /** `AAAA-MM`. */
-  mes: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/, 'El mes debe tener el formato AAAA-MM.'),
+  periodo: periodoSchema,
+  /** Las clases de UN mes del periodo, no la suma (039b). */
   clasesTotales: z.number().int().min(0),
   /** Texto con dos decimales: el total a cobrar (007, criterio 10), con el ajuste si lo hay, redondeado hacia arriba al sol. */
   monto: z.string().regex(/^[0-9]+\.[0-9]{2}$/, 'El monto debe ser un texto con dos decimales.'),
-  /** El ajuste del administrador (RN-25): el monto calculado al inscribirse y el motivo; `null` si no hay. */
+  /** El ajuste del monto, de la secretaria o del administrador (RN-25, D-43): el monto calculado al inscribirse y el motivo; `null` si no hay. */
   ajuste: z.strictObject({ montoCalculado: montoDeLecturaSchema, motivo: z.string() }).nullable(),
-  /** Solo si la solicitud tiene un código aplicado (015, criterio 31): `monto` es el total a cobrar con ese descuento. */
-  descuento: descuentoAplicadoSchema.optional(),
   /** El último pago de la matrícula (007, criterio 29), o `null`. Sin la clave del comprobante, la IP ni quién lo registró. */
   pago: z
     .strictObject({

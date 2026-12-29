@@ -1,4 +1,5 @@
 // spec: 009-asistencia (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): las asistencias y faltas sembradas llevan `nivel` y `hora_inicio`. No cambia lo que comprueban las pruebas que la usan.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -19,6 +20,7 @@ import { cookiesDePagos, cuerpoCobro, rutaCobro, sembrarCobrable, type Escenario
 import { rutaAprobacion, sembrarEnVerificacion } from './escenario-pagos-007b';
 import { fechaEnLima, type Objeto, type RespuestaApi } from './inscripciones';
 import { rutasRegistradas } from './usuarios';
+import { conSesionDeSuClase } from './horarios';
 
 /**
  * Utilidades de las pruebas protegidas de la 009b (faltas, registro posterior y consulta del mes). Solo usan SQL, HTTP y los contratos públicos
@@ -270,6 +272,8 @@ const TIPO_DE_COLUMNA: Readonly<Record<string, string>> = {
   alumno_id: 'uuid',
   matricula_id: 'uuid',
   clase_id: 'uuid',
+  nivel: 'nivel_natacion',
+  hora_inicio: 'time',
   fecha: 'date',
   registrada_en: 'timestamptz',
   asistencia_id: 'uuid',
@@ -322,7 +326,8 @@ export async function insertarInasistencia(
   columnas: Columnas,
   opciones: OpcionesDeEscritura = {},
 ): Promise<void> {
-  const todas: Columnas = { academia_id: academiaId, ...columnas };
+  // 038a (criterio 6): una falta lleva el nivel y la hora de su sesión.
+  const todas: Columnas = await conSesionDeSuClase(academiaId, { academia_id: academiaId, ...columnas });
   const nombres = Object.keys(todas);
   const marcas = nombres.map((nombre, i) => `$${i + 1}::${tipoDe(nombre)}`);
   await conMensajeDeInasistencias(() =>

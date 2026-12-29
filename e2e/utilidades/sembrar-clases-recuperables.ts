@@ -1,10 +1,18 @@
 // spec: 018-clases-recuperables (pruebas protegidas)
+// Actualizada por la 039a (spec 039-cobro, criterio 6; D-43 punto 10): la siembra deja de escribir las columnas que borra la migración. No cambia lo que comprueban las pruebas.
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterio 16; D-43 punto 9, aprobada por Bryan el 22/12/2026): las clases se siembran sin aforo y la academia recibe el cupo de sus horas.
+// Actualizada por la 043a (spec 043-pagos-pendientes, criterio 21; D-43 punto 20): B solo tiene pagado el mes anterior y desde el día 16 su cuenta se bloquearía: se le suma un mes futuro pagado (nunca el mes en curso ni el siguiente). No cambia lo que comprueban las pruebas.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import pg from 'pg';
 import { dniInventado } from '../ayudas-caja';
 import { conLaAcademia } from './sembrar-evaluaciones';
+import { sembrarCupos } from './sembrar-cupos';
 import { hoyEnLima } from './sembrar-panel';
+import { sqlMatriculaConCobro } from './cobros';
+import { pagarUnMesFuturo } from './mes-futuro';
+import { SQL_HORARIO_DE_LA_CLASE } from './horarios';
 
 // Sembrador de la E2E de las clases recuperables (historia 018a, criterio 16). Escribe por SQL, como dueño de las tablas, en la base de pruebas (nunca la de desarrollo)
 // y no depende de la semilla ni de la hora a la que corre: una academia propia con nombre único por corrida, todo calculado con el día de hoy de Lima (el reloj del
@@ -146,6 +154,7 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
         [academiaId, dniUnico(), await hash('Clave-del-entrenador-1')],
       )
     ).rows[0]?.id as string;
+    await sembrarCupos(tx, academiaId, ['18:00']);
     const planId = (
       await tx.query<{ id: string }>(
         `INSERT INTO planes (academia_id, nombre, veces_por_semana, clases_por_mes, precio, dias_permitidos, franjas_permitidas, niveles_aplicables)
@@ -156,8 +165,8 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
     ).rows[0]?.id as string;
     const claseId = (
       await tx.query<{ id: string }>(
-        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id, aforo)
-         VALUES ($1::uuid, 'BASICO', 2, '18:00'::time(0), '19:00'::time(0), $2::uuid, 20) RETURNING id::text AS id`,
+        `INSERT INTO clases (academia_id, nivel, dia_semana, hora_inicio, hora_fin, entrenador_id)
+         VALUES ($1::uuid, 'BASICO', 2, '18:00'::time(0), '19:00'::time(0), $2::uuid) RETURNING id::text AS id`,
         [academiaId, entrenadorId],
       )
     ).rows[0]?.id as string;
@@ -180,10 +189,19 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
     const matriculaFinalizada = async (alumnoId: string, usadas: number) => {
       const matriculaId = (
         await tx.query<{ id: string }>(
-          `INSERT INTO matriculas (academia_id, alumno_id, plan_id, anio, mes, fecha_inicio, fecha_fin, clases_totales, clases_usadas,
-                                   es_proporcional, precio_plan, clases_por_mes_plan, monto_calculado, estado)
-           VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6::date, $7::date, 4, $8, false, 40.00, 4, 40.00, 'VIGENTE')
-           RETURNING id::text AS id`,
+          `${sqlMatriculaConCobro({
+            academia: '$1',
+            alumno: '$2',
+            plan: '$3',
+            anio: '$4',
+            mes: '$5',
+            inicio: '$6',
+            fin: '$7',
+            clasesTotales: '4',
+            clasesUsadas: '$8',
+            monto: '40.00',
+            estado: "'VIGENTE'",
+          })}`,
           [
             academiaId,
             alumnoId,
@@ -196,10 +214,7 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
           ],
         )
       ).rows[0]?.id as string;
-      await tx.query(
-        'INSERT INTO matricula_clases (academia_id, matricula_id, clase_id) VALUES ($1::uuid, $2::uuid, $3::uuid)',
-        [academiaId, matriculaId, claseId],
-      );
+      await tx.query(SQL_HORARIO_DE_LA_CLASE, [academiaId, matriculaId, claseId]);
       await tx.query("UPDATE matriculas SET estado = 'FINALIZADA' WHERE academia_id = $1::uuid AND id = $2::uuid", [
         academiaId,
         matriculaId,
@@ -219,6 +234,8 @@ export async function sembrarClasesRecuperables(hoy: string = hoyEnLima()): Prom
       [academiaId, alumnoBId, matriculaDeB, limiteDeB, adminId],
     );
   });
+  // B entra a su panel: con solo el mes anterior pagado quedaría bloqueado desde el día 16 (043a). A no entra y queda como estaba.
+  await pagarUnMesFuturo(academiaId, alumnoBId);
 
   const aTextoLargo = (fecha: string) => fecha.split('-').reverse().join('/');
   return {

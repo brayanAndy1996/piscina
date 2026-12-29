@@ -1,7 +1,8 @@
 // spec: 010-mensualidades (pruebas protegidas)
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los ids de clase de otra academia ya no se pueden pedir (un cuerpo con `claseIds` es 400) y el formulario trae `horas`.
+// Actualizada por la 039c (spec 039-cobro, criterio 41 y DT-11; D-43 punto 6, aprobada por Bryan el 23/12/2026): desaparecen `GET …/inscripcion/meses`, la ventana y `diasPrioridadRenovacion`.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { fijarConfiguracion } from '../../utilidades/configuracion';
-import { en, enLima } from '../../utilidades/escenario-asistencia';
+import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
 import {
   consultarSolicitud,
@@ -13,9 +14,7 @@ import {
   type EscenarioMesSiguiente,
   INSTANTE,
   MES_DIC,
-  mesesDe,
   pedirFormulario,
-  pedirMeses,
   prepararEscenarioDeMesSiguiente,
 } from '../../utilidades/escenario-mes-siguiente';
 import { instantaneaDeLaAcademia } from '../../utilidades/escenario-pagos';
@@ -54,39 +53,6 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
   const clasesDeB = () => [esc.e.lunesB, esc.e.miercolesB, esc.e.viernesB];
   const ambas = async () => ({ a: await instantaneaDeLaAcademia(A()), b: await instantaneaDeLaAcademia(B()) });
 
-  it('criterio 13: A con N = 5 y B con N = 10: el 23/11 solo B ofrece diciembre; cada una con su propia configuración, también en la petición siguiente a un cambio', async () => {
-    await fijarConfiguracion(B(), { diasPrioridadRenovacion: 10 });
-    en(ctx, esc, enLima('2026-11-23', '10:00'));
-
-    const deA = mesesDe(await pedirMeses(ctx, 'academia-a'));
-    const deB = mesesDe(await pedirMeses(ctx, 'academia-b'));
-
-    expect(deA.meses.map((m) => m.mes)).toEqual(['2026-11']);
-    expect(deA.aperturaMesSiguiente).toBe('2026-11-26');
-    expect(deB.meses.map((m) => m.mes)).toEqual(['2026-11', '2026-12']);
-    expect(deB.aperturaMesSiguiente).toBeNull();
-  });
-
-  it('criterio 13: el 23/11 el formulario y el envío para diciembre de B funcionan y los de A responden como fuera de la ventana (200 vacío y 409 MES_CAMBIO)', async () => {
-    await fijarConfiguracion(B(), { diasPrioridadRenovacion: 10 });
-    en(ctx, esc, enLima('2026-11-23', '10:00'));
-
-    const formularioA = await pedirFormulario(ctx, `?mes=${MES_DIC}`, 'academia-a');
-    const formularioB = await pedirFormulario(ctx, `?mes=${MES_DIC}`, 'academia-b');
-    const envioA = await enviarPublico(ctx, await cuerpoParaMes(esc.e, MES_DIC));
-    const envioB = await enviarPublico(
-      ctx,
-      await cuerpoParaMes(esc.e, MES_DIC, { plan: esc.e.planB, clases: clasesDeB() }),
-      { nombreCorto: 'academia-b' },
-    );
-
-    expect(formularioA.body?.['clases']).toEqual([]);
-    expect(formularioB.body?.['mes']).toBe(MES_DIC);
-    expect(cuposDe(formularioB, esc.e.lunesB.id)).toBe(20);
-    expect([envioA.status, codigoDe(envioA)], envioA.texto).toEqual([409, 'MES_CAMBIO']);
-    expect(envioB.status, envioB.texto).toBe(201);
-  });
-
   it('criterio 13: las reservas de prioridad y la ocupación de diciembre solo cuentan matrículas de A: con 20 titulares y diciembre ocupado en la clase de B, la misma clase de A (sábado 10:00) solo descuenta lo suyo', async () => {
     await sembrarTitulares(B(), esc.planUnDiaB.id, 20, { claseIds: [esc.cB.id] });
     await sembrarTitulares(B(), esc.planUnDiaB.id, 5, { claseIds: [esc.cB.id], mes: DICIEMBRE });
@@ -97,7 +63,7 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
     const deB = await pedirFormulario(ctx, `?mes=${MES_DIC}`, 'academia-b');
 
     expect(cuposDe(deA, esc.c.id), '20 − 2 de diciembre − 3 titulares de A').toBe(15);
-    expect(cuposDe(deB, esc.cB.id), 'B: 20 titulares y 5 de diciembre: sin lugar').toBeUndefined();
+    expect(cuposDe(deB, esc.cB.id), 'B: 20 titulares y 5 de diciembre: sin lugar').toBe(0);
     expect(await ocupacionDeClase(A(), esc.c.id, DICIEMBRE, INSTANTE.viernes27)).toBe(2);
     expect(await ocupacionDeClase(B(), esc.cB.id, DICIEMBRE, INSTANTE.viernes27)).toBe(5);
   });
@@ -122,7 +88,7 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
   });
 
   describe('un plan o una clase de B en la cotización o el envío para M+1 de A', () => {
-    it('criterio 13: la cotización con el plan de B responde 409 PLAN_NO_DISPONIBLE y con una clase de B, 409 SELECCION_NO_VALIDA, sin leer ni escribir nada de B', async () => {
+    it('criterio 13: la cotización con el plan de B responde 409 PLAN_NO_DISPONIBLE y con los ids de clase de B (`claseIds`), 400, sin leer ni escribir nada de B', async () => {
       const antes = await ambas();
 
       const conPlanDeB = await cotizarPublico(
@@ -133,21 +99,19 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
           mes: MES_DIC,
         }),
       );
-      const conClaseDeB = await cotizarPublico(
-        ctx,
-        cuerpoDeCotizacion({
-          planId: esc.e.plan.id,
-          claseIds: [esc.e.lunesB.id, esc.e.miercoles.id, esc.e.viernes.id],
-          mes: MES_DIC,
-        }),
-      );
+      const conClaseDeB = await cotizarPublico(ctx, {
+        planId: esc.e.plan.id,
+        nivel: 'BASICO',
+        claseIds: [esc.e.lunesB.id, esc.e.miercoles.id, esc.e.viernes.id],
+        mes: MES_DIC,
+      });
 
       expect([conPlanDeB.status, codigoDe(conPlanDeB)], conPlanDeB.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
-      expect([conClaseDeB.status, codigoDe(conClaseDeB)], conClaseDeB.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+      expect([conClaseDeB.status, codigoDe(conClaseDeB)], conClaseDeB.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
       expect(await ambas()).toEqual(antes);
     });
 
-    it('criterio 13: el envío con el plan de B responde 409 PLAN_NO_DISPONIBLE, con una clase de B 409 SELECCION_NO_VALIDA y con un plan inexistente lo mismo que con el de B (el mismo cuerpo), sin escribir nada', async () => {
+    it('criterio 13: el envío con el plan de B responde 409 PLAN_NO_DISPONIBLE, con `claseIds` de B 400 y con un plan inexistente lo mismo que con el de B (el mismo cuerpo), sin escribir nada', async () => {
       const antes = await ambas();
 
       const conPlanDeB = await enviarPublico(
@@ -162,14 +126,16 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
       );
       const conClaseDeB = await enviarPublico(
         ctx,
-        await cuerpoParaMes(esc.e, MES_DIC, { clases: [esc.e.lunesB, esc.e.miercoles, esc.e.viernes] }),
+        await cuerpoParaMes(esc.e, MES_DIC, {
+          sobre: { inscripcion: { horario: undefined, claseIds: [esc.e.lunesB.id] } },
+        }),
       );
 
       expect([conPlanDeB.status, codigoDe(conPlanDeB)], conPlanDeB.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
       expect(conPlanInexistente.texto.replaceAll(/[0-9a-f-]{36}/g, '<id>')).toBe(
         conPlanDeB.texto.replaceAll(/[0-9a-f-]{36}/g, '<id>'),
       );
-      expect([conClaseDeB.status, codigoDe(conClaseDeB)], conClaseDeB.texto).toEqual([409, 'SELECCION_NO_VALIDA']);
+      expect([conClaseDeB.status, codigoDe(conClaseDeB)], conClaseDeB.texto).toEqual([400, 'SOLICITUD_INVALIDA']);
       expect(await ambas()).toEqual(antes);
     });
 
@@ -205,23 +171,18 @@ describe('el aislamiento entre academias en la inscripción al mes siguiente (cr
   });
 
   describe('`?academiaId=` no cambia nada', () => {
-    it('criterio 13: en la lectura de los meses, el formulario con `?mes=` y la cotización, un `academiaId` (o un nombre corto) en la consulta se ignora: la academia es la de la dirección', async () => {
-      await fijarConfiguracion(B(), { diasPrioridadRenovacion: 10 });
-      en(ctx, esc, enLima('2026-11-23', '10:00'));
-
-      const meses = await ctx.http.get(`/api/a/academia-a/inscripcion/meses?academiaId=${B()}&nombreCorto=academia-b`);
-      const formulario = await ctx.http.get(`/api/a/academia-a/inscripcion?mes=${MES_DIC}&academiaId=${B()}`);
+    it('criterio 13: en el formulario con `?mes=` y en la cotización, un `academiaId` (o un nombre corto) en la consulta se ignora: la academia es la de la dirección', async () => {
+      const formulario = await ctx.http.get(
+        `/api/a/academia-a/inscripcion?mes=${MES_DIC}&academiaId=${B()}&nombreCorto=academia-b`,
+      );
       const cotizacion = await ctx.http.post(
         `/api/a/academia-a/inscripcion/cotizacion?academiaId=${B()}`,
         cuerpoDeCotizacion({ planId: esc.e.planB.id, claseIds: clasesDeB().map((c) => c.id), mes: '2026-11' }),
       );
 
-      expect(
-        mesesDe(meses).meses.map((m) => m.mes),
-        'la configuración es la de A',
-      ).toEqual(['2026-11']);
       expect(formulario.status, formulario.texto).toBe(200);
-      expect(formulario.body?.['clases']).toEqual([]);
+      expect(formulario.body?.['academia']).toMatchObject({ nombre: 'Academia A' });
+      expect(formulario.texto).not.toContain(esc.e.planB.id);
       expect([cotizacion.status, codigoDe(cotizacion)], cotizacion.texto).toEqual([409, 'PLAN_NO_DISPONIBLE']);
     });
 

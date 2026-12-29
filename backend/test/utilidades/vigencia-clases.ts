@@ -1,4 +1,6 @@
 // spec: 031-inscripcion-anticipada (pruebas protegidas)
+// Actualizada por la 038a (spec 038-cupo-por-hora, criterios 5, 6 y 14; D-43 punto 9, P3 y P4, aprobada por Bryan el 22/12/2026): siembra o lee el horario de la matrícula (`matricula_horarios`, `horarios_con_clase`) en vez de `matricula_clases`; sin domingo y con las horas de 06:00 a 20:00. No cambia lo que comprueban las pruebas que la usan.
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 27 y 31; D-43 punto 9, aprobada por Bryan el 22/12/2026): siembra cupos por hora en los escenarios (20 donde la clase tenía aforo 20), traduce los ids de clase al `horario` de los contratos y deja de escribir `aforo`.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ejecutarComo } from './base-datos';
@@ -127,7 +129,6 @@ export interface OpcionesDeClaseConVigencia extends VigenciaSembrada {
   dia?: number;
   hora?: string;
   nivel?: string;
-  aforo?: number;
   activo?: boolean;
   entrenadorId?: string;
 }
@@ -145,7 +146,6 @@ export async function crearClaseConVigencia(
     nivel: opciones.nivel ?? 'BASICO',
     dia_semana: opciones.dia ?? 4,
     hora_inicio: opciones.hora ?? '08:00',
-    aforo: opciones.aforo ?? 30,
     activo: opciones.activo ?? true,
   });
   await ponerVigencia(academiaId, clase.id, { inicio: opciones.inicio, fin: opciones.fin });
@@ -162,7 +162,7 @@ export function crearPlanDeVigencia(academiaId: string): Promise<PlanDePrueba> {
     veces_por_semana: 1,
     clases_por_mes: 4,
     precio: '40.00',
-    dias_permitidos: [1, 2, 3, 4, 5, 6, 7],
+    dias_permitidos: [1, 2, 3, 4, 5, 6],
     franjas_permitidas: [
       '08:00',
       '09:00',
@@ -233,11 +233,12 @@ export async function matriculasEnClaseNoVigente(
 ): Promise<{ matricula_id: string; clase_id: string }[]> {
   const { rows } = await ejecutarComo(
     'propietario',
-    `SELECT mc.matricula_id::text AS matricula_id, mc.clase_id::text AS clase_id
-       FROM matricula_clases mc
+    `SELECT mc.matricula_id::text AS matricula_id, c.id::text AS clase_id
+       FROM horarios_con_clase mc
        JOIN matriculas m ON m.academia_id = mc.academia_id AND m.id = mc.matricula_id
-       JOIN clases c ON c.academia_id = mc.academia_id AND c.id = mc.clase_id
-      WHERE mc.academia_id = $1::uuid AND m.estado IN ('VIGENTE', 'RESERVADA')
+       JOIN clases c ON c.academia_id = mc.academia_id AND c.activo AND c.nivel = mc.nivel
+        AND c.dia_semana = mc.dia_semana AND c.hora_inicio = mc.hora_inicio
+      WHERE mc.academia_id = $1::uuid AND mc.clase_id IS NULL AND m.estado IN ('VIGENTE', 'RESERVADA')
         AND ((c.vigencia_inicio IS NOT NULL AND c.vigencia_inicio > make_date(m.anio, m.mes, 1))
           OR (c.vigencia_fin IS NOT NULL AND c.vigencia_fin < make_date(m.anio, m.mes, 1)))`,
     [academiaId],

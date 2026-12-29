@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 17, aprobada por Bryan): `pagos.cobro_id` reemplaza a `matricula_id`: cambian la columna, el índice del pago abierto y la llave compuesta. No se cambió nada más.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 1 y «Pruebas protegidas existentes que cambian»; D-39): `concepto_movimiento_caja` suma `AJUSTE` (solo de la caja; `pagos` no lo admite). No se cambió nada más.
 // Actualizada por la 016 (spec 016-clases-particulares, criterio 3 y A2, aprobado por Bryan el 30/11/2026): `matricula_id` pasa de obligatoria a nula (un pago es de una matrícula o de una clase particular, nunca de las dos; 9.1 de los requerimientos) y la lista exacta de llaves foráneas de `pagos` suma `academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)`. No se quitó ni se cambió nada más.
 // Actualizada por la 019 (spec 019-pagos-entrenadores, criterio 1; A2 (019), aprobado por Bryan el 07/12/2026): la lista exacta de valores de `concepto_movimiento_caja` suma `PAGO_ENTRENADOR` (el egreso de un pago a un entrenador) y el título de la prueba lo dice. No se quitó ni se cambió nada más.
@@ -9,8 +10,8 @@ import { type PoliticaLeida, problemasDeLaPolitica } from '../../utilidades/poli
 
 // Criterio 1 (crítico, D-17, D-23; criterio 12 de 001; criterio 5 de 006): existe `pagos` con las columnas de «Cambios al modelo de datos», con
 // `academia_id`, RLS activada y forzada, políticas de SELECT, INSERT y UPDATE con la forma exacta del criterio 132 de la 001 y sin DELETE, y
-// `UNIQUE (academia_id, id)`. Sus referencias son llaves compuestas `(academia_id, …)`: a `matriculas` (junto con el alumno, para que el pago y
-// su matrícula sean del mismo alumno), a `alumnos` y a `usuarios` (`registrado_por`, `verificado_por`). `movimientos_caja.pago_id` pasa a tener
+// `UNIQUE (academia_id, id)`. Sus referencias son llaves compuestas `(academia_id, …)`: a `cobros` (junto con el alumno, para que el pago y
+// su cobro sean del mismo alumno), a `alumnos` y a `usuarios` (`registrado_por`, `verificado_por`). `movimientos_caja.pago_id` pasa a tener
 // la llave compuesta `(academia_id, pago_id) → pagos (academia_id, id)`, diferida (`DEFERRABLE INITIALLY DEFERRED`). El tipo `estado_pago`; los
 // índices del criterio 4 y los triggers de los criterios 5 y 6 existen con sus nombres, y sus funciones son `SECURITY INVOKER`, con `search_path`
 // fijo y sin `EXECUTE` para PUBLIC. Todo con el catálogo; no depende de qué rol es el dueño de las tablas. Las pruebas de catálogo de la 001 y
@@ -162,7 +163,7 @@ describe('criterio 1: columnas', () => {
       id: { tipo: /^uuid$/, obligatoria: true, porDefecto: /gen_random_uuid\(\)/ },
       academia_id: UUID,
       alumno_id: UUID,
-      matricula_id: UUID_NULO,
+      cobro_id: UUID_NULO,
       concepto: { tipo: /concepto_movimiento_caja$/, obligatoria: true },
       metodo: { tipo: /metodo_pago$/, obligatoria: true },
       estado: { tipo: /estado_pago$/, obligatoria: true },
@@ -182,6 +183,7 @@ describe('criterio 1: columnas', () => {
       creado_en: { tipo: /^timestamp(\(\d\))? with time zone$/ },
       actualizado_en: { tipo: /^timestamp(\(\d\))? with time zone$/ },
     });
+    expect((await columnasDe('pagos')).has('matricula_id'), '039b: matricula_id se borra, no convive').toBe(false);
   });
 
   it('criterio 7: solicitudes_inscripcion suma registrada_por (uuid, nula)', async () => {
@@ -219,11 +221,11 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
     }
   });
 
-  it('criterio 4 f: índice único parcial pagos_un_abierto_por_matricula sobre (academia_id, matricula_id) donde el estado es PENDIENTE_VERIFICACION o CONFIRMADO', async () => {
-    const indice = (await indicesDe('pagos')).find((i) => i.nombre === 'pagos_un_abierto_por_matricula');
+  it('criterio 4 f: índice único parcial pagos_un_abierto_por_cobro sobre (academia_id, cobro_id) donde el estado es PENDIENTE_VERIFICACION o CONFIRMADO', async () => {
+    const indice = (await indicesDe('pagos')).find((i) => i.nombre === 'pagos_un_abierto_por_cobro');
 
     expect(indice?.unico).toBe(true);
-    expect(indice?.columnas).toEqual(['academia_id', 'matricula_id']);
+    expect(indice?.columnas).toEqual(['academia_id', 'cobro_id']);
     expect(indice?.parcial).toMatch(/PENDIENTE_VERIFICACION/);
     expect(indice?.parcial).toMatch(/CONFIRMADO/);
     expect(indice?.parcial, 'un RECHAZADO no cuenta').not.toMatch(/RECHAZADO/);
@@ -251,19 +253,19 @@ describe('criterio 1: claves, índices y llaves foráneas', () => {
       .map((llave) => `${llave.columnas.join(',')}->${llave.destino}(${llave.destinos.join(',')})`)
       .sort();
 
-  it('criterio 1: pagos: toda referencia es una llave foránea compuesta (academia_id, …); la matrícula va junto con el alumno', async () => {
+  it('criterio 1: pagos: toda referencia es una llave foránea compuesta (academia_id, …); el cobro va junto con el alumno', async () => {
     expect(await llavesDe('pagos')).toEqual(
       [
         'academia_id,alumno_id->alumnos(academia_id,id)',
         'academia_id,clase_particular_id,alumno_id->clases_particulares(academia_id,id,alumno_id)',
-        'academia_id,matricula_id,alumno_id->matriculas(academia_id,id,alumno_id)',
+        'academia_id,cobro_id,alumno_id->cobros(academia_id,id,alumno_id)',
         'academia_id,registrado_por->usuarios(academia_id,id)',
         'academia_id,verificado_por->usuarios(academia_id,id)',
       ].sort(),
     );
   });
 
-  it('criterio 1: matriculas suma UNIQUE (academia_id, id, alumno_id) para esa llave', async () => {
+  it('criterio 1: matriculas mantiene UNIQUE (academia_id, id, alumno_id) (lo usan asistencias, faltas y recuperables)', async () => {
     expect(unicosDe(await indicesDe('matriculas'))).toContain('academia_id,id,alumno_id');
   });
 

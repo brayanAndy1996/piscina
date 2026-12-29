@@ -1,4 +1,4 @@
-import { type ClaseDeMiHorario, DIAS_SEMANA, NOMBRE_DIA } from '@aquagestion/contratos';
+import { type ClaseDeMiHorario, DIAS_SEMANA, type DiaSemana, NOMBRE_DIA } from '@aquagestion/contratos';
 import { Insignia } from '../../componentes/ui';
 import { ClaseDesplegable } from './ClaseDesplegable';
 import type { AsistenciaPorClase } from './etiquetas';
@@ -13,13 +13,16 @@ interface Propiedades {
   asistencia?: AsistenciaPorClase | undefined;
 }
 
+/** La semana completa: el domingo no tiene clases (038a, P3) pero conserva su encabezado, para que la semana se lea entera. */
+const DIAS_DE_LA_SEMANA: readonly DiaSemana[] = [...DIAS_SEMANA, 7];
+
 /** «Semana»: las clases de lunes a domingo, con los mismos datos que «Hoy». Los días sin clases se dicen en una línea. */
 export function SemanaDelEntrenador({ clases, diaSemanaHoy, abierta, alAlternar, asistencia }: Propiedades) {
   return (
     <div className="space-y-5">
       {/* El título de la vista: los días son `h3` y bajo el `h1` de la página no puede faltar un nivel (DT-53 de 021c). */}
       <h2 className="sr-only">Tu semana</h2>
-      {DIAS_SEMANA.map((dia) => {
+      {DIAS_DE_LA_SEMANA.map((dia) => {
         const delDia = clases.filter((clase) => clase.diaSemana === dia);
         return (
           <section key={dia} aria-label={NOMBRE_DIA[dia]} className="space-y-2">

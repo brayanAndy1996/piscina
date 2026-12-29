@@ -1,6 +1,8 @@
+// Actualizada por la 038b (spec 038-cupo-por-hora, criterios 16, 23, 31 y 41; D-43 punto 9): las clases se siembran sin aforo, el horario se elige por día y hora y el cupo es por hora. No cambia lo que comprueba.
 import { type BrowserContext, expect, type Page, test } from '@playwright/test';
 import { verificarSinDesplazamientoHorizontal } from '../ayudas-caja';
 import { registrarLaAsistenciaDeHoy, sembrarListaPorClase } from '../utilidades/sembrar-025b';
+import { omitirSiEsDomingo } from '../utilidades/horarios';
 import { entrar, fallasDeAxe } from '../utilidades/sesiones-y-axe';
 
 // Historia 025b, criterio 39 (E2E; P16, P-1 a P-3): la vista por clase de la lista de alumnos y la asistencia de hoy del entrenador, de punta a punta con un
@@ -62,14 +64,21 @@ test('el administrador y la secretaria ven a quienes tienen cupo en una clase, c
     await expect(enlaceDeLaClase).toBeVisible();
     // Lo que se ve es «Ver alumnos (3)»; el resto del nombre accesible va en un texto solo para lectores de pantalla.
     await expect(enlaceDeLaClase.locator('span.sr-only')).toHaveCount(1);
-    // El botón de editar sigue siendo un botón aparte, con «Inscritos X / aforo».
+    // El botón de editar sigue siendo un botón aparte, con «Inscritos X».
     await expect(
       admin.getByRole('button', {
         name: new RegExp(`^Editar la clase Básico del ${datos.nombreDelDia} de 18:00 a 19:00`),
       }),
-    ).toContainText('Inscritos 3 / 20');
+    ).toContainText('Inscritos 3');
     await revisarAccesibilidad(admin, async () => {
       await admin.goto('/panel/clases');
+      // En el celular la grilla muestra un día a la vez y abre en el de hoy (en el lunes si hoy es domingo): se elige el de la clase.
+      if ((admin.viewportSize()?.width ?? 0) < 768) {
+        await admin
+          .getByRole('group', { name: 'Día de la semana' })
+          .getByRole('button', { name: datos.nombreDelDiaCapitalizado, exact: true })
+          .click();
+      }
       await expect(enlaceDeLaClase).toBeVisible();
     });
 
@@ -138,6 +147,9 @@ test('el administrador y la secretaria ven a quienes tienen cupo en una clase, c
     await secretaria.getByLabel('Clase', { exact: true }).selectOption({ label: 'Todas' });
     await expect(secretaria).toHaveURL(/\/panel\/alumnos$/);
     await expect(filaDe(secretaria, cliente)).toHaveCount(0);
+
+    // Lo que sigue es la asistencia de hoy: en domingo no hay clases (038a, DT-14); lo anterior ya se comprobó.
+    omitirSiEsDomingo();
 
     // 3. El entrenador ve a sus dos alumnos «Sin registro» y, cuando la secretaria registra la asistencia, «Puntual · 18:04» con «Actualizar».
     const contextoEntrenador = await entrar(contextos, nuevoContexto, datos.nombreCorto, datos.entrenador.dni);

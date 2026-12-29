@@ -78,7 +78,8 @@ model Academia {
   consentimientos         Consentimiento[]
   solicitudes             SolicitudInscripcion[]
   matriculas              Matricula[]
-  matriculaClases         MatriculaClase[]
+  cobros                  Cobro[]
+  matriculaHorarios       MatriculaHorario[]
   cajas                   Caja[]
   movimientosCaja         MovimientoCaja[]
   cierresCaja             CierreCaja[]
@@ -87,8 +88,9 @@ model Academia {
   inasistencias           Inasistencia[]
   evaluaciones            Evaluacion[]
   solicitudesCambioNivel  SolicitudCambioNivel[]
+  propuestasEvaluacion    PropuestaEvaluacion[]
+  comentariosDeAlumnos    ComentarioAlumno[]
   multimedia              Multimedia[]
-  descuentos              Descuento[]
   clasesParticulares      ClaseParticular[]
   cierres                 Cierre[]
   recuperacionesCierre    RecuperacionCierre[]
@@ -96,7 +98,16 @@ model Academia {
   recuperacionesAgendadas RecuperacionAgendada[]
   pagosEntrenadores       PagoEntrenador[]
   logo                    LogoAcademia?
-  aperturasInscripcion    AperturaInscripcion[]
+  qrYape                  QrYapeAcademia?
+  cambiosDatosAlumno      CambioDatosAlumno[]
+  cuposPorHora            CupoPorHora[]
+  bloqueosCuenta          BloqueoCuenta[]
+  permisosSinPago         PermisoSinPago[]
+  asistenciasSinPago      AsistenciaSinPago[]
+
+  qrEntrenadores          QrEntrenador[]
+  asistenciasEntrenador   AsistenciaEntrenador[]
+  faltasEntrenador        FaltaEntrenador[]
 
   @@map("academias")
 }
@@ -132,10 +143,15 @@ model Auditoria {
   motivo       String?
   ip           String?   @db.Inet
 
-  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  academia Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cambios  CambioDatosAlumno[]
 
   @@unique([academiaId, id])
-  @@index([academiaId, fechaHora(sort: Desc)])
+  /// 036a: los de la consulta de la auditoría, todos terminados en el orden de la lista (`fecha_hora DESC, id DESC`). El de «quién» va sin `actor_tipo` (ver su migración).
+  @@index([academiaId, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, actorId, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, accion, fechaHora(sort: Desc), id(sort: Desc)])
+  @@index([academiaId, entidad, entidadId, fechaHora(sort: Desc), id(sort: Desc)])
   @@map("auditoria")
 }
 
@@ -172,7 +188,8 @@ model Configuracion {
 
 /// Una cuenta de una academia (D-17, D-28): el personal (administrador, secretaria, entrenador) y los alumnos. El usuario es el
 /// DNI, único dentro de cada academia. La contraseña inicial es el DNI y debe cambiarse en el primer ingreso (RN-02).
-/// El rol de la API no puede cambiar el DNI, el rol, los nombres ni la academia, ni borrar filas (spec 002, criterio 2).
+/// El rol de la API no puede cambiar el rol ni la academia, ni borrar filas (spec 002, criterio 2). El DNI, los nombres y los apellidos solo los cambia de una
+/// cuenta `ALUMNO`, y el DNI subiendo `version_token` (042, lo exige un trigger).
 model Usuario {
   id               String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId       String        @map("academia_id") @db.Uuid
@@ -204,10 +221,20 @@ model Usuario {
   evaluacionesHechas             Evaluacion[]
   recomendacionesDeNivel         SolicitudCambioNivel[] @relation("RecomendacionDelEntrenador")
   recomendacionesResueltas       SolicitudCambioNivel[] @relation("RecomendacionResueltaPor")
+  propuestasDeEvaluacion         PropuestaEvaluacion[]  @relation("PropuestaDelEntrenador")
+  propuestasResueltas            PropuestaEvaluacion[]  @relation("PropuestaResueltaPor")
+  comentariosEscritos            ComentarioAlumno[]     @relation("ComentarioDelEntrenador")
+  comentariosResueltos           ComentarioAlumno[]     @relation("ComentarioResueltoPor")
+  comentariosAnulados            ComentarioAlumno[]     @relation("ComentarioAnuladoPor")
   multimediaSubida               Multimedia[]           @relation("MultimediaSubidaPor")
   multimediaEliminada            Multimedia[]           @relation("MultimediaEliminadaPor")
+  multimediaResuelta             Multimedia[]           @relation("MultimediaResueltaPor")
   consentimientosRegistrados     Consentimiento[]       @relation("ConsentimientoRegistradoPor")
-  descuentosCreados              Descuento[]            @relation("DescuentoCreadoPor")
+  cobrosAjustados                Cobro[]                @relation("CobroAjustadoPor")
+  cuentasReactivadas             BloqueoCuenta[]        @relation("CuentaReactivadaPor")
+  permisosSinPagoConcedidos      PermisoSinPago[]       @relation("PermisoSinPagoConcedidoPor")
+  permisosSinPagoRetirados       PermisoSinPago[]       @relation("PermisoSinPagoRetiradoPor")
+  avisosDeAsistenciasSinPago     AsistenciaSinPago[]    @relation("AsistenciaSinPagoAvisadaPor")
   clasesParticularesDeEntrenador ClaseParticular[]      @relation("ClaseParticularEntrenador")
   clasesParticularesCreadas      ClaseParticular[]      @relation("ClaseParticularCreadaPor")
   clasesParticularesAutorizadas  ClaseParticular[]      @relation("ClaseParticularAutorizadaPor")
@@ -224,7 +251,15 @@ model Usuario {
   pagosEntrenadoresRegistrados   PagoEntrenador[]       @relation("PagoEntrenadorRegistradoPor")
   pagosEntrenadoresAnulados      PagoEntrenador[]       @relation("PagoEntrenadorAnuladoPor")
   logosActualizados              LogoAcademia[]
-  aperturasActualizadas          AperturaInscripcion[]
+  qrsYapeActualizados            QrYapeAcademia[]
+
+  cuposPorHora CupoPorHora[]
+
+  qrDeEntrenador                 QrEntrenador?
+  asistenciasDeEntrenador        AsistenciaEntrenador[] @relation("AsistenciaDelEntrenador")
+  asistenciasDeEntrenadorHechas  AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorRegistradaPor")
+  asistenciasDeEntrenadorAnuladas AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorAnuladaPor")
+  faltasDeEntrenador             FaltaEntrenador[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -232,10 +267,10 @@ model Usuario {
   @@map("usuarios")
 }
 
-/// Un plan de la academia (HU-19, RN-07). El precio ya incluye IGV (D-03) y es la base del cobro proporcional (RN-25). Los arreglos
+/// Un plan de la academia (HU-19, RN-07). El precio ya incluye IGV (D-03) y es fijo por mes (D-43, punto 10). Los arreglos
 /// (días, franjas y niveles) viven en la misma fila. El nombre es único en la academia sin distinguir mayúsculas (índice sobre
-/// `lower(nombre)` a mano en la migración, que Prisma no representa), y los CHECK de los criterios 4 y 33 también van a mano. No se borra: se
-/// desactiva (spec 004).
+/// `lower(nombre)` a mano en la migración, que Prisma no representa), y los CHECK de los criterios 4 y 33 también van a mano. Solo se borra si
+/// nunca tuvo matrículas (037, D-43; la llave de `matriculas` es `RESTRICT`); con matrículas, se desactiva (spec 004).
 model Plan {
   id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId        String          @map("academia_id") @db.Uuid
@@ -255,6 +290,7 @@ model Plan {
 
   academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matriculas Matricula[]
+  cobros     Cobro[]
 
   @@unique([academiaId, id])
   @@map("planes")
@@ -272,7 +308,6 @@ model Clase {
   horaInicio     DateTime      @map("hora_inicio") @db.Time(0)
   horaFin        DateTime      @map("hora_fin") @db.Time(0)
   entrenadorId   String        @map("entrenador_id") @db.Uuid
-  aforo          Int           @db.SmallInt
   activo         Boolean       @default(true)
   /// Historia 031a (D-40): el día 1 del primer mes en que se dicta la clase (nula: sin inicio). El CHECK `clases_vigencia_por_mes` va a mano en la migración.
   vigenciaInicio DateTime?     @map("vigencia_inicio") @db.Date
@@ -281,13 +316,15 @@ model Clase {
   creadoEn       DateTime      @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn  DateTime      @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia        Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  entrenador      Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matriculaClases MatriculaClase[]
-  asistencias     Asistencia[]
-  inasistencias   Inasistencia[]
-  recuperaciones  RecuperacionCierre[]
-  agendadas       RecuperacionAgendada[]
+  academia       Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador     Usuario                @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencias    Asistencia[]
+  inasistencias  Inasistencia[]
+  recuperaciones RecuperacionCierre[]
+  agendadas      RecuperacionAgendada[]
+
+  asistenciasDeEntrenador AsistenciaEntrenador[]
+  faltasDeEntrenador      FaltaEntrenador[]
 
   @@unique([academiaId, id])
   @@index([academiaId, diaSemana, horaInicio])
@@ -386,7 +423,7 @@ enum Parentesco {
 }
 
 /// La persona que se inscribe (RN-01: es cliente hasta que su primer pago se confirme). El DNI es único por academia (D-28). El rol de la
-/// API no cambia el DNI, el estado ni la academia, y no borra filas. `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
+/// API no cambia la academia ni borra filas, y el DNI de un `CLIENTE` tampoco (042: el de un alumno se corrige). `fotoClave` es la clave del archivo en `AlmacenArchivos` (005b).
 model Alumno {
   id                  String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId          String        @map("academia_id") @db.Uuid
@@ -417,15 +454,21 @@ model Alumno {
   consentimientos        Consentimiento[]
   solicitudes            SolicitudInscripcion[]
   matriculas             Matricula[]
+  cobros                 Cobro[]
   movimientosCaja        MovimientoCaja[]
   pagos                  Pago[]
   asistencias            Asistencia[]
   inasistencias          Inasistencia[]
   evaluaciones           Evaluacion[]
   solicitudesCambioNivel SolicitudCambioNivel[]
+  propuestasEvaluacion   PropuestaEvaluacion[]
+  comentarios            ComentarioAlumno[]
   multimedia             Multimedia[]
   clasesParticulares     ClaseParticular[]
   clasesRecuperables     ClaseRecuperable[]
+  cambiosDeDatos         CambioDatosAlumno[]
+  bloqueosCuenta         BloqueoCuenta[]
+  permisosSinPago        PermisoSinPago[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, dni])
@@ -458,17 +501,17 @@ model Apoderado {
 
 /// Datos de salud: sensibles (Ley 29733, RN-21). Una ficha por alumno.
 model FichaMedica {
-  alumnoId                   String     @map("alumno_id") @db.Uuid
-  academiaId                 String     @map("academia_id") @db.Uuid
-  tipoSangre                 TipoSangre @map("tipo_sangre")
+  alumnoId                   String      @map("alumno_id") @db.Uuid
+  academiaId                 String      @map("academia_id") @db.Uuid
+  tipoSangre                 TipoSangre? @map("tipo_sangre")
   enfermedades               String?
   alergias                   String?
   medicamentos               String?
   seguro                     String?
-  contactoEmergenciaNombre   String?    @map("contacto_emergencia_nombre")
-  contactoEmergenciaTelefono String?    @map("contacto_emergencia_telefono")
-  creadoEn                   DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn              DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  contactoEmergenciaNombre   String?     @map("contacto_emergencia_nombre")
+  contactoEmergenciaTelefono String?     @map("contacto_emergencia_telefono")
+  creadoEn                   DateTime    @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn              DateTime    @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
   academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno   Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -477,8 +520,9 @@ model FichaMedica {
   @@map("fichas_medicas")
 }
 
-/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o, solo el uso de
-/// imagen, de recepción (con `registradoPor`, 014, DR-5); el CHECK `consentimientos_origen` exige exactamente uno de los dos.
+/// Evidencia de los consentimientos (D-07, RNF-05): solo se agrega, nunca se modifica ni se borra. Una fila viene de la inscripción (con `solicitudId`) o de
+/// recepción (con `registradoPor`: el uso de imagen, 014, DR-5, y los tres cuando un alumno pasa a ser menor, 042); el CHECK `consentimientos_origen` exige
+/// exactamente uno de los dos.
 model Consentimiento {
   id            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId    String                  @map("academia_id") @db.Uuid
@@ -523,7 +567,7 @@ model SolicitudInscripcion {
   alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   registradaPor   Usuario?         @relation("SolicitudRegistradaPor", fields: [academiaId, registradaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   consentimientos Consentimiento[]
-  matriculas      Matricula[]
+  cobros          Cobro[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, codigo])
@@ -534,71 +578,105 @@ model SolicitudInscripcion {
   @@map("solicitudes_inscripcion")
 }
 
-/// La mensualidad de un alumno en un mes (RN-27). La reserva de la 005 es una matrícula `RESERVADA` con vencimiento (D1 de 005). Guarda su
-/// propio precio y clases: un cambio del plan no la afecta (HU-19). El índice único parcial de la matrícula que ocupa cupo va a mano.
-/// Una matrícula sin solicitud (`solicitud_id` nula) es una renovación (010a): nunca tiene `reserva_vence_en`. El CHECK
-/// `matriculas_renovacion_sin_vencimiento` va a mano en la migración `20261126140000_renovaciones`, que Prisma no representa.
-model Matricula {
-  id               String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId       String          @map("academia_id") @db.Uuid
-  alumnoId         String          @map("alumno_id") @db.Uuid
-  planId           String          @map("plan_id") @db.Uuid
-  solicitudId      String?         @map("solicitud_id") @db.Uuid
-  anio             Int             @db.SmallInt
-  mes              Int             @db.SmallInt
-  fechaInicio      DateTime        @map("fecha_inicio") @db.Date
-  fechaFin         DateTime        @map("fecha_fin") @db.Date
-  clasesTotales    Int             @map("clases_totales") @db.SmallInt
-  clasesUsadas     Int             @default(0) @map("clases_usadas") @db.SmallInt
-  esProporcional   Boolean         @map("es_proporcional")
-  precioPlan       Decimal         @map("precio_plan") @db.Decimal(10, 2)
-  clasesPorMesPlan Int             @map("clases_por_mes_plan") @db.SmallInt
-  montoCalculado   Decimal         @map("monto_calculado") @db.Decimal(10, 2)
-  montoAjustado    Decimal?        @map("monto_ajustado") @db.Decimal(10, 2)
-  motivoAjuste     String?         @map("motivo_ajuste")
-  estado           EstadoMatricula
-  reservaVenceEn   DateTime?       @map("reserva_vence_en") @db.Timestamptz(3)
-  /// Historia 015: el descuento aplicado (el código y el tipo y valor que tenía al aplicarse). Las tres columnas son nulas o no nulas a la vez (`matriculas_descuento_completo`).
-  descuentoId      String?         @map("descuento_id") @db.Uuid
-  descuentoTipo    TipoDescuento?  @map("descuento_tipo")
-  descuentoValor   Decimal?        @map("descuento_valor") @db.Decimal(10, 2)
-  creadoEn         DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn    DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+/// Historia 039b (D-43 punto 6): lo que se paga de una vez, un alumno, un plan, un horario y de 1 a 12 meses seguidos, con una matrícula por mes. «El dinero está en el cobro; el
+/// mes, en la matrícula». Sin solicitud es una renovación (010a). La app solo cambia el ajuste y `actualizado_en`, y no borra filas. Los CHECK (el monto calculado es el precio
+/// por los meses hacia arriba, el ajuste completo), las políticas, los privilegios y el disparador diferido `cobros_completos` (un cobro tiene exactamente sus meses) van a mano
+/// en la migración `20261224120000_cobros`.
+model Cobro {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String    @map("academia_id") @db.Uuid
+  alumnoId       String    @map("alumno_id") @db.Uuid
+  planId         String    @map("plan_id") @db.Uuid
+  solicitudId    String?   @map("solicitud_id") @db.Uuid
+  /// El primer mes de la racha.
+  anio           Int       @db.SmallInt
+  mes            Int       @db.SmallInt
+  meses          Int       @db.SmallInt
+  precioPlan     Decimal   @map("precio_plan") @db.Decimal(10, 2)
+  montoCalculado Decimal   @map("monto_calculado") @db.Decimal(10, 2)
+  montoAjustado  Decimal?  @map("monto_ajustado") @db.Decimal(10, 2)
+  motivoAjuste   String?   @map("motivo_ajuste")
+  /// Quién puso el ajuste vigente y cuándo (039a). Monto, motivo, quién y cuándo son los cuatro nulos o ninguno (`cobros_ajuste_completo`).
+  ajustadoPor    String?   @map("ajustado_por") @db.Uuid
+  ajustadoEn     DateTime? @map("ajustado_en") @db.Timestamptz(3)
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia      Academia              @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  alumno        Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  plan          Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  solicitud     SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  descuento     Descuento?            @relation(fields: [academiaId, descuentoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  clases        MatriculaClase[]
-  pagos         Pago[]
+  academia   Academia              @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno                @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan       Plan                  @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  solicitud  SolicitudInscripcion? @relation(fields: [academiaId, solicitudId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  ajustador  Usuario?              @relation("CobroAjustadoPor", fields: [academiaId, ajustadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  matriculas Matricula[]
+  pagos      Pago[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, solicitudId])
+  @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, id, alumnoId, planId])
+  @@index([academiaId, alumnoId])
+  @@map("cobros")
+}
+
+/// La mensualidad de un alumno en un mes (RN-27). La reserva de la 005 es una matrícula `RESERVADA` con vencimiento (D1 de 005). Guarda sus propias clases: un cambio del plan no la
+/// afecta (HU-19). Es de un cobro (039b), del mismo alumno y plan, y una por mes. El índice único parcial de la matrícula que ocupa cupo va a mano.
+model Matricula {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String          @map("academia_id") @db.Uuid
+  alumnoId       String          @map("alumno_id") @db.Uuid
+  planId         String          @map("plan_id") @db.Uuid
+  cobroId        String          @map("cobro_id") @db.Uuid
+  anio           Int             @db.SmallInt
+  mes            Int             @db.SmallInt
+  fechaInicio    DateTime        @map("fecha_inicio") @db.Date
+  fechaFin       DateTime        @map("fecha_fin") @db.Date
+  clasesTotales  Int             @map("clases_totales") @db.SmallInt
+  clasesUsadas   Int             @default(0) @map("clases_usadas") @db.SmallInt
+  estado         EstadoMatricula
+  reservaVenceEn DateTime?       @map("reserva_vence_en") @db.Timestamptz(3)
+  /// Cuándo se liberó con «Liberar meses» (039c, DT-15); solo en una `CANCELADA`. La escribe un disparador.
+  liberadaEn     DateTime?       @map("liberada_en") @db.Timestamptz(3)
+  creadoEn       DateTime        @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn  DateTime        @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia      Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno        Alumno              @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  plan          Plan                @relation(fields: [academiaId, planId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  cobro         Cobro               @relation(fields: [academiaId, cobroId, alumnoId, planId], references: [academiaId, id, alumnoId, planId], onDelete: Restrict, onUpdate: Restrict)
+  horarios      MatriculaHorario[]
   asistencias   Asistencia[]
   inasistencias Inasistencia[]
   recuperables  ClaseRecuperable[]
+  extras        RecuperacionAgendada[]
+  sinPago       AsistenciaSinPago[]
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, cobroId, anio, mes])
   @@index([academiaId, anio, mes, estado])
   @@index([academiaId, alumnoId])
-  @@index([academiaId, solicitudId])
   @@map("matriculas")
 }
 
-/// Las clases elegidas de cada matrícula; de aquí se cuenta la ocupación de una clase.
-model MatriculaClase {
-  academiaId  String    @map("academia_id") @db.Uuid
-  matriculaId String    @map("matricula_id") @db.Uuid
-  claseId     String    @map("clase_id") @db.Uuid
-  /// Historia 010c: el instante en que la clase entró a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
-  agregadaEn  DateTime? @map("agregada_en") @db.Timestamptz(3)
+/// Historia 038a (D-43, P4): el horario de la matrícula, un día (1 lunes a 6 sábado), una hora de inicio y el nivel que tenía el alumno al escribirlo. La clase unida no se guarda: la calcula la vista
+/// `horarios_con_clase` (Prisma no la conoce). Los CHECK de día y hora, las políticas, los privilegios, el trigger de la matrícula abierta y la vista van a mano en la migración.
+model MatriculaHorario {
+  academiaId  String        @map("academia_id") @db.Uuid
+  matriculaId String        @map("matricula_id") @db.Uuid
+  diaSemana   Int           @map("dia_semana") @db.SmallInt
+  horaInicio  DateTime      @map("hora_inicio") @db.Time(0)
+  nivel       NivelNatacion
+  /// Historia 010c: el instante en que el día y la hora entraron a la matrícula con un cambio de horario (nulo en las filas de la inscripción y de la renovación).
+  agregadaEn  DateTime?     @map("agregada_en") @db.Timestamptz(3)
+  /// Historia 038a (criterio 13 b): el instante del último cambio de nivel de la fila (nulo si nunca cambió). Quien cambia de nivel no recupera dos veces el mismo cierre.
+  nivelDesde  DateTime?     @map("nivel_desde") @db.Timestamptz(3)
 
   academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   matricula Matricula @relation(fields: [academiaId, matriculaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  clase     Clase     @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
-  @@id([academiaId, matriculaId, claseId])
-  @@index([academiaId, claseId])
-  @@map("matricula_clases")
+  @@id([academiaId, matriculaId, diaSemana, horaInicio])
+  @@index([academiaId, diaSemana, horaInicio])
+  @@map("matricula_horarios")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -658,10 +736,10 @@ model Caja {
   creadoEn          DateTime   @default(now()) @map("creado_en") @db.Timestamptz(3)
   actualizadoEn     DateTime   @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
-  academia    Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  abiertaPor  Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  movimientos MovimientoCaja[] @relation("MovimientoCajaDeCaja")
-  cierres     CierreCaja[]
+  academia         Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  abiertaPor       Usuario          @relation("CajaAbiertaPor", fields: [academiaId, abiertaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  movimientos      MovimientoCaja[] @relation("MovimientoCajaDeCaja")
+  cierres          CierreCaja[]
   /// Los ajustes (historia 030) que corrigen esta caja, ya cerrada.
   ajustesRecibidos MovimientoCaja[] @relation("MovimientoCajaCorregida")
 
@@ -710,28 +788,44 @@ model MovimientoCaja {
 /// Cada cierre de una caja: la foto de lo calculado al cerrar (D1). Solo cambia para registrar su reapertura (quién, cuándo y el motivo).
 /// Los CHECK de las cuentas y el índice único parcial del cierre vigente van a mano.
 model CierreCaja {
-  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId            String    @map("academia_id") @db.Uuid
-  cajaId                String    @map("caja_id") @db.Uuid
-  numero                Int       @db.SmallInt
-  movimientosHasta      Int       @map("movimientos_hasta")
-  montoInicial          Decimal   @map("monto_inicial") @db.Decimal(12, 2)
-  ingresosEfectivo      Decimal   @map("ingresos_efectivo") @db.Decimal(12, 2)
-  ingresosYape          Decimal   @map("ingresos_yape") @db.Decimal(12, 2)
-  ingresosTransferencia Decimal   @map("ingresos_transferencia") @db.Decimal(12, 2)
-  egresosEfectivo       Decimal   @map("egresos_efectivo") @db.Decimal(12, 2)
-  esperadoEfectivo      Decimal   @map("esperado_efectivo") @db.Decimal(12, 2)
-  montoDeclarado        Decimal   @map("monto_declarado") @db.Decimal(12, 2)
-  diferencia            Decimal   @db.Decimal(12, 2)
-  observacion           String?
-  tardio                Boolean
-  cerradoPorId          String    @map("cerrado_por") @db.Uuid
-  cerradoEn             DateTime  @map("cerrado_en") @db.Timestamptz(3)
-  claveIdempotencia     String    @map("clave_idempotencia") @db.Uuid
-  reabiertoPorId        String?   @map("reabierto_por") @db.Uuid
-  reabiertoEn           DateTime? @map("reabierto_en") @db.Timestamptz(3)
-  motivoReapertura      String?   @map("motivo_reapertura")
-  creadoEn              DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId              String    @map("academia_id") @db.Uuid
+  cajaId                  String    @map("caja_id") @db.Uuid
+  numero                  Int       @db.SmallInt
+  movimientosHasta        Int       @map("movimientos_hasta")
+  montoInicial            Decimal   @map("monto_inicial") @db.Decimal(12, 2)
+  ingresosEfectivo        Decimal   @map("ingresos_efectivo") @db.Decimal(12, 2)
+  ingresosYape            Decimal   @map("ingresos_yape") @db.Decimal(12, 2)
+  ingresosTransferencia   Decimal   @map("ingresos_transferencia") @db.Decimal(12, 2)
+  egresosEfectivo         Decimal   @map("egresos_efectivo") @db.Decimal(12, 2)
+  esperadoEfectivo        Decimal   @map("esperado_efectivo") @db.Decimal(12, 2)
+  montoDeclarado          Decimal   @map("monto_declarado") @db.Decimal(12, 2)
+  diferencia              Decimal   @db.Decimal(12, 2)
+  moneda010               Int       @map("moneda_010") @db.SmallInt
+  moneda020               Int       @map("moneda_020") @db.SmallInt
+  moneda050               Int       @map("moneda_050") @db.SmallInt
+  moneda1                 Int       @map("moneda_1") @db.SmallInt
+  moneda2                 Int       @map("moneda_2") @db.SmallInt
+  moneda5                 Int       @map("moneda_5") @db.SmallInt
+  billete10               Int       @map("billete_10") @db.SmallInt
+  billete20               Int       @map("billete_20") @db.SmallInt
+  billete50               Int       @map("billete_50") @db.SmallInt
+  billete100              Int       @map("billete_100") @db.SmallInt
+  billete200              Int       @map("billete_200") @db.SmallInt
+  declaradoYape           Decimal   @map("declarado_yape") @db.Decimal(12, 2)
+  declaradoTransferencia  Decimal   @map("declarado_transferencia") @db.Decimal(12, 2)
+  diferenciaYape          Decimal   @map("diferencia_yape") @db.Decimal(12, 2)
+  diferenciaTransferencia Decimal   @map("diferencia_transferencia") @db.Decimal(12, 2)
+  recibidoPor             String    @map("recibido_por")
+  observacion             String?
+  tardio                  Boolean
+  cerradoPorId            String    @map("cerrado_por") @db.Uuid
+  cerradoEn               DateTime  @map("cerrado_en") @db.Timestamptz(3)
+  claveIdempotencia       String    @map("clave_idempotencia") @db.Uuid
+  reabiertoPorId          String?   @map("reabierto_por") @db.Uuid
+  reabiertoEn             DateTime? @map("reabierto_en") @db.Timestamptz(3)
+  motivoReapertura        String?   @map("motivo_reapertura")
+  creadoEn                DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
 
   academia     Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   caja         Caja     @relation(fields: [academiaId, cajaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -758,14 +852,14 @@ enum EstadoPago {
   @@map("estado_pago")
 }
 
-/// El pago de una matrícula. Un pago resuelto (`CONFIRMADO` o `RECHAZADO`) no cambia nunca. Un confirmado tiene exactamente un movimiento de caja
+/// El pago de un cobro. Un pago resuelto (`CONFIRMADO` o `RECHAZADO`) no cambia nunca. Un confirmado tiene exactamente un movimiento de caja
 /// con su `pago_id`. `numeroOperacion` es lo que escribió la persona y `numeroOperacionNormalizado` su forma comparable (D-07, DT-9).
 model Pago {
   id                         String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId                 String                 @map("academia_id") @db.Uuid
   alumnoId                   String                 @map("alumno_id") @db.Uuid
-  /// Historia 016: un pago es de una matrícula o de una clase particular, nunca de las dos (`pagos_de_matricula_o_clase_particular`).
-  matriculaId                String?                @map("matricula_id") @db.Uuid
+  /// Historias 016 y 039b: un pago es de un cobro o de una clase particular, nunca de los dos (`pagos_de_cobro_o_clase_particular`). Como mucho un pago abierto por cobro.
+  cobroId                    String?                @map("cobro_id") @db.Uuid
   claseParticularId          String?                @map("clase_particular_id") @db.Uuid
   concepto                   ConceptoMovimientoCaja
   metodo                     MetodoPago
@@ -788,7 +882,7 @@ model Pago {
 
   academia        Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno          Alumno           @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matricula       Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  cobro           Cobro?           @relation(fields: [academiaId, cobroId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
   claseParticular ClaseParticular? @relation(fields: [academiaId, claseParticularId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
   registradoPor   Usuario?         @relation("PagoRegistradoPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   verificadoPor   Usuario?         @relation("PagoVerificadoPor", fields: [academiaId, verificadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -803,7 +897,7 @@ model Pago {
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Historia 009a · Asistencia por QR y manual (D-07, D-11, D-16, D-23; HU-14, HU-15, RN-14 a RN-16). Los tres CHECK (la fecha de Lima, el registro
-// después de la llegada, el registro posterior coherente), el único parcial `asistencias_un_dia_key`, las políticas de RLS y los privilegios van a
+// después de la llegada, el registro posterior coherente), el único parcial `asistencias_una_por_hora_key`, las políticas de RLS y los privilegios van a
 // mano en la migración `asistencias`. La API escribe con SQL (`$queryRaw` y `$executeRaw`): el modelo existe para que Prisma conozca la tabla y
 // sus llaves compuestas.
 // ---------------------------------------------------------------------------------------------------------------------
@@ -821,6 +915,8 @@ enum TipoAsistencia {
   RECUPERACION
   FUERA_HORARIO
   PARTICULAR
+  /// 043b: la asistencia de quien tiene un permiso para asistir sin pagar: sin matrícula, con su detalle en `asistencias_sin_pago`.
+  SIN_PAGO
 
   @@map("tipo_asistencia")
 }
@@ -841,7 +937,11 @@ model Asistencia {
   alumnoId          String           @map("alumno_id") @db.Uuid
   matriculaId       String?          @map("matricula_id") @db.Uuid
   claseId           String?          @map("clase_id") @db.Uuid
-  /// La clase particular que se dio (016b): con ella, `matricula_id` y `clase_id` son nulos y el tipo es `PARTICULAR`; sin ella, los dos son obligatorios (`asistencias_particular_coherente`).
+  /// Historia 038a: el nivel y la hora de inicio de la sesión (la de la clase, la del horario o la de la recuperación). Nulos solo en una clase particular.
+  nivel             NivelNatacion?
+  horaInicio        DateTime?        @map("hora_inicio") @db.Time(0)
+  /// La clase particular que se dio (016b): con ella, `matricula_id`, `clase_id`, `nivel` y `hora_inicio` son nulos y el tipo es `PARTICULAR`; sin ella, `matricula_id`, `nivel` y `hora_inicio` son
+  /// obligatorios, y `clase_id` solo en `RECUPERACION` y `FUERA_HORARIO` (una asistencia normal de un horario sin clase no la tiene) (`asistencias_particular_coherente`).
   claseParticularId String?          @map("clase_particular_id") @db.Uuid
   fecha             DateTime         @db.Date
   llegadaEn         DateTime         @map("llegada_en") @db.Timestamptz(3)
@@ -862,6 +962,7 @@ model Asistencia {
   registradoPor   Usuario                @relation("AsistenciaRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   inasistencias   Inasistencia[]
   agendadas       RecuperacionAgendada[]
+  sinPago         AsistenciaSinPago?
 
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId, fecha])
@@ -876,24 +977,26 @@ model Asistencia {
 /// El rol de la API solo tiene `SELECT`, `INSERT` y `UPDATE (asistencia_id, cubierta_en)`; un trigger (`inasistencias_se_cubre_una_vez`), el CHECK
 /// `inasistencias_cubierta_coherente` y las políticas de RLS van a mano en la migración.
 model Inasistencia {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId   String    @map("academia_id") @db.Uuid
-  alumnoId     String    @map("alumno_id") @db.Uuid
-  matriculaId  String    @map("matricula_id") @db.Uuid
-  claseId      String    @map("clase_id") @db.Uuid
-  fecha        DateTime  @db.Date
-  registradaEn DateTime  @map("registrada_en") @db.Timestamptz(3)
-  asistenciaId String?   @map("asistencia_id") @db.Uuid
-  cubiertaEn   DateTime? @map("cubierta_en") @db.Timestamptz(3)
+  id           String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId   String        @map("academia_id") @db.Uuid
+  alumnoId     String        @map("alumno_id") @db.Uuid
+  matriculaId  String        @map("matricula_id") @db.Uuid
+  claseId      String?       @map("clase_id") @db.Uuid
+  nivel        NivelNatacion
+  horaInicio   DateTime      @map("hora_inicio") @db.Time(0)
+  fecha        DateTime      @db.Date
+  registradaEn DateTime      @map("registrada_en") @db.Timestamptz(3)
+  asistenciaId String?       @map("asistencia_id") @db.Uuid
+  cubiertaEn   DateTime?     @map("cubierta_en") @db.Timestamptz(3)
 
   academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno     Alumno      @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   matricula  Matricula   @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
-  clase      Clase       @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase      Clase?      @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   asistencia Asistencia? @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
-  @@unique([academiaId, alumnoId, claseId, fecha], map: "inasistencias_una_por_clase_key")
+  @@unique([academiaId, alumnoId, fecha, horaInicio], map: "inasistencias_una_por_hora_key")
   @@index([academiaId, alumnoId, fecha])
   @@index([academiaId, matriculaId])
   @@map("inasistencias")
@@ -979,14 +1082,16 @@ enum EstadoMultimedia {
   VISIBLE
   ELIMINADA
   DESCARTADA
+  PENDIENTE
+  RECHAZADA
 
   @@map("estado_multimedia")
 }
 
 /// Una foto de un alumno en un mes (014a, HU-22, RN-19): quién la subió, su estado y las claves de sus dos archivos (la foto y su miniatura) en `AlmacenArchivos`. Nace
-/// `SUBIENDO` (la API reserva la fila antes de guardar los archivos), pasa a `VISIBLE` o `DESCARTADA` y de `VISIBLE` a `ELIMINADA`; los estados solo avanzan (trigger
-/// `multimedia_estados`). No se borra ninguna fila. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo del estado, de quién y cuándo la eliminó, de cuándo se borraron
-/// sus archivos y de `actualizado_en`. Los CHECK, el único parcial de la clave de idempotencia, el trigger y las políticas de RLS van a mano en la migración.
+/// `SUBIENDO` (la API reserva la fila antes de guardar los archivos), pasa a `PENDIENTE` (la sube un entrenador, 041b), `VISIBLE` o `DESCARTADA`; una `PENDIENTE` se aprueba
+/// (`VISIBLE`), se rechaza (`RECHAZADA`) o se elimina, y una `VISIBLE` se elimina; los estados solo avanzan (trigger `multimedia_estados`). No se borra ninguna fila. El rol de
+/// la API tiene `SELECT`, `INSERT` y `UPDATE` solo del estado, de la resolución, de quién y cuándo la eliminó, de cuándo se borraron sus archivos y de `actualizado_en`. Los CHECK, el único parcial de la clave de idempotencia, el trigger y las políticas de RLS van a mano en la migración.
 model Multimedia {
   id                 String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId         String           @map("academia_id") @db.Uuid
@@ -1006,55 +1111,22 @@ model Multimedia {
   eliminadaEn        DateTime?        @map("eliminada_en") @db.Timestamptz(3)
   eliminadaPor       String?          @map("eliminada_por") @db.Uuid
   archivosBorradosEn DateTime?        @map("archivos_borrados_en") @db.Timestamptz(3)
+  resueltaPor        String?          @map("resuelta_por") @db.Uuid
+  resueltaEn         DateTime?        @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo      String?          @map("motivo_rechazo")
 
   academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   autor      Usuario  @relation("MultimediaSubidaPor", fields: [academiaId, subidoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   eliminador Usuario? @relation("MultimediaEliminadaPor", fields: [academiaId, eliminadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("MultimediaResueltaPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([academiaId, id])
   @@unique([academiaId, archivoClave], map: "multimedia_archivo_clave_key")
   @@unique([academiaId, miniaturaClave], map: "multimedia_miniatura_clave_key")
   @@index([academiaId, subidoPor])
+  @@index([academiaId, alumnoId], map: "multimedia_academia_id_alumno_id_todas_idx")
   @@map("multimedia")
-}
-
-enum TipoDescuento {
-  PORCENTAJE
-  MONTO_FIJO
-
-  @@map("tipo_descuento")
-}
-
-/// Un código de descuento de la academia (015, HU-10, RN-12, D-03). Nunca se borra: se desactiva. El texto va normalizado (`A`-`Z` y `0`-`9`, de 4 a 20) y es único por academia
-/// también entre los inactivos (`descuentos_academia_id_codigo_key`). `plan_ids` nulo es «todos los planes»; un trigger exige que sean planes de la misma academia. Los usos no
-/// se guardan: se cuentan con las matrículas (`matriculas.descuento_id`). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de lo editable; los CHECK, el trigger, las
-/// políticas de RLS y los privilegios van a mano en la migración.
-model Descuento {
-  id            String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId    String        @map("academia_id") @db.Uuid
-  codigo        String
-  descripcion   String?
-  tipo          TipoDescuento
-  valor         Decimal       @db.Decimal(10, 2)
-  fechaInicio   DateTime      @map("fecha_inicio") @db.Date
-  fechaFin      DateTime      @map("fecha_fin") @db.Date
-  usosMaximos   Int           @map("usos_maximos")
-  usosPorAlumno Int?          @map("usos_por_alumno") @db.SmallInt
-  planIds       String[]      @map("plan_ids") @db.Uuid
-  activo        Boolean
-  creadoPor     String        @map("creado_por") @db.Uuid
-  creadoEn      DateTime      @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn DateTime      @map("actualizado_en") @db.Timestamptz(3)
-
-  academia   Academia    @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  creador    Usuario     @relation("DescuentoCreadoPor", fields: [academiaId, creadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
-  matriculas Matricula[]
-
-  @@unique([academiaId, id])
-  @@unique([academiaId, codigo], map: "descuentos_academia_id_codigo_key")
-  @@index([academiaId, creadoEn, id], map: "descuentos_academia_id_creado_en_idx")
-  @@map("descuentos")
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1110,6 +1182,7 @@ model ClaseParticular {
   @@unique([academiaId, claveIdempotencia], map: "clases_particulares_academia_id_clave_idempotencia_key")
   @@index([academiaId, fecha, horaInicio])
   @@index([academiaId, entrenadorId, fecha])
+  @@index([academiaId, alumnoId])
   @@map("clases_particulares")
 }
 
@@ -1135,7 +1208,7 @@ enum EstadoCierre {
   @@map("estado_cierre")
 }
 
-/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 08:00 y las 20:00 (DT-1). El rol de la API tiene `SELECT`,
+/// Un día de cierre de una academia (017a, HU-41): una fecha de Lima y, o todo el día, o una franja de horas enteras entre las 06:00 y las 21:00 (DT-1; 038a, P3). El rol de la API tiene `SELECT`,
 /// `INSERT` y `UPDATE` solo de `estado` y las columnas de la anulación; nunca `DELETE`. Un cierre no se edita: se anula y se registra otro (DR-4).
 model Cierre {
   id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1171,7 +1244,7 @@ model Cierre {
 // privilegios van a mano en la migración `recuperaciones_cierre`; Prisma no los conoce.
 // ---------------------------------------------------------------------------------------------------------------------------------
 
-/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 08:00 a 19:00 (una hora de duración, con el entrenador de la clase), como
+/// La sesión de reemplazo de una clase afectada por un cierre (017b, DR-7): una fecha del mismo mes y una hora en punto de 06:00 a 20:00 (038a, P3; una hora de duración, con el entrenador de la clase), como
 /// mucho una por cierre y clase y una por clase y fecha (DT-5). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de la fecha, las horas y quién la cambió; nunca `DELETE`.
 model RecuperacionCierre {
   id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -1196,7 +1269,7 @@ model RecuperacionCierre {
 
   @@unique([academiaId, id])
   @@unique([academiaId, cierreId, claseId], map: "recuperaciones_cierre_una_por_clase_key")
-  // `recuperaciones_cierre_una_por_dia_key` es un único parcial `(academia_id, clase_id, fecha) WHERE vigente` (ronda 1, criterio 42): va solo en SQL, como `asistencias_un_dia_key`.
+  // `recuperaciones_cierre_una_por_dia_key` es un único parcial `(academia_id, clase_id, fecha) WHERE vigente` (ronda 1, criterio 42): va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, fecha])
   @@map("recuperaciones_cierre")
 }
@@ -1244,7 +1317,7 @@ model ClaseRecuperable {
   @@unique([academiaId, id])
   @@unique([academiaId, id, alumnoId])
   @@unique([academiaId, claveIdempotencia], map: "clases_recuperables_academia_id_clave_idempotencia_key")
-  // `clases_recuperables_una_por_matricula_key` es un único parcial `(academia_id, matricula_origen_id) WHERE estado = 'VIGENTE'`: va solo en SQL, como `asistencias_un_dia_key`.
+  // `clases_recuperables_una_por_matricula_key` es un único parcial `(academia_id, matricula_origen_id) WHERE estado = 'VIGENTE'`: va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, alumnoId])
   @@map("clases_recuperables")
 }
@@ -1262,11 +1335,13 @@ enum EstadoRecuperacionAgendada {
   @@map("estado_recuperacion_agendada")
 }
 
-/// La clase en que un alumno recupera una de sus clases recuperables en una fecha (HU-36). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; nunca `DELETE`.
+/// La clase en que un alumno recupera una de sus clases recuperables en una fecha (HU-36) o, desde la 045a, una clase extra de su mensualidad (con `matricula_id` en lugar de la habilitación: exactamente una de las dos,
+/// `recuperaciones_agendadas_un_origen`). El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `estado`, `asistencia_id` y las columnas de la cancelación; nunca `DELETE`.
 model RecuperacionAgendada {
   id                 String                     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   academiaId         String                     @map("academia_id") @db.Uuid
-  claseRecuperableId String                     @map("clase_recuperable_id") @db.Uuid
+  claseRecuperableId String?                    @map("clase_recuperable_id") @db.Uuid
+  matriculaId        String?                    @map("matricula_id") @db.Uuid
   alumnoId           String                     @map("alumno_id") @db.Uuid
   claseId            String                     @map("clase_id") @db.Uuid
   fecha              DateTime                   @db.Date
@@ -1281,8 +1356,9 @@ model RecuperacionAgendada {
   actualizadoEn      DateTime                   @map("actualizado_en") @db.Timestamptz(3)
 
   academia     Academia         @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  habilitacion ClaseRecuperable @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_clase_recuperable_id_alumn")
-  // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` (criterio 19).
+  habilitacion ClaseRecuperable? @relation(fields: [academiaId, claseRecuperableId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_clase_recuperable_id_alumn")
+  matricula    Matricula?       @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_matricula_id_alumno_fkey")
+  // Sin relación `alumno`: en la base no hay llave de `recuperaciones_agendadas` a `alumnos`; el alumno lo garantiza la llave compuesta a `clases_recuperables` o a `matriculas` (criterio 19; 045a, criterio 2).
   clase        Clase            @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
   asistencia   Asistencia?      @relation(fields: [academiaId, asistenciaId, alumnoId, fecha], references: [academiaId, id, alumnoId, fecha], onDelete: Restrict, onUpdate: Restrict, map: "recuperaciones_agendadas_academia_id_asistencia_id_alumno_id_fk")
   agendador    Usuario          @relation("AgendadaPor", fields: [academiaId, agendadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
@@ -1291,8 +1367,9 @@ model RecuperacionAgendada {
   @@unique([academiaId, id])
   @@unique([academiaId, claveIdempotencia], map: "recuperaciones_agendadas_academia_id_clave_idempotencia_key")
   @@unique([academiaId, asistenciaId], map: "recuperaciones_agendadas_una_asistencia_key")
-  // `recuperaciones_agendadas_una_por_dia_key` es un único parcial `(academia_id, alumno_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_un_dia_key`.
+  // `recuperaciones_agendadas_una_por_clase_y_fecha_key` es un único parcial `(academia_id, alumno_id, clase_id, fecha) WHERE estado = 'AGENDADA'`: va solo en SQL, como `asistencias_una_por_hora_key`.
   @@index([academiaId, claseId, fecha])
+  @@index([academiaId, matriculaId])
   @@map("recuperaciones_agendadas")
 }
 
@@ -1369,23 +1446,304 @@ model LogoAcademia {
   @@map("logos_academia")
 }
 
-/// La apertura anticipada de la inscripción de un mes (spec 031b, D-40): una fila por academia y mes con `abre_el`, un día del mes anterior desde el que se abre ese mes. `abre_el` nula es «sin apertura»:
-/// quitarla no borra la fila. El CHECK `aperturas_abre_el_mes_anterior` y el de `mes` (1 a 12) viven en la base. El rol de la API tiene `SELECT`, `INSERT` y `UPDATE` solo de `abre_el`,
-/// `actualizado_por` y `actualizado_en`; nunca `DELETE`.
-model AperturaInscripcion {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  academiaId       String    @map("academia_id") @db.Uuid
-  anio             Int       @db.SmallInt
-  mes              Int       @db.SmallInt
-  abreEl           DateTime? @map("abre_el") @db.Date
-  actualizadoPorId String    @map("actualizado_por") @db.Uuid
-  creadoEn         DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
-  actualizadoEn    DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+/// El QR de Yape vigente de cada academia (lote 037b, D-43 punto 12, D-23): la forma de `LogoAcademia` más la huella `sha256` del PNG guardado. Una fila
+/// con `clave` nula es una academia sin QR. Las seis columnas del QR son todas nulas o ninguna, y la clave es exactamente
+/// `academias/{academia_id}/qr-yape/qr-yape-{version}.png` (CHECK en la base). El rol de la API no borra filas (sin DELETE).
+model QrYapeAcademia {
+  academiaId       String   @id @map("academia_id") @db.Uuid
+  clave            String?
+  version          String?  @db.Uuid
+  ancho            Int?
+  alto             Int?
+  bytes            Int?
+  sha256           String?
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPorId String?  @map("actualizado_por") @db.Uuid
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  actualizadoPor Usuario? @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("qrs_yape_academia")
+}
+
+/// Spec 038b (D-43 punto 9): el cupo de la piscina por hora, igual de lunes a sábado, para todos los niveles y planes. Una fila por academia y hora; `cupo` nulo (o sin fila) es una hora cerrada.
+/// La fila es además el bloqueo del cupo. El CHECK del cupo (1 a 500), el de la hora (bloques de 06:00 a 20:00) y las políticas viven en la migración. El rol de la API tiene `SELECT`, `INSERT` y
+/// `UPDATE` solo de `cupo`, `actualizado_por` y `actualizado_en`; nunca `DELETE`.
+model CupoPorHora {
+  academiaId       String   @map("academia_id") @db.Uuid
+  horaInicio       DateTime @map("hora_inicio") @db.Time(0)
+  cupo             Int?     @db.SmallInt
+  actualizadoPorId String   @map("actualizado_por") @db.Uuid
+  creadoEn         DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
 
   academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
   actualizadoPor Usuario  @relation(fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
 
+  @@id([academiaId, horaInicio])
+  @@map("cupos_por_hora")
+}
+
+/// Historial de la edición de los datos del alumno (042, criterio 2): el valor anterior y el nuevo de cada campo que cambió, unido a su entrada de auditoría.
+/// El rol de la API la escribe y NO puede leer `valores_antes` ni `valores_despues` (datos de salud y de menores, Ley 29733): nunca se usa este delegado
+/// (`findMany` o `create` sin `select` leerían los valores y fallan con 42501), sino un `INSERT` sin `RETURNING` y, para leer, las columnas `…_visibles`.
+model CambioDatosAlumno {
+  id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId             String   @map("academia_id") @db.Uuid
+  auditoriaId            String   @map("auditoria_id") @db.Uuid
+  alumnoId               String   @map("alumno_id") @db.Uuid
+  valoresAntes           Json     @map("valores_antes")
+  valoresDespues         Json     @map("valores_despues")
+  creadoEn               DateTime @map("creado_en") @db.Timestamptz(3)
+  /// 036b: las calcula la base (columnas generadas, sin datos de salud; ver su migración). Las únicas de los valores que la API puede leer.
+  valoresAntesVisibles   Json?    @default(dbgenerated("\nCASE\n    WHEN (jsonb_typeof(valores_antes) = 'object'::text) THEN\n    CASE\n        WHEN ((valores_antes - ARRAY['alumno.dni'::text, 'alumno.nombres'::text, 'alumno.apellidos'::text, 'alumno.fechaNacimiento'::text, 'alumno.telefono'::text, 'alumno.correo'::text, 'alumno.direccion'::text, 'alumno.gradoColegio'::text, 'fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text, 'fichaMedica.contactoEmergencia.nombre'::text, 'fichaMedica.contactoEmergencia.telefono'::text, 'apoderado.nombres'::text, 'apoderado.apellidos'::text, 'apoderado.dni'::text, 'apoderado.telefono'::text, 'apoderado.parentesco'::text, 'apoderado.correo'::text]) = '{}'::jsonb) THEN (valores_antes - ARRAY['fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text])\n        ELSE '{}'::jsonb\n    END\n    ELSE NULL::jsonb\nEND")) @map("valores_antes_visibles")
+  valoresDespuesVisibles Json?    @default(dbgenerated("\nCASE\n    WHEN (jsonb_typeof(valores_despues) = 'object'::text) THEN\n    CASE\n        WHEN ((valores_despues - ARRAY['alumno.dni'::text, 'alumno.nombres'::text, 'alumno.apellidos'::text, 'alumno.fechaNacimiento'::text, 'alumno.telefono'::text, 'alumno.correo'::text, 'alumno.direccion'::text, 'alumno.gradoColegio'::text, 'fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text, 'fichaMedica.contactoEmergencia.nombre'::text, 'fichaMedica.contactoEmergencia.telefono'::text, 'apoderado.nombres'::text, 'apoderado.apellidos'::text, 'apoderado.dni'::text, 'apoderado.telefono'::text, 'apoderado.parentesco'::text, 'apoderado.correo'::text]) = '{}'::jsonb) THEN (valores_despues - ARRAY['fichaMedica.tipoSangre'::text, 'fichaMedica.enfermedades'::text, 'fichaMedica.alergias'::text, 'fichaMedica.medicamentos'::text, 'fichaMedica.seguro'::text])\n        ELSE '{}'::jsonb\n    END\n    ELSE NULL::jsonb\nEND")) @map("valores_despues_visibles")
+
+  academia  Academia  @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno    Alumno    @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  auditoria Auditoria @relation(fields: [academiaId, auditoriaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
   @@unique([academiaId, id])
-  @@unique([academiaId, anio, mes])
-  @@map("aperturas_inscripcion")
+  @@unique([academiaId, auditoriaId])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@map("cambios_datos_alumno")
+}
+
+/// El estado de lo que envía un entrenador (041a, D-43). `REEMPLAZADA` es solo de la evaluación y `ANULADA` solo del comentario.
+enum EstadoPropuesta {
+  PENDIENTE
+  CONFIRMADA
+  RECHAZADA
+  REEMPLAZADA
+  ANULADA
+
+  @@map("estado_propuesta")
+}
+
+/// Cada versión de la evaluación que envía un entrenador (041a, criterios 10 y 12 a 15). `evaluaciones` solo tiene lo confirmado. Como mucho una `PENDIENTE` por alumno, mes y
+/// entrenador (índice único parcial `propuestas_evaluacion_una_pendiente_key`, que Prisma no modela); el contenido no cambia nunca (trigger `propuestas_evaluacion_estados`). Los CHECK,
+/// el índice de pendientes, las políticas y los privilegios van a mano.
+model PropuestaEvaluacion {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String          @map("academia_id") @db.Uuid
+  alumnoId      String          @map("alumno_id") @db.Uuid
+  entrenadorId  String          @map("entrenador_id") @db.Uuid
+  anio          Int             @db.SmallInt
+  mes           Int             @db.SmallInt
+  nivelCrol     NivelNatacion?  @map("nivel_crol")
+  nivelEspalda  NivelNatacion?  @map("nivel_espalda")
+  nivelPecho    NivelNatacion?  @map("nivel_pecho")
+  nivelMariposa NivelNatacion?  @map("nivel_mariposa")
+  resistencia   NivelNatacion?
+  respiracion   NivelNatacion?
+  tiempo25mCs   Int?            @map("tiempo_25m_cs")
+  tiempo50mCs   Int?            @map("tiempo_50m_cs")
+  observaciones String?
+  estado        EstadoPropuesta @default(PENDIENTE)
+  resueltaPor   String?         @map("resuelta_por") @db.Uuid
+  resueltaEn    DateTime?       @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo String?         @map("motivo_rechazo")
+  creadoEn      DateTime        @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime        @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation("PropuestaDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("PropuestaResueltaPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@index([academiaId, alumnoId, creadoEn])
+  @@index([academiaId, entrenadorId, creadoEn])
+  @@map("propuestas_evaluacion")
+}
+
+/// Un comentario de un entrenador sobre un alumno (041a, criterios 11 y 19 a 21). Solo lo ven otros desde que recepción lo confirma; un confirmado se puede anular. El texto no cambia
+/// (trigger `comentarios_alumno_estados`). Los CHECK, el índice de pendientes, las políticas y los privilegios van a mano.
+model ComentarioAlumno {
+  id                String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String          @map("academia_id") @db.Uuid
+  alumnoId          String          @map("alumno_id") @db.Uuid
+  entrenadorId      String          @map("entrenador_id") @db.Uuid
+  texto             String
+  estado            EstadoPropuesta @default(PENDIENTE)
+  resueltaPor       String?         @map("resuelta_por") @db.Uuid
+  resueltaEn        DateTime?       @map("resuelta_en") @db.Timestamptz(3)
+  motivoRechazo     String?         @map("motivo_rechazo")
+  anuladaPor        String?         @map("anulada_por") @db.Uuid
+  anuladaEn         DateTime?       @map("anulada_en") @db.Timestamptz(3)
+  motivoAnulacion   String?         @map("motivo_anulacion")
+  claveIdempotencia String          @map("clave_idempotencia") @db.Uuid
+  creadoEn          DateTime        @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn     DateTime        @map("actualizado_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno     Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation("ComentarioDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  resolutor  Usuario? @relation("ComentarioResueltoPor", fields: [academiaId, resueltaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anulador   Usuario? @relation("ComentarioAnuladoPor", fields: [academiaId, anuladaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, entrenadorId, claveIdempotencia], map: "comentarios_alumno_entrenador_clave_key")
+  @@index([academiaId, alumnoId, creadoEn])
+  @@index([academiaId, entrenadorId, creadoEn])
+  @@map("comentarios_alumno")
+}
+
+/// El bloqueo de una cuenta por falta de pago que se guarda cuando alguien bloqueado paga (043a, criterios 11 y 13): como mucho uno abierto por alumno; se cierra una sola vez, al
+/// reactivar, con quién y cuándo, y uno cerrado no cambia (trigger `bloqueos_cuenta_cerrado`). El CHECK del cierre, el índice parcial `bloqueos_cuenta_abierto_key` (y el de los pagos en revisión por alumno, `pagos_pendientes_por_alumno_idx`), las políticas y los privilegios van a mano.
+model BloqueoCuenta {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId     String    @map("academia_id") @db.Uuid
+  alumnoId       String    @map("alumno_id") @db.Uuid
+  bloqueadaDesde DateTime  @map("bloqueada_desde") @db.Date
+  pagadoHasta    DateTime? @map("pagado_hasta") @db.Date
+  creadoEn       DateTime  @default(now()) @map("creado_en") @db.Timestamptz(3)
+  reactivadaEn   DateTime? @map("reactivada_en") @db.Timestamptz(3)
+  reactivadaPor  String?   @map("reactivada_por") @db.Uuid
+
+  academia    Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno   @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  reactivador Usuario? @relation("CuentaReactivadaPor", fields: [academiaId, reactivadaPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@map("bloqueos_cuenta")
+}
+
+/// 043b (D-43 punto 19): cuántas clases puede asistir un alumno sin pagar en un mes, como mucho uno por alumno y mes. Los CHECK (tope de 1 a 31, `usadas` de 0 a `tope`, retiro completo), las
+/// políticas de RLS y los privilegios (sin `DELETE`; `UPDATE` solo de lo que cambia) van a mano en la migración.
+model PermisoSinPago {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId    String    @map("academia_id") @db.Uuid
+  alumnoId      String    @map("alumno_id") @db.Uuid
+  anio          Int       @db.SmallInt
+  mes           Int       @db.SmallInt
+  tope          Int       @db.SmallInt
+  usadas        Int       @default(0) @db.SmallInt
+  concedidoPor  String    @map("concedido_por") @db.Uuid
+  concedidoEn   DateTime  @default(now()) @map("concedido_en") @db.Timestamptz(3)
+  retiradoPor   String?   @map("retirado_por") @db.Uuid
+  retiradoEn    DateTime? @map("retirado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime  @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia    Academia            @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  alumno      Alumno              @relation(fields: [academiaId, alumnoId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  concedente  Usuario             @relation("PermisoSinPagoConcedidoPor", fields: [academiaId, concedidoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  retirador   Usuario?            @relation("PermisoSinPagoRetiradoPor", fields: [academiaId, retiradoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  asistencias AsistenciaSinPago[]
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, id, alumnoId])
+  @@unique([academiaId, alumnoId, anio, mes])
+  @@map("permisos_sin_pago")
+}
+
+/// 043b: el detalle de una asistencia `SIN_PAGO`. El aviso y el descuento se escriben una sola vez (triggers) y, al confirmar la transacción, toda `SIN_PAGO` tiene su fila y al revés (triggers
+/// diferidos). El índice parcial `asistencias_sin_pago_sin_descontar_idx`, los CHECK, las políticas y los privilegios van a mano en la migración.
+model AsistenciaSinPago {
+  academiaId   String    @map("academia_id") @db.Uuid
+  asistenciaId String    @map("asistencia_id") @db.Uuid
+  alumnoId     String    @map("alumno_id") @db.Uuid
+  permisoId    String    @map("permiso_id") @db.Uuid
+  avisadoPor   String?   @map("avisado_por") @db.Uuid
+  avisadoEn    DateTime? @map("avisado_en") @db.Timestamptz(3)
+  matriculaId  String?   @map("matricula_id") @db.Uuid
+  descontadaEn DateTime? @map("descontada_en") @db.Timestamptz(3)
+
+  academia   Academia       @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  asistencia Asistencia     @relation(fields: [academiaId, asistenciaId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  permiso    PermisoSinPago @relation(fields: [academiaId, permisoId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  matricula  Matricula?     @relation(fields: [academiaId, matriculaId, alumnoId], references: [academiaId, id, alumnoId], onDelete: Restrict, onUpdate: Restrict)
+  avisador   Usuario?       @relation("AsistenciaSinPagoAvisadaPor", fields: [academiaId, avisadoPor], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, asistenciaId])
+  @@map("asistencias_sin_pago")
+}
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Historia 035a · Asistencia de los entrenadores (HU-16, HU-17, RN-22, D-23, D-42). Los CHECK, los únicos parciales (una asistencia válida
+// por clase y fecha y por entrenador, fecha y hora), el trigger de la anulación, las políticas de RLS y los privilegios van a mano en la
+// migración `asistencia_entrenadores`; Prisma no los conoce.
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+enum TipoAsistenciaEntrenador {
+  TITULAR
+  REEMPLAZO
+
+  @@map("tipo_asistencia_entrenador")
+}
+
+/// El QR de un entrenador (criterio 3): 32 bytes al azar, sin ningún dato de la persona. Uno por entrenador y único en la academia.
+model QrEntrenador {
+  academiaId        String   @map("academia_id") @db.Uuid
+  entrenadorId      String   @map("entrenador_id") @db.Uuid
+  token             String
+  generadoEn        DateTime @map("generado_en") @db.Timestamptz(3)
+  claveIdempotencia String?  @map("clave_idempotencia") @db.Uuid
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, entrenadorId])
+  @@unique([academiaId, token])
+  @@map("qr_entrenadores")
+}
+
+/// La llegada registrada de una sesión: la de su titular o la de quien lo reemplazó. Se anula una sola vez y no cambia nada más.
+model AsistenciaEntrenador {
+  id                String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId        String                   @map("academia_id") @db.Uuid
+  entrenadorId      String                   @map("entrenador_id") @db.Uuid
+  claseId           String                   @map("clase_id") @db.Uuid
+  fecha             DateTime                 @db.Date
+  horaInicio        DateTime                 @map("hora_inicio") @db.Time(0)
+  horaFin           DateTime                 @map("hora_fin") @db.Time(0)
+  tipo              TipoAsistenciaEntrenador
+  llegadaEn         DateTime                 @map("llegada_en") @db.Timestamptz(3)
+  estadoLlegada     EstadoLlegada?           @map("estado_llegada")
+  metodo            MetodoAsistencia
+  motivo            String?
+  registradoPorId   String                   @map("registrado_por") @db.Uuid
+  registradoEn      DateTime                 @map("registrado_en") @db.Timestamptz(3)
+  /// Nula solo en una seguida, que lleva `continuaDe`.
+  claveIdempotencia String?                  @map("clave_idempotencia") @db.Uuid
+  continuaDe        String?                  @map("continua_de") @db.Uuid
+  anuladaEn         DateTime?                @map("anulada_en") @db.Timestamptz(3)
+  anuladaPorId      String?                  @map("anulada_por") @db.Uuid
+  motivoAnulacion   String?                  @map("motivo_anulacion")
+
+  academia      Academia               @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador    Usuario                @relation("AsistenciaDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase         Clase                  @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  registradoPor Usuario                @relation("AsistenciaDeEntrenadorRegistradaPor", fields: [academiaId, registradoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  anuladaPor    Usuario?               @relation("AsistenciaDeEntrenadorAnuladaPor", fields: [academiaId, anuladaPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  origen        AsistenciaEntrenador?  @relation("SeguidaDe", fields: [academiaId, continuaDe], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  seguidas      AsistenciaEntrenador[] @relation("SeguidaDe")
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claveIdempotencia], map: "asistencias_entrenador_clave_key")
+  @@index([academiaId, fecha])
+  @@index([academiaId, entrenadorId, fecha])
+  @@map("asistencias_entrenador")
+}
+
+/// La falta de una sesión (clase y fecha) de su titular. Solo se inserta.
+model FaltaEntrenador {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  academiaId   String   @map("academia_id") @db.Uuid
+  entrenadorId String   @map("entrenador_id") @db.Uuid
+  claseId      String   @map("clase_id") @db.Uuid
+  fecha        DateTime @db.Date
+  horaInicio   DateTime @map("hora_inicio") @db.Time(0)
+  horaFin      DateTime @map("hora_fin") @db.Time(0)
+  registradaEn DateTime @map("registrada_en") @db.Timestamptz(3)
+
+  academia   Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador Usuario  @relation(fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+  clase      Clase    @relation(fields: [academiaId, claseId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([academiaId, id])
+  @@unique([academiaId, claseId, fecha], map: "faltas_entrenador_una_por_sesion_key")
+  @@index([academiaId, fecha])
+  @@index([academiaId, entrenadorId, fecha])
+  @@map("faltas_entrenador")
 }

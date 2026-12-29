@@ -1,4 +1,5 @@
 // spec: 007-pagos (pruebas protegidas)
+// Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`; con un mes, `desde` y `hasta` son ese mes.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -42,10 +43,10 @@ const CLAVES_DEL_ELEMENTO = [
   'estado',
   'id',
   'menorDeEdad',
-  'mes',
   'monto',
   'nombres',
   'pago',
+  'periodo',
   'plan',
   'reservaVenceEn',
   'telefono',

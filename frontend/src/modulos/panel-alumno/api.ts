@@ -1,6 +1,7 @@
 import {
   asistenciaDelMesSchema,
   miPanelSchema,
+  misClasesPorProgramarSchema,
   misCierresSchema,
   misRecuperablesSchema,
   misRecuperacionesSchema,
@@ -31,4 +32,9 @@ export async function obtenerMisRecuperables() {
 /** `GET /api/mi-panel/recuperaciones-agendadas` (018b, criterio 36): las recuperaciones agendadas de la sesión, sin ids ni quién las agendó. Solo lectura. */
 export async function obtenerMisRecuperaciones() {
   return (await pedirJson('/api/mi-panel/recuperaciones-agendadas', misRecuperacionesSchema)).datos;
+}
+
+/** `GET /api/mi-panel/clases-por-programar` (045b, criterio 32): cuántas clases del mes le faltan programar y hasta qué día puede usarlas. */
+export async function obtenerMisClasesPorProgramar() {
+  return (await pedirJson('/api/mi-panel/clases-por-programar', misClasesPorProgramarSchema)).datos;
 }
