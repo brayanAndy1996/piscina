@@ -956,3 +956,34 @@ ha lanzado: no hay datos reales que migrar ni que conservar.
 Un lote de ajustes (D-38) para lo simple: puntos 1, 3, 5, 8 y 11. Una historia de carnets (2, 4 y 9: QR, fotos, DNI y
 permisos), una de apariencia por academia (6 y 7: archivos públicos y aislamiento) y una del límite de alumnos (10:
 inscripción, permisos y aislamiento). El límite no depende de las demás y se puede especificar en paralelo.
+
+## D-45. Respuestas a las preguntas abiertas de la D-44
+
+**Fecha:** 29/12/2026. Bryan aprobó las propuestas en una sola tanda. Precisa la D-44.
+
+1. No se cambian el PDF de requerimientos ni `docs/requerimientos.md`: son el documento original del cliente.
+2. El PDF del cierre de caja y los reportes siguen sin los colores de la academia.
+3. La secretaria y el administrador no tienen carnet.
+4. Bryan adjunta el logo de Mybra Tech (y la versión SVG si la tiene) y la sesión lo sube al repositorio.
+5. **Alumno activo.** Para la descarga de carnets: con matrícula vigente del mes en curso (America/Lima), aunque su
+   clase empiece después; no entran quienes asisten sin pago ni las reservas pendientes. Para el límite: quien tiene
+   pagado el mes en curso **o el siguiente**, contado una vez (así el conteo no cae el día 1 hasta que renueven).
+6. Para bloquear, las reservas vigentes de personas nuevas cuentan junto con los activos; no se suman en lo que se
+   muestra.
+7. El límite nunca bloquea a quien ya era alumno (renovación o regreso) ni a quien reintenta un pago rechazado. Se puede
+   mostrar un consumo mayor que el límite («152 de 150»).
+8. Academia llena: se avisa al abrir el formulario de inscripción y al enviarlo, sin cifras: «Por ahora no recibimos
+   inscripciones nuevas. Contáctanos:».
+9. El Superadmin puede poner un límite menor que el consumo actual; solo bloquea a los nuevos.
+10. Los enlaces tienen mensajes separados: lo de la primera contraseña va solo en el de ingreso (el de inscripción es
+    público).
+11. Excepción a la 035: el QR del entrenador puede ir dentro de su carnet (pantalla y PDF), visible para el propio
+    entrenador, el administrador y la secretaria.
+12. La secretaria y el administrador tienen una vista «Carnets de entrenadores» con nombre, DNI, foto y carnet. La foto
+    del entrenador la ven solo él, el administrador y la secretaria.
+13. «Color de los encabezados»: además del carnet, una franja de ese color en el encabezado del panel y de las páginas
+    públicas.
+
+**Orden de entregas aprobado:** 046 (lote de ajustes: puntos 1, 3, 5, 8 y 11 de la D-44), 047 (carnets: 2, 4 y 9), 048
+(apariencia por academia: 6 y 7) y 049 (límite de alumnos: 10).
+

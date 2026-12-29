@@ -1235,6 +1235,15 @@ Van antes que la 035 y la 036 (D-43, P12).
 - **045b · Pase al mes siguiente y avisos** (D-43, punto 15; [`spec.md`](045-clases-extra/spec.md), criterios 25 a 34). Estado: ✅ unida a `main` (PR #89). Es la segunda y última entrega de la 045. Ataque adversarial: una ronda, sobre el servidor, sin críticas ni altas ([`rondas.md`](045-clases-extra/rondas.md)). Una media, **F5** (rendimiento): con una academia de unos 600 alumnos y un cierre de día completo recuperado, «Clases por completar» tardaba de 5 a 10 s y, con doce pedidos a la vez, la API respondía 500; corregida en esta misma entrega, con una prueba propia del backend que no es protegida. Sin comprobar en el ataque: la cuenta bloqueada, el permiso sin pago a la misma hora y la otra academia en las listas (solo las cubren las pruebas protegidas), el cambio de horario con F por la API, la semilla, la web, dos procesos de la API y k6. La web no pasó por el ataque adversarial. Deuda, baja: el último día del mes, después de la última clase, el aviso del alumno sigue diciendo «Pídelas en recepción antes del 31», aunque ya no quede ninguna clase por programar; y la condición de `horarios_con_clase` está repetida en `backend/src/modulos/recuperables/lectura-extras.ts` (la vista no se usa porque su unión interna no aguanta una academia que las estadísticas no conocen). No trae migraciones, paquetes ni variables nuevas.
 - **Antes del lanzamiento:** el punto 15 de la D-43 (clases extra, varias por día y pase al mes siguiente), con sus avisos (P11): es la [045](045-clases-extra/spec.md), aprobada por Bryan el 26/12/2026, en dos entregas.
 
+## Cambios del 29/12/2026 (D-44 y D-45)
+
+| # | Historia | Ruta crítica | Estado |
+| --- | --- | --- | --- |
+| 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | En curso (el logo por defecto espera el archivo) |
+| 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | Pendiente |
+| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | Pendiente |
+| 049 | Límite de alumnos activos por academia | Sí | En especificación |
+
 ## Después del MVP
 
 - **Fase 3:** en curso; ver la sección «Fase 3: inteligencia del negocio» (D-42).

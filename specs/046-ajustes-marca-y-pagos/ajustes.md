@@ -2,8 +2,7 @@
 
 - **Método:** lote de ajustes (D-38). Sin `spec.md`, `plan.md` ni `tasks.md`.
 - **Fuente:** D-44, puntos 1, 3, 5, 8 y 11. El sistema no está lanzado: no hay datos que migrar.
-- **Estado:** **borrador, sin aprobar**. No se escribe código hasta que Bryan responda la tanda de preguntas y entregue el
-  logo.
+- **Estado:** **aprobado por Bryan el 29/12/2026** (D-45). El cambio 5 espera el archivo del logo.
 
 ## Cambios
 
@@ -28,7 +27,7 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
      propiedades de los Excel y el nombre del actor de la auditoría que ve el Superadmin.
 1.2. No cambian `@aquagestion/*`, las claves `aquagestion:*`, el valor `AQUAGESTION` de la auditoría, la base de datos,
      las carpetas ni el prefijo del QR.
-1.3. CLAUDE.md, README.md y `docs/` usan «Mybra Tech» (según la respuesta sobre los documentos del cliente).
+1.3. CLAUDE.md, README.md y `docs/` usan «Mybra Tech» (el PDF de requerimientos y `requerimientos.md` no cambian, D-45).
 
 ### Cambio 2 · «Contáctanos:» (A)
 
@@ -40,7 +39,7 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
 3.1. Cada fila de la lista de academias tiene «Enlaces», y al crear una academia se abren solos: ingreso
      (`/a/{nombre corto}/ingresar`) e inscripción (`/a/{nombre corto}/inscripcion`), completos, con el dominio actual.
 3.2. Cada uno tiene «Copiar» y «Enviar por WhatsApp», que abre WhatsApp con el mensaje escrito y sin número de destino.
-3.3. El mensaje no contiene ningún DNI. Qué enlace lleva el texto de la primera contraseña: según la respuesta.
+3.3. El mensaje no contiene ningún DNI. Son dos mensajes: el de ingreso explica que el usuario y la primera contraseña del administrador son su DNI y que se le pedirá cambiarla; el de inscripción no dice nada de contraseñas. Antes de crear el administrador, el diálogo recuerda crearlo.
 
 ### Cambio 4 · Datos de pago (A)
 
@@ -68,4 +67,9 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
 
 ## Tareas
 
-Se reparten por rol cuando el lote esté aprobado.
+- [ ] Pruebas protegidas con la marca nueva (`test-writer`).
+- [ ] Cambio 1 en el servidor (orquestador).
+- [ ] Cambios 1 a 4 en la web (`frontend`).
+- [ ] Cambio 5 (`frontend`), cuando llegue el logo.
+- [ ] Documentación con la marca nueva (`documentador`).
+- [ ] Revisión y suite completa (`revisor`, `tester`).
