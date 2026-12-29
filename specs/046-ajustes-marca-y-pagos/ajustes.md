@@ -27,6 +27,7 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
      propiedades de los Excel y el nombre del actor de la auditoría que ve el Superadmin.
 1.2. No cambian `@aquagestion/*`, las claves `aquagestion:*`, el valor `AQUAGESTION` de la auditoría, la base de datos,
      las carpetas ni el prefijo del QR.
+     «mybratech» queda reservado como nombre corto, junto con «aquagestion».
 1.3. CLAUDE.md, README.md y `docs/` usan «Mybra Tech» (el PDF de requerimientos y `requerimientos.md` no cambian, D-45).
 
 ### Cambio 2 · «Contáctanos:» (A)

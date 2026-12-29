@@ -365,7 +365,7 @@ const DATOS_DE_PAGO_DE_EJEMPLO = [
  */
 const QR_DE_EJEMPLO = {
   version: '7b0a0000-0000-4000-8000-000000000037',
-  contenido: 'QR de ejemplo de AquaGestion: no es un QR de pago',
+  contenido: 'QR de ejemplo de Mybra Tech: no es un QR de pago',
 } as const;
 
 /** El PNG del QR de ejemplo, como los que guarda la API: sin canal alfa. */
