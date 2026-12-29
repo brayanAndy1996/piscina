@@ -7,7 +7,7 @@ estructura, los mismos roles y las mismas reglas.
 Viene de un proyecto real (un SaaS para restaurantes) donde se construyeron con este método más de diez
 secciones, con más de 25 rondas de ataque adversarial sobre la ruta crítica.
 
-> **En AquaGestión:** la adaptación de este estándar está en [`CLAUDE.md`](../CLAUDE.md) (ruta crítica,
+> **En Mybra Tech:** la adaptación de este estándar está en [`CLAUDE.md`](../CLAUDE.md) (ruta crítica,
 > arquitectura y convenciones). Los roles están en `.claude/agents/` y las plantillas en `specs/_plantillas/`.
 > La sección 11 explica cómo arrancar la sesión del orquestador en este repositorio.
 
@@ -256,7 +256,7 @@ con un valor provisional, para que no bloqueen el avance.
   lo crítico.
 - **El adversarial encuentra cosas.** No te detengas en la primera ronda limpia de una zona; ataca
   todas las áreas de la lista.
-- **Pero sus rondas tienen rendimiento decreciente.** En AquaGestión, las últimas rondas de la 006b y
+- **Pero sus rondas tienen rendimiento decreciente.** En Mybra Tech, las últimas rondas de la 006b y
   la 007a encontraban detalles de gravedad media (un FIN de TCP, qué cuenta como `Date` en un id de
   auditoría) a un costo de especificación, prueba, corrección y nuevo ataque cada vez. Por eso hay un
   tope de rondas y un filtro por gravedad (D-31): lo menor va a la deuda, no a otra ronda.
@@ -286,7 +286,7 @@ Los identificadores de modelo son los de Claude (`claude-opus-5-6`, `claude-sonn
 `.claude/settings.json`. El nivel `max` solo se puede asignar a los subagentes; en la sesión principal, el
 máximo es `xhigh`.
 
-## 11. Cómo arrancar la sesión del orquestador en AquaGestión
+## 11. Cómo arrancar la sesión del orquestador en Mybra Tech
 
 1. Asegúrate de que `.claude/`, `specs/_plantillas/` y `CLAUDE.md` estén en `main`.
 2. Abre una **sesión nueva** sobre este repositorio. Esa sesión es el orquestador.

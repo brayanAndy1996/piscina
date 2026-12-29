@@ -1,4 +1,4 @@
-# Levantar AquaGestión en tu PC con Windows
+# Levantar Mybra Tech en tu PC con Windows
 
 Esta guía es para la PC con Windows del responsable. Está escrita para alguien que no es experto: cada paso dice qué
 escribir, qué debe aparecer y qué hacer si no aparece.
@@ -164,7 +164,7 @@ detener todo, pulsa Ctrl+C en esa ventana. Si Windows pregunta `Terminar el trab
 
 ### Paso 7: ver el sistema
 
-Abre el navegador y ve a **http://localhost:5173**. Debes ver el título **AquaGestión** y, debajo, el estado
+Abre el navegador y ve a **http://localhost:5173**. Debes ver el título **Mybra Tech** y, debajo, el estado
 **Sistema en línea**, con un punto verde.
 
 Si la página no abre con `localhost`, prueba con **http://127.0.0.1:5173**.
@@ -1430,6 +1430,7 @@ cada academia entran por su propio enlace: ver "Entrar como usuario de una acade
    - se guarda en minúsculas aunque lo escribas con mayúsculas, y **no se puede cambiar** después de crear la academia,
      porque los enlaces que ya se hayan enviado dependen de él.
    Si el nombre corto ya está en uso, el formulario lo dice junto a ese campo.
+   Al crear la academia se abre sola la ventana «Enlaces de Academia de prueba Norte», con sus dos enlaces (ver «Enlaces de la academia», más abajo).
 4. Pulsa **Suspender** en la academia de prueba, escribe el motivo (es obligatorio) y confirma. Su estado pasa a
    suspendida. Sus datos se conservan.
 5. Pulsa **Reactivar** y confirma. La academia vuelve a estar activa.
@@ -1455,6 +1456,16 @@ estaba bloqueado. La lista muestra también a los administradores inactivos.
 Mientras la pregunta N11 de `specs/002-autenticacion-roles/spec.md` siga abierta, quien crea o restablece un
 administrador conoce su contraseña inicial, que es su DNI. Por eso conviene que el administrador la cambie en su primer
 ingreso.
+
+### Enlaces de la academia
+
+Cada academia tiene dos enlaces públicos: el de **ingreso** (`/a/{nombre corto}/ingresar`), para su personal y sus alumnos, y el de **inscripción** (`/a/{nombre corto}/inscripcion`), para quien quiere inscribirse. Se abren solos al crear la academia y, después, con el botón **Enlaces** de su fila en la lista de academias.
+
+1. Pulsa **Enlaces** en la fila de la academia. Se abre «Enlaces de Academia de prueba Norte», con los dos enlaces completos y con la dirección que estás usando (en tu PC, `http://localhost:5173`).
+2. En cada enlace, pulsa **Copiar** para llevarlo al portapapeles, o **Enviar por WhatsApp**. WhatsApp se abre con el mensaje ya escrito y sin número de destino: tú eliges a quién se lo mandas. El sistema no envía nada por su cuenta.
+3. El mensaje del enlace de ingreso dice que el usuario y la primera contraseña del administrador son su DNI, y que se le pedirá cambiarla al entrar. No escribe ningún DNI. El de inscripción no habla de contraseñas.
+
+Antes de enviar el enlace de ingreso, la ventana recuerda que la academia debe tener administrador: si no lo tiene, créalo en **Administradores** (ver «Crear el administrador de una academia»). Si la academia está suspendida, la ventana lo avisa: sus páginas no están disponibles hasta que la reactives.
 
 ### Crear o restablecer el superadmin
 
@@ -1545,8 +1556,7 @@ probarla con los datos de ejemplo:
 1. Entra como administrador de `delfines` en http://localhost:5173/a/delfines/ingresar, con el DNI `10000001`. Si nunca
    cambiaste la contraseña, la inicial es `10000001` y el sistema te pide cambiarla.
 2. En el menú del panel, pulsa **Configuración**. Verás el nombre de la academia, que no se cambia desde ahí,
-   y el **Teléfono de la academia**, que en `delfines` es `+51 999 000 111`. La cabecera del panel muestra el mismo
-   teléfono.
+   y el **Teléfono de la academia**, que en `delfines` es `+51 999 000 111`. La cabecera del panel lo muestra como «Contáctanos: +51 999 000 111».
 3. Cambia **Intentos fallidos antes del bloqueo (intentos)** de 5 a 3 y pulsa **Guardar cambios**. Debe aparecer
    **Configuración guardada.** Cada campo tiene el botón **Usar el valor por defecto**, que vuelve a su valor inicial.
 4. Pulsa **Cerrar sesión**.
@@ -1570,7 +1580,7 @@ columna.
 | Días para marcar una mensualidad "por vencer" (días) | 5            | de 1 a 15         | La 010b la usa para el estado «Por vencer» de la mensualidad.                             |
 | Intentos fallidos antes del bloqueo (intentos)       | 5            | de 3 a 10         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
 | Duración del bloqueo (minutos)                       | 15           | de 5 a 60         | Ya se aplica al ingreso y al cambio de contraseña.                                 |
-| Teléfono de la academia                              | Sin teléfono | 6 a 20 caracteres | Ya se ve en la cabecera del panel y en las páginas públicas (ingreso, inscripción y seguimiento). |
+| Teléfono de la academia                              | Sin teléfono | 6 a 20 caracteres | Ya se ve, como «Contáctanos: …», en la cabecera del panel y en las páginas públicas (ingreso, inscripción y seguimiento). |
 
 Otras comprobaciones:
 

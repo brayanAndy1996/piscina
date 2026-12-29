@@ -1,6 +1,6 @@
 # Pruebas de carga: cómo medir el servidor
 
-Esta guía explica cómo medir si una sola instalación de AquaGestión aguanta unos 2 000 alumnos repartidos en 3 a 5
+Esta guía explica cómo medir si una sola instalación de Mybra Tech aguanta unos 2 000 alumnos repartidos en 3 a 5
 academias en sus horas pico, y cómo dimensionar el servidor con esas medidas (RNF-02: la lectura del QR y el check verde
 en menos de 2 segundos). La elección del hosting (D-21) es de Bryan. La guía está pensada primero para Windows, con
 PostgreSQL en Docker, y los comandos sirven igual en Mac y Linux. La especificación está en

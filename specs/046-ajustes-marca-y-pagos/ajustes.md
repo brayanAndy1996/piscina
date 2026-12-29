@@ -67,9 +67,9 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
 
 ## Tareas
 
-- [ ] Pruebas protegidas con la marca nueva (`test-writer`).
-- [ ] Cambio 1 en el servidor (orquestador).
-- [ ] Cambios 1 a 4 en la web (`frontend`).
+- [x] Pruebas protegidas con la marca nueva (`test-writer`).
+- [x] Cambio 1 en el servidor (orquestador).
+- [x] Cambios 1 a 4 en la web (`frontend`).
 - [ ] Cambio 5 (`frontend`), cuando llegue el logo.
-- [ ] Documentación con la marca nueva (`documentador`).
+- [x] Documentación con la marca nueva (`documentador`).
 - [ ] Revisión y suite completa (`revisor`, `tester`).

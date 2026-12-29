@@ -1,4 +1,4 @@
-# AquaGestión
+# Mybra Tech
 
 Sistema web de gestión para academias de natación en Perú, pensado para varias academias en una misma instalación
 (D-23): inscripción en línea, cobros y caja, verificación de pagos por Yape o transferencia, carnet digital con QR,
@@ -134,7 +134,7 @@ Funciones donde un error cuesta dinero, problemas legales, filtración de datos 
 Fuera de la ruta crítica, por ejemplo: reportes y exportaciones, dashboard, mantenimiento simple de planes y
 clases (salvo lo que toca el aforo), apariencia de las pantallas y certificados.
 
-### Qué ataca el adversarial en AquaGestión
+### Qué ataca el adversarial en Mybra Tech
 
 Además de la lista general de su rol:
 

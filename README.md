@@ -1,4 +1,4 @@
-# AquaGestión · Sistema de gestión para academias de natación
+# Mybra Tech · Sistema de gestión para academias de natación
 
 Sistema web de gestión para academias de natación en Perú, pensado para varias academias en una misma instalación
 (D-23): inscripción en línea, cobros y caja, verificación de pagos por Yape o transferencia, carnet digital con QR,
@@ -16,7 +16,7 @@ asistencia, mensualidades, rendimiento de los alumnos y un panel de consulta par
   - Registros en JSON, con los valores de cookies y credenciales ocultos. Valida la configuración al arrancar, sin
     mostrar valores.
   - Reloj inyectable (`RELOJ`) para controlar la hora en las pruebas.
-- **Web** (React, en `/`): la página de inicio muestra el título "AquaGestión" y el estado del sistema ("Sistema en
+- **Web** (React, en `/`): la página de inicio muestra el título "Mybra Tech" y el estado del sistema ("Sistema en
   línea", "Sin conexión con la base de datos", entre otros). Las rutas desconocidas muestran "Página no encontrada"
   con un enlace para volver al inicio.
 - **Calidad y método:** Vitest, ESLint, Prettier, `husky` con `lint-staged`, verificación de pruebas protegidas y de
