@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 1 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): la lista exacta suma `fotos_entrenadores` (SELECT, INSERT y UPDATE solo de `clave`, `version`, `actualizado_en` y `actualizado_por`), sin DELETE. No se quitó ni se cambió nada más.
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la lista exacta de `PRIVILEGIOS_APP` suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
@@ -474,6 +475,13 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'asistencias_entrenador|motivo_anulacion|UPDATE',
       'faltas_entrenador|*|SELECT',
       'faltas_entrenador|*|INSERT',
+      // Historia 047a, criterio 1: `fotos_entrenadores` (sin DELETE).
+      'fotos_entrenadores|*|SELECT',
+      'fotos_entrenadores|*|INSERT',
+      'fotos_entrenadores|clave|UPDATE',
+      'fotos_entrenadores|version|UPDATE',
+      'fotos_entrenadores|actualizado_en|UPDATE',
+      'fotos_entrenadores|actualizado_por|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

@@ -1,4 +1,5 @@
 // spec: 001-academias-aislamiento (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 1 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): la lista exacta suma `fotos_entrenadores` (SELECT, INSERT y UPDATE solo de `clave`, `version`, `actualizado_en` y `actualizado_por`), sin DELETE. No se quitó ni se cambió nada más.
 // Actualizada por la 041b (spec 041-entrenador-aprobaciones, criterios 36 y 37; D-43): la app suma `UPDATE` de `multimedia.resuelta_por`, `resuelta_en` y `motivo_rechazo` (aprobar y rechazar fotos). No se quitó ni se cambió nada más.
 // Actualizada por la 039b (spec 039-cobro, criterios 15 y 17, aprobada por Bryan): suma `cobros` (SELECT, INSERT y UPDATE solo de `monto_ajustado`, `motivo_ajuste`, `ajustado_por`, `ajustado_en` y `actualizado_en`, sin DELETE) y `matriculas` pierde el `UPDATE` de las cuatro columnas del ajuste. No se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterios 6 y 7; D-43 puntos 10, 11 y 13, aprobada por Bryan el 23/12/2026): salen `descuentos` y las tres columnas del descuento de `matriculas`; entran `ajustado_por` y `ajustado_en`.
@@ -348,6 +349,10 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   ...['anulada_en', 'anulada_por', 'motivo_anulacion'].map((c) => efectivo('asistencias_entrenador', c, 'UPDATE')),
   efectivo('faltas_entrenador', null, 'SELECT'),
   efectivo('faltas_entrenador', null, 'INSERT'),
+  // Historia 047a, criterio 1: `fotos_entrenadores` (se reemplaza la foto; nunca el entrenador ni la academia). Sin `DELETE`.
+  efectivo('fotos_entrenadores', null, 'SELECT'),
+  efectivo('fotos_entrenadores', null, 'INSERT'),
+  ...['clave', 'version', 'actualizado_en', 'actualizado_por'].map((c) => efectivo('fotos_entrenadores', c, 'UPDATE')),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
