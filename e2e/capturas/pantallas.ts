@@ -855,6 +855,16 @@ export const PANTALLAS: readonly Pantalla[] = [
   // «Mi asistencia» del alumno en el mes de la asistencia autorizada fuera de horario (021c).
   { nombre: 'mi-asistencia-autorizada', rol: 'ALUMNO', ruta: () => '/panel', preparar: verLaAutorizada },
   { nombre: 'entrenador-mi-asistencia', rol: 'ENTRENADOR', ruta: () => '/panel/mi-asistencia' },
+  // El carnet del entrenador (047a, criterios 25 y 26): el suyo y la vista del personal, con la lista y un carnet abierto.
+  { nombre: 'entrenador-mi-carnet', rol: 'ENTRENADOR', ruta: () => '/panel/mi-carnet-de-entrenador' },
+  { nombre: 'carnets-de-entrenadores', rol: 'SECRETARIA', ruta: () => '/panel/carnets-de-entrenadores' },
+  {
+    nombre: 'carnets-de-entrenadores-carnet',
+    rol: 'SECRETARIA',
+    ruta: () => '/panel/carnets-de-entrenadores',
+    preparar: abrirDialogoPorNombre(/^Ver carnet de /),
+    soloVentana: true,
+  },
   { nombre: 'mi-horario', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario' },
   { nombre: 'mi-horario-semana', rol: 'ENTRENADOR', ruta: () => '/panel/mi-horario', preparar: irALaSemana },
   {
