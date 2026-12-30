@@ -987,3 +987,12 @@ inscripción, permisos y aislamiento). El límite no depende de las demás y se 
 **Orden de entregas aprobado:** 046 (lote de ajustes: puntos 1, 3, 5, 8 y 11 de la D-44), 047 (carnets: 2, 4 y 9), 048
 (apariencia por academia: 6 y 7) y 049 (límite de alumnos: 10).
 
+
+## D-46. Carnet impreso: medidas y dorso
+
+**Fecha:** 30/12/2026. Respuestas de Bryan al aprobar la especificación
+[047](../specs/047-carnets/spec.md) (rama `claude/047-carnets`). Precisa la D-44 punto 4.
+
+1. La tarjeta mide 54 × 86 mm.
+2. El carnet impreso no lleva «Datos al».
+3. Una academia sin logo imprime solo el frente, con el símbolo de Mybra Tech.
