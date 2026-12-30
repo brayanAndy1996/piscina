@@ -26,6 +26,7 @@
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suma el sembrador de `public.bloqueos_cuenta`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suman los sembradores de `public.permisos_sin_pago` y `public.asistencias_sin_pago`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): se suman los sembradores de `public.qr_entrenadores`, `public.asistencias_entrenador` y `public.faltas_entrenador`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): se suma el sembrador de `public.apariencias_academia` (una fila con los dos colores), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -796,6 +797,19 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       `INSERT INTO public.faltas_entrenador (id, academia_id, entrenador_id, clase_id, fecha, hora_inicio, hora_fin, registrada_en)
        VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, '2027-03-08', '17:00', '18:00', TIMESTAMPTZ '2027-03-08 18:00:00-05')`,
       [randomUUID(), academiaId, entrenadorId, claseId],
+      { academiaId },
+    );
+  },
+  // Historia 048a, criterio 9: la apariencia de la academia (una fila por academia: cada llamada la crea o cambia sus colores).
+  'public.apariencias_academia': async (academiaId) => {
+    const color = () => `#${randomBytes(3).toString('hex')}`;
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.apariencias_academia (academia_id, color_botones, color_encabezados, creado_en, actualizado_en)
+       VALUES ($1::uuid, $2::text, $3::text, TIMESTAMPTZ '2026-12-30 10:00:00-05', TIMESTAMPTZ '2026-12-30 10:00:00-05')
+       ON CONFLICT (academia_id) DO UPDATE
+         SET color_botones = EXCLUDED.color_botones, color_encabezados = EXCLUDED.color_encabezados`,
+      [academiaId, color(), color()],
       { academiaId },
     );
   },

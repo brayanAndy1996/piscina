@@ -30,6 +30,9 @@ import {
 // que un dato compuesto (listas, cierre de caja, horarios, cupos) puede repartirse en varios datos con tal de que sus textos estén. En las operaciones
 // sin `flexible`, ningún otro dato. `fechaHora` es un instante ISO. «Antes» ausente (no vacío) cuando la operación no lo guarda.
 
+// Actualizada por la 048a (spec 048-apariencia-academia, criterios 7 y 20): suma la muestra de `COLORES_DE_ACADEMIA_CAMBIADOS` (los dos colores antes y después,
+// «Por defecto» si es nulo) y los dos totales suben en uno. No se quitó ni se cambió nada más.
+
 const PERSONAL = /^Rosa Alvarez$/;
 const FECHA_HECHO = '2027-03-08T15:00:00.000Z';
 
@@ -1146,6 +1149,21 @@ const MUESTRAS: Muestra[] = [
     };
   }),
 
+  {
+    // 048a, criterios 7 y 20: lo que guarda el cambio de colores que hace el Superadmin.
+    accion: 'COLORES_DE_ACADEMIA_CAMBIADOS',
+    registro: (m) => ({
+      entidad: 'apariencia_academia',
+      entidadId: m.A.id,
+      antes: { colorBotones: null, colorEncabezados: '#0b7a7e' },
+      despues: { colorBotones: '#6e6e6e', colorEncabezados: null },
+    }),
+    datos: [
+      cambio('Color de los botones', 'Por defecto', '#6e6e6e'),
+      cambio('Color de los encabezados', '#0b7a7e', 'Por defecto'),
+    ],
+  },
+
   // --- Usuarios y contraseñas ---
   {
     accion: 'USUARIO_CREADO',
@@ -1237,8 +1255,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(74);
-  expect(OPERACIONES).toHaveLength(76);
+  expect(MUESTRAS).toHaveLength(75);
+  expect(OPERACIONES).toHaveLength(77);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {

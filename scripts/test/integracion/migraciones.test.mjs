@@ -42,6 +42,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 041a (spec 041-entrenador-aprobaciones, criterios 10 y 11; D-43, P6 y P7, aprobada por Bryan el 22/12/2026): suma `propuestas_evaluacion` y `comentarios_alumno`. No se quitó ni se cambió nada más.
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `bloqueos_cuenta`. No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `permisos_sin_pago` y `asistencias_sin_pago`. No se quitó ni se cambió nada más.
+// Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): suma `apariencias_academia`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -93,6 +94,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'qr_entrenadores',
   'asistencias_entrenador',
   'faltas_entrenador',
+  // Historia 048a, criterio 9.
+  'apariencias_academia',
 ].sort();
 const creadas = [];
 const almacenes = [];
