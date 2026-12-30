@@ -19,6 +19,12 @@ const RUTA_FOTO_ALUMNO_PANEL = /^\/alumnos\/[^/]+\/foto\/?$/i;
 /** `PUT /api/solicitudes/{id}/foto` (008b, criterio 23): la foto de la solicitud desde el panel. */
 const RUTA_FOTO_SOLICITUD_PANEL = /^\/solicitudes\/[^/]+\/foto\/?$/i;
 
+/** `PUT /api/mi-carnet-entrenador/foto` (047a, criterio 9): el entrenador sube su propia foto. No lleva ningún segmento variable. */
+const RUTA_MI_FOTO_DE_ENTRENADOR = /^\/mi-carnet-entrenador\/foto\/?$/i;
+
+/** `PUT /api/carnets/entrenadores/{id}/foto` (047a, criterio 10): la foto de un entrenador que pone el personal. El `{id}` es cualquier segmento: lo valida el servicio. */
+const RUTA_FOTO_DE_ENTRENADOR_DEL_PERSONAL = /^\/carnets\/entrenadores\/[^/]+\/foto\/?$/i;
+
 /** `PUT /api/alumnos/{id}/renovacion/comprobante` (010a, criterio 7): el comprobante de la renovación de una mensualidad, con sesión. */
 const RUTA_COMPROBANTE_RENOVACION = /^\/alumnos\/[^/]+\/renovacion\/comprobante\/?$/i;
 
@@ -63,6 +69,16 @@ export function esSubidaDeFotoDelPanel(metodo: string, rutaBajoElPrefijo: string
   );
 }
 
+/** ¿Es la subida de la foto propia del entrenador (047a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeMiFotoDeEntrenador(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'PUT' && RUTA_MI_FOTO_DE_ENTRENADOR.test(rutaBajoElPrefijo);
+}
+
+/** ¿Es la subida de la foto de un entrenador por el personal (047a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeFotoDeEntrenadorDelPersonal(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'PUT' && RUTA_FOTO_DE_ENTRENADOR_DEL_PERSONAL.test(rutaBajoElPrefijo);
+}
+
 /** ¿Es la subida del comprobante de la renovación de una mensualidad (010a)? Es una ruta con sesión: `rutaBajoElPrefijo` es la ruta sin `/api`. */
 export function esSubidaDeComprobanteDeRenovacion(metodo: string, rutaBajoElPrefijo: string): boolean {
   return metodo === 'PUT' && RUTA_COMPROBANTE_RENOVACION.test(rutaBajoElPrefijo);
@@ -102,6 +118,8 @@ export function esSubidaDeImagen(metodo: string, rutaBajoElPrefijo: string): boo
     esSubidaDeFoto(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobante(metodo, rutaBajoElPrefijo) ||
     esSubidaDeFotoDelPanel(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeMiFotoDeEntrenador(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeFotoDeEntrenadorDelPersonal(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeRenovacion(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeClaseParticular(metodo, rutaBajoElPrefijo) ||
     esSubidaDeComprobanteDeSolicitudDelPanel(metodo, rutaBajoElPrefijo) ||
@@ -136,7 +154,7 @@ function largoDeclarado(solicitud: Request): number | null {
  * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso), desde la 016a en `PUT /api/clases-particulares/{id}/comprobante` (con sesión y `COBRAR_CLASE_PARTICULAR`: administrador y secretaria) y, desde la 014a, en
  * `PUT /api/solicitudes/{id}/comprobante` desde la 023a (con sesión y `REGISTRAR_INSCRIPCION_Y_COBRO`: recepción registra el Yape o la transferencia) y en
  * `POST /api/multimedia/alumnos/{id}` (con sesión y el permiso `SUBIR_MULTIMEDIA`: administrador y entrenador; la secretaria y el alumno no lo tienen, criterio 10 a) y, desde la 022a, en
- * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador) y, desde la 037b, en `PUT /api/configuracion/qr-yape` (igual que el logo). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
+ * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador) y, desde la 037b, en `PUT /api/configuracion/qr-yape` (igual que el logo). Desde la 047a, también en `PUT /api/mi-carnet-entrenador/foto` (con `MI_CARNET_DE_ENTRENADOR`) y `PUT /api/carnets/entrenadores/{id}/foto` (con `REGISTRAR_INSCRIPCION_Y_COBRO`). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
  * cuerpo) y antes del lector JSON, que deja esa ruta sin tocar (`noLeerCuerpoEn` de `crear-app.ts`). En este orden, la primera
  * comprobación que falla decide la respuesta, siempre antes de buscar la academia:
  *
@@ -171,15 +189,18 @@ export function instalarLectorDeImagen(app: NestExpressApplication, prefijoApi: 
     // instaló), igual: el guard responde 401 (008b, criterio 24 a y d).
     const permisoDeLaRuta = esSubidaDeMultimedia(solicitud.method, solicitud.path)
       ? 'SUBIR_MULTIMEDIA'
-      : esSubidaDeLogo(solicitud.method, solicitud.path) || esSubidaDeQrYape(solicitud.method, solicitud.path)
-        ? 'CONFIGURAR_ACADEMIA'
-        : esSubidaDeComprobanteDeClaseParticular(solicitud.method, solicitud.path)
-          ? 'COBRAR_CLASE_PARTICULAR'
-          : esSubidaDeFotoDelPanel(solicitud.method, solicitud.path) ||
-              esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path) ||
-              esSubidaDeComprobanteDeSolicitudDelPanel(solicitud.method, solicitud.path)
-            ? 'REGISTRAR_INSCRIPCION_Y_COBRO'
-            : null;
+      : esSubidaDeMiFotoDeEntrenador(solicitud.method, solicitud.path)
+        ? 'MI_CARNET_DE_ENTRENADOR'
+        : esSubidaDeLogo(solicitud.method, solicitud.path) || esSubidaDeQrYape(solicitud.method, solicitud.path)
+          ? 'CONFIGURAR_ACADEMIA'
+          : esSubidaDeComprobanteDeClaseParticular(solicitud.method, solicitud.path)
+            ? 'COBRAR_CLASE_PARTICULAR'
+            : esSubidaDeFotoDelPanel(solicitud.method, solicitud.path) ||
+                esSubidaDeFotoDeEntrenadorDelPersonal(solicitud.method, solicitud.path) ||
+                esSubidaDeComprobanteDeRenovacion(solicitud.method, solicitud.path) ||
+                esSubidaDeComprobanteDeSolicitudDelPanel(solicitud.method, solicitud.path)
+              ? 'REGISTRAR_INSCRIPCION_Y_COBRO'
+              : null;
     if (permisoDeLaRuta !== null) {
       const sesion = (solicitud as SolicitudDeAcademia).sesionAcademia;
       if (!sesion || !puede(sesion.usuario.rol, permisoDeLaRuta)) {
