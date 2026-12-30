@@ -17,6 +17,9 @@ export function useClavesCarnet() {
     todas: base,
     mio: [...base, 'mio'] as const,
     de: (alumnoId: string) => [...base, 'alumno', alumnoId] as const,
+    miCarnetDeEntrenador: [...base, 'mi-carnet-de-entrenador'] as const,
+    entrenadores: [...base, 'entrenadores'] as const,
+    deEntrenador: (entrenadorId: string) => [...base, 'entrenador', entrenadorId] as const,
   };
 }
 
@@ -45,14 +48,65 @@ export function useCarnetDelAlumno(alumnoId: string) {
 }
 
 /**
- * Descarga el PDF del carnet (criterio 11): antes confirma que la sesión sigue siendo la de la página, pide el archivo con la misma cookie y
- * se lo entrega al navegador. Con `alumnoId` nulo es el de la propia persona (`/api/mi-carnet/pdf`, sin id).
+ * Las tres lecturas del carnet del entrenador (spec 047a). Llevan DNI, foto y el contenido del QR, así que no quedan en la memoria al salir
+ * (`gcTime: 0`); se vuelven a pedir al entrar y al volver a la ventana, y no se reintentan.
+ */
+const LECTURA_DE_ENTRENADOR = {
+  retry: false,
+  gcTime: 0,
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: true,
+} as const;
+
+/** El carnet del propio entrenador. */
+export function useMiCarnetDeEntrenador() {
+  const claves = useClavesCarnet();
+  return useQuery({
+    queryKey: claves.miCarnetDeEntrenador,
+    queryFn: api.obtenerMiCarnetDeEntrenador,
+    ...LECTURA_DE_ENTRENADOR,
+  });
+}
+
+/** La lista «Carnets de entrenadores», para el personal. */
+export function useCarnetsDeEntrenadores() {
+  const claves = useClavesCarnet();
+  return useQuery({
+    queryKey: claves.entrenadores,
+    queryFn: api.obtenerCarnetsDeEntrenadores,
+    ...LECTURA_DE_ENTRENADOR,
+  });
+}
+
+/** El carnet de un entrenador, para el personal. */
+export function useCarnetDeEntrenador(entrenadorId: string) {
+  const claves = useClavesCarnet();
+  return useQuery({
+    queryKey: claves.deEntrenador(entrenadorId),
+    queryFn: () => api.obtenerCarnetDeEntrenador(entrenadorId),
+    ...LECTURA_DE_ENTRENADOR,
+  });
+}
+
+/** El PDF del carnet de un alumno (criterio 11 de 008). Con `alumnoId` nulo es el de la propia persona (`/api/mi-carnet/pdf`, sin id). */
+export function useDescargarPdfDelCarnet(alumnoId: string | null) {
+  return useDescargarPdf((senal) => api.obtenerPdfDelCarnet(alumnoId, senal));
+}
+
+/** El PDF del carnet de un entrenador (spec 047a, criterio 15). Con `entrenadorId` nulo es el propio. */
+export function useDescargarPdfDelCarnetDeEntrenador(entrenadorId: string | null) {
+  return useDescargarPdf((senal) => api.obtenerPdfDelCarnetDeEntrenador(entrenadorId, senal));
+}
+
+/**
+ * Descarga el PDF de un carnet (criterio 11 de 008): antes confirma que la sesión sigue siendo la de la página, pide el archivo con la misma
+ * cookie y se lo entrega al navegador.
  *
  * Como la del cierre de caja (criterio 54 de 006), cada descarga tiene su propio `AbortController` y se cancela si la persona pulsa "Cerrar
  * sesión", si la sesión se pierde o cambia de identidad o si la página se desmonta; antes de entregar se comprueba otra vez. Una descarga
  * cancelada falla con `DescargaCanceladaError`, que no lleva mensaje. Una descarga a la vez.
  */
-export function useDescargarPdfDelCarnet(alumnoId: string | null) {
+function useDescargarPdf(pedir: (senal: AbortSignal) => Promise<Blob>) {
   const cliente = useQueryClient();
   const confirmarSesion = useConfirmarSesion();
   const vigilarLaSesion = useVigilanteDeLaSesion();
@@ -82,7 +136,7 @@ export function useDescargarPdfDelCarnet(alumnoId: string | null) {
         if (cancelada()) throw new DescargaCanceladaError();
         await confirmarSesion();
         if (cancelada()) throw new DescargaCanceladaError();
-        const pdf = await api.obtenerPdfDelCarnet(alumnoId, controlador.signal);
+        const pdf = await pedir(controlador.signal);
         if (cancelada() || !sigue()) throw new DescargaCanceladaError();
         entregarArchivo(pdf, NOMBRE_DEL_PDF_DEL_CARNET);
       } catch (error) {

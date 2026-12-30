@@ -10,6 +10,7 @@ import { useMiQr } from './hooks';
 const MARCA_DE_IMPRESION = 'mi-qr';
 
 const RUTA_DE_MI_ASISTENCIA = '/panel/mi-asistencia';
+const RUTA_DE_MI_CARNET = '/panel/mi-carnet-de-entrenador';
 
 /**
  * «Mi QR» en el inicio del entrenador (spec 035a, criterio 22 c): grande, para mostrarlo en recepción o imprimirlo. El contenido solo se
@@ -60,10 +61,15 @@ export function MiQr() {
       ) : (
         <Cargando texto="Cargando tu QR…" rol={null} />
       )}
-      {/* Se abre desde aquí y no desde el menú, que sigue con sus cuatro opciones (035b, criterio 29). */}
-      <Link to={RUTA_DE_MI_ASISTENCIA} className={`${ESTILO_BOTON.secundario} print:hidden`}>
-        Ver mi asistencia
-      </Link>
+      {/* Se abren desde aquí y no desde el menú, que sigue con sus cuatro opciones (035b, criterio 29; 047a, criterio 25). */}
+      <div className="flex flex-wrap justify-center gap-2 print:hidden">
+        <Link to={RUTA_DE_MI_CARNET} className={ESTILO_BOTON.secundario}>
+          Ver mi carnet
+        </Link>
+        <Link to={RUTA_DE_MI_ASISTENCIA} className={ESTILO_BOTON.secundario}>
+          Ver mi asistencia
+        </Link>
+      </div>
     </section>
   );
 }

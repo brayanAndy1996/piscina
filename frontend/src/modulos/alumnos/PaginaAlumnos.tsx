@@ -174,6 +174,9 @@ function ContenidoAlumnos() {
         filtra por estado, nivel, mensualidad o foto, y usa «Acciones» para ver el carnet, renovar o abrir su ficha.
         Elige una clase para ver quiénes tienen su cupo en ella.
       </p>
+      <Link to="/panel/carnets-de-entrenadores" className={`${ESTILO_BOTON.secundario} self-start`}>
+        Carnets de entrenadores
+      </Link>
 
       <form
         role="search"
