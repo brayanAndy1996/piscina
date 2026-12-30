@@ -1,5 +1,6 @@
 // spec: 036-auditoria-avanzada (pruebas protegidas)
 // Actualizada por la 047a (spec 047-carnets, criterio 14 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): suma la muestra de `ENTRENADOR_FOTO_ACTUALIZADA` (de 74 a 75 muestras y de 76 a 77 operaciones). No se quitó ni se cambió nada más.
+// Actualizada por la 047b (spec 047-carnets, criterio 35, DT-7, DT-11 y «Pruebas protegidas existentes que cambian»; D-44 punto 9, aprobada por Bryan el 30/12/2026): suma la muestra de `CARNETS_DESCARGADOS` (de 75 a 76 muestras y de 77 a 78 operaciones), con los datos `alumnos`, `entrenadores`, `parte` y `partes`. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AppReportes } from '../../utilidades/reportes';
@@ -1237,6 +1238,20 @@ const MUESTRAS: Muestra[] = [
     flexible: true,
     contiene: { despues: ['01/03/2027', '07/03/2027'] },
   },
+  {
+    accion: 'CARNETS_DESCARGADOS',
+    registro: () => ({
+      entidad: 'carnet',
+      entidadId: null,
+      despues: { alumnos: 150, entrenadores: 30, parte: 2, partes: 3 },
+    }),
+    datos: [
+      valor(/^alumnos$/i, '150'),
+      valor(/^entrenadores$/i, '30'),
+      valor(/^parte$/i, '2'),
+      valor(/^(partes|de cuántas( partes)?)$/i, '3'),
+    ],
+  },
 ];
 
 /**
@@ -1249,8 +1264,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(75);
-  expect(OPERACIONES).toHaveLength(77);
+  expect(MUESTRAS).toHaveLength(76);
+  expect(OPERACIONES).toHaveLength(78);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {

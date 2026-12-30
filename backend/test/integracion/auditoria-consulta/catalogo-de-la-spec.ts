@@ -1,5 +1,6 @@
 // spec: 036-auditoria-avanzada (pruebas protegidas)
 // Actualizada por la 047a (spec 047-carnets, criterio 14 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): suma `ENTRENADOR_FOTO_ACTUALIZADA` («Cambió la foto de un entrenador», «Usuarios y contraseñas», sin motivo). No se quitó ni se cambió nada más.
+// Actualizada por la 047b (spec 047-carnets, criterio 35, DT-7, DT-11 y «Pruebas protegidas existentes que cambian»; D-44 punto 9, aprobada por Bryan el 30/12/2026): suma `CARNETS_DESCARGADOS` («Descargó los carnets», «Consultas y descargas», sin motivo). No se quitó ni se cambió nada más.
 
 /**
  * La tabla «Catálogo» de la spec: operación, nombre en pantalla, tipo y si se ve el motivo. Actualizada por la 036b (criterios 24 y 28): suma sus dos
@@ -117,6 +118,7 @@ export const OPERACIONES: readonly Operacion[] = [
     ['REPORTE_INSCRIPCIONES_EN_LINEA_DESCARGADO', 'Descargó «Inscripciones en línea»'],
     ['AUDITORIA_DESCARGADA', 'Descargó la auditoría'],
     ['DATOS_ANTERIORES_CONSULTADOS', 'Vio los datos anteriores de un alumno'],
+    ['CARNETS_DESCARGADOS', 'Descargó los carnets'],
   ]),
 ];
 
