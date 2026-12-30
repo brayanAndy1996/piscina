@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react';
 import { esErrorDeApi } from '../api/cliente';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, useAcademiaPublica } from '../modulos/sesion/hooks';
+import { useAparienciaDeAcademia } from '../lib/apariencia';
 import { mensajeGeneral } from '../lib/errores';
 import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../lib/foco-a-la-vista';
 import { useLogoCargado } from '../lib/logo';
+import { FranjaDeAcademia } from './FranjaDeAcademia';
 import { MarcaAcademia } from './MarcaAcademia';
 import { PieMybraTech } from './PieMybraTech';
 import { TelefonoAcademia } from './Telefono';
@@ -19,7 +21,7 @@ interface Propiedades {
 /**
  * El marco de las páginas públicas de una academia (`/a/{nombreCorto}/…`, sin sesión): su nombre y su teléfono arriba, leídos de
  * `GET /api/a/{nombreCorto}` sin caché entre visitas (criterio 45 de 005), y el contenido debajo. Una academia que no existe o está
- * suspendida muestra un mensaje en lugar del contenido (D-27, DR-4 de 001).
+ * suspendida muestra un mensaje en lugar del contenido (D-27, DR-4 de 001). Con la academia cargada lleva sus colores y la franja (048a).
  */
 export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propiedades) {
   const academia = useAcademiaPublica(nombreCorto);
@@ -27,6 +29,8 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
   const columna = ancho === 'amplio' ? 'max-w-3xl' : 'max-w-xl';
   // El logo solo se pide cuando ya hay datos de la academia (spec 022a, criterio 26).
   const logo = useLogoCargado(academia.isSuccess ? nombreCorto : undefined);
+  // Los colores de la academia (spec 048a): sin datos, o si no existe o está suspendida, los de siempre.
+  useAparienciaDeAcademia(academia.isSuccess ? academia.data.apariencia : undefined);
 
   if (academia.isPending) {
     return (
@@ -73,6 +77,7 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
         if (esFocoDeTeclado(evento)) llevarALaVistaEnLaVentana(evento.target);
       }}
     >
+      <FranjaDeAcademia />
       <header>
         <div className={`mx-auto ${columna} px-4 py-4`}>
           <MarcaAcademia nombre={academia.data.nombre} logo={logo}>

@@ -12,6 +12,11 @@
   --color-aqua: #2ec4c6; /* acentos, anillos y barras; nunca texto blanco encima */
   --color-aqua-profundo: #0b7a7e; /* botón principal, enlaces, activo del menú y anillo de foco */
   --color-aqua-oscuro: #08575a; /* hover de enlaces y del botón principal */
+  /*
+   * Encabezados: la franja y el carnet (048a). Con los dos anteriores, es lo que cambia por academia (`lib/apariencia.ts`); van escritos
+   * como hexadecimales y son los colores de una academia sin nada elegido.
+   */
+  --color-encabezado: #0b7a7e;
 
   /* Texto */
   --color-noche: #0f2a43; /* títulos y texto principal */
@@ -67,7 +72,7 @@
   --shadow-tarjeta: 6px 6px 16px rgb(150 166 190 / 0.35), -6px -6px 16px #fff;
   --shadow-seccion: 8px 8px 22px rgb(150 166 190 / 0.35), -8px -8px 22px #fff;
   --shadow-relieve: 5px 5px 12px rgb(150 166 190 / 0.5), -5px -5px 12px #fff;
-  --shadow-primario: 5px 5px 12px rgb(11 122 126 / 0.3), -4px -4px 10px #fff;
+  --shadow-primario: 5px 5px 12px color-mix(in srgb, var(--color-aqua-profundo) 30%, transparent), -4px -4px 10px #fff;
   --shadow-hundido: inset 5px 5px 12px rgb(150 166 190 / 0.5), inset -5px -5px 12px #fff;
   --shadow-campo: inset 2px 2px 5px rgb(150 166 190 / 0.35);
   --shadow-presionado: inset 3px 3px 7px rgb(150 166 190 / 0.5), inset -3px -3px 7px #fff;
@@ -294,8 +299,8 @@
     /* Sin modo oscuro (DR-4): los controles nativos no deben oscurecerse con la preferencia del sistema. */
     color-scheme: light;
     --alto-barra-inferior: 4.75rem;
-    /* La cabecera del panel (80 px con la marca y el teléfono): el menú lateral empieza debajo de ella. */
-    --alto-cabecera: 5rem;
+    /* La franja de la academia (8 px) y la cabecera del panel (80 px con la marca y el teléfono): el menú lateral empieza debajo de ellas. */
+    --alto-cabecera: 5.5rem;
   }
   /* Solo en pantalla: el ticket se imprime con la fuente y el tamaño de hoy (DR-8). */
   @media screen {
@@ -392,14 +397,14 @@
   .menu-item > svg {
     flex: none;
   }
-  /* Marca del acceso activo en la barra: 24 × 4 px en aqua. */
+  /* Marca del acceso activo en la barra: 24 × 4 px en el color de los botones. */
   .menu-item::before {
     content: '';
     display: block;
     width: 0;
     height: 4px;
     border-radius: 4px;
-    background-color: var(--color-aqua);
+    background-color: var(--color-aqua-profundo);
     transition: width 250ms var(--ease-suave);
   }
   .menu-item[aria-current='page'],
@@ -534,14 +539,14 @@
       line-height: var(--text-menu--line-height);
       text-align: left;
     }
-    /* El activo lleva además su punto aqua. */
+    /* El activo lleva además su punto. */
     .menu-item[aria-current='page']::after {
       content: '';
       margin-inline-start: auto;
       width: 8px;
       height: 8px;
       border-radius: 9999px;
-      background-color: var(--color-aqua);
+      background-color: var(--color-aqua-profundo);
     }
     .menu-boton {
       display: none;
