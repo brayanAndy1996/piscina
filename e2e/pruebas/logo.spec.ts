@@ -29,6 +29,8 @@ const direccionDelLogo = (nombreCorto: string) => `/api/a/${nombreCorto}/logo`;
 const imagenDelLogo = (page: Page, nombreCorto: string) => page.locator(`img[src^="${direccionDelLogo(nombreCorto)}"]`);
 const imagenDeCabecera = (page: Page, nombreCorto: string) =>
   page.locator('header').locator(`img[src^="${direccionDelLogo(nombreCorto)}"]`);
+/** Las imágenes que son el logo de cualquier academia, según la dirección de la API del logo. El símbolo de Mybra Tech (046, criterio 5.1) no lo es. */
+const LOGO_DE_ALGUNA_ACADEMIA = 'img[src*="/api/"][src*="/logo"]';
 
 /** Espera a que la imagen del logo esté dibujada de verdad (cargó y tiene tamaño). */
 async function esperarImagenCargada(imagen: ReturnType<typeof imagenDelLogo>) {
@@ -146,14 +148,14 @@ test('el administrador sube el logo, lo ve en su cabecera, en la inscripción y 
   await otraInscripcion.goto(`/a/${ajena.nombreCorto}/inscripcion`);
   await expect(otraInscripcion.locator('header')).toContainText(`Academia E2E ${ajena.nombreCorto}`);
   await otraInscripcion.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
-  await expect(otraInscripcion.locator('header img')).toHaveCount(0);
+  await expect(otraInscripcion.locator('header').locator(LOGO_DE_ALGUNA_ACADEMIA)).toHaveCount(0);
   await expect(imagenDelLogo(otraInscripcion, propia.nombreCorto)).toHaveCount(0);
   await otraInscripcion.close();
   const otroIngreso = await visitante.newPage();
   await otroIngreso.goto(`/a/${ajena.nombreCorto}/ingresar`);
   await expect(otroIngreso.getByLabel('DNI')).toBeVisible();
   await otroIngreso.waitForLoadState('networkidle', { timeout: 15_000 }).catch(() => undefined);
-  await expect(otroIngreso.locator('img')).toHaveCount(0);
+  await expect(otroIngreso.locator(LOGO_DE_ALGUNA_ACADEMIA)).toHaveCount(0);
   await otroIngreso.close();
 
   // Quitar el logo con el diálogo de confirmación (criterio 23): primero se puede cancelar sin cambios.
