@@ -1,5 +1,5 @@
 /**
- * Matriz de permisos (sección 2.1 de los requerimientos, más `APROBAR_PROPUESTAS` de la spec 041, `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) `AJUSTAR_MONTO_COBRO` de la spec 007, que desde la 039 es del administrador y de la secretaria (RN-25, D-43 punto 13), y `EXCEPCIONES_ADMINISTRADOR` de la 039, solo del administrador, que reemplaza a `CREAR_CODIGOS_DESCUENTO` y es lo que pide R13, y `VER_AUDITORIA` de la spec 036, solo del administrador). La
+ * Matriz de permisos (sección 2.1 de los requerimientos, más `APROBAR_PROPUESTAS` de la spec 041, `GESTIONAR_USUARIOS` y `RESTABLECER_CLAVE` de la spec 002, `CONFIGURAR_ACADEMIA` de la spec 003, `AJUSTAR_CAJA` de la spec 030 (que reemplaza a `REABRIR_CAJA` de la 006: la reapertura se eliminó, D-39) `AJUSTAR_MONTO_COBRO` de la spec 007, que desde la 039 es del administrador y de la secretaria (RN-25, D-43 punto 13), y `EXCEPCIONES_ADMINISTRADOR` de la 039, solo del administrador, que reemplaza a `CREAR_CODIGOS_DESCUENTO` y es lo que pide R13, y `VER_AUDITORIA` de la spec 036, solo del administrador, y `MI_CARNET_DE_ENTRENADOR` de la spec 047, solo del entrenador). La
  * comparten la API (guard de permisos) y la web (menú). Quien decide siempre es la API: la web solo muestra u oculta.
  *
  * El guard de la API solo decide si el rol pasa (`puede`); el alcance de cada celda (`SUS_CLASES`, `PROPIO`…) lo aplica el
@@ -59,6 +59,7 @@ export const PERMISOS = [
   'EXCEPCIONES_ADMINISTRADOR',
   'APROBAR_PROPUESTAS',
   'VER_AUDITORIA',
+  'MI_CARNET_DE_ENTRENADOR',
 ] as const;
 export type Permiso = (typeof PERMISOS)[number];
 
@@ -99,6 +100,8 @@ export const MATRIZ_PERMISOS: Readonly<Record<Permiso, FilaDePermiso>> = {
   EXCEPCIONES_ADMINISTRADOR: { ADMIN: 'TODO' },
   APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   VER_AUDITORIA: { ADMIN: 'TODO' },
+  // Spec 047 (D-44.2, D-45.11): el carnet y la foto propios del entrenador. No es `VER_CARNET`: ese abriría las rutas de los carnets de alumnos.
+  MI_CARNET_DE_ENTRENADOR: { ENTRENADOR: 'PROPIO' },
 };
 
 /**
