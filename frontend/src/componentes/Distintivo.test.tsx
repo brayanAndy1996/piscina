@@ -17,37 +17,39 @@ beforeEach(() => {
 });
 
 describe('Distintivo (criterio 121)', () => {
-  it('es un `span` decorativo (`aria-hidden`), sin texto y con un solo ícono también decorativo', () => {
+  it('es un `span` decorativo (`aria-hidden`), sin texto, con el símbolo de Mybra Tech sobre blanco (046, criterio 5.1)', () => {
     const { container } = render(<Distintivo />);
     const distintivo = container.firstElementChild as HTMLElement;
     expect(distintivo.tagName).toBe('SPAN');
     expect(distintivo).toHaveAttribute('aria-hidden', 'true');
     expect(distintivo.textContent).toBe('');
     expect(distintivo).not.toHaveAttribute('role');
-    const iconos = container.querySelectorAll('svg');
-    expect(iconos).toHaveLength(1);
-    expect(iconos[0]).toHaveAttribute('aria-hidden', 'true');
+    const imagenes = distintivo.querySelectorAll('img');
+    expect(imagenes).toHaveLength(1);
+    expect(imagenes[0]!.getAttribute('src')).toContain('mybratech-simbolo');
+    expect(imagenes[0]).toHaveAttribute('alt', '');
+    expect(container.querySelector('svg')).toBeNull();
     // Nada de lo que expone al lector: ni rol, ni nombre accesible, ni imagen.
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
-    expect(container.querySelector('title')).toBeNull();
   });
 
-  it('mide 44 px (`size-11`) por omisión y 56 px (`size-14`) en el tamaño grande, con el mismo cuadro aqua profundo', () => {
+  it('mide 44 px (`size-11`) por omisión y 56 px (`size-14`) en el tamaño grande, con el mismo cuadro blanco', () => {
     const { container, rerender } = render(<Distintivo />);
     const normal = container.firstElementChild as HTMLElement;
-    expect(normal).toHaveClass('size-11', 'rounded-marca', 'bg-aqua-profundo', 'text-sobre-aqua', 'shadow-relieve');
+    expect(normal).toHaveClass('size-11', 'rounded-marca', 'bg-superficie', 'shadow-relieve');
     expect(normal).not.toHaveClass('size-14');
     rerender(<Distintivo tamano="grande" />);
     const grande = container.firstElementChild as HTMLElement;
-    expect(grande).toHaveClass('size-14', 'rounded-marca', 'bg-aqua-profundo', 'text-sobre-aqua', 'shadow-relieve');
+    expect(grande).toHaveClass('size-14', 'rounded-marca', 'bg-superficie', 'shadow-relieve');
     expect(grande).not.toHaveClass('size-11');
     expect(grande.textContent).toBe('');
   });
 
-  it('`MarcaAcademia` lo usa con el tamaño normal y sigue diciendo solo el nombre y «Mybra Tech»', () => {
+  it('`MarcaAcademia` usa el cuadro de tamaño normal y sigue diciendo solo el nombre y «Mybra Tech»', () => {
     const { container } = render(<MarcaAcademia nombre="Delfines Dorados" />);
     const distintivo = container.querySelector('span[aria-hidden="true"]') as HTMLElement;
-    expect(distintivo).toHaveClass('size-11', 'rounded-marca', 'bg-aqua-profundo');
+    expect(distintivo).toHaveClass('size-11', 'rounded-marca', 'bg-superficie');
+    expect(distintivo.querySelector('img')!.getAttribute('src')).toContain('mybratech-simbolo');
     expect(distintivo.textContent).toBe('');
     expect(container.textContent).toBe('Delfines DoradosMybra Tech');
     expect(screen.getAllByText('Mybra Tech')).toHaveLength(1);
@@ -109,6 +111,8 @@ describe('TarjetaCentrada (criterio 122)', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: titulo })).toBeInTheDocument();
     expect(container.querySelectorAll('main > section.seccion')).toHaveLength(1);
+    // Sin logo de academia no hay pie (046, criterio 5.2).
+    expect(container.querySelector('footer')).toBeNull();
     const grandes = container.querySelectorAll('span[aria-hidden="true"].size-14');
     expect(grandes).toHaveLength(1);
     expect(grandes[0]!.textContent).toBe('');

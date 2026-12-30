@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
 /**
  * El logo de la academia en la web (spec 022a, criterios 24 y 28; DT-12). La dirección pública es la misma para todos
@@ -46,6 +46,37 @@ export function useVersionDeLogo(nombreCorto: string | undefined): string | unde
     () => (nombreCorto === undefined ? undefined : versiones.get(nombreCorto)),
     () => undefined,
   );
+}
+
+/**
+ * El logo ya cargado: la dirección que se pidió con un objeto `Image`, fuera del DOM (no con `fetch`: las peticiones del marco no
+ * cambian, spec 022a, criterio 27). `null` mientras carga, si responde 404, 403 o 429, si falla o sin nombre corto. Con un logo nuevo
+ * (otra versión) sigue el anterior hasta que cargue el nuevo.
+ */
+export function useLogoCargado(nombreCorto: string | undefined): string | null {
+  const version = useVersionDeLogo(nombreCorto);
+  const [cargado, setCargado] = useState<{ nombreCorto: string; direccion: string } | null>(null);
+
+  useEffect(() => {
+    if (nombreCorto === undefined) return;
+    const direccion = direccionDelLogo(nombreCorto, version);
+    const imagen = new Image();
+    let vigente = true;
+    imagen.onload = () => {
+      if (vigente) setCargado({ nombreCorto, direccion });
+    };
+    imagen.onerror = () => {
+      if (vigente) setCargado(null);
+    };
+    imagen.src = direccion;
+    return () => {
+      vigente = false;
+      imagen.onload = null;
+      imagen.onerror = null;
+    };
+  }, [nombreCorto, version]);
+
+  return nombreCorto !== undefined && cargado?.nombreCorto === nombreCorto ? cargado.direccion : null;
 }
 
 /** Solo para las pruebas: olvida las versiones en memoria. */

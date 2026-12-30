@@ -44,7 +44,6 @@ export {
   UserRound,
   UsersRound,
   Wallet,
-  Waves,
   X,
 } from 'lucide-react';
 

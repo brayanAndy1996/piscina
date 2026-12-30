@@ -10,6 +10,7 @@ import { TarjetaCentrada } from '../../componentes/TarjetaCentrada';
 import { TelefonoAcademia } from '../../componentes/Telefono';
 import { Alerta, Cargando, CampoTexto, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
+import { useLogoCargado } from '../../lib/logo';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, RUTA_CAMBIAR_CLAVE, useAcademiaPublica, useIniciarSesionAcademia } from './hooks';
 import { mensajeDeIngresoAcademia } from './mensajes';
 
@@ -25,6 +26,8 @@ export function PaginaIngresarAcademia() {
   const cliente = useQueryClient();
   const academia = useAcademiaPublica(nombreCorto);
   const ingresar = useIniciarSesionAcademia(nombreCorto);
+  // El logo solo se pide cuando ya hay datos de la academia (spec 022a, criterio 26).
+  const logo = useLogoCargado(academia.isSuccess ? nombreCorto : undefined);
   const { register, handleSubmit, formState } = useForm<CamposIngreso, unknown, IniciarSesionAcademia>({
     resolver: zodResolver(iniciarSesionAcademiaSchema),
     defaultValues: { usuario: '', clave: '' },
@@ -73,8 +76,9 @@ export function PaginaIngresarAcademia() {
   }
 
   return (
-    <TarjetaCentrada nombreCorto={nombreCorto}>
+    <TarjetaCentrada logo={logo}>
       <h1 className="titulo-pagina text-center break-words">{academia.data.nombre}</h1>
+      {logo ? <p className="text-center text-etiqueta text-pizarra">Mybra Tech</p> : null}
       <p className="mt-1 text-center text-pizarra">Ingresa con tu DNI</p>
       <div className="text-center">
         <TelefonoAcademia telefono={academia.data.telefono} />

@@ -1,11 +1,13 @@
 import { type ReactNode, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { MarcaAcademia } from '../../componentes/MarcaAcademia';
+import { PieMybraTech } from '../../componentes/PieMybraTech';
 import { TelefonoAcademia } from '../../componentes/Telefono';
 import { Icono, LogOut } from '../../componentes/iconos';
 import { Alerta, Aviso, ESTILO_BOTON } from '../../componentes/ui';
 import { mensajeGeneral } from '../../lib/errores';
 import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../../lib/foco-a-la-vista';
+import { useLogoCargado } from '../../lib/logo';
 import { salirPreguntando } from '../../lib/salir-con-cambios';
 import { useMiAcademia } from '../configuracion/hooks';
 import { useUsuario } from '../sesion/contexto';
@@ -14,6 +16,9 @@ import { claveDeIdentidad, useCerrarSesionAcademia } from '../sesion/hooks';
 import { type AnchoDePagina, ContextoAnchoDePagina } from './ancho';
 import { MenuPrincipal } from './MenuPrincipal';
 import { opcionesDelRol } from './opciones';
+
+/** El espacio bajo el contenido: en el celular, el alto de la barra inferior del menú. */
+const HUECO_AL_FINAL = 'pb-[calc(var(--alto-barra-inferior)+env(safe-area-inset-bottom)+1.5rem)] sm:pb-10';
 
 /** Las iniciales de la ficha: la primera letra del primer nombre y del primer apellido. */
 function iniciales(nombres: string, apellidos: string): string {
@@ -47,6 +52,7 @@ export function LayoutPanel({
   const propia = miAcademia.data?.nombreCorto === usuario.academia.nombreCorto ? miAcademia.data : undefined;
   const nombre = propia?.nombre ?? usuario.academia.nombre;
   const telefono = propia?.telefono ?? null;
+  const logo = useLogoCargado(usuario.academia.nombreCorto);
   const rutaIngreso = `/a/${encodeURIComponent(usuario.academia.nombreCorto)}/ingresar`;
   // Sin menú con el cambio de contraseña obligatorio ni con la cuenta bloqueada por falta de pago (043a).
   const conMenu = !usuario.debeCambiarClave && !usuario.cuentaBloqueada;
@@ -76,7 +82,7 @@ export function LayoutPanel({
       ) : null}
       <header className="col-span-full flex items-start justify-between gap-3 py-4 print:hidden">
         <div className="min-w-0 lg:min-w-[15.5rem]">
-          <MarcaAcademia nombre={nombre} nombreCorto={usuario.academia.nombreCorto}>
+          <MarcaAcademia nombre={nombre} logo={logo}>
             <TelefonoAcademia telefono={telefono} />
           </MarcaAcademia>
         </div>
@@ -140,12 +146,14 @@ export function LayoutPanel({
             id="contenido"
             // Recibe el foco al usar «Saltar al contenido»; no es un control, así que no lleva anillo.
             tabIndex={-1}
-            className={`pt-2 pb-[calc(var(--alto-barra-inferior)+env(safe-area-inset-bottom)+1.5rem)] focus-visible:outline-none sm:pb-10 print:max-w-none print:p-0 ${
+            // Con pie, el hueco de la barra inferior del celular lo deja el pie, que va después.
+            className={`pt-2 focus-visible:outline-none print:max-w-none print:p-0 ${logo ? '' : HUECO_AL_FINAL} ${
               ancho === 'amplio' ? '' : 'mx-auto max-w-4xl'
             }`}
           >
             {children}
           </main>
+          {logo ? <PieMybraTech className={`pt-6 ${HUECO_AL_FINAL}`} /> : null}
         </ContextoAnchoDePagina>
       </div>
     </div>
