@@ -2,39 +2,39 @@
 
 Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es `backend/test/integracion`; M es `backend/src/modulos`; W es `frontend/src/modulos`.
 
-**Antes de empezar:** el lote 046 en `main` (la spec ya está aprobada, 30/12/2026). El dibujo sigue [`carnet-aprobado.webp`](carnet-aprobado.webp). El criterio 23 espera el logo de Mybra Tech.
+**Antes de empezar:** el lote 046 en `main` (la spec ya está aprobada, 30/12/2026). El dibujo sigue [`carnet-aprobado.webp`](carnet-aprobado.webp). El logo de Mybra Tech ya está en `main` (`frontend/src/assets/mybratech-simbolo.png`): el criterio 23 ya no espera nada.
 
 ## 047a · Carnet del entrenador y carnet impreso
 
-- [ ] T1 · test-writer · Protegidas existentes que cambian en la «a», según la tabla de `spec.md`, con la decisión en la cabecera. Commit propio (criterios 1, 2, 9, 14).
+- [x] T1 · test-writer · Protegidas existentes que cambian en la «a», según la tabla de `spec.md`, con la decisión en la cabecera. Commit propio (criterios 1, 2, 9, 14).
       `packages/contratos/src/permisos.test.ts`, `caja-turnos-protegido.test.ts`; `T/caja/permisos`, `T/caja/historial-permisos`, `T/caja-turnos/permisos-aislamiento-turnos`, `T/planes-clases/permisos`,
       `T/reportes-inscripciones-en-linea/acceso`, `T/panel-entrenador/inventario-de-escrituras`; `privilegios-app.test.ts`, `rol-app-ronda3.test.mjs`, `backend/test/utilidades/sembradores.ts`;
       `T/auditoria-consulta/catalogo-de-la-spec.ts` y `catalogo.test.ts`
-- [ ] T2 · test-writer · Nuevas en rojo: tabla, `CHECK`, privilegios y RLS, como app y como dueño (criterios 1, 6). `T/carnet-entrenador/tabla.test.ts` y sus utilidades
-- [ ] T3 · test-writer · Nuevas en rojo: acceso por rol, 404 iguales, dos academias, claves exactas y token fuera de sitio (criterios 2 a 8). `T/carnet-entrenador/`: `permisos`, `aislamiento`, `contenido`,
+- [x] T2 · test-writer · Nuevas en rojo: tabla, `CHECK`, privilegios y RLS, como app y como dueño (criterios 1, 6). `T/carnet-entrenador/tabla.test.ts` y sus utilidades
+- [x] T3 · test-writer · Nuevas en rojo: acceso por rol, 404 iguales, dos academias, claves exactas y token fuera de sitio (criterios 2 a 8). `T/carnet-entrenador/`: `permisos`, `aislamiento`, `contenido`,
       `token-fuera-de-sitio`
-- [ ] T4 · test-writer · Nuevas en rojo: la foto (criterios 9 a 14). `T/carnet-entrenador/`: `foto-rutas`, `foto-orden`, `foto-imagen` (EXIF y GPS), `foto-carreras`, `foto-confirmacion-incierta`, `foto-quien-la-ve`
-- [ ] T5 · test-writer · Nuevas en rojo: PDF del entrenador y, para los dos, metadatos y token (criterios 15, 16). `T/carnet-entrenador/pdf.test.ts`
-- [ ] T6 · tester · Confirma que fallan por la razón esperada, y que las de `T/carnet/` siguen en verde
-- [ ] T7 · backend · `reemplazarFoto` común, en su propio commit y sin cambiar nada visible (criterio 12). `M/inscripciones/reemplazo-de-foto.ts`, `foto-del-alumno.ts`. Pasan sin tocarlas las de la 005b y la 008b
-- [ ] T8 · backend · Contratos, permiso, migración, esquema y privilegios (criterios 1, 2). `packages/contratos/src/permisos.ts`, `carnets.ts`, `index.ts`; `backend/prisma/`; `privilegios-app.ts`; `scripts/lib/rol-app.mjs`;
+- [x] T4 · test-writer · Nuevas en rojo: la foto (criterios 9 a 14). `T/carnet-entrenador/`: `foto-rutas`, `foto-orden`, `foto-imagen` (EXIF y GPS), `foto-carreras`, `foto-confirmacion-incierta`, `foto-quien-la-ve`
+- [x] T5 · test-writer · Nuevas en rojo: PDF del entrenador y, para los dos, metadatos y token (criterios 15, 16). `T/carnet-entrenador/pdf.test.ts`
+- [x] T6 · tester · Confirma que fallan por la razón esperada, y que las de `T/carnet/` siguen en verde
+- [x] T7 · backend · `reemplazarFoto` común, en su propio commit y sin cambiar nada visible (criterio 12). `M/inscripciones/reemplazo-de-foto.ts`, `foto-del-alumno.ts`. Pasan sin tocarlas las de la 005b y la 008b
+- [x] T8 · backend · Contratos, permiso, migración, esquema y privilegios (criterios 1, 2). `packages/contratos/src/permisos.ts`, `carnets.ts`, `index.ts`; `backend/prisma/`; `privilegios-app.ts`; `scripts/lib/rol-app.mjs`;
       `scripts/test/integracion/migraciones.test.mjs`
-- [ ] T9 · backend · Módulo `carnets`: lecturas (criterios 3 a 8). `M/carnets/`, módulo raíz, `M/caja/head-sin-ruta.ts`, `M/alumnos/foto-como-data.ts`
-- [ ] T10 · backend · Las dos rutas de foto y su auditoría (criterios 9 a 14). `M/carnets/foto-entrenador.service.ts`, `backend/src/comun/http/cuerpo-imagen.ts` y su unitaria, `M/consulta-auditoria/dominio/catalogo.ts`
-- [ ] T11 · backend · La tarjeta y la hoja según la imagen aprobada y las medidas de `plan.md`, para el alumno y el entrenador, con sus unitarias (criterios 15 a 24). `M/alumnos/carnet.service.ts` (sin
+- [x] T9 · backend · Módulo `carnets`: lecturas (criterios 3 a 8). `M/carnets/`, módulo raíz, `M/caja/head-sin-ruta.ts`, `M/alumnos/foto-como-data.ts`
+- [x] T10 · backend · Las dos rutas de foto y su auditoría (criterios 9 a 14). `M/carnets/foto-entrenador.service.ts`, `backend/src/comun/http/cuerpo-imagen.ts` y su unitaria, `M/consulta-auditoria/dominio/catalogo.ts`
+- [x] T11 · backend · La tarjeta y la hoja según la imagen aprobada y las medidas de `plan.md`, para el alumno y el entrenador, con sus unitarias (criterios 15 a 24). `M/alumnos/carnet.service.ts` (sin
       `fechaDatos`), `M/alumnos/pdf/tarjeta.ts`, `carnet-pdf.ts`, `carnet-pdf.test.ts`; `simbolo-mybra-tech.ts`
       **[LOGO]**. Entrega dos PDF de ejemplo, con y sin logo, para que Bryan los imprima. Los datos son inventados y los PDF no se suben al repositorio
-- [ ] T12 · frontend · «Mi carnet» del entrenador, «Carnets de entrenadores» y el diálogo de la foto, con pruebas de componentes (criterios 25 a 27). `W/carnet/`, `W/foto/`, `W/panel-entrenador/MiQr.tsx`,
+- [x] T12 · frontend · «Mi carnet» del entrenador, «Carnets de entrenadores» y el diálogo de la foto, con pruebas de componentes (criterios 25 a 27). `W/carnet/`, `W/foto/`, `W/panel-entrenador/MiQr.tsx`,
       `W/alumnos/PaginaAlumnos.tsx`, rutas de la aplicación
-- [ ] T13 · frontend · E2E y capturas (criterio 27). `e2e/pruebas/carnet-entrenador.spec.ts`, `e2e/capturas/pantallas.ts`
-- [ ] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
+- [x] T13 · frontend · E2E y capturas (criterio 27). `e2e/pruebas/carnet-entrenador.spec.ts`, `e2e/capturas/pantallas.ts`
+- [x] T14 · adversarial · `rondas.md`, máximo 3 rondas. Atacar:
   - el carnet, el PDF o la foto de otro entrenador o de B cambiando el id, un parámetro o una cabecera; la misma persona en A y en B;
   - el entrenador en las rutas de alumnos y en las del personal, también con su propio id; el alumno y el personal en las del entrenador;
   - el token en la lista, los errores, el registro técnico, la auditoría o como texto del PDF; el QR viejo después de regenerar;
   - la foto: políglotas, imágenes cortadas o enormes, EXIF con GPS, cuerpo sin permiso, dos primeras fotos a la vez, desactivar mientras sube, `COMMIT` incierto en la primera foto, el almacén que falla al guardar o al borrar;
   - la foto del entrenador en una respuesta donde no toca; que la refactorización no cambie nada de la foto del alumno
-- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor mide la tarjeta y el QR en el PDF y lo compara con la imagen aprobada (criterios 17 a 21)
-- [ ] T16 · documentador · Criterio 28 y cierre. `docs/arquitectura.md`, guías (la de Windows todavía describe la tarjeta de 85,6 × 54 mm y «Datos al»), `specs/backlog.md` (con el orquestador)
+- [x] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor mide la tarjeta y el QR en el PDF y lo compara con la imagen aprobada (criterios 17 a 21)
+- [x] T16 · documentador · Criterio 28 y cierre. `docs/arquitectura.md`, guías (la de Windows todavía describe la tarjeta de 85,6 × 54 mm y «Datos al»), `specs/backlog.md` (con el orquestador)
 
 ## 047b · Descargar todos los carnets
 

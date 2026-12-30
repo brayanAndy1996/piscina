@@ -1235,7 +1235,9 @@ npm ci</code></pre>
     <tr><td>Días de cierre (<a href="#dias-cierre">Días de cierre</a>)</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td><td class="no">—</td></tr>
     <tr><td>Ver la ficha de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (cualquier alumno; con datos limitados)</td><td class="no">—</td></tr>
     <tr><td>Corregir los datos de un alumno (<a href="#alumnos">Alumnos</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
-    <tr><td>Ver el carnet (<a href="#carnet">Carnet</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="si">✔ (solo el propio)</td></tr>
+    <tr><td>Ver el carnet de un alumno o de un entrenador (<a href="#carnet">Carnet</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="si">✔ (solo el suyo)</td><td class="si">✔ (solo el propio)</td></tr>
+    <tr><td>Ver la lista de carnets de los entrenadores y poner su foto (<a href="#carnet-entrenadores">Carnets de entrenadores</a>)</td><td class="si">✔ (todos)</td><td class="si">✔ (todos)</td><td class="no">—</td><td class="no">—</td></tr>
+    <tr><td>Cambiar la foto de su propio carnet, que no pasa por aprobación (<a href="#mi-carnet-entrenador">Mi carnet</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (solo la suya)</td><td class="no">—</td></tr>
     <tr><td>Evaluar el rendimiento (<a href="#evaluaciones">Evaluaciones</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (cualquier alumno; queda pendiente hasta que recepción lo apruebe)</td><td class="no">—</td></tr>
     <tr><td>Escribir comentarios sobre un alumno (<a href="#entrenador">Panel del entrenador</a>)</td><td class="no">—</td><td class="no">—</td><td class="si">✔ (cualquier alumno; queda pendiente)</td><td class="no">—</td></tr>
     <tr><td>Aprobar o rechazar evaluaciones, comentarios y cambios de nivel (<a href="#aprobaciones">Aprobaciones</a>)</td><td class="si">✔</td><td class="si">✔</td><td class="no">—</td><td class="no">—</td></tr>
@@ -1313,7 +1315,7 @@ npm ci</code></pre>
     <tr><th>Opción</th><th>Para qué sirve</th><th>Quién la ve</th><th>Más información</th></tr>
     <tr><td>Solicitudes de inscripción</td><td>Cobrar en efectivo a quien paga en recepción, registrar el Yape o la transferencia de quien paga con Yape o transferencia, buscar una solicitud por código, DNI o nombre, ajustar el monto, imprimir el ticket y cancelar las solicitudes que no seguirán.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#solicitudes">Solicitudes</a></td></tr>
     <tr><td>Pagos por verificar</td><td>Revisar los comprobantes de Yape y transferencia: aprobarlos para confirmar la inscripción o rechazarlos con un motivo.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#pagos">Pagos</a></td></tr>
-    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha, donde el administrador y la secretaria corrigen sus datos, ven los comentarios de los entrenadores y pueden anular uno.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
+    <tr><td>Alumnos y carnets</td><td>La lista de alumnos (la pantalla se titula «Alumnos»): buscar por DNI o nombre, filtrar (también por clase), ver su carnet, renovar, cambiar su horario o regenerar su QR, y abrir su ficha, donde el administrador y la secretaria corrigen sus datos, ven los comentarios de los entrenadores y pueden anular uno. Arriba está el botón «Carnets de entrenadores», que abre la lista de los carnets de los entrenadores.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#alumnos">Alumnos</a>, <a href="#carnet">Carnet</a></td></tr>
     <tr><td>Mensualidades</td><td>Ver quién está al día, por vencer, vencido o con un pago por verificar; filtrar por plan, nivel u horario y entrar a un alumno para renovar.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#mensualidades">Mensualidades</a></td></tr>
     <tr><td>Clases particulares</td><td>El administrador programa, autoriza, reprograma y cancela; recepción cobra las autorizadas.</td><td><span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span></td><td><a href="#clases-particulares">Clases particulares</a></td></tr>
     <tr><td>Días de cierre</td><td>Registrar feriados y cierres por mantenimiento, ver qué clases y alumnos afectan y anularlos antes de que empiecen.</td><td><span class="rol admin">Administrador</span></td><td><a href="#dias-cierre">Días de cierre</a></td></tr>
@@ -1344,7 +1346,7 @@ npm ci</code></pre>
   <ul>
     <li><span class="rol admin">Administrador</span>: todas las opciones, salvo las personales: «Mi carnet», «Mi asistencia», «Mi nivel», «Mi horario» y «Mis pagos».</li>
     <li><span class="rol secretaria">Secretaria</span>: Solicitudes de inscripción, Pagos por verificar, Alumnos y carnets, Mensualidades, Clases particulares, Clases por completar, Aprobaciones, Asistencia, Nueva inscripción, Caja, Historial de caja, Cajas del día, Reportes (solo su caja en el dinero, y toda la academia en asistencia y mensualidades; en pagos por Yape o transferencia, todos los pendientes y solo sus rechazados) y Restablecer contraseña.</li>
-    <li><span class="rol entrenador">Entrenador</span>: Mi horario, Alumnos, Mis pagos y Asistencia de mis clases.</li>
+    <li><span class="rol entrenador">Entrenador</span>: Mi horario, Alumnos, Mis pagos y Asistencia de mis clases. En su inicio, junto a «Mi QR», está «Ver mi carnet».</li>
     <li><span class="rol alumno">Alumno / apoderado</span>: Mi carnet, Mi asistencia y Mi nivel. En el inicio, además, su panel de consulta (datos, mensualidad, el aviso de las clases que le faltan programar, clases recuperables, progreso (con los comentarios de los entrenadores ya confirmados), fotos y asistencia; <a href="#mi-panel">ver Mi panel</a>).</li>
   </ul>
 
@@ -1643,10 +1645,10 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Haz clic en <kbd>Elegir imagen</kbd> y elige un logo en JPG o PNG, de hasta 5 MB y de al menos 100 × 100 píxeles.</li>
     <li>Revisa la vista previa. Si no es el que quieres, haz clic en <kbd>Cancelar</kbd>.</li>
-    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso. Con logo, «Mybra Tech» aparece también al pie de esas páginas. También sale en el carnet de cada alumno, en pantalla y en el PDF, y en el ticket impreso.</li>
+    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso. Con logo, «Mybra Tech» aparece también al pie de esas páginas. También sale en el carnet de cada alumno y de cada entrenador, en pantalla y en el PDF, y en el ticket impreso.</li>
   </ol>
-  <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el símbolo de Mybra Tech, también en el carnet de la pantalla, y «Mybra Tech» deja de aparecer al pie de las páginas. El PDF del carnet y el ticket impreso salen sin logo, como antes.</p>
-  <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el PDF del carnet, de solo 6 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
+  <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el símbolo de Mybra Tech, también en el carnet de la pantalla, y «Mybra Tech» deja de aparecer al pie de las páginas. El ticket impreso sale sin logo, como antes. El PDF del carnet sale con el símbolo de Mybra Tech en el encabezado del frente, y sin dorso (ver <a href="#carnet">Carnet digital con QR</a>).</p>
+  <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el frente del PDF del carnet, de 7,5 mm, y en su dorso, de 26 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
@@ -3673,6 +3675,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Buscar</kbd> (o pulsa Enter). Para volver a la lista completa, pulsa <kbd>Quitar búsqueda</kbd>.</li>
     <li>Para abrir un alumno, pulsa su nombre, «Apellidos, Nombres». Se abre su página.</li>
   </ol>
+  <p>Debajo del texto de la pantalla está el botón <kbd>Carnets de entrenadores</kbd>, que abre la lista de los carnets de los entrenadores (ver <a href="#carnet-entrenadores">Carnets de entrenadores</a>).</p>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets</div>
     <div class="maqueta-cuerpo">
@@ -3895,8 +3898,8 @@ npm ci</code></pre>
 
 <section class="modulo" id="carnet">
   <h2><span class="icono">🪪</span> Carnet digital con QR</h2>
-  <p class="resumen">Cada alumno tiene un carnet con su foto y un código QR. El QR es la «llave» para marcar la asistencia al entrar a la piscina. Se ve en pantalla, se descarga en PDF para imprimir y, si se pierde, se reemplaza por uno nuevo.</p>
-  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol alumno">Alumno o apoderado: solo su propio carnet, para ver y descargar</span></div>
+  <p class="resumen">Cada alumno y cada entrenador tiene un carnet con su foto y un código QR. El QR es la «llave» para marcar la asistencia al entrar a la piscina. Se ve en pantalla, se descarga en PDF para imprimir y, si se pierde, se reemplaza por uno nuevo.</p>
+  <div class="para-quien"><span>Quién lo usa:</span> <span class="rol admin">Administrador</span> <span class="rol secretaria">Secretaria</span> <span class="rol entrenador">Entrenador: solo su propio carnet, para ver, descargar y cambiar su foto</span> <span class="rol alumno">Alumno o apoderado: solo su propio carnet, para ver y descargar</span></div>
 
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
@@ -3905,7 +3908,7 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>
   </ol>
-  <p>El PDF sale con el mismo logo, a la izquierda del nombre de la academia, en un cuadro de 6 mm. Si la academia no tiene logo, sale como antes, sin él.</p>
+  <p>El PDF es una hoja A4 con la tarjeta vertical de 54 × 86 mm: el frente, con la foto, los datos y el QR, y, si la academia tiene logo, el dorso. Cada parte lleva una línea punteada para recortar. Si la academia no tiene logo, la hoja sale solo con el frente, y en su encabezado aparece el símbolo de Mybra Tech. Para que salga el dorso, sube el logo en <a href="#configuracion">Configuración</a>.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">Menú → Alumnos y carnets → Lucía Quispe</div>
     <div class="maqueta-cuerpo">
@@ -3990,6 +3993,27 @@ npm ci</code></pre>
   <p>Esta pantalla es de solo lectura: el alumno no puede cambiar su foto ni regenerar su QR. Si necesita alguna de las dos cosas, debe pedirlo en recepción.</p>
   <div class="consejo"><p>Pide al alumno que guarde su carnet en el celular y que suba el brillo de la pantalla al mostrar el QR: así el lector lo lee más rápido.</p></div>
 
+  <h3 id="carnet-entrenadores">Carnets de los entrenadores («Carnets de entrenadores»)</h3>
+  <p>Cada entrenador activo tiene su carnet, con su foto y su QR. Recepción lo ve y lo descarga desde una lista aparte.</p>
+  <ol class="pasos">
+    <li>Entra a <span class="ruta">Menú → Alumnos y carnets</span> y haz clic en <kbd>Carnets de entrenadores</kbd>, debajo del texto de la pantalla.</li>
+    <li>Verás los entrenadores activos de tu academia, por apellidos: su foto (o «Foto pendiente»), su nombre y su DNI. Si un entrenador todavía no tiene QR, sale el aviso «QR sin generar». Si no hay ninguno, dice «Todavía no hay entrenadores».</li>
+    <li>Haz clic en <kbd>Ver carnet</kbd> en la fila del entrenador. Se abre su carnet, con <kbd>Descargar PDF</kbd>, <kbd>Agregar foto</kbd> o <kbd>Cambiar foto</kbd>, <kbd>Cambiar su QR</kbd> y <kbd>Cerrar</kbd>.</li>
+    <li>Para poner o cambiar la foto, haz clic en <kbd>Agregar foto</kbd> o <kbd>Cambiar foto</kbd>. El cuadro dice «Entrenador:» y su nombre. Elige un archivo o usa la cámara, como en la foto del alumno, y haz clic en <kbd>Guardar foto</kbd>. Al terminar dice «Se guardó la foto de …» y la lista ya muestra la foto nueva.</li>
+    <li>Para cambiar su QR, haz clic en <kbd>Cambiar su QR</kbd>, escribe el motivo y haz clic en <kbd>Cambiar QR</kbd>. Si el entrenador tiene un carnet impreso, la pantalla dice «Se cambió el QR de … Si tiene un carnet impreso, imprime uno nuevo.»: el QR anterior deja de servir.</li>
+  </ol>
+  <div class="regla"><p>Solo la secretaria y el administrador ven esta lista y los carnets de los entrenadores. El entrenador ve solo el suyo, y el alumno no ve ninguno.</p></div>
+  <p>La foto que pone recepción se ve enseguida en el carnet y en la lista. La que sube el propio entrenador también, y no pasa por <a href="#aprobaciones">Aprobaciones</a>.</p>
+
+  <h3 id="imprimir-carnet">Imprimir el carnet y plastificarlo</h3>
+  <ol class="pasos">
+    <li>Descarga el PDF con <kbd>Descargar PDF</kbd> y ábrelo.</li>
+    <li>Imprime en papel A4, en <strong>tamaño real (100 %)</strong>. En el diálogo de impresión, busca la opción de escala o de tamaño y elige <strong>Tamaño real</strong> o <strong>100 %</strong>; no elijas <strong>Ajustar a la página</strong>. El nombre de esa opción cambia según el programa.</li>
+    <li>Mide la tarjeta de la hoja impresa con una regla: debe medir 54 × 86 mm, y su línea punteada, 58 × 90 mm. Si no mide eso, vuelve a imprimir.</li>
+    <li>Recorta por la línea punteada. Si la hoja trae el dorso (la academia tiene logo), pega el frente y el dorso, uno con otro por detrás, y plastifica.</li>
+  </ol>
+  <div class="consejo"><p>El carnet no lleva fecha de impresión: muestra los datos que tiene la academia en el momento en que lo descargas. El QR sirve mientras no lo cambies.</p></div>
+
   <h3>Preguntas frecuentes</h3>
   <details class="faq"><summary>¿Por qué me sale «No pudimos descargar el PDF.»?</summary><div><p>Puede ser un corte de conexión o que el alumno ya no esté en tu academia. El mensaje agrega la causa. Espera un momento y haz clic de nuevo en <kbd>Descargar PDF</kbd>.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «No pudimos dibujar el QR. Descarga el PDF del carnet.»?</summary><div><p>El navegador no pudo mostrar el QR en pantalla. Haz clic en <kbd>Descargar PDF</kbd>: el PDF trae el mismo QR.</p></div></details>
@@ -3998,6 +4022,8 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «No tienes permiso para regenerar el QR.» o «No tienes permiso para cambiar fotos.»?</summary><div><p>Solo el administrador y la secretaria pueden regenerar el QR y cambiar la foto de un alumno.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Este alumno ya no existe o no es de tu academia.»?</summary><div><p>Al regenerar el QR el alumno ya no se encontró. Cierra el cuadro, vuelve a la búsqueda y verifica que sea el alumno correcto.</p></div></details>
   <details class="faq"><summary>El alumno dice que su carnet nuevo ya no funciona en la puerta. ¿Qué hago?</summary><div><p>Comprueba que esté usando el carnet impreso después de la última regeneración. Si se regeneró dos veces, solo sirve el último. Con <kbd>Descargar PDF</kbd> imprime el vigente.</p></div></details>
+  <details class="faq"><summary>¿Por qué el PDF no trae dorso?</summary><div><p>Porque la academia no tiene logo. Sin logo, la hoja trae solo el frente, con el símbolo de Mybra Tech. Sube el logo en <a href="#configuracion">Configuración</a>, y los PDF que descargues después traerán el dorso.</p></div></details>
+  <details class="faq"><summary>¿Por qué el carnet impreso no mide 54 × 86 mm?</summary><div><p>Lo más común es que el programa haya ajustado la hoja a la página. Imprime otra vez en tamaño real (100 %), sin «Ajustar a la página».</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -4505,7 +4531,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="entrenador">
   <h2><span class="icono">🏊</span> Panel del entrenador</h2>
-  <p class="resumen">El entrenador ve sus clases del día y de la semana, los alumnos de cada una, y abre la ficha de cada alumno para saber cómo cuidarlo en la piscina. Todo es para consultar: los datos del alumno no se corrigen aquí.</p>
+  <p class="resumen">El entrenador ve sus clases del día y de la semana, los alumnos de cada una, y abre la ficha de cada alumno para saber cómo cuidarlo en la piscina. Todo es para consultar: los datos del alumno no se corrigen aquí. Lo único que cambia el entrenador es la foto de su propio carnet.</p>
   <div class="para-quien"><span>Quién lo usa:</span>
     <span class="rol entrenador">Entrenador (solo sus clases y sus alumnos)</span>
   </div>
@@ -4515,10 +4541,19 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Entra a tu inicio. Verás tu QR, con tu nombre y tu academia.</li>
     <li>Pulsa <kbd>Imprimir</kbd> para tenerlo en papel. Sale solo el QR, con tu nombre y la academia.</li>
-    <li>Debajo del QR está el botón <kbd>Ver mi asistencia</kbd>, que abre tus clases del mes (ver <a href="#mi-asistencia-entrenador">Ver tu asistencia</a>).</li>
+    <li>Debajo del QR están los botones <kbd>Ver mi carnet</kbd>, que abre tu carnet (ver <a href="#mi-carnet-entrenador">Ver tu carnet</a>), y <kbd>Ver mi asistencia</kbd>, que abre tus clases del mes (ver <a href="#mi-asistencia-entrenador">Ver tu asistencia</a>).</li>
     <li>Si dice «Todavía no tienes un QR. Pídelo en recepción.», pide a la secretaria o al administrador que te lo generen.</li>
   </ol>
   <div class="atencion"><p>Tu QR es tuyo: no lo compartas. Si lo perdiste o lo mostraste a otra persona, pide a recepción que lo cambie. El anterior deja de servir, y tú no puedes cambiarlo desde tu cuenta.</p></div>
+
+  <h3 id="mi-carnet-entrenador">Ver tu carnet («Mi carnet»)</h3>
+  <p>Tu carnet tiene la academia, «Carnet de entrenador», tu foto (o «Foto pendiente»), tu nombre, tu DNI, «Entrenador» y tu QR, grande. Lo abres desde tu inicio, con el botón <kbd>Ver mi carnet</kbd>, que está debajo de tu QR, junto a <kbd>Ver mi asistencia</kbd>. No está en el menú, que sigue con sus cuatro opciones. No tiene nivel, estado, plan, horario ni vigencia.</p>
+  <ol class="pasos">
+    <li>Entra a tu inicio y haz clic en <kbd>Ver mi carnet</kbd>. Se abre la página «Mi carnet».</li>
+    <li>Haz clic en <kbd>Descargar PDF</kbd> para tenerlo en papel. Sale como el de recepción: la hoja con el frente (y el dorso, si la academia tiene logo), para recortar y plastificar. Para imprimirlo, sigue <a href="#imprimir-carnet">Imprimir el carnet y plastificarlo</a>.</li>
+    <li>Para poner o cambiar tu foto, haz clic en <kbd>Agregar foto</kbd> o <kbd>Cambiar foto</kbd>. Elige un archivo o usa la cámara, y haz clic en <kbd>Guardar foto</kbd>. Aparece «Se guardó tu foto.» y el carnet muestra la foto nueva.</li>
+  </ol>
+  <div class="atencion"><p>Tu foto no necesita la aprobación de recepción. Tu QR es el mismo que «Mi QR»: si lo mostraste a otra persona, pide a recepción que lo cambie, y el carnet impreso con el QR anterior deja de servir.</p></div>
 
   <h3 id="mi-asistencia-entrenador">Ver tu asistencia («Mi asistencia»)</h3>
   <p>Es tu registro de clases: si llegaste a tiempo, si faltaste y si alguien te cubrió. Lo abres desde <strong>«Mi QR»</strong>, con el botón <kbd>Ver mi asistencia</kbd>. No está en el menú, que sigue con sus cuatro opciones. No es la asistencia de los alumnos: esa está en su propio panel.</p>
@@ -4641,6 +4676,8 @@ npm ci</code></pre>
     <tr><td>Marcar su propia llegada: la marca recepción, con su QR o a mano</td><td class="no">—</td></tr>
     <tr><td>Marcar o cambiar la asistencia de un alumno, también la de hoy</td><td class="no">—</td></tr>
     <tr><td>Aprobar, rechazar o anular lo que envían los entrenadores (cambios de nivel, evaluaciones, comentarios y fotos)</td><td class="no">—</td></tr>
+    <tr><td>Ver el carnet de otro entrenador, la lista de carnets de los entrenadores o el carnet de un alumno</td><td class="no">—</td></tr>
+    <tr><td>Cambiar la foto de su propio carnet (no pasa por aprobación)</td><td class="si">✔</td></tr>
   </table></div>
   <div class="regla"><p>Cada persona ve solo lo que necesita para su trabajo. El entrenador ve de cualquier alumno de la academia lo que necesita para cuidarlo en la piscina, y nada del dinero. Los datos de los menores y los médicos están protegidos por la Ley 29733.</p></div>
   <p class="consejo">Al pie de la ficha y del horario aparece: «Para corregir un dato del alumno, avisa a recepción.».</p>
@@ -5492,6 +5529,7 @@ npm ci</code></pre>
           <li>Facturación electrónica SUNAT.</li>
           <li>Avisos por WhatsApp: el sistema no envía mensajes por WhatsApp. Se eliminaron a propósito, y el panel del apoderado los reemplaza. Solo hay un enlace que abre WhatsApp en tu teléfono con un mensaje ya escrito (ver «Pagar con Yape o transferencia»).</li>
           <li>Cálculo de sueldos: el sistema solo registra los pagos a entrenadores.</li>
+          <li>Descargar en un solo archivo los carnets de todos los alumnos y entrenadores: hoy cada carnet se descarga de uno en uno.</li>
         </ul>
         <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
       </section>
