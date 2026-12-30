@@ -74,10 +74,26 @@ Para el entrenador:
 
 - `tarjeta.ts` expone `dibujarFrente(doc, x, y, tarjeta, recursos)` y `dibujarDorso(doc, x, y, academia, recursos)`. `tarjeta` es una unión: `{ tipo: 'ALUMNO', carnet, contenidoQr }` o `{ tipo: 'ENTRENADOR', carnet,
   contenidoQr }`. `recursos` lleva el logo ya abierto (`doc.openImage`, una sola vez por documento), el símbolo y los colores.
-- `DatosPdfCarnet` conserva `carnet`, `contenidoQr`, `fechaDatos`, `generadoEn` y `logo` (lo fijan `carnet-pdf.test.ts` y `carnet-pdf-logo.test.ts` de integración) y suma `colores`, opcional, con el valor de hoy por
-  omisión. El del entrenador usa su propio token, `GENERADOR_PDF_CARNET_ENTRENADOR`, para no cambiar la forma que esperan esas pruebas.
-- Medidas de partida, en milímetros **[IMAGEN]**: encabezado 11; foto 18 × 23 con los datos a su derecha; plan, horario y vigencia en 12; QR 26 × 26 centrado; dos líneas de texto al pie. Suma unos 82 de 85,6. El QR tiene 41
-  módulos con su margen (versión 4, nivel M), 0,63 mm por módulo a 26 mm.
+- `DatosPdfCarnet` conserva `carnet`, `contenidoQr`, `generadoEn` y `logo` (las pruebas de integración `carnet-pdf.test.ts` y `carnet-pdf-logo.test.ts` leen `contenidoQr` y `logo`), pierde `fechaDatos` (DT-9) y suma
+  `colores`, opcional, con el valor de hoy por omisión. El del entrenador usa su propio token, `GENERADOR_PDF_CARNET_ENTRENADOR`, para no cambiar la forma que esperan esas pruebas.
+- Medidas, en milímetros, tomadas de [`carnet-aprobado.webp`](carnet-aprobado.webp) (9,4 píxeles por milímetro en la parte ampliada). Son aproximadas y van juntas en un solo lugar:
+
+  | Pieza | Medida |
+  | --- | --- |
+  | Tarjeta y línea de corte | 54 × 86, esquinas de radio 3; corte de 58 × 90, a 2 de la tarjeta |
+  | Hoja | instrucción centrada a 20 del borde; líneas de corte desde 28; 6 entre ellas; 44 a cada lado (sin dorso, 76) |
+  | Encabezado | 12 de alto; cuadro blanco del logo de 7,5 |
+  | Foto o silueta | 15 × 18, a 3 del borde; nombre 9 pt, DNI y nivel 7 pt a su derecha |
+  | Plan, horario y vigencia | tres líneas de 3,3 a 6 o 6,5 pt; separador punteado debajo |
+  | QR | imagen de 25,2 en un cuadro blanco con borde de 29; al pie, dos líneas de 5,5 pt |
+  | Dorso | cuadro blanco de 26 con el logo dentro, su centro 3,4 por encima del de la tarjeta; nombre en 8,5 pt a 5 del cuadro |
+
+  El QR tiene 41 módulos con su margen (versión 4, nivel M): 0,61 mm por módulo.
+- Colores de la pantalla (`estilos.css`), como constantes del dibujo: encabezado y dorso `#0b7a7e`; textos `#0f2a43` y `#4a5d73`; pastillas de estado con los de `Insignia`; hueco de la foto `#e7ecf2` con la silueta en un gris más
+  oscuro; fondo de la tarjeta, casi blanco.
+- La silueta es vectorial (un círculo y medio óvalo recortados al recuadro), con «Foto pendiente» encima, en la parte baja.
+- **Letra (DT-13).** Comprobado en `node_modules/pdfkit/js/pdfkit.js`: con una fuente incrustada (`EmbeddedFont`, `Identity-H`) el texto se escribe como números de glifo. `extraerTextoPdf` y `apareceEnPdf` leen bytes WinAnsi, así que no
+  verían ni el DNI ni un token escrito por error. Usar la letra de la pantalla pediría enseñar a esas utilidades protegidas (006 y 008) a leer `ToUnicode`, y sumar la fuente al servidor: hoy solo está en la web, en WOFF2 variable.
 - La foto llena el recuadro con `cover` y recorte, como `object-cover` en la pantalla. Hoy usa `fit`.
 - El nombre va tal como está escrito, sin pasarlo a mayúsculas, y el DNI en un solo tramo de texto: `se-ve-en-todas-partes.test.ts` los busca en el PDF.
 - El dibujo es puro: recibe bytes y textos. Se prueba leyendo las operaciones del PDF (`extraerTextoPdf`, `contarPaginasPdf` y los rectángulos), sin comparar imágenes.
@@ -101,7 +117,7 @@ el PDF individual, persona por persona.
 
 El resumen usa la misma función de «quién entra» y no lee archivos: `sinFoto` cuenta a quien no tiene clave guardada y `conDorso` mira la fila del logo.
 
-**Hojas:** 3 × 3 tarjetas con 4 mm entre ellas ocupan 170 × 264,8 mm; quedan 20 mm a los lados y 16 mm arriba y abajo, donde va el texto. El dorso de la columna `c` va en la columna `2 − c` de la misma fila. `dominio/hojas.ts`
+**Hojas:** 3 × 3 rectángulos de corte de 58 × 90 mm, pegados, ocupan 174 × 270 mm; quedan 18 mm a los lados y 13,5 mm arriba y abajo, donde va el texto. Entre dos tarjetas vecinas hay 4 mm blancos con la línea en medio. El dorso de la columna `c` va en la columna `2 − c` de la misma fila. `dominio/hojas.ts`
 es puro y devuelve qué tarjeta va en qué posición; se prueba con 1, 9, 10 y 180.
 
 ### Web
@@ -124,11 +140,14 @@ es puro y devuelve qué tarjeta va en qué posición; se prueba con 1, 9, 10 y 1
 | DT-5. Miniaturas de 160 y fotos de 300 píxeles | La foto guardada en todas partes | 20 entrenadores serían 3 MB de JSON; 300 píxeles son más de 300 puntos por pulgada a 18 mm |
 | DT-6. Solo entrenadores activos | Todos | Un carnet impreso de quien ya no trabaja no sirve y expone su DNI |
 | DT-7. 180 por archivo, en partes | Un tope con error; un `.zip`; generarlo en segundo plano | 180 son 20 hojas justas; un tope sin partes dejaría a una academia grande sin carnets; lo demás guarda en disco un archivo muy sensible |
-| DT-8. 54 × 85,6 mm | 54 × 86 mm | Tamaño estándar de tarjeta y de las fundas |
-| DT-9. «Datos al …» fuera de la tarjeta | Quitarlo, o ponerlo en el frente | Sigue diciendo de cuándo son los datos sin contradecir D-44.4 |
-| DT-10. Logo en cuadro blanco, también en el dorso **[IMAGEN]** | Directo sobre el color | Un logo aqua o blanco con transparencia no se vería |
+| DT-8. 54 × 86 mm | 54 × 85,6 mm (tabla de D-44) | Es la medida escrita en la imagen aprobada |
+| DT-9. Sin «Datos al …» | Dejarlo en la hoja, fuera de la tarjeta | La hoja aprobada no lo lleva |
+| DT-10. Logo en cuadro blanco, también en el dorso | Directo sobre el color | Un logo aqua o blanco con transparencia no se vería |
 | DT-11. `GET` para la descarga | `POST` | Como la 044; no lleva datos personales en la dirección y la cookie `SameSite` ya la protege |
 | DT-12. Símbolo como PNG dentro del código **[LOGO]** | Archivo aparte copiado al compilar | Funciona igual en Windows y en la nube, sin configurar la compilación |
+| DT-13. Helvetica en el PDF | Incrustar Plus Jakarta Sans, la letra de la imagen | Dejaría ciegas las pruebas protegidas del token y haría fallar la de la 042 |
+| | Incrustarla solo en los títulos y Helvetica en los datos | Dos letras mezcladas en una tarjeta de 5 cm se ven peor que una |
+| DT-14. Líneas de corte compartidas en el lote | 6 mm entre ellas, como en la hoja individual | Ocuparían 186 × 282 mm: quedarían 7,5 mm arriba y abajo, sin sitio para el texto y con riesgo de que la impresora corte |
 
 ## Migraciones
 
@@ -137,7 +156,7 @@ es puro y devuelve qué tarjeta va en qué posición; se prueba con 1, 9, 10 y 1
 
 ## Riesgos
 
-- **La imagen aprobada difiere del texto.** Se dibuja al final (T11), con las medidas juntas en un solo lugar.
+- **El PDF no se parece lo bastante a la imagen** (letra, proporciones). Las medidas van juntas en un solo lugar y Bryan ve los PDF de ejemplo de T11 antes de unir.
 - **La refactorización de la foto rompe la confirmación incierta.** Se hace primero y en su propio commit, con las pruebas de la 005b y la 008b en verde antes de seguir.
 - **El lote y el individual se separan con el tiempo.** Una sola lectura, una sola tarjeta y la prueba del criterio 34.
 - **Memoria:** 180 fotos de unos 25 KB, 180 QR y el PDF, de uno en uno: unos 15 MB en el peor momento.

@@ -9,10 +9,10 @@
 - **Estado:** borrador, pendiente de la aprobación de Bryan (30/12/2026).
 - **Antes de implementar:** el lote [046](../046-ajustes-marca-y-pagos/ajustes.md) unido a `main`. Cambia `VistaCarnet`, el inicio del panel y los textos de marca que esta historia vuelve a tocar.
 
-> **[IMAGEN]** La imagen del carnet impreso que aprobó Bryan (frente y dorso) no está en el repositorio ni llegó a esta sesión. Los criterios con esta marca están escritos solo con el texto de
-> D-44 punto 4. Al llegar la imagen, el especificador los ajusta **antes** de la tarea del dibujo (T11). Ninguno es crítico: lo demás puede avanzar sin ella.
->
-> **[LOGO]** Lo que depende del archivo del logo de Mybra Tech (046, cambio 5; D-45 punto 4), que tampoco ha llegado.
+- **Diseño aprobado por Bryan:** [`carnet-aprobado.webp`](carnet-aprobado.webp) (hoja A4, frente y dorso), con el nombre, el DNI y el QR tapados porque el repositorio es público. Manda sobre el texto de los
+  criterios 17 a 20, salvo las olas donde no hay logo: en el frente va el símbolo de Mybra Tech (23, D-44.11) y el dorso no se imprime (20, P-2).
+
+> **[LOGO]** Lo que depende del archivo del logo de Mybra Tech (046, cambio 5; D-45 punto 4), que todavía no ha llegado.
 
 ## Objetivo
 
@@ -48,7 +48,8 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
 - **Personal:** `ADMIN` y `SECRETARIA`. No tienen carnet (D-45 punto 3).
 - **Entrenador con carnet:** un usuario de rol `ENTRENADOR` y estado `ACTIVO` (DT-6).
 - **Alumno activo para la descarga (D-45 punto 5):** quien tiene una matrícula `VIGENTE` cuyo `anio` y `mes` son M. No se mira `alumnos.estado` ni si el período ya empezó.
-- **Frente y dorso:** las dos caras de la tarjeta, cada una de 54 × 85,6 mm en vertical.
+- **Frente y dorso:** las dos caras de la tarjeta, cada una de 54 × 86 mm en vertical, con las esquinas redondeadas.
+- **Línea de corte:** el rectángulo punteado que rodea cada cara a 2 mm, con papel blanco en medio. Mide 58 × 90 mm: ese es el tamaño del papel recortado.
 - **Sin logo:** la academia no tiene logo o su archivo no se puede leer.
 
 ## Criterios de aceptación
@@ -105,16 +106,23 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
     generador falla, 500 `ERROR_INTERNO` y nada cambia. Descargar uno no se audita, como hoy. _(crítico)_ (D-44.4, 008a criterio 11)
 16. **[a] El token no va como texto.** En los PDF del alumno y del entrenador, los metadatos no llevan nombres, DNI, ids ni token, y ni el token ni `AQ1:` ni `AQE1:` aparecen en ningún flujo, tampoco
     descomprimido. El QR se dibuja con el mismo contenido que devuelve la pantalla en ese momento y las mismas `OPCIONES_QR`. _(crítico)_ (RN-06, D-44.4)
-17. **[a] La hoja.** Una sola página A4 vertical con el frente y el dorso uno al lado del otro, cada uno de 54 × 85,6 mm, con su línea de corte punteada y la instrucción «Recorta por la línea punteada, pega el
-    frente y el dorso, y plastifica». Fuera de las tarjetas, «Datos al dd/mm/aaaa» (fecha de Lima, DT-9). Una tolerancia de 0,5 mm en las medidas. _(prueba obligatoria)_ (D-44.4) **[IMAGEN]**
-18. **[a] Frente del alumno.** De arriba abajo: encabezado de color con el logo, «CARNET DE ALUMNO» y la academia; foto (llena su recuadro, sin deformarse) o «Foto pendiente»; nombre; DNI completo; nivel y estado;
-    plan; horario; vigencia «Del 01/01/2027 al 31/01/2027», **sin** «(vigente hoy)» ni «(no vigente hoy)»; QR; «Muestra este QR en la entrada de la piscina» y «QR generado el …» (Lima). Letras de 5 a 9 puntos.
-    Sin matrícula, «Sin matrícula registrada»; sin QR, «QR sin generar: pide en recepción que lo generen». _(prueba obligatoria)_ (D-44.4) **[IMAGEN]**
-19. **[a] Frente del entrenador.** El mismo diseño, con «CARNET DE ENTRENADOR», foto, nombres y apellidos, DNI, «Entrenador», academia, QR y sus dos textos. Sin nivel, plan, horario ni vigencia. _(prueba
-    obligatoria)_ (D-44.2) **[IMAGEN]**
-20. **[a] Dorso.** El logo de la academia centrado, entero y sin deformarse, sobre el color del encabezado, y debajo su nombre. Es igual para alumnos y entrenadores y no lleva datos de la persona. **Sin logo no
-    hay dorso:** la hoja lleva solo el frente y la instrucción «Recorta por la línea punteada y plastifica». _(prueba obligatoria)_ (D-44.4) **[IMAGEN]**
-21. **[a] El QR se lee en papel.** Mide al menos 24 × 24 mm con su margen blanco, en negro sobre blanco. Impreso al 100 %, un celular y la lectora de recepción lo leen, también plastificado. _(prueba obligatoria la
+17. **[a] La hoja.** Una sola página A4 vertical. Arriba, centrada y a unos 20 mm del borde, la instrucción «Recorta por la línea punteada, pega el frente y el dorso, y plastifica.». Debajo, el frente y el dorso
+    lado a lado y centrados como conjunto, cada uno de 54 × 86 mm con su línea de corte a 2 mm, y 6 mm entre las dos líneas. Nada de color llega a la línea ni la pasa. No hay ningún otro texto: «Datos al …»
+    desaparece (DT-9). Tolerancia de 0,5 mm en las medidas. _(prueba obligatoria)_ (D-44.4, imagen)
+18. **[a] Frente del alumno.** Fondo muy claro. De arriba abajo:
+    - encabezado de color con el logo en un cuadro blanco redondeado y, a su derecha, «CARNET DE ALUMNO» y la academia;
+    - foto en un recuadro redondeado, que lo llena sin deformarse; sin foto, una silueta gris con el texto «Foto pendiente» (D-24, D-44.9). A su derecha, el nombre en negrita, «DNI» y el número completo en
+      negrita, y «Nivel …» con el estado en una pastilla del color de la pantalla (verde si es «Activo»);
+    - «Plan», «Horario» y «Vigencia» en dos columnas; la vigencia, «Del 01/01/2027 al 31/01/2027», **sin** «(vigente hoy)» ni «(no vigente hoy)»; y un separador punteado;
+    - el QR en un cuadro blanco con borde, centrado; «Muestra este QR en la entrada de la piscina.» y «QR generado el 28/12/2026 10:59» (Lima).
+
+    Letras de 5 a 9 puntos. Sin matrícula, «Sin matrícula registrada.»; sin QR, «QR sin generar: pide en recepción que lo generen». _(prueba obligatoria)_ (D-44.4, imagen)
+19. **[a] Frente del entrenador.** El mismo diseño, con «CARNET DE ENTRENADOR», foto o silueta, nombres y apellidos, DNI, «Entrenador», academia, QR y sus dos textos. Sin nivel, estado, plan, horario ni vigencia.
+    _(prueba obligatoria)_ (D-44.2)
+20. **[a] Dorso.** Toda la cara del color del encabezado, con las esquinas redondeadas; el logo de la academia, entero y sin deformarse, en un cuadro blanco redondeado de unos 26 mm, centrado a lo ancho y algo por
+    encima del centro; y debajo, el nombre de la academia en blanco. Es igual para alumnos y entrenadores y no lleva datos de la persona. **Sin logo no hay dorso** (P-2): la hoja lleva solo el frente, centrado, y
+    la instrucción «Recorta por la línea punteada y plastifica.». _(prueba obligatoria)_ (D-44.4, imagen)
+21. **[a] El QR se lee en papel.** Mide al menos 25 × 25 mm con su margen blanco, en negro sobre blanco. Impreso al 100 %, un celular y la lectora de recepción lo leen, también plastificado. _(prueba obligatoria la
     medida; la lectura, revisor y Bryan al probar)_ (HU-13)
 22. **[a] Textos que no caben.** Un nombre de 80 caracteres, un plan largo, un horario de cinco días con horas distintas o una academia de nombre largo se acortan con «...» dentro de su lugar: nada se
     sale de la tarjeta, tapa el QR ni crea otra página. Todo texto pasa por `textoParaPdf`. Una foto o un logo que no se puede dibujar no rompe el PDF. _(prueba obligatoria)_
@@ -174,11 +182,11 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
 37. **[b] Sesión y abandono.** Al recibir el turno se vuelve a comprobar la sesión: si mientras esperaba desactivaron a S, cerraron su sesión o suspendieron la academia, recibe el error de una petición nueva,
     sin archivo ni auditoría. Las fotos se leen con la transacción ya cerrada, de una en una. El archivo vive solo en memoria. Si el cliente corta, se deja de leer y se libera el turno; uno que deja de
     recibir pierde la conexión en 30 s como mucho. _(crítico)_ (044 criterios 2 y 13)
-38. **[b] Lo que falta no detiene la descarga.** Sin foto, o con una foto que no se puede leer, la tarjeta sale con «Foto pendiente»; sin QR, con «QR sin generar: pide en recepción que lo generen». Una lectura del
+38. **[b] Lo que falta no detiene la descarga.** Sin foto, o con una foto que no se puede leer, la tarjeta sale con la silueta y «Foto pendiente»; sin QR, con «QR sin generar: pide en recepción que lo generen». Una lectura del
     almacén de más de 15 s cuenta como no disponible; a la tercera, 500 y se libera el turno. El registro técnico anota solo la academia y el tipo del error. _(prueba obligatoria)_ (D-44.9)
-39. **[b] Las hojas.** A4 vertical, tarjetas a tamaño real en 3 columnas × 3 filas, centradas, con sus líneas de corte: una hoja con hasta 9 frentes y, en la siguiente, los dorsos de esas mismas tarjetas, con las
+39. **[b] Las hojas.** A4 vertical, tarjetas a tamaño real en 3 columnas × 3 filas, centradas, con sus líneas de corte a 2 mm; las vecinas comparten la línea, porque separadas no caben 9 con márgenes imprimibles (DT-14): una hoja con hasta 9 frentes y, en la siguiente, los dorsos de esas mismas tarjetas, con las
     columnas en espejo, para que al imprimir a doble cara por el borde largo cada dorso caiga detrás de su frente. Con 10 carnets son 4 hojas: 9 frentes, 9 dorsos, 1 frente (arriba a la izquierda) y 1 dorso (arriba a la
-    derecha). En el margen de los frentes: «Imprime a doble cara, por el borde largo, en tamaño real (100 %)» y «Datos al …». _(prueba obligatoria)_ (D-44.9) **[IMAGEN]**
+    derecha). En el margen de los frentes: «Imprime a doble cara, por el borde largo, en tamaño real (100 %)». Sin «Datos al …». _(prueba obligatoria)_ (D-44.9)
 40. **[b] Academia sin logo.** El archivo trae solo hojas de frentes, y el resumen lo dice (`conDorso: false`). _(prueba obligatoria)_ (D-44.4)
 
 ### 047b · H. Pantalla y cierre
@@ -263,7 +271,8 @@ resumenDeCarnetsSchema      { mes: 'AAAA-MM', alumnos, entrenadores, sinFoto, si
 
 ## Impacto en especificaciones anteriores
 
-- **008a:** cambia DR-1 (tarjeta horizontal en grises → vertical, con frente y dorso) y el dibujo del criterio 11. DR-2 («Datos al») y DR-3 (DNI completo) siguen. Rutas, permisos, `contenidoQr` y metadatos no cambian.
+- **008a:** cambia DR-1 (tarjeta horizontal en grises → vertical, con frente y dorso) y el dibujo del criterio 11. **Cambia DR-2:** el PDF ya no dice «Datos al dd/mm/aaaa», porque la hoja aprobada no lo lleva; lo demás de DR-2 sigue (los datos son los del día de la
+  descarga y el QR sirve aunque cambien). DR-3 (DNI completo) sigue. Rutas, permisos, `contenidoQr` y metadatos no cambian.
 - **008b:** `reemplazarFotoDelAlumno` pasa a apoyarse en una función común, sin cambiar lo que se ve desde fuera; `DialogoFoto` acepta un tercer destino.
 - **022b (criterio 31):** el logo del PDF pasa del cuadro de 6 mm al encabezado nuevo y al dorso.
 - **035:** su «fuera de alcance» («foto y carnet en PDF del entrenador») deja de valer (D-44.2), y su criterio 3 tiene la excepción del criterio 8 (D-45.11). El escáner, el día y «Mi QR» no cambian.
@@ -289,10 +298,10 @@ En commits «Pruebas protegidas (047a|047b): …», antes del código y con la d
 - `T/asistencia-entrenadores/token-fuera-de-sitio.test.ts`: solo pide rutas de `asistencias-entrenadores`, que siguen sin devolver el token. La excepción de D-45.11 se prueba en un archivo nuevo (criterio 8).
 - `T/aprobaciones/lo-que-no-lleva.test.ts`: su inventario es de `/api/mis-alumnos`, `/api/mi-horario` y `/api/mis-propuestas`; las rutas nuevas tienen otro prefijo (DT-3). El criterio 7 prueba lo mismo para ellas.
 - `T/panel-alumno/inventario-de-escrituras.test.ts`: ninguna escritura nueva deja pasar al alumno.
-- Las de `T/carnet/` (`carnet-pdf`, `carnet-permisos`, `carnet-404-aislamiento`, `carnet-contenido`, `carnet-foto`, `qr-*`, `foto-panel-*`) y `T/datos-alumno/se-ve-en-todas-partes.test.ts` (lee el DNI y el nombre
-  en el texto del PDF): tienen que pasar **sin tocarlas**.
+- Las de `T/carnet/` (`carnet-pdf`, `carnet-permisos`, `carnet-404-aislamiento`, `carnet-contenido`, `carnet-foto`, `qr-*`, `foto-panel-*`): tienen que pasar **sin tocarlas**. También `T/datos-alumno/se-ve-en-todas-partes.test.ts`
+  (042), que no es protegida pero busca el DNI y los apellidos en el texto del PDF (DT-13).
 
-**No protegidas que se ajustan:** `backend/src/modulos/alumnos/pdf/carnet-pdf.test.ts` (fija el dibujo anterior), `scripts/test/integracion/migraciones.test.mjs`, `Lista.test.tsx`, `MiQr.test.tsx` y las capturas de
+**No protegidas que se ajustan:** `backend/src/modulos/alumnos/pdf/carnet-pdf.test.ts` (fija el dibujo anterior y «Datos al …»), `scripts/test/integracion/migraciones.test.mjs`, `Lista.test.tsx`, `MiQr.test.tsx` y las capturas de
 `e2e/capturas/pantallas.ts`.
 
 ## Riesgos aceptados
@@ -301,9 +310,10 @@ En commits «Pruebas protegidas (047a|047b): …», antes del código y con la d
   descargado no se puede proteger ni borrar; si se pierde, se regenera el QR de cada alumno.
 - **La secretaria ve el QR del entrenador** y podría marcar por él. Ya podía registrarlo a mano (035), siempre con su nombre en la auditoría de lo que registra.
 - **La foto del entrenador no la revisa nadie** (D-44.2). El personal puede cambiarla y queda quién la puso.
-- **Datos que envejecen en el papel:** estado, plan, horario y vigencia son los del día de la descarga; el QR sigue sirviendo (DR-2 de la 008).
+- **Datos que envejecen en el papel:** estado, plan, horario y vigencia son los del día de la descarga, y el papel ya no dice de qué día son. La vigencia impresa ayuda a notarlo y el QR sigue sirviendo.
 - **Partes calculadas en cada descarga:** con más de 180 carnets, un pago entre dos partes puede repetir o saltar a alguien; se imprime el suyo aparte.
-- **Doble cara desalineada:** una impresora puede correrse 1 o 2 mm. El color del dorso sobresale 1 mm de la línea de corte para que no quede un borde blanco.
+- **Doble cara desalineada:** una impresora puede correrse 1 o 2 mm. Los 2 mm blancos hasta la línea de corte lo absorben: el dorso puede quedar algo descentrado, sin cortarse.
+- **La letra del PDF no es la de la pantalla** (DT-13): se parece, pero no es idéntica a la imagen aprobada. Bryan lo ve en los PDF de ejemplo antes de unir la 047a.
 - **La cola es por proceso,** como en la 033. **La foto de un entrenador que se va** queda guardada, como las demás (retención pendiente antes de producción, DR-18 de la 005).
 
 ## Decisiones
@@ -317,15 +327,20 @@ Técnicas, tomadas al especificar; la alternativa descartada está en `plan.md`.
 - **DT-5.** La lista de entrenadores lleva miniaturas de 160 píxeles; el carnet, la foto guardada; el lote, fotos de 300 píxeles.
 - **DT-6.** Solo entrenadores activos, como en las listas de la 035: un desactivado no marca ni necesita carnet.
 - **DT-7.** 180 por archivo, en partes, con cola propia de los límites de la 044.
-- **DT-8.** 54 × 85,6 mm (D-44 escribe «5,4 × 8,6 cm» y, en su tabla, «54 × 85,6 mm»): es la medida de una tarjeta bancaria y de las fundas para plastificar.
-- **DT-9.** «Datos al …» queda en la hoja, fuera de la tarjeta: D-44.4 no lo pone en el frente y DR-2 de la 008 sigue vigente.
-- **DT-10.** El logo va dentro de un cuadro blanco también en el dorso, como en la pantalla, para que se vea cualquier logo sobre el color. **[IMAGEN]**
+- **DT-8.** 54 × 86 mm: la imagen aprobada dice «tamaño real 5,4 × 8,6 cm», y manda sobre los 85,6 mm de la tabla de D-44.
+- **DT-9.** Sin «Datos al …» en ninguna hoja, como en la imagen. Cambia DR-2 de la 008.
+- **DT-10.** El logo va dentro de un cuadro blanco también en el dorso, como confirma la imagen: así se ve cualquier logo sobre el color.
 - **DT-11.** `GET` para la descarga, aunque escriba la auditoría, como la 044.
 - **DT-12.** El símbolo de Mybra Tech va en el código del servidor como PNG; `pdfkit` no lee WEBP ni SVG. **[LOGO]**
+- **DT-13.** El PDF usa Helvetica, como hoy, y no la letra de la pantalla (Plus Jakarta Sans). Con una letra incrustada, el PDF guarda números de dibujo en vez de letras: las pruebas que leen el DNI y el nombre
+  fallarían, y las protegidas que buscan el token como texto pasarían sin comprobar nada.
+- **DT-14.** En el lote, las tarjetas vecinas comparten la línea de corte.
 
 ## Preguntas abiertas
 
-- **P-1. La imagen del carnet impreso.** Falta el archivo con el frente y el dorso que aprobaste. **Propuesta:** adjuntarla en el chat; la sesión la compara con los criterios 17 a 20 y 39 y ajusta lo que difiera.
-  **Mientras tanto:** se construye lo que no es dibujo. Si no se puede conseguir, se dibuja con el texto de D-44 y Bryan aprueba un PDF de ejemplo antes de unir la 047a.
+- **P-2. Una academia que todavía no subió su logo, ¿imprime dorso?** En la imagen aprobada el dorso lleva las olas, el dibujo que hoy sale cuando no hay logo; pero D-44 punto 4 dice «sin logo, solo el frente».
+  **Propuesta:** solo el frente. En cuanto la academia suba su logo, sale con dorso. **Mientras tanto:** se construye así (criterios 20 y 40).
+
+**Cerrada:** P-1, la imagen del carnet impreso. Llegó el 30/12/2026 y los criterios 17 a 21 y 39 ya la siguen.
 
 El archivo del logo de Mybra Tech ya está pedido en D-45 punto 4 (criterio 23).

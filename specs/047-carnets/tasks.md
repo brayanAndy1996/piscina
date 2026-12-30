@@ -2,7 +2,8 @@
 
 Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es `backend/test/integracion`; M es `backend/src/modulos`; W es `frontend/src/modulos`.
 
-**Antes de empezar:** la spec aprobada por Bryan y el lote 046 en `main`. **Antes de T11:** la imagen del carnet impreso (P-1) y los criterios marcados **[IMAGEN]** ajustados. El criterio 23 espera el logo de Mybra Tech.
+**Antes de empezar:** la spec aprobada por Bryan y el lote 046 en `main`. El dibujo sigue [`carnet-aprobado.webp`](carnet-aprobado.webp). El criterio 23 espera el logo de Mybra Tech, y la
+respuesta a P-2 (dorso sin logo) solo afecta a los criterios 20 y 40.
 
 ## 047a · Carnet del entrenador y carnet impreso
 
@@ -21,7 +22,8 @@ Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es 
       `scripts/test/integracion/migraciones.test.mjs`
 - [ ] T9 · backend · Módulo `carnets`: lecturas (criterios 3 a 8). `M/carnets/`, módulo raíz, `M/caja/head-sin-ruta.ts`, `M/alumnos/foto-como-data.ts`
 - [ ] T10 · backend · Las dos rutas de foto y su auditoría (criterios 9 a 14). `M/carnets/foto-entrenador.service.ts`, `backend/src/comun/http/cuerpo-imagen.ts` y su unitaria, `M/consulta-auditoria/dominio/catalogo.ts`
-- [ ] T11 · backend · **[IMAGEN]** La tarjeta y la hoja, para el alumno y el entrenador, con sus unitarias (criterios 15 a 24). `M/alumnos/pdf/tarjeta.ts`, `carnet-pdf.ts`, `carnet-pdf.test.ts`; `simbolo-mybra-tech.ts`
+- [ ] T11 · backend · La tarjeta y la hoja según la imagen aprobada y las medidas de `plan.md`, para el alumno y el entrenador, con sus unitarias (criterios 15 a 24). `M/alumnos/carnet.service.ts` (sin
+      `fechaDatos`), `M/alumnos/pdf/tarjeta.ts`, `carnet-pdf.ts`, `carnet-pdf.test.ts`; `simbolo-mybra-tech.ts`
       **[LOGO]**. Entrega dos PDF de ejemplo, con y sin logo, para que Bryan los imprima. Los datos son inventados y los PDF no se suben al repositorio
 - [ ] T12 · frontend · «Mi carnet» del entrenador, «Carnets de entrenadores» y el diálogo de la foto, con pruebas de componentes (criterios 25 a 27). `W/carnet/`, `W/foto/`, `W/panel-entrenador/MiQr.tsx`,
       `W/alumnos/PaginaAlumnos.tsx`, rutas de la aplicación
@@ -32,8 +34,8 @@ Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es 
   - el token en la lista, los errores, el registro técnico, la auditoría o como texto del PDF; el QR viejo después de regenerar;
   - la foto: políglotas, imágenes cortadas o enormes, EXIF con GPS, cuerpo sin permiso, dos primeras fotos a la vez, desactivar mientras sube, `COMMIT` incierto en la primera foto, el almacén que falla al guardar o al borrar;
   - la foto del entrenador en una respuesta donde no toca; que la refactorización no cambie nada de la foto del alumno
-- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor mide la tarjeta y el QR en el PDF (criterios 17 y 21)
-- [ ] T16 · documentador · Criterio 28 y cierre. `docs/arquitectura.md`, guías, `specs/backlog.md` (con el orquestador)
+- [ ] T15 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor mide la tarjeta y el QR en el PDF y lo compara con la imagen aprobada (criterios 17 a 21)
+- [ ] T16 · documentador · Criterio 28 y cierre. `docs/arquitectura.md`, guías (la de Windows todavía describe la tarjeta de 85,6 × 54 mm y «Datos al»), `specs/backlog.md` (con el orquestador)
 
 ## 047b · Descargar todos los carnets
 
