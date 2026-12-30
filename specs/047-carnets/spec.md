@@ -6,13 +6,13 @@
 - **Se apoya en:** [008](../008-carnet-qr/spec.md) (carnet, PDF y foto), [022](../022-logo-academia/spec.md) (logo), [025](../025-lista-alumnos/spec.md) (lista de alumnos),
   [035](../035-asistencia-entrenadores/spec.md) (QR del entrenador), [036](../036-auditoria-avanzada/spec.md) (catálogo) y [044](../044-reporte-inscripciones-en-linea/spec.md) (descarga con imágenes).
 - **Ruta crítica:** en parte. DNI, fotos (muchas de menores) y QR que salen del sistema en un archivo; permisos, aislamiento entre academias y auditoría. El dibujo y las pantallas, no.
-- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). Sin implementar: falta el lote 046 en `main`.
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). La 047a está en implementación.
 - **Antes de implementar:** el lote [046](../046-ajustes-marca-y-pagos/ajustes.md) unido a `main`. Cambia `VistaCarnet`, el inicio del panel y los textos de marca que esta historia vuelve a tocar.
 
 - **Diseño aprobado por Bryan:** [`carnet-aprobado.webp`](carnet-aprobado.webp) (hoja A4, frente y dorso), con el nombre, el DNI y el QR tapados porque el repositorio es público. Manda sobre el texto de los
   criterios 17 a 20, salvo las olas donde no hay logo: en el frente va el símbolo de Mybra Tech (23, D-44.11) y el dorso no se imprime (20, P-2).
 
-> **[LOGO]** Lo que depende del archivo del logo de Mybra Tech (046, cambio 5; D-45 punto 4), que todavía no ha llegado.
+> **[LOGO]** El logo de Mybra Tech (046, cambio 5) ya está en `main`: `frontend/src/assets/mybratech-simbolo.png`. El criterio 23 ya no espera nada.
 
 ## Objetivo
 
