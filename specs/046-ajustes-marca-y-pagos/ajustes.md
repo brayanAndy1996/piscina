@@ -73,4 +73,4 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
 - [x] Cambios 1 a 4 en la web (`frontend`).
 - [ ] Cambio 5 (`frontend`), cuando llegue el logo.
 - [x] Documentación con la marca nueva (`documentador`).
-- [ ] Revisión y suite completa (`revisor`, `tester`).
+- [x] Revisión y suite completa (`revisor`, `tester`); se repite lo tocado al llegar el cambio 5.
