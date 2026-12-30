@@ -4,8 +4,6 @@ import type { TransaccionAcademia } from '../../infraestructura/prisma';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { type DependenciasDeLaFoto, reemplazarFoto } from './reemplazo-de-foto';
 
-export type { DependenciasDeLaFoto } from './reemplazo-de-foto';
-
 export interface PedidoDeFoto {
   readonly academiaId: string;
   readonly alumnoId: string;

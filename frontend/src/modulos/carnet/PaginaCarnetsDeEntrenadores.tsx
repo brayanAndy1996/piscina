@@ -140,6 +140,8 @@ function ContenidoCarnets() {
           <DialogoCambiarQr
             entrenador={abierto.entrenador}
             alCerrar={() => volverAlCarnet()}
+            // Igual que al abrir un carnet: la lista se vuelve a pedir y, si responde 403, no queda ningún dato.
+            alQuedarSinPermiso={() => void cliente.invalidateQueries({ queryKey: claves.entrenadores })}
             alCambiar={() => {
               void cliente.invalidateQueries({ queryKey: claves.todas });
               volverAlCarnet(

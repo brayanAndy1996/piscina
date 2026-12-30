@@ -266,4 +266,27 @@ describe('«Carnets de entrenadores» (criterios 26 y 27)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('45678912');
   });
+
+  it('un 403 al cambiar su QR deja la pantalla sin ningún dato', async () => {
+    let permitido = true;
+    servidor('ADMIN', {
+      [RUTA_LISTA]: () =>
+        permitido ? { estado: 200, cuerpo: { entrenadores: [enLista()] } } : error('SIN_PERMISO', 403),
+      [RUTA_UNO]: () => ({ estado: 200, cuerpo: carnet() }),
+      [`POST /api/asistencias-entrenadores/entrenadores/${ID}/qr`]: () => {
+        permitido = false;
+        return error('SIN_PERMISO', 403);
+      },
+    });
+    mostrar('/panel/carnets-de-entrenadores');
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Ver carnet de Mario Castro Vega' }));
+    await usuario.click(await screen.findByRole('button', { name: 'Cambiar su QR' }));
+    const dialogo = screen.getByRole('dialog', { name: 'Cambiar su QR' });
+    await usuario.type(within(dialogo).getByLabelText('Motivo'), 'Compartió una foto');
+    await usuario.click(within(dialogo).getByRole('button', { name: 'Cambiar QR' }));
+    expect(await screen.findByText('No tienes permiso para ver los carnets de entrenadores.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('45678912');
+  });
 });
