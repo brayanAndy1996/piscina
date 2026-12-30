@@ -2,7 +2,7 @@
 
 - **Método:** lote de ajustes (D-38). Sin `spec.md`, `plan.md` ni `tasks.md`.
 - **Fuente:** D-44, puntos 1, 3, 5, 8 y 11. El sistema no está lanzado: no hay datos que migrar.
-- **Estado:** **aprobado por Bryan el 29/12/2026** (D-45). El cambio 5 espera el archivo del logo.
+- **Estado:** **aprobado por Bryan el 29/12/2026** (D-45). El logo llegó el 30/12/2026 y el cambio 5 está hecho: las pruebas protegidas, en `4987807`, y el código, en `92b9938`.
 
 ## Cambios
 
@@ -71,6 +71,6 @@ ruta nueva. Si al implementar alguno necesita una ruta, un permiso o una lectura
 - [x] Pruebas protegidas con la marca nueva (`test-writer`).
 - [x] Cambio 1 en el servidor (orquestador).
 - [x] Cambios 1 a 4 en la web (`frontend`).
-- [ ] Cambio 5 (`frontend`), cuando llegue el logo.
+- [x] Cambio 5 (`frontend`), con el logo que llegó el 30/12/2026 (`92b9938`).
 - [x] Documentación con la marca nueva (`documentador`).
 - [x] Revisión y suite completa (`revisor`, `tester`); se repite lo tocado al llegar el cambio 5.
