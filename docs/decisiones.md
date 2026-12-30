@@ -1007,3 +1007,17 @@ dos preguntas. Precisa la D-45, puntos 5 y 7.
    suma en la cifra de consumo que se muestra.
 2. «Reintentar un pago rechazado» vale solo sobre **la misma solicitud** (con su enlace o en recepción). Un formulario
    nuevo con el mismo DNI cuenta como persona nueva.
+
+
+## D-48. Apariencia por academia: franja, colores e imágenes de fondo
+
+**Fecha:** 30/12/2026. Bryan aprobó la especificación [048](../specs/048-apariencia-academia/spec.md) con las propuestas a
+sus seis preguntas. Precisa la D-44, puntos 6 y 7, y la D-45, punto 13.
+
+1. La franja del color de encabezados es una banda de 8 px en el borde superior, sin texto, en todas las academias (en aqua
+   si no eligieron color).
+2. El texto sobre un color es siempre blanco: un color claro que no se lea no se guarda, y se ofrece un tono más oscuro.
+3. Los colores por defecto son los de hoy (`#0b7a7e`), fijos en el sistema, sin pantalla para cambiarlos en todas a la vez.
+4. En la inscripción y el seguimiento el formulario va sobre un panel liso y la imagen se ve alrededor.
+5. Una imagen pequeña o de otra forma se acepta con un aviso; solo se rechaza si mide menos de 100 px por lado.
+6. Las barras de progreso, los anillos y el punto de «pendiente» siguen en aqua.

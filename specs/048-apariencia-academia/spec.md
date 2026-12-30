@@ -5,7 +5,7 @@
   (nombre corto), RN-22 y RNF-06 (auditoría). Cambia la DR-3 de la 021.
 - **Ruta crítica:** en parte. Aislamiento entre academias, permiso exclusivo del Superadmin, subida de imágenes y su entrega
   sin sesión. Cómo se ven las pantallas no es crítico.
-- **Estado:** borrador. Falta la respuesta a P-1 a P-6 (al final).
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con las propuestas a P-1 a P-6 (D-48). Se implementa después de la 047.
 
 ## Objetivo
 
@@ -324,21 +324,4 @@ usan la API y la web.
 
 ## Preguntas abiertas
 
-- **P-1. ¿Cómo es la franja (D-45.13)?** Propuesta: una banda delgada de 8 px, de lado a lado, en el borde superior de la
-  página, sin texto encima. Se ve en todas las academias: las que no eligieron color la llevan en el aqua de hoy. Alternativa:
-  pintar todo el encabezado, con el nombre y el teléfono en blanco.
-- **P-2. ¿Y si el color de la academia es claro (amarillo, celeste)?** Propuesta: el texto encima es siempre blanco, así que un
-  color claro no se puede guardar, y la pantalla ofrece «Usar un tono más oscuro» con el más parecido que sí se lee.
-  Alternativa: aceptar colores claros con texto oscuro en los botones; los enlaces seguirían sin leerse sobre el fondo claro.
-- **P-3. «Los colores por defecto para todas» (D-44.6), ¿son los de hoy?** Propuesta: sí, el aqua actual (`#0b7a7e`), fijo en
-  el sistema. Cada academia lo usa mientras no se le elija otro. No hay una pantalla para cambiar el color por defecto de todas
-  a la vez.
-- **P-4. ¿Cuánto se ve la imagen en la inscripción y el seguimiento?** Propuesta: el formulario va sobre un panel liso y la
-  imagen se ve alrededor. En el ingreso se ve casi toda; en una computadora, a los lados; en el celular, la inscripción y el
-  seguimiento solo la dejan ver en los bordes. Alternativa: sin panel, con un velo muy fuerte: la imagen se vería en todo el
-  fondo, pero casi borrada.
-- **P-5. ¿Se rechaza una imagen pequeña o de la forma equivocada?** Propuesta: no; se avisa y el Superadmin decide, porque los
-  tamaños de la D-44 son sugeridos. Solo se rechaza la que mide menos de 100 píxeles por lado, como en el logo.
-- **P-6. ¿Las barras de progreso, los anillos y el punto de «pendiente», hoy en aqua claro, cambian con la academia?**
-  Propuesta: no. La D-44 nombra botones, enlaces, menú activo y encabezados. Con un color muy distinto puede quedar algún
-  detalle aqua en el panel; si molesta al probarlo, va en un lote de ajustes.
+Ninguna. P-1 a P-6 se resolvieron como se proponía (D-48).

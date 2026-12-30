@@ -1,7 +1,7 @@
 # 048 · Tareas
 
-Cada tarea indica su rol y los criterios de aceptación que cubre. `spec.md` está en borrador: ninguna empieza sin la aprobación
-de Bryan (P-1 a P-6).
+Cada tarea indica su rol y los criterios de aceptación que cubre. `spec.md` aprobada el 30/12/2026 (D-48): ninguna empieza antes de que la 047
+esté en `main`.
 
 ## 048a · Colores (después de unir la 047)
 
