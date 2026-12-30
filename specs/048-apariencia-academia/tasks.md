@@ -1,7 +1,7 @@
 # 048 · Tareas
 
-Cada tarea indica su rol y los criterios de aceptación que cubre. `spec.md` aprobada el 30/12/2026 (D-48): ninguna empieza antes de que la 047
-esté en `main`.
+Cada tarea indica su rol y los criterios de aceptación que cubre. `spec.md` aprobada el 30/12/2026 (D-48): se implementa en paralelo con la 047
+desde el 30/12; solo lo del carnet (criterios 16 y 17) espera a que la 047 esté en `main`, y la 048 se une después de ella.
 
 ## 048a · Colores (después de unir la 047)
 

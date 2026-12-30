@@ -5,7 +5,8 @@
   (nombre corto), RN-22 y RNF-06 (auditoría). Cambia la DR-3 de la 021.
 - **Ruta crítica:** en parte. Aislamiento entre academias, permiso exclusivo del Superadmin, subida de imágenes y su entrega
   sin sesión. Cómo se ven las pantallas no es crítico.
-- **Estado:** **aprobada por Bryan el 30/12/2026**, con las propuestas a P-1 a P-6 (D-48). Se implementa después de la 047.
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con las propuestas a P-1 a P-6 (D-48). Se implementa en paralelo con la 047; los criterios 16 y 17 (carnet) esperan a que
+  esté en `main`.
 
 ## Objetivo
 
