@@ -8,7 +8,7 @@ import {
   type EstadoConCarnet,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { fechaCortaEnLima, hoyEnLima } from '../../comun/fechas';
+import { hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import { BaseDatos } from '../../infraestructura/prisma';
@@ -58,7 +58,7 @@ interface FilaParaRegenerar {
   misma_clave: boolean;
 }
 
-/** El carnet leído, con el instante en que se leyó (el PDF escribe «Datos al …» con él). */
+/** El carnet leído, con el instante en que se leyó (la fecha de creación del PDF). */
 interface CarnetLeido {
   readonly carnet: Carnet;
   readonly ahora: Date;
@@ -104,7 +104,6 @@ export class CarnetService {
     return this.generador.generar({
       carnet,
       contenidoQr: carnet.qr?.contenido ?? null,
-      fechaDatos: fechaCortaEnLima(ahora),
       generadoEn: ahora,
       logo,
     });
