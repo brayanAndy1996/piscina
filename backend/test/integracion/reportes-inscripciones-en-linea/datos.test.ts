@@ -231,7 +231,7 @@ describe('044: qué datos salen y ninguno más (criterio 10)', () => {
     expect(entradas.filter((x) => x.nombre.startsWith('xl/media/') && x.contenido.length > 0)).toHaveLength(4);
     expect(halladosEnElZip(entradas, prohibidos())).toEqual([]);
     expect(entradas.map((x) => x.nombre).filter((nombre) => /comment|custom/i.test(nombre))).toEqual([]);
-    expect([libro.creator, libro.lastModifiedBy]).toEqual(['AquaGestión', 'AquaGestión']);
+    expect([libro.creator, libro.lastModifiedBy]).toEqual(['Mybra Tech', 'Mybra Tech']);
     const textos: string[] = [];
     for (const fila of filasDe(hoja))
       for (const celda of fila.celdas) {

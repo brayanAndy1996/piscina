@@ -16,7 +16,7 @@ export function Inicio() {
 
   return (
     <TarjetaCentrada>
-      <h1 className="titulo-pagina text-center">AquaGestión</h1>
+      <h1 className="titulo-pagina text-center">Mybra Tech</h1>
       <p
         role="status"
         aria-live="polite"

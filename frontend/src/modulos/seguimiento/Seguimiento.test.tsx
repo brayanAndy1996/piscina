@@ -55,7 +55,7 @@ let urls: ReturnType<typeof simularUrlLocal>;
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  document.title = 'AquaGestión';
+  document.title = 'Mybra Tech';
   urls = simularUrlLocal();
 });
 
@@ -95,7 +95,7 @@ describe('Página de seguimiento con el enlace (criterio 44)', () => {
     expect(sessionStorage).toHaveLength(0);
     expect(document.cookie).not.toContain(TOKEN);
     expect(document.title).not.toContain(TOKEN);
-    expect(document.title).toBe('Seguimiento de tu solicitud · AquaGestión');
+    expect(document.title).toBe('Seguimiento de tu solicitud · Mybra Tech');
   });
 
   it('la clave de la consulta vive solo en la memoria y se descarta al salir de la página', async () => {
@@ -114,7 +114,7 @@ describe('Página de seguimiento con el enlace (criterio 44)', () => {
     // Sin `persistQueryClient` nada va al almacenamiento, y la entrada con el token se descarta de la memoria.
     await waitFor(() => expect(cliente.getQueryCache().findAll({ queryKey: ['seguimiento'] })).toHaveLength(0));
     expect(localStorage).toHaveLength(0);
-    expect(document.title).toBe('AquaGestión');
+    expect(document.title).toBe('Mybra Tech');
   });
 
   it('una solicitud vencida o cancelada muestra solo ese estado, sin fecha límite', async () => {

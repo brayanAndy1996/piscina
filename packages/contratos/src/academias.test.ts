@@ -51,8 +51,8 @@ describe('nombreCortoSchema (criterio 49)', () => {
     expect(nombreCortoSchema.safeParse(entrada).success).toBe(false);
   });
 
-  it('rechaza las 23 palabras reservadas, también con mayúsculas y espacios', () => {
-    expect(PALABRAS_RESERVADAS).toHaveLength(23);
+  it('rechaza las 24 palabras reservadas, también con mayúsculas y espacios', () => {
+    expect(PALABRAS_RESERVADAS).toHaveLength(24);
     for (const palabra of PALABRAS_RESERVADAS) {
       expect(nombreCortoSchema.safeParse(palabra).success, palabra).toBe(false);
       expect(nombreCortoSchema.safeParse(` ${palabra.toUpperCase()} `).success, palabra).toBe(false);

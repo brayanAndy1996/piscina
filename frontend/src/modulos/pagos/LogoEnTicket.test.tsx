@@ -71,6 +71,6 @@ describe('logo en el ticket (criterio 33)', () => {
     expect(ticket.querySelector('img')).toBeNull();
     expect(ticket.querySelector('header span')).toBeNull();
     expect(within(ticket).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
-    expect(within(ticket).getByText('Teléfono: 987654321')).toBeInTheDocument();
+    expect(within(ticket).getByText('Contáctanos: 987654321')).toBeInTheDocument();
   });
 });

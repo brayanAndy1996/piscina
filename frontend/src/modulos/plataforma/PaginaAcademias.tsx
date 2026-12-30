@@ -2,6 +2,7 @@ import type { AcademiaResumen } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { DialogoAdministradores } from './DialogoAdministradores';
 import { DialogoReactivar, DialogoSuspender } from './DialogosAcademia';
+import { DialogoEnlaces } from './DialogoEnlaces';
 import { FormularioNuevaAcademia } from './FormularioNuevaAcademia';
 import { formatearFecha } from '../../lib/fechas';
 import {
@@ -20,9 +21,10 @@ type Accion =
   | { tipo: 'nueva' }
   | { tipo: 'suspender'; academia: AcademiaResumen }
   | { tipo: 'reactivar'; academia: AcademiaResumen }
-  | { tipo: 'administradores'; academia: AcademiaResumen };
+  | { tipo: 'administradores'; academia: AcademiaResumen }
+  | { tipo: 'enlaces'; academia: AcademiaResumen };
 
-/** `/plataforma/academias`: las academias de la plataforma y sus acciones (crear, suspender, reactivar). */
+/** `/plataforma/academias`: las academias de la plataforma y sus acciones (crear, suspender, reactivar, ver sus enlaces). */
 export function PaginaAcademias() {
   const navegar = useNavigate();
   const sesion = useSesionPlataforma();
@@ -42,7 +44,7 @@ export function PaginaAcademias() {
           <div className="flex min-w-0 items-center gap-3">
             <Distintivo />
             <div className="min-w-0">
-              <p className="text-lg leading-tight font-bold text-noche">AquaGestión · Plataforma</p>
+              <p className="text-lg leading-tight font-bold text-noche">Mybra Tech · Plataforma</p>
               {sesion.data ? (
                 <p className="truncate text-etiqueta text-pizarra">{sesion.data.superadmin.correo}</p>
               ) : null}
@@ -74,11 +76,20 @@ export function PaginaAcademias() {
             alSuspender={(academia) => setAccion({ tipo: 'suspender', academia })}
             alReactivar={(academia) => setAccion({ tipo: 'reactivar', academia })}
             alAdministradores={(academia) => setAccion({ tipo: 'administradores', academia })}
+            alEnlaces={(academia) => setAccion({ tipo: 'enlaces', academia })}
           />
         </div>
       </main>
 
-      {accion?.tipo === 'nueva' ? <FormularioNuevaAcademia alCerrar={() => setAccion(null)} /> : null}
+      {accion?.tipo === 'nueva' ? (
+        <FormularioNuevaAcademia
+          alCerrar={() => setAccion(null)}
+          alCrear={(academia) => setAccion({ tipo: 'enlaces', academia })}
+        />
+      ) : null}
+      {accion?.tipo === 'enlaces' ? (
+        <DialogoEnlaces academia={accion.academia} alCerrar={() => setAccion(null)} />
+      ) : null}
       {accion?.tipo === 'suspender' ? (
         <DialogoSuspender academia={accion.academia} alCerrar={() => setAccion(null)} />
       ) : null}
@@ -97,9 +108,10 @@ interface PropiedadesLista {
   alSuspender: (academia: AcademiaResumen) => void;
   alReactivar: (academia: AcademiaResumen) => void;
   alAdministradores: (academia: AcademiaResumen) => void;
+  alEnlaces: (academia: AcademiaResumen) => void;
 }
 
-function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores }: PropiedadesLista) {
+function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores, alEnlaces }: PropiedadesLista) {
   if (consulta.isPending) {
     return <Cargando texto="Cargando academias…" textoVisible />;
   }
@@ -129,6 +141,7 @@ function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores 
             alSuspender={alSuspender}
             alReactivar={alReactivar}
             alAdministradores={alAdministradores}
+            alEnlaces={alEnlaces}
           />
         </li>
       ))}
@@ -141,9 +154,10 @@ interface PropiedadesFila {
   alSuspender: (academia: AcademiaResumen) => void;
   alReactivar: (academia: AcademiaResumen) => void;
   alAdministradores: (academia: AcademiaResumen) => void;
+  alEnlaces: (academia: AcademiaResumen) => void;
 }
 
-function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores }: PropiedadesFila) {
+function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores, alEnlaces }: PropiedadesFila) {
   const suspendida = academia.estado === 'SUSPENDIDA';
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -172,6 +186,14 @@ function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores }:
           className={ESTILO_BOTON.secundario}
         >
           Administradores
+        </button>
+        <button
+          type="button"
+          onClick={() => alEnlaces(academia)}
+          aria-label={`Enlaces de ${academia.nombre}`}
+          className={ESTILO_BOTON.secundario}
+        >
+          Enlaces
         </button>
         {suspendida ? (
           <button

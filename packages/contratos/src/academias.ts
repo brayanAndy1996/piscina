@@ -18,6 +18,7 @@ export const PALABRAS_RESERVADAS = [
   'inscripcion',
   'login',
   'logout',
+  'mybratech',
   'plataforma',
   'public',
   'publico',

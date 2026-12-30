@@ -3,7 +3,9 @@ import { esErrorDeApi } from '../api/cliente';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, useAcademiaPublica } from '../modulos/sesion/hooks';
 import { mensajeGeneral } from '../lib/errores';
 import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../lib/foco-a-la-vista';
+import { useLogoCargado } from '../lib/logo';
 import { MarcaAcademia } from './MarcaAcademia';
+import { PieMybraTech } from './PieMybraTech';
 import { TelefonoAcademia } from './Telefono';
 import { Alerta, Cargando, ESTILO_BOTON } from './ui';
 
@@ -23,6 +25,8 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
   const academia = useAcademiaPublica(nombreCorto);
   const { alPulsarPuntero, esFocoDeTeclado } = useFocoDeTeclado();
   const columna = ancho === 'amplio' ? 'max-w-3xl' : 'max-w-xl';
+  // El logo solo se pide cuando ya hay datos de la academia (spec 022a, criterio 26).
+  const logo = useLogoCargado(academia.isSuccess ? nombreCorto : undefined);
 
   if (academia.isPending) {
     return (
@@ -71,12 +75,13 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
     >
       <header>
         <div className={`mx-auto ${columna} px-4 py-4`}>
-          <MarcaAcademia nombre={academia.data.nombre} nombreCorto={nombreCorto}>
+          <MarcaAcademia nombre={academia.data.nombre} logo={logo}>
             <TelefonoAcademia telefono={academia.data.telefono} />
           </MarcaAcademia>
         </div>
       </header>
       <main className={`mx-auto ${columna} px-4 pt-2 pb-10`}>{children}</main>
+      {logo ? <PieMybraTech className="px-4 pb-6" /> : null}
     </div>
   );
 }

@@ -122,7 +122,7 @@ function insigniaDe(tarjeta: HTMLElement, titulo: string): HTMLElement {
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  document.title = 'AquaGestión';
+  document.title = 'Mybra Tech';
   simularUrlLocal();
 });
 
@@ -315,7 +315,7 @@ describe('El token no se ve en la tarjeta (criterio 144)', () => {
         expect(e.getAttribute('title') ?? '').not.toContain(TOKEN);
         expect(e.getAttribute('aria-label') ?? '').not.toContain(TOKEN);
       }
-      expect(document.title).toBe('Seguimiento de tu solicitud · AquaGestión');
+      expect(document.title).toBe('Seguimiento de tu solicitud · Mybra Tech');
       expect(document.title).not.toContain(TOKEN);
       expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(TOKEN);
       expect(document.cookie).not.toContain(TOKEN);

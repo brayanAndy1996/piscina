@@ -1,6 +1,6 @@
 import { type RespuestaInscripcionCreada } from '@aquagestion/contratos';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router';
+import { BotonCopiar } from '../../componentes/BotonCopiar';
 import { Alerta, Aviso, ESTILO_BOTON, IconoResultado } from '../../componentes/ui';
 import { formatearFechaHora, formatearPeriodoDesde } from '../../lib/fechas';
 import { formatearSoles } from '../../lib/dinero';
@@ -13,35 +13,6 @@ import { CuadroDeMonto } from './pasos/PasoResumen';
 import { useEsRecepcion } from './hooks';
 
 type Solicitud = RespuestaInscripcionCreada['solicitud'];
-
-function BotonCopiar({ texto, etiqueta }: { texto: string; etiqueta: string }) {
-  const [estado, setEstado] = useState<'inicial' | 'copiado' | 'fallo'>('inicial');
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setEstado('copiado');
-    } catch {
-      setEstado('fallo');
-    }
-  };
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={() => void copiar()} className={ESTILO_BOTON.secundario}>
-        {etiqueta}
-      </button>
-      {estado === 'copiado' ? (
-        <span role="status" className="text-sm font-medium text-exito">
-          Copiado
-        </span>
-      ) : null}
-      {estado === 'fallo' ? (
-        <span role="status" className="text-sm font-medium text-error">
-          No se pudo copiar. Selecciona el texto y cópialo.
-        </span>
-      ) : null}
-    </div>
-  );
-}
 
 /**
  * Para quien inscribe desde recepción (hay una sesión de `ADMIN` o `SECRETARIA` de esta academia, spec 007a, criterio 34): un enlace a las
@@ -70,6 +41,8 @@ function EnlaceDeRecepcion() {
  */
 function DatosParaPagar({ token }: { token: string }) {
   const { nombreCorto = '' } = useParams();
+  // Quien inscribe en recepción ve los datos de pago con el tamaño de siempre (lote 046, criterio 4.2).
+  const esRecepcion = useEsRecepcion(nombreCorto);
   const consulta = useSolicitudPorToken(nombreCorto, token);
   const respuesta = consulta.data;
   const datos = respuesta?.academia.datosDePago;
@@ -89,7 +62,7 @@ function DatosParaPagar({ token }: { token: string }) {
         <section aria-label="Cómo pagar" className="tarjeta space-y-3 p-4">
           <h2 className="titulo-seccion">Paga con Yape o transferencia</h2>
           <p className="text-sm text-noche">Cuando pagues, envía el comprobante desde el enlace de seguimiento.</p>
-          <DatosDePago datos={datos} qr={qr} academia={academia.nombre} nivel="h3" />
+          <DatosDePago datos={datos} qr={qr} academia={academia.nombre} nivel="h3" compacto={esRecepcion} />
         </section>
       ) : datos?.qrYape ? (
         // El QR era el único dato de pago y su imagen falló. Aquí no hay «Actualizar»: se pide de nuevo al abrir el seguimiento.

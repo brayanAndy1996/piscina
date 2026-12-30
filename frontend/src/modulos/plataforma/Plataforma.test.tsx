@@ -108,7 +108,7 @@ describe('/plataforma/ingresar (criterio 68)', () => {
   it('muestra el formulario de correo y contraseña', () => {
     simularApi({});
     mostrar('/plataforma/ingresar');
-    expect(screen.getByRole('heading', { level: 1, name: 'AquaGestión' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Mybra Tech' })).toBeInTheDocument();
     expect(screen.getByLabelText('Correo')).toHaveAttribute('type', 'email');
     expect(screen.getByLabelText('Contraseña')).toHaveAttribute('type', 'password');
   });
@@ -258,7 +258,7 @@ describe('/plataforma/academias (criterio 69)', () => {
       expect(llamadas(api, 'POST /api/plataforma/academias')).toHaveLength(0);
     });
 
-    it('crea la academia con el nombre corto normalizado, cierra el formulario y vuelve a pedir la lista', async () => {
+    it('crea la academia con el nombre corto normalizado, abre sus enlaces y vuelve a pedir la lista', async () => {
       let creada = false;
       const api = conSesion({
         'POST /api/plataforma/academias': () => {
@@ -274,8 +274,9 @@ describe('/plataforma/academias (criterio 69)', () => {
       await usuario.type(screen.getByLabelText('Nombre', { exact: true }), '  Nueva Academia ');
       await usuario.type(screen.getByLabelText('Nombre corto'), ' Nueva ');
       await usuario.click(screen.getByRole('button', { name: 'Crear academia' }));
-      expect(await screen.findByRole('heading', { name: 'Nueva Academia' })).toBeInTheDocument();
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'Enlaces de Nueva Academia' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Nueva academia' })).not.toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Nueva Academia' })).toBeInTheDocument();
       expect(llamadas(api, 'POST /api/plataforma/academias')).toEqual([
         { nombre: 'Nueva Academia', nombreCorto: 'nueva' },
       ]);

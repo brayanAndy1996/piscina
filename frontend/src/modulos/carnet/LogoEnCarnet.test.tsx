@@ -6,7 +6,7 @@ import { simularImagenes } from '../../pruebas-logo';
 import { carnetDePrueba } from './pruebas-carnet';
 
 // Spec 022b, criterio 32 (prueba obligatoria): el carnet en pantalla muestra el cuadro del logo junto al nombre de la academia, con el nombre corto
-// de la sesión; sin logo, el encabezado es el de siempre. jsdom no carga imágenes: `simularImagenes` decide si cargó.
+// de la sesión; sin logo, el cuadro lleva el símbolo de Mybra Tech (046, criterio 5.1) y el carnet no dice «Mybra Tech» (criterio 5.2). jsdom no carga imágenes: `simularImagenes` decide si cargó.
 
 const LOGO = '/api/a/delfines/logo';
 
@@ -34,18 +34,20 @@ describe('logo en el carnet (criterio 32)', () => {
     expect(cuadro.querySelector('img')).toHaveAttribute('alt', '');
     expect(within(encabezado).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
     expect(within(encabezado).getByText('Carnet de alumno')).toBeInTheDocument();
+    expect(carnet).not.toHaveTextContent('Mybra Tech');
   });
 
-  it('sin logo (mientras carga, o si falla) el encabezado es el de siempre: sin cuadro ni imagen', async () => {
+  it('sin logo (mientras carga, o si falla) el cuadro lleva el símbolo de Mybra Tech, sin el texto', async () => {
     const imagenes = simularImagenes();
     mostrar('/panel/mi-carnet');
     const carnet = await screen.findByRole('article', { name: /^Carnet de / });
     const encabezado = carnet.querySelector('header') as HTMLElement;
-    expect(encabezado.querySelector('img')).toBeNull();
+    const simbolo = () => encabezado.querySelector('span.size-11 img');
+    expect(simbolo()?.getAttribute('src')).toContain('mybratech-simbolo');
     await waitFor(() => expect(imagenes.pedidas()).toContain(LOGO));
     act(() => imagenes.fallar(LOGO));
-    expect(encabezado.querySelector('img')).toBeNull();
-    expect(encabezado.querySelector('svg')).toBeNull();
+    expect(simbolo()?.getAttribute('src')).toContain('mybratech-simbolo');
     expect(encabezado.textContent).toBe('Carnet de alumnoAcademia de Natación Los Delfines');
+    expect(carnet).not.toHaveTextContent('Mybra Tech');
   });
 });

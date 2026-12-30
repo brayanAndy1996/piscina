@@ -124,7 +124,7 @@ describe('el generador de Excel (criterio 33)', () => {
     }
   });
 
-  it('el encabezado: academia, título, periodo, filtros, alcance y generación; las propiedades dicen AquaGestión y el título no lleva la academia', async () => {
+  it('el encabezado: academia, título, periodo, filtros, alcance y generación; las propiedades dicen Mybra Tech y el título no lleva la academia', async () => {
     const libro = await leer(await generarExcelDeReporte(documento()));
 
     const hoja = libro.getWorksheet('Cobros') as ExcelJS.Worksheet;
@@ -136,7 +136,7 @@ describe('el generador de Excel (criterio 33)', () => {
       'Solo las cajas de Lucia Benites',
       'Generado el 11/11/2026 a las 10:00 (hora de Lima) por Lucia Benites',
     ]);
-    expect([libro.creator, libro.lastModifiedBy, libro.company]).toEqual(['AquaGestión', 'AquaGestión', 'AquaGestión']);
+    expect([libro.creator, libro.lastModifiedBy, libro.company]).toEqual(['Mybra Tech', 'Mybra Tech', 'Mybra Tech']);
     expect(libro.title).toBe('Ingresos diarios 2026-11-01 2026-11-11');
   });
 

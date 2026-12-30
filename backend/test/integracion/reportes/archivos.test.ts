@@ -37,7 +37,7 @@ import {
 // Criterios 34, 35 y 36 (críticos; RNF-11, RNF-05, Ley 29733, D-23):
 //   34. El Excel y el PDF salen de la misma respuesta validada del JSON (una sola lectura): leído el Excel con `exceljs`, cada fila y cada total coinciden con el JSON de la misma consulta en el mismo instante, sin filas de más ni de
 //       menos (R1: «Resumen», «Por día», «Por semana», «Por mes»; R2: «Cobros», «Por día»; R3: «Cajas»); el PDF recibe el mismo documento que el Excel.
-//   35. Nada sensible en los archivos: ni ids internos, ni el DNI de nadie, ni la academia por id; las propiedades del libro (`creator`, `lastModifiedBy`, `company`) dicen «AquaGestión» y nada más; el `Title` del PDF es «{título del
+//   35. Nada sensible en los archivos: ni ids internos, ni el DNI de nadie, ni la academia por id; las propiedades del libro (`creator`, `lastModifiedBy`, `company`) dicen «Mybra Tech» y nada más; el `Title` del PDF es «{título del
 //       reporte} {desde} {hasta}», sin textos escritos por usuarios; los textos del PDF pasan por `textoParaPdf`: un nombre con emojis o saltos de línea no rompe el documento.
 //   36. En memoria, nunca en disco: el archivo se arma en un `Buffer` después de la transacción de lectura y no se escribe en el disco ni pasa por `AlmacenArchivos`; dos descargas iguales vuelven a leer la base.
 // Lecturas elegidas: (1) el Excel se lee con el generador real; en los textos de las celdas se buscan nombres y palabras («Mensualidad», «Cuadra»), no posiciones: el diseño de las columnas no está fijado, así que las pruebas encuentran
@@ -124,7 +124,7 @@ describe('el Excel y el PDF dicen lo mismo que el JSON (criterios 34 y 35)', () 
     expect(hoja.views[0]?.state, 'los títulos de columna quedan fijos al desplazar').toBe('frozen');
   });
 
-  it('criterio 35: las propiedades del libro dicen «AquaGestión» y nada más, y ninguna celda lleva un id interno, un DNI ni el id de la academia', async () => {
+  it('criterio 35: las propiedades del libro dicen «Mybra Tech» y nada más, y ninguna celda lleva un id interno, un DNI ni el id de la academia', async () => {
     const dnis = [e.adminA, e.adminA2, e.secretariaA, e.secretariaA2, e.entrenadorA, e.alumnoA].map((u) => u.dni);
 
     for (const reporte of REPORTES) {
@@ -132,9 +132,9 @@ describe('el Excel y el PDF dicen lo mismo que el JSON (criterios 34 y 35)', () 
 
       const libro = await leerExcel(archivo.cuerpo);
       expect([libro.creator, libro.lastModifiedBy, libro.company], reporte).toEqual([
-        'AquaGestión',
-        'AquaGestión',
-        'AquaGestión',
+        'Mybra Tech',
+        'Mybra Tech',
+        'Mybra Tech',
       ]);
       expect(libro.title ?? '', reporte).not.toContain('Academia A');
       const texto = textoDelLibro(libro);

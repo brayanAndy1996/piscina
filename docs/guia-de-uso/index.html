@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Guía de uso de AquaGestión</title>
+    <title>Guía de uso de Mybra Tech</title>
     <meta
       name="description"
-      content="Guía paso a paso para usar AquaGestión, el sistema de gestión para academias de natación, separada por módulos."
+      content="Guía paso a paso para usar Mybra Tech, el sistema de gestión para academias de natación, separada por módulos."
     />
     <link rel="stylesheet" href="estilos.css" />
   </head>
   <body>
     <nav class="menu" aria-label="Índice de la guía">
-      <a class="marca" href="#inicio"><span>🏊</span> AquaGestión</a>
+      <a class="marca" href="#inicio"><span>🏊</span> Mybra Tech</a>
       <input type="checkbox" id="abrir-indice" class="abrir-indice" aria-label="Mostrar u ocultar el índice" />
       <label for="abrir-indice" class="boton-indice">☰ Índice de la guía</label>
       <div class="indice">
@@ -88,7 +88,7 @@
 
     <main class="contenido">
       <header class="portada" id="inicio">
-        <h1>Guía de uso de AquaGestión</h1>
+        <h1>Guía de uso de Mybra Tech</h1>
         <p>
           Todo lo que puedes hacer en el sistema, explicado paso a paso y separado por módulos. Está pensada para
           administradores, secretarias, entrenadores, alumnos y apoderados: no hace falta saber de computación.
@@ -197,7 +197,7 @@
       <section class="modulo" id="entorno-local">
   <h2><span class="icono">🖥️</span> Preparar tu PC para probar el sistema</h2>
   <p class="resumen">
-    Deja AquaGestión funcionando en tu computadora con Windows, con academias y alumnos de ejemplo ya cargados, para
+    Deja Mybra Tech funcionando en tu computadora con Windows, con academias y alumnos de ejemplo ya cargados, para
     probar cada módulo de esta guía sin riesgo. La primera vez son 8 pasos; después, solo unos comandos.
   </p>
   <div class="para-quien">
@@ -347,7 +347,7 @@ docker compose ps</code></pre>
     <li>
       <strong>Abre el sistema en el navegador:</strong> <code>http://localhost:5173</code>.
       <p>
-        Debes ver <strong>AquaGestión</strong> y, debajo, <strong>Sistema en línea</strong> con un punto verde. Si no
+        Debes ver <strong>Mybra Tech</strong> y, debajo, <strong>Sistema en línea</strong> con un punto verde. Si no
         abre con <code>localhost</code>, prueba con <code>http://127.0.0.1:5173</code>.
       </p>
     </li>
@@ -356,7 +356,7 @@ docker compose ps</code></pre>
   <figure class="maqueta">
     <div class="maqueta-barra">http://localhost:5173</div>
     <div class="maqueta-cuerpo">
-      <h5>AquaGestión</h5>
+      <h5>Mybra Tech</h5>
       <div><span class="m-estado ok">● Sistema en línea</span></div>
     </div>
     <figcaption>Así se ve cuando la API y la base de datos responden. Si ves esto, ya puedes probar.</figcaption>
@@ -495,7 +495,7 @@ docker compose ps</code></pre>
   <div class="regla">
     <p>
       <strong>El DNI <code>10000001</code> existe en las dos academias, y son dos cuentas distintas.</strong> En
-      AquaGestión el DNI es único <em>por academia</em>, no en todo el sistema. Úsalo para comprobar que Rosa (Delfines)
+      Mybra Tech el DNI es único <em>por academia</em>, no en todo el sistema. Úsalo para comprobar que Rosa (Delfines)
       y Elena (Tiburones) no ven lo mismo.
     </p>
   </div>
@@ -999,7 +999,7 @@ npm ci</code></pre>
         <ol class="pasos">
           <li>
             <strong>El Superadmin crea la academia</strong> y a su primer administrador.
-            <p>Ver <a href="#plataforma">Plataforma</a>. La clave inicial del administrador es su DNI.</p>
+            <p>Ver <a href="#plataforma">Plataforma</a>, donde también están sus enlaces de ingreso e inscripción. La clave inicial del administrador es su DNI.</p>
           </li>
           <li>
             <strong>El administrador entra y cambia su clave.</strong>
@@ -1079,7 +1079,7 @@ npm ci</code></pre>
   <h3>Ingresar por primera vez</h3>
   <ol class="pasos">
     <li>Abre el enlace de ingreso que te dio tu academia. Termina en <code>/ingresar</code> y lleva el nombre corto de la academia, por ejemplo <code>/a/delfines/ingresar</code>.
-      <p>Arriba verás el nombre de tu academia y su teléfono, si lo configuró. Guarda el enlace en favoritos del celular o de la computadora.</p></li>
+      <p>Arriba verás el nombre de tu academia y, si lo configuró, su teléfono con «Contáctanos:». Guarda el enlace en favoritos del celular o de la computadora.</p></li>
     <li>En <kbd>DNI</kbd> escribe tu número de 8 dígitos, por ejemplo <code>12345678</code>.</li>
     <li>En <kbd>Contraseña</kbd> escribe, la primera vez, <strong>tu mismo DNI</strong>.</li>
     <li>Haz clic en <kbd>Ingresar</kbd>. El botón dice «Ingresando…» mientras espera.</li>
@@ -1278,7 +1278,7 @@ npm ci</code></pre>
 
   <h3>Qué ves en el panel</h3>
   <ol class="pasos">
-    <li><strong>Barra de arriba:</strong> «AquaGestión», el nombre de tu academia, su teléfono (si lo configuró, como enlace para llamar) y el botón <kbd>Cerrar sesión</kbd>. Está en todas las pantallas.</li>
+    <li><strong>Barra de arriba:</strong> «Mybra Tech», el nombre de tu academia, su teléfono con «Contáctanos:» (si lo configuró, como enlace para llamar) y el botón <kbd>Cerrar sesión</kbd>. Está en todas las pantallas.</li>
     <li><strong>Tu panel:</strong> tu nombre y apellidos, <em>Rol</em>, <em>Academia</em> y el botón <kbd>Cambiar contraseña</kbd> (<a href="#acceso">ver Ingresar y cerrar sesión</a>).</li>
     <li><strong>El resumen de tu rol:</strong> debajo de tu panel. La secretaria y el administrador ven su caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. El administrador ve además, arriba de ese resumen, los <a href="#indicadores-de-la-academia">indicadores de la academia</a>. El entrenador ve sus clases de hoy, y el alumno, su carnet y su mensualidad.</li>
     <li><strong>El menú:</strong> las opciones que tu rol puede usar. Para abrir una pantalla, elige su opción. Dónde queda el menú en cada ancho está en <a href="#como-leer">Cómo leer esta guía</a>.</li>
@@ -1360,7 +1360,7 @@ npm ci</code></pre>
 
 <section class="modulo" id="plataforma">
   <h2><span class="icono">🏢</span> Plataforma (Superadmin)</h2>
-  <p class="resumen">El Superadmin es el dueño de AquaGestión. Desde esta sección crea las academias, las suspende o reactiva, y crea o restablece a sus administradores. No ve nada de lo que pasa dentro de cada academia.</p>
+  <p class="resumen">El Superadmin es el dueño de Mybra Tech. Desde esta sección crea las academias, las suspende o reactiva, y crea o restablece a sus administradores. No ve nada de lo que pasa dentro de cada academia.</p>
   <div class="para-quien"><span>Quién lo usa:</span> <span class="rol superadmin">Superadmin</span></div>
 
   <h3>Ingresar a la plataforma</h3>
@@ -1372,7 +1372,7 @@ npm ci</code></pre>
   <figure class="maqueta">
     <div class="maqueta-barra">/plataforma/ingresar</div>
     <div class="maqueta-cuerpo">
-      <h5>AquaGestión</h5>
+      <h5>Mybra Tech</h5>
       <p>Ingreso a la plataforma</p>
       <div class="m-fila">
         <label class="m-campo"><span>Correo</span><span>dueno@ejemplo.pe</span></label>
@@ -1386,7 +1386,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Tras varios intentos fallidos la cuenta se bloquea: «La cuenta está bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.» Aquí el tiempo es fijo, no se configura.</p></div>
 
   <h3>Ver las academias</h3>
-  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>.</p>
+  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>. Cada fila tiene el botón <kbd>Enlaces</kbd>, que se explica en <a href="#enlaces-de-la-academia">Enlaces de la academia</a>.</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/plataforma/academias</div>
     <div class="maqueta-cuerpo">
@@ -1394,8 +1394,8 @@ npm ci</code></pre>
       <div class="m-fila"><span class="m-boton">Nueva academia</span></div>
       <table class="m-tabla">
         <tr><th>Academia</th><th>Estado</th><th>Acciones</th></tr>
-        <tr><td>Delfines<br>delfines · Creada el 02/11/2026</td><td><span class="m-estado ok">Activa</span></td><td><span class="m-boton suave">Administradores</span> <span class="m-boton suave">Suspender</span></td></tr>
-        <tr><td>Tiburones<br>tiburones · Creada el 05/11/2026<br>Suspendida el 20/11/2026. Motivo: Falta de pago de la suscripción</td><td><span class="m-estado pend">Suspendida</span></td><td><span class="m-boton suave">Administradores</span> <span class="m-boton">Reactivar</span></td></tr>
+        <tr><td>Delfines<br>delfines · Creada el 02/11/2026</td><td><span class="m-estado ok">Activa</span></td><td><span class="m-boton suave">Enlaces</span> <span class="m-boton suave">Administradores</span> <span class="m-boton suave">Suspender</span></td></tr>
+        <tr><td>Tiburones<br>tiburones · Creada el 05/11/2026<br>Suspendida el 20/11/2026. Motivo: Falta de pago de la suscripción</td><td><span class="m-estado pend">Suspendida</span></td><td><span class="m-boton suave">Enlaces</span> <span class="m-boton suave">Administradores</span> <span class="m-boton">Reactivar</span></td></tr>
       </table>
     </div>
     <figcaption>Lista de academias. Cada fila tiene sus propios botones.</figcaption>
@@ -1408,7 +1408,7 @@ npm ci</code></pre>
     <li>En <kbd>Nombre</kbd> escribe el nombre que verán las personas, por ejemplo «Delfines» (de 3 a 100 caracteres).</li>
     <li>En <kbd>Nombre corto</kbd> escribe el que irá en la dirección de sus páginas, por ejemplo <code>delfines</code>.</li>
     <li>Haz clic en <kbd>Crear academia</kbd> (o en <kbd>Cancelar</kbd>).</li>
-    <li>La academia aparece en la lista. Ahora crea a su administrador (siguiente tarea).</li>
+    <li>La academia aparece en la lista y se abre sola la ventana <strong>Enlaces de Delfines</strong> (ver <a href="#enlaces-de-la-academia">Enlaces de la academia</a>). Ahora crea a su administrador (siguiente tarea).</li>
   </ol>
   <figure class="maqueta">
     <div class="maqueta-barra">Plataforma → Nueva academia</div>
@@ -1451,6 +1451,39 @@ npm ci</code></pre>
     </div>
     <figcaption>Cada administrador muestra su estado (Activo o Inactivo) y si está Bloqueado. Si la academia aún no tiene administradores: «Esta academia todavía no tiene administradores. Crea el primero con «Nuevo administrador».»</figcaption>
   </figure>
+
+  <h3 id="enlaces-de-la-academia">Enlaces de la academia</h3>
+  <p>
+    Cada academia tiene dos enlaces públicos: el de <strong>ingreso</strong> (<code>/a/{nombre corto}/ingresar</code>), para
+    su personal y sus alumnos, y el de <strong>inscripción</strong> (<code>/a/{nombre corto}/inscripcion</code>), para quien
+    quiere inscribirse. Se abren solos al crear la academia y, después, con el botón <kbd>Enlaces</kbd> de su fila.
+  </p>
+  <ol class="pasos">
+    <li>Haz clic en <kbd>Enlaces</kbd> en la fila de la academia. Se abre «Enlaces de Delfines».</li>
+    <li>En cada enlace, haz clic en <kbd>Copiar</kbd> para llevarlo al portapapeles, o en <kbd>Enviar por WhatsApp</kbd>.</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Plataforma → Enlaces de Delfines</div>
+    <div class="maqueta-cuerpo">
+      <h5>Enlaces de Delfines</h5>
+      <p>Antes de enviar el enlace de ingreso, comprueba que la academia tenga administrador. Si no lo tiene, créalo en «Administradores».</p>
+      <div class="m-fila">
+        <label class="m-campo"><span>Enlace de ingreso</span><span>/a/delfines/ingresar</span></label>
+        <span class="m-boton suave">Copiar</span> <span class="m-boton suave">Enviar por WhatsApp</span>
+      </div>
+      <div class="m-fila">
+        <label class="m-campo"><span>Enlace de inscripción</span><span>/a/delfines/inscripcion</span></label>
+        <span class="m-boton suave">Copiar</span> <span class="m-boton suave">Enviar por WhatsApp</span>
+      </div>
+    </div>
+    <figcaption>Los dos enlaces de la academia. Ninguno de sus mensajes escribe un DNI.</figcaption>
+  </figure>
+  <ul>
+    <li><kbd>Enviar por WhatsApp</kbd> abre WhatsApp con el mensaje ya escrito y sin número de destino: tú eliges a quién se lo mandas. El sistema no envía nada por su cuenta.</li>
+    <li>El mensaje del enlace de ingreso dice que el usuario y la primera contraseña del administrador son su DNI, y que se le pedirá cambiarla al entrar. El de inscripción no habla de contraseñas.</li>
+    <li>Si la academia está suspendida, la ventana lo avisa: sus páginas no están disponibles hasta que la reactives.</li>
+  </ul>
+  <div class="consejo"><p>Los enlaces no piden ningún dato. El de ingreso sigue pidiendo DNI y contraseña, como siempre.</p></div>
 
   <h3>Restablecer la contraseña de un administrador</h3>
   <ol class="pasos">
@@ -1610,9 +1643,9 @@ npm ci</code></pre>
   <ol class="pasos">
     <li>Haz clic en <kbd>Elegir imagen</kbd> y elige un logo en JPG o PNG, de hasta 5 MB y de al menos 100 × 100 píxeles.</li>
     <li>Revisa la vista previa. Si no es el que quieres, haz clic en <kbd>Cancelar</kbd>.</li>
-    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso. También sale en el carnet de cada alumno, en pantalla y en el PDF, y en el ticket impreso.</li>
+    <li>Haz clic en <kbd>Guardar logo</kbd>. Cuando salga el mensaje «Logo guardado.», el logo aparece en la cabecera del panel, en la inscripción, la consulta y el seguimiento de tu academia, y en su página de ingreso. Con logo, «Mybra Tech» aparece también al pie de esas páginas. También sale en el carnet de cada alumno, en pantalla y en el PDF, y en el ticket impreso.</li>
   </ol>
-  <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el distintivo genérico.</p>
+  <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el símbolo de Mybra Tech, también en el carnet de la pantalla, y «Mybra Tech» deja de aparecer al pie de las páginas. El PDF del carnet y el ticket impreso salen sin logo, como antes.</p>
   <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el PDF del carnet, de solo 6 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
@@ -1787,7 +1820,7 @@ npm ci</code></pre>
     <tr><th>Filtro</th><th>Qué hace</th></tr>
     <tr><td><strong>Desde</strong> y <strong>Hasta</strong></td><td>Las fechas que se muestran. Si las dejas vacías, va del día 1 del mes hasta hoy. Puedes pedir hasta 12 meses, y no puedes pedir fechas futuras.</td></tr>
     <tr><td><strong>Tipo</strong></td><td>El grupo de la operación: por ejemplo, Caja, Pagos, Asistencia o Horarios y clases del alumno. «Otras» reúne las operaciones que ya no existen en el sistema.</td></tr>
-    <tr><td><strong>Quién</strong></td><td>Una persona del personal, también si ya está inactiva (sale como «(inactivo)»). Y tres opciones que no son personas: «Persona desde la web» (quien se inscribe en la página pública), «AquaGestión» (la plataforma que administra las academias) y «Sistema» (lo que hizo el sistema sin una persona).</td></tr>
+    <tr><td><strong>Quién</strong></td><td>Una persona del personal, también si ya está inactiva (sale como «(inactivo)»). Y tres opciones que no son personas: «Persona desde la web» (quien se inscribe en la página pública), «Mybra Tech» (la plataforma que administra las academias) y «Sistema» (lo que hizo el sistema sin una persona).</td></tr>
     <tr><td><strong>Alumno</strong></td><td>Busca a un alumno con el buscador de siempre y ve todo lo que se registró sobre él: sus datos, cobros, pagos, asistencias, clases particulares, evaluaciones, fotos y consentimientos. Los cambios de un plan, de una clase o de un cierre no salen aquí, aunque le afecten.</td></tr>
   </table></div>
   <p>Pulsa <kbd>Ver operaciones</kbd> para aplicar los filtros, y <kbd>Limpiar</kbd> para volver a los valores de siempre. La lista trae 50 operaciones; <kbd>Ver más</kbd> trae las siguientes, sin repetir ninguna. Si no hay nada con esos filtros, dice «No hay operaciones con esos filtros».</p>
@@ -1846,7 +1879,7 @@ npm ci</code></pre>
     <li>Lo que envía un entrenador (una evaluación, un comentario, una recomendación o una foto): queda en la propuesta. Lo que recepción aprueba o rechaza sí se anota.</li>
     <li>Los bloqueos automáticos de una cuenta por falta de pago. Los ingresos al sistema y los intentos fallidos de contraseña solo quedan en el registro técnico.</li>
     <li>Las descargas de los reportes, salvo la de «Inscripciones en línea».</li>
-    <li>Las altas y suspensiones de las academias: solo las ve AquaGestión.</li>
+    <li>Las altas y suspensiones de las academias: solo las ve Mybra Tech.</li>
     <li>Mirar la lista o el detalle de la auditoría: consultar no deja rastro. Lo que sí queda anotado es descargar su Excel y pedir «Ver datos anteriores».</li>
   </ul>
 
@@ -4267,7 +4300,7 @@ npm ci</code></pre>
   <p>Si pasan 15 días desde el último día de tu último mes pagado y no renovaste, tu cuenta queda bloqueada. Cuando entras, solo ves esto:</p>
   <ul>
     <li><strong>«Tu cuenta está bloqueada por falta de pago»</strong> y la fecha hasta la que pagaste («Pagado hasta el dd/mm/aaaa»).</li>
-    <li>«Para volver a entrar, paga tu mensualidad en la academia». Si la academia tiene teléfono o WhatsApp, también los ves.</li>
+    <li>«Para volver a entrar, paga tu mensualidad en la academia». Si la academia tiene teléfono o WhatsApp, también los ves, con «Contáctanos:» y «WhatsApp:».</li>
     <li><kbd>Cambiar contraseña</kbd>. Para salir, usa <kbd>Cerrar sesión</kbd>, que está arriba.</li>
   </ul>
   <p>Mientras la cuenta esté bloqueada, no hay menú, ni carnet, ni asistencia. Tu apoderado usa tu misma cuenta, así que también la ve bloqueada.</p>
@@ -5465,7 +5498,7 @@ npm ci</code></pre>
 
       <footer class="pie">
         <p>
-          Guía de uso de AquaGestión. Los nombres y datos de los ejemplos son inventados. Se actualiza cuando entra una
+          Guía de uso de Mybra Tech. Los nombres y datos de los ejemplos son inventados. Se actualiza cuando entra una
           historia nueva al sistema.
         </p>
       </footer>

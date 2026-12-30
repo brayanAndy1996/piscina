@@ -38,7 +38,7 @@ import {
 // Criterios 9 y 35 (críticos; RNF-05, Ley 29733, D-35) para R8, R9 y R14: sin datos personales sensibles. Las respuestas cumplen su esquema estricto. De un alumno o cliente solo llevan nombres y apellidos; de una persona del
 // personal, nombres y apellidos. No llevan DNI (P3), fecha de nacimiento, edad, sexo, correo, teléfono, dirección, datos médicos, datos del apoderado, contacto de emergencia, IP, clave o imagen del comprobante, token de seguimiento
 // ni el número de operación normalizado. Los archivos llevan solo lo que lleva el JSON, sin ids internos: ni el DNI de nadie, ni la academia por id; las propiedades del libro (`creator`, `lastModifiedBy`, `company`) dicen
-// «AquaGestión» y nada más; el `Title` del PDF es «{título del reporte} {desde} {hasta}», sin textos escritos por usuarios.
+// «Mybra Tech» y nada más; el `Title` del PDF es «{título del reporte} {desde} {hasta}», sin textos escritos por usuarios.
 // Lecturas elegidas: (1) los pagos sembrados de R8 tienen comprobante (clave del archivo), IP de origen, token y código de seguimiento de la solicitud, y un número de operación escrito con guiones y minúsculas cuya forma normalizada
 // es distinta; la prueba busca todo eso, el DNI y el contacto de cada alumno y de cada persona, en cada respuesta y en cada archivo; (2) «esquema estricto» se prueba con las claves exactas de cada objeto (la sección «Contrato» de
 // `spec.md`) y con que ninguna clave, a ninguna profundidad, nombre un dato sensible; (3) el número de operación que la persona escribió sí viaja en R8 (es un dato del pago), no así su forma normalizada, que no tiene clave propia;
@@ -225,16 +225,16 @@ describe('R8, R9 y R14 no llevan datos personales sensibles (criterios 9 y 35)',
   );
 
   it.each(REPORTES_033B)(
-    'criterio 35: las propiedades del libro de «%s» dicen «AquaGestión» y nada más, y el PDF tiene la forma de un PDF con el Título «{título} {desde} {hasta}» sin textos de usuarios',
+    'criterio 35: las propiedades del libro de «%s» dicen «Mybra Tech» y nada más, y el PDF tiene la forma de un PDF con el Título «{título} {desde} {hasta}» sin textos de usuarios',
     async (reporte) => {
       const excel = await ctx.http.get(rutaDe(reporte, 'xlsx', consultaDe033b(reporte)), cookies.admin);
       const pdf = await ctx.http.get(rutaDe(reporte, 'pdf', consultaDe033b(reporte)), cookies.admin);
 
       const libro = await leerExcel(excel.cuerpo);
       expect([libro.creator, libro.lastModifiedBy, libro.company], reporte).toEqual([
-        'AquaGestión',
-        'AquaGestión',
-        'AquaGestión',
+        'Mybra Tech',
+        'Mybra Tech',
+        'Mybra Tech',
       ]);
       expect(libro.title ?? '', reporte).not.toContain('Academia A');
       expect(tieneFormaDePdf(pdf.cuerpo), `${reporte}: la forma de un PDF`).toBe(true);

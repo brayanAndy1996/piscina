@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { error, type Manejador, mostrar, rutaActual, simularApi } from '../../pruebas-api';
 
 // Spec 021d, criterio 148 y 158 (pruebas no protegidas; D-29): la plataforma del Superadmin pide exactamente lo de hoy y en el mismo orden, y nada de lo interno de las
@@ -120,6 +120,43 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
     sinRutasDeAcademia(api);
   });
 
+  it('«Enlaces» (lote 046, criterio 3) muestra el ingreso y la inscripción sin pedir nada, con «Copiar» y WhatsApp sin número ni DNI', async () => {
+    const api = conPlataforma();
+    const usuario = userEvent.setup();
+    const escribirTexto = vi.fn(() => Promise.resolve());
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: escribirTexto }, configurable: true });
+    mostrar('/plataforma/academias');
+    await screen.findByText('Club de Natación Tiburones');
+    const alEntrar = pedidas(api);
+
+    await usuario.click(screen.getByRole('button', { name: `Enlaces de ${ACTIVA.nombre}` }));
+    const dialogo = within(screen.getByRole('dialog', { name: `Enlaces de ${ACTIVA.nombre}` }));
+    expect(dialogo.getByText(/créalo en «Administradores»/)).toBeInTheDocument();
+
+    const base = `${window.location.origin}/a/${ACTIVA.nombreCorto}`;
+    const mensajes: string[] = [];
+    for (const [detalle, direccion] of [
+      ['el enlace de ingreso', `${base}/ingresar`],
+      ['el enlace de inscripción', `${base}/inscripcion`],
+    ] as const) {
+      expect(dialogo.getByText(direccion, { exact: true })).toBeInTheDocument();
+      await usuario.click(dialogo.getByRole('button', { name: `Copiar ${detalle}` }));
+      expect(escribirTexto).toHaveBeenLastCalledWith(direccion);
+      const whatsapp = dialogo.getByRole('link', { name: new RegExp(`Enviar por WhatsApp ${detalle}`) });
+      const href = whatsapp.getAttribute('href') ?? '';
+      expect(href.startsWith('https://wa.me/?text=')).toBe(true);
+      expect(whatsapp).toHaveAttribute('rel', 'noopener noreferrer');
+      const mensaje = decodeURIComponent(href.replace('https://wa.me/?text=', ''));
+      expect(mensaje).toContain(direccion);
+      expect(mensaje).not.toMatch(/\d{8}(?!\w)/);
+      mensajes.push(mensaje);
+    }
+    expect(mensajes[0]).toMatch(/usuario y tu primera contraseña son tu DNI.*cambiarla/s);
+    expect(mensajes[1]).not.toMatch(/contraseña|DNI/i);
+    expect(pedidas(api)).toEqual(alEntrar);
+    sinRutasDeAcademia(api);
+  });
+
   it('«Administradores» pide solo la lista de administradores de esa academia, una vez, y «Nuevo administrador» y «Restablecer contraseña» no piden nada', async () => {
     const api = conPlataforma();
     const usuario = userEvent.setup();
@@ -204,12 +241,12 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
 });
 
 describe('Lo que muestra la plataforma (criterios 145 a 147)', () => {
-  it('la cabecera propia: distintivo decorativo, «AquaGestión · Plataforma», el correo una sola vez y «Cerrar sesión»; sin menú ni nombre de academia', async () => {
+  it('la cabecera propia: distintivo decorativo, «Mybra Tech · Plataforma», el correo una sola vez y «Cerrar sesión»; sin menú ni nombre de academia', async () => {
     conPlataforma();
     mostrar('/plataforma/academias');
     await screen.findByText('Club de Natación Tiburones');
     const cabecera = screen.getByRole('banner');
-    expect(within(cabecera).getByText('AquaGestión · Plataforma')).toBeInTheDocument();
+    expect(within(cabecera).getByText('Mybra Tech · Plataforma')).toBeInTheDocument();
     expect(within(cabecera).getByText(SUPERADMIN.correo)).toHaveClass('truncate');
     expect(screen.getAllByText(SUPERADMIN.correo)).toHaveLength(1);
     const distintivo = cabecera.querySelector('span[aria-hidden="true"].size-11') as HTMLElement;

@@ -73,12 +73,12 @@ describe('la sección «Logo» (criterio 21)', () => {
     expect(screen.getByRole('button', { name: 'Guardar cambios' })).toBeDisabled();
   });
 
-  it('sin logo: el distintivo genérico y «Tu academia todavía no tiene logo.», sin «Quitar logo» ni pedir la imagen', async () => {
+  it('sin logo: el símbolo de Mybra Tech y «Tu academia todavía no tiene logo.», sin «Quitar logo» ni pedir la imagen', async () => {
     const { imagenes } = comoAdmin(null);
     const { seccion } = await abrir();
     expect(await within(seccion).findByText('Tu academia todavía no tiene logo.')).toBeInTheDocument();
     expect(within(seccion).queryByRole('button', { name: 'Quitar logo' })).not.toBeInTheDocument();
-    expect(seccion.querySelectorAll('svg.lucide-waves')).toHaveLength(1);
+    expect(seccion.querySelectorAll('img[src*="mybratech-simbolo"]')).toHaveLength(1);
     // La cabecera del panel sí pregunta por el logo; la sección sin logo no suma otra pregunta.
     expect(imagenes.pedidas()).toEqual([DIRECCION]);
   });
@@ -265,10 +265,11 @@ describe('quitar (criterio 23)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(within(seccion).getByText('Tu academia todavía no tiene logo.')).toBeInTheDocument();
     expect(within(seccion).queryByRole('button', { name: 'Quitar logo' })).not.toBeInTheDocument();
-    // La versión cambió: el navegador no reutiliza la imagen anterior; sin logo (404) el cuadro es el genérico.
+    // La versión cambió: el navegador no reutiliza la imagen anterior; sin logo (404) el cuadro es el de Mybra Tech.
     await waitFor(() => expect(imagenes.pedidas()).toContain(`${DIRECCION}?v=quitado-1`));
     act(() => imagenes.fallar(`${DIRECCION}?v=quitado-1`));
-    expect(screen.getByRole('banner').querySelector('img')).toBeNull();
+    expect(screen.getByRole('banner').querySelector('img[src*="/logo"]')).toBeNull();
+    expect(screen.getByRole('banner').querySelector('img[src*="mybratech-simbolo"]')).not.toBeNull();
   });
 
   it('un fallo deja el diálogo abierto con su mensaje y «Quitar» vuelve a intentarlo', async () => {

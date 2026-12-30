@@ -2746,7 +2746,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   }
 
   const PANTALLAS_PUBLICAS: readonly PantallaPublica[] = [
-    { nombre: 'inicio', ruta: () => '/', preparar: titulo1('AquaGestión') },
+    { nombre: 'inicio', ruta: () => '/', preparar: titulo1('Mybra Tech') },
     { nombre: 'página no encontrada', ruta: () => '/esta-pagina-no-existe', preparar: titulo1(/./) },
     { nombre: 'ingreso de la academia', ruta: () => `/a/${nombreCorto()}/ingresar`, preparar: titulo1(/./) },
     {

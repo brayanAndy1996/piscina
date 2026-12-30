@@ -52,7 +52,7 @@ import {
 /** Cómo se llama quien no es una persona del personal (criterio 5): en la columna «Quién» y en el filtro. */
 export const NOMBRE_DE_ACTOR_SIN_PERSONA: Readonly<Record<ActorSinPersona, string>> = {
   WEB: 'Persona desde la web',
-  AQUAGESTION: 'AquaGestión',
+  AQUAGESTION: 'Mybra Tech',
   SISTEMA: 'Sistema',
 };
 

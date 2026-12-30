@@ -3,12 +3,12 @@ export function enlaceTelefono(telefono: string): string {
   return `tel:${telefono.replace(/[^+\d]/g, '')}`;
 }
 
-/** "Teléfono: 987 654 321" con un enlace para llamar desde el celular. No muestra nada si la academia no tiene teléfono (DR-4 de 003). */
+/** "Contáctanos: 987 654 321" con un enlace para llamar desde el celular. No muestra nada si la academia no tiene teléfono (DR-4 de 003). */
 export function TelefonoAcademia({ telefono }: { telefono: string | null | undefined }) {
   if (!telefono) return null;
   return (
     <p className="break-words text-sm text-pizarra">
-      Teléfono:{' '}
+      Contáctanos:{' '}
       <a href={enlaceTelefono(telefono)} className="font-medium text-aqua-profundo underline hover:text-aqua-oscuro">
         {telefono}
       </a>

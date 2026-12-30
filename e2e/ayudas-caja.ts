@@ -24,6 +24,11 @@ export async function crearAcademiaConAdministrador(
   await page.getByLabel('Nombre', { exact: true }).fill(nombreAcademia);
   await page.getByLabel('Nombre corto').fill(nombreCorto);
   await page.getByRole('button', { name: 'Crear academia' }).click();
+  // Al crearla se abren sus enlaces (046): se cierran para seguir en la lista.
+  await page
+    .getByRole('dialog', { name: `Enlaces de ${nombreAcademia}` })
+    .getByRole('button', { name: 'Cerrar', exact: true })
+    .click();
   await expect(page.getByRole('listitem').filter({ hasText: nombreCorto })).toContainText(nombreAcademia);
 
   await page.getByRole('button', { name: `Administradores de ${nombreAcademia}`, exact: true }).click();

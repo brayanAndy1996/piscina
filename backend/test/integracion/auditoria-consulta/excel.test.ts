@@ -339,7 +339,7 @@ describe('criterios 25 a 27: la hoja, el encabezado y el nombre del archivo', ()
 
   it.each([
     ['WEB', 'Persona desde la web'],
-    ['AQUAGESTION', 'AquaGestión'],
+    ['AQUAGESTION', 'Mybra Tech'],
     ['SISTEMA', 'Sistema'],
   ])('el filtro «quien=%s» sale en el encabezado como «%s»', async (quien, nombre) => {
     const { encabezado } = await hojaDe(`${MARZO}&quien=${quien}`);

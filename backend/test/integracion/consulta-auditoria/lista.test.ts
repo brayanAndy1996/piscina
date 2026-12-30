@@ -135,7 +135,7 @@ describe('criterio 9: filtros por tipo y por quién', () => {
     }
   });
 
-  it('quien: una persona activa o no, la web, AquaGestión o el sistema, y junto con el tipo y las fechas', async () => {
+  it('quien: una persona activa o no, la web, Mybra Tech o el sistema, y junto con el tipo y las fechas', async () => {
     const deAdmin = await registrar({ accion: 'CAJA_ABIERTA' });
     const deSecretaria = await registrar({ accion: 'PAGO_REGISTRADO', actorId: e.secretariaA.id });
     const deSecretariaEnCaja = await registrar({ accion: 'CAJA_CERRADA', actorId: e.secretariaA.id });

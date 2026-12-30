@@ -1,4 +1,4 @@
-import { type CrearAcademia, crearAcademiaSchema } from '@aquagestion/contratos';
+import { type AcademiaResumen, type CrearAcademia, crearAcademiaSchema } from '@aquagestion/contratos';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import type { z } from 'zod';
@@ -11,10 +11,12 @@ type CamposAcademia = z.input<typeof crearAcademiaSchema>;
 
 interface Propiedades {
   alCerrar: () => void;
+  /** La academia recién creada: se abren sus enlaces (lote 046, criterio 3.1). */
+  alCrear: (academia: AcademiaResumen) => void;
 }
 
 /** Formulario de "Nueva academia": solo el nombre y el nombre corto (DR-6), validados con el esquema compartido. */
-export function FormularioNuevaAcademia({ alCerrar }: Propiedades) {
+export function FormularioNuevaAcademia({ alCerrar, alCrear }: Propiedades) {
   const crear = useCrearAcademia();
   const { register, handleSubmit, setError, formState } = useForm<CamposAcademia, unknown, CrearAcademia>({
     resolver: zodResolver(crearAcademiaSchema),
@@ -24,7 +26,7 @@ export function FormularioNuevaAcademia({ alCerrar }: Propiedades) {
 
   const enviar = handleSubmit((datos) => {
     crear.mutate(datos, {
-      onSuccess: alCerrar,
+      onSuccess: alCrear,
       onError: (error) => {
         if (esErrorDeApi(error, 409, 'NOMBRE_CORTO_EN_USO')) {
           setError('nombreCorto', { message: 'Ese nombre corto ya lo usa otra academia. Elige otro.' });

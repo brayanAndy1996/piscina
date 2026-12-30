@@ -19,7 +19,7 @@ import { mesEnPalabras } from './formato';
  * - Meses: texto («Enero de 2026»). Totales: valores ya calculados con `Decimal`, no fórmulas (DT-8).
  * - Textos: siempre celdas de texto, nunca fórmulas: `exceljs` solo crea una fórmula con un objeto `{ formula }`, y un nombre que empieza con `=`, `+`, `-` o `@` se escribe
  *   como cadena y se ve tal cual. Se quitan los caracteres que XML no admite.
- * - Propiedades del libro: `AquaGestión` y nada más (el título no lleva textos de usuarios).
+ * - Propiedades del libro: `Mybra Tech` y nada más (el título no lleva textos de usuarios).
  * - Imágenes (044): cada una anclada en la esquina superior izquierda de su celda, encajada en la celda sin deformarse (se puede agrandar en Excel: se guarda a su tamaño) y
  *   con el alto de la fila ajustado. `exceljs` las nombra `image1.jpeg`…, sin claves ni ids.
  */
@@ -30,7 +30,7 @@ export const FORMATO_DE_FECHA_Y_HORA = 'dd/mm/yyyy hh:mm';
 /** Un porcentaje con un decimal (034): el número es el porcentaje mismo («45.0» se escribe 45.0 y se ve «45.0%»), no una fracción. */
 export const FORMATO_DE_PORCENTAJE = '0.0"%"';
 export const FORMATO_DE_DECIMAL = '0.0';
-const PRODUCTO = 'AquaGestión';
+const PRODUCTO = 'Mybra Tech';
 /** El alto máximo, en píxeles, con el que se ve una imagen en su celda (044). */
 const ALTO_MAXIMO_DE_IMAGEN = 200;
 /** Cuántos píxeles mide, más o menos, un carácter del ancho de una columna de Excel. */

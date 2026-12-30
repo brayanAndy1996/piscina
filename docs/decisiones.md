@@ -867,3 +867,132 @@ sus preguntas:
 - **045 O1 (Bryan, 27/12/2026).** Con el plan completo, si a la misma hora hay una clase recuperable y la recuperación de un
   cierre, el escáner usa la recuperable y el alumno entra.
 - **045 O2 (Bryan, 27/12/2026).** Lo mismo si a esa hora cae la clase normal de su horario.
+
+## D-44. Cambios del 29/12/2026: marca Mybra Tech, carnets, apariencia por academia y límite de alumnos
+
+**Fecha:** 29/12/2026. Respuestas de Bryan, dadas una sola vez: cada especificación que implemente estos cambios cita
+este punto en lugar de volver a preguntar. Lo que sigue abierto está en «Preguntas abiertas». El sistema todavía no se
+ha lanzado: no hay datos reales que migrar ni que conservar.
+
+### Reglas anteriores que cambian
+
+| Regla anterior | Cómo queda | Punto |
+| --- | --- | --- |
+| El producto se llama «AquaGestión» (CLAUDE.md, README, pantallas, Excel, auditoría) | Se llama «Mybra Tech» en todo lo que se ve y en la documentación. Los nombres internos (paquetes `@aquagestion/*`, claves, base de datos, carpetas) no cambian | 1 |
+| 035, fuera de alcance: «Foto y carnet en PDF del entrenador» | El entrenador tiene carnet con foto y PDF | 2 |
+| D-43 punto 16: todo lo que sube el entrenador espera a la secretaria | Salvo su propia foto de perfil, que no necesita aprobación. Las fotos y videos de alumnos siguen igual | 2 |
+| «Teléfono:» en las páginas y el ticket (003, DR-4; 005) | «Contáctanos:» | 3 |
+| PDF del carnet: tarjeta horizontal de 85,6 × 54 mm en grises (008a, DR-1) | Tarjeta vertical de 54 × 85,6 mm con el diseño de la pantalla, frente y dorso | 4 |
+| Color único para todas las academias; «color por academia, más adelante» (021, DR-3) | El Superadmin elige el color de botones y encabezados de cada academia | 6 |
+| Distintivo genérico de olas sin logo de la academia (021, criterio 31) | El símbolo de Mybra Tech | 11 |
+| El Superadmin crea, suspende, reactiva academias y gestiona sus administradores (001, 002, D-29) | Además: enlaces, colores, imágenes de fondo y límite de alumnos. Sigue sin ver los datos internos (D-29): del límite solo ve el conteo | 5, 6, 7, 10 |
+| Academias sin límite de alumnos | Límite de alumnos activos por academia | 10 |
+
+### Puntos
+
+1. **Marca «Mybra Tech»:** reemplaza a «AquaGestión» en todo lo que se ve (pestaña, encabezados, página de inicio,
+   ingreso y encabezado del Superadmin, ingreso de una academia inexistente o suspendida, título del seguimiento, Excel
+   exportados, nombre del actor de la auditoría para el Superadmin) y en la documentación del proyecto (CLAUDE.md,
+   README, `docs/`, guías). «mybratech» queda reservado como nombre corto, como hoy «aquagestion».
+2. **Carnet del entrenador:** con el mismo diseño del carnet del alumno, con «CARNET DE ENTRENADOR»: foto, nombres y
+   apellidos, DNI, «Entrenador», academia y QR (el QR sigue sin el DNI dentro). La foto la suben el propio entrenador
+   (sin aprobación), la secretaria o el administrador, con archivo o con la cámara, como la del alumno (008b). El
+   entrenador ve y descarga el suyo.
+3. **«Contáctanos:»** en lugar de «Teléfono:» en todas las pantallas (ingreso, encabezados públicos y del panel, cuenta
+   bloqueada) y en el ticket impreso.
+4. **Carnet impreso (PDF):** una hoja A4 con el **frente** y el **dorso**, cada uno de 5,4 × 8,6 cm (vertical) con su
+   línea de corte, y la instrucción «Recorta por la línea punteada, pega el frente y el dorso, y plastifica». El frente
+   lleva el diseño de la pantalla reacomodado para que se lea (encabezado con logo y academia, foto, nombre, DNI, nivel y
+   estado, plan, horario, vigencia sin «(no vigente hoy)», QR, «Muestra este QR en la entrada de la piscina» y «QR
+   generado el …»; letras de 5 a 9 pt). El dorso lleva el logo de la academia centrado sobre el color del encabezado y
+   su nombre; sin logo, solo el frente. Siguen las protecciones del PDF de la 008a (el token solo dentro del QR,
+   metadatos sin datos personales, nombre de archivo fijo).
+5. **Enlaces de la academia (Superadmin):** al crear una academia, y después con el botón «Enlaces» de cada fila, se ven
+   por separado el enlace de **ingreso** (`/a/{nombre corto}/ingresar`) y el de **inscripción**
+   (`/a/{nombre corto}/inscripcion`), cada uno con «Copiar» y «Enviar por WhatsApp» (abre WhatsApp con el mensaje ya
+   escrito; lo envía la persona, no es un aviso automático, D-08). El mensaje explica que el usuario y la primera
+   contraseña del administrador son su DNI y que se le pedirá cambiarla, sin escribir el DNI.
+6. **Colores por academia:** solo el Superadmin elige, por academia, el color de los botones (y enlaces y menú activo)
+   y el de los encabezados, o los colores por defecto para todas; con vista previa y «Restablecer». Los tonos de hover
+   y foco se calculan solos, y no se guarda un color en el que el texto no se lea (contraste de la 021). El fondo no
+   cambia. Se aplican en el panel, las páginas públicas y el carnet (pantalla y PDF).
+7. **Imágenes de fondo por academia:** solo el Superadmin sube, cambia o quita dos imágenes por academia: una de
+   **escritorio** (horizontal, sugerida 1920 × 1080) y una de **celular** (vertical, sugerida 1080 × 1920). Se elige
+   por la forma de la pantalla: vertical, la de celular; horizontal, la de escritorio; si se gira, cambia. Con una
+   sola, se usa en los dos casos; sin ninguna, fondo liso. Se ven en el ingreso, la inscripción y el seguimiento de esa
+   academia, siempre con un velo para que se lean los textos y los formularios. JPG o PNG de hasta 5 MB, reducidas y
+   sin datos ocultos (EXIF), en `AlmacenArchivos`. Cada academia solo muestra las suyas.
+8. **Datos de pago más grandes** en «Tu solicitud quedó registrada» y en el seguimiento: etiquetas a 18 px, valores a
+   20 px en negrita, y el número de Yape, la cuenta y el CCI a 24 px, cada uno con un botón «Copiar». Recepción no
+   cambia.
+9. **Descargar todos los carnets:** solo la secretaria y el administrador, desde la lista de alumnos. Trae los carnets
+   de los **alumnos activos** (con el mes en curso pagado y vigente), aunque les falte la foto («Foto pendiente») u otro
+   dato, y los de los **entrenadores**. Hojas A4 con 9 frentes y, en la hoja siguiente, sus 9 dorsos, para imprimir a
+   doble cara. Cada descarga queda en la auditoría (junta DNI y fotos, también de menores; Ley 29733).
+10. **Límite de alumnos por academia:** solo el Superadmin lo pone y lo cambia (vacío: sin límite). Cuenta **solo los
+    alumnos activos**: no cuentan entrenadores, secretarias ni administradores. Al **90 %**, la secretaria y el
+    administrador ven un aviso para pedir la ampliación al Superadmin. Al **100 %** se bloquean las inscripciones nuevas
+    (en línea y en recepción) **antes de pagar**, nunca un pago ya hecho, hasta que el Superadmin suba el límite; los
+    alumnos que ya están siguen igual. La secretaria y el administrador ven siempre su consumo («120 de 150 alumnos
+    activos»). El Superadmin solo ve el conteo. Cambios del límite en la auditoría.
+11. **Logo de Mybra Tech:** mientras la academia no tenga logo, el símbolo de Mybra Tech va en el cuadro del
+    encabezado (donde hoy están las olas), en el ingreso, el panel y el carnet. Con logo de la academia, se ve el suyo y
+    «Mybra Tech» aparece debajo del nombre de la academia y al pie de la página; el carnet no lleva Mybra Tech. En las
+    pantallas del Superadmin, la página de inicio y el ícono de la pestaña va siempre Mybra Tech. Sin marca de agua ni
+    logo de fondo. Bryan entregó el logo en WEBP de 1024 × 1024 con fondo transparente (símbolo «M» en degradado azul a
+    verde y el texto «Mybra Tech»); el símbolo va dentro del cuadro blanco del distintivo para que se vea sobre el
+    encabezado de color.
+
+### Preguntas abiertas (se preguntan al especificar, en una sola tanda)
+
+- Punto 1: no se cambian el PDF de requerimientos ni su texto extraído (`docs/requerimientos.md`), que son el documento
+  original del cliente (propuesta).
+- Punto 6: el PDF del cierre de caja y los reportes siguen sin los colores de la academia (propuesta).
+- Punto 9: la secretaria y el administrador no tienen carnet (propuesta).
+- Punto 11: cómo llega el archivo del logo al repositorio (público). Conviene además una versión SVG.
+
+### Cómo se implementa (propuesta pendiente de aprobación)
+
+Un lote de ajustes (D-38) para lo simple: puntos 1, 3, 5, 8 y 11. Una historia de carnets (2, 4 y 9: QR, fotos, DNI y
+permisos), una de apariencia por academia (6 y 7: archivos públicos y aislamiento) y una del límite de alumnos (10:
+inscripción, permisos y aislamiento). El límite no depende de las demás y se puede especificar en paralelo.
+
+## D-45. Respuestas a las preguntas abiertas de la D-44
+
+**Fecha:** 29/12/2026. Bryan aprobó las propuestas en una sola tanda. Precisa la D-44.
+
+1. No se cambian el PDF de requerimientos ni `docs/requerimientos.md`: son el documento original del cliente.
+2. El PDF del cierre de caja y los reportes siguen sin los colores de la academia.
+3. La secretaria y el administrador no tienen carnet.
+4. Bryan adjunta el logo de Mybra Tech (y la versión SVG si la tiene) y la sesión lo sube al repositorio.
+5. **Alumno activo.** Para la descarga de carnets: con matrícula vigente del mes en curso (America/Lima), aunque su
+   clase empiece después; no entran quienes asisten sin pago ni las reservas pendientes. Para el límite: quien tiene
+   pagado el mes en curso **o el siguiente**, contado una vez (así el conteo no cae el día 1 hasta que renueven).
+6. Para bloquear, las reservas vigentes de personas nuevas cuentan junto con los activos; no se suman en lo que se
+   muestra.
+7. El límite nunca bloquea a quien ya era alumno (renovación o regreso) ni a quien reintenta un pago rechazado. Se puede
+   mostrar un consumo mayor que el límite («152 de 150»).
+8. Academia llena: se avisa al abrir el formulario de inscripción y al enviarlo, sin cifras: «Por ahora no recibimos
+   inscripciones nuevas. Contáctanos:».
+9. El Superadmin puede poner un límite menor que el consumo actual; solo bloquea a los nuevos.
+10. Los enlaces tienen mensajes separados: lo de la primera contraseña va solo en el de ingreso (el de inscripción es
+    público).
+11. Excepción a la 035: el QR del entrenador puede ir dentro de su carnet (pantalla y PDF), visible para el propio
+    entrenador, el administrador y la secretaria.
+12. La secretaria y el administrador tienen una vista «Carnets de entrenadores» con nombre, DNI, foto y carnet. La foto
+    del entrenador la ven solo él, el administrador y la secretaria.
+13. «Color de los encabezados»: además del carnet, una franja de ese color en el encabezado del panel y de las páginas
+    públicas.
+
+**Orden de entregas aprobado:** 046 (lote de ajustes: puntos 1, 3, 5, 8 y 11 de la D-44), 047 (carnets: 2, 4 y 9), 048
+(apariencia por academia: 6 y 7) y 049 (límite de alumnos: 10).
+
+
+## D-46. Carnet impreso: medidas y dorso
+
+**Fecha:** 30/12/2026. Respuestas de Bryan al aprobar la especificación
+[047](../specs/047-carnets/spec.md) (rama `claude/047-carnets`). Precisa la D-44 punto 4.
+
+1. La tarjeta mide 54 × 86 mm.
+2. El carnet impreso no lleva «Datos al».
+3. Una academia sin logo imprime solo el frente, con el símbolo de Mybra Tech.

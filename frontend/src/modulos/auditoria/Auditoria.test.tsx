@@ -91,7 +91,7 @@ describe('«Auditoría»: la lista (criterios 6 y 19 b)', () => {
         lista([
           fila(1),
           fila(2, {
-            quien: { nombre: 'AquaGestión', rol: null, inactivo: false },
+            quien: { nombre: 'Mybra Tech', rol: null, inactivo: false },
             operacion: 'Creó una cuenta',
             sobre: null,
             alumno: null,
@@ -114,7 +114,7 @@ describe('«Auditoría»: la lista (criterios 6 y 19 b)', () => {
     ]) {
       expect(primera).toHaveTextContent(texto);
     }
-    expect(filas()[1]).toHaveTextContent('AquaGestión');
+    expect(filas()[1]).toHaveTextContent('Mybra Tech');
     expect(filas()[1]).not.toHaveTextContent('Alumno:');
     expect(filas()[2]).toHaveTextContent('Luis Paz, Administrador (inactivo)');
     expect(filas()[2]).toHaveTextContent('Camila Huaman (inactivo)');
@@ -149,12 +149,12 @@ describe('«Auditoría»: la lista (criterios 6 y 19 b)', () => {
 });
 
 describe('«Auditoría»: los filtros (criterio 19 a)', () => {
-  it('ofrece los tipos, las personas (también las inactivas), la web, AquaGestión y el sistema', async () => {
+  it('ofrece los tipos, las personas (también las inactivas), la web, Mybra Tech y el sistema', async () => {
     api();
     mostrar('/panel/auditoria');
     const quien = await screen.findByRole('combobox', { name: 'Quién' });
     await within(quien).findByRole('option', { name: 'Rosa Alvarez · Secretaria (inactivo)' });
-    for (const nombre of ['Todos', 'Persona desde la web', 'AquaGestión', 'Sistema']) {
+    for (const nombre of ['Todos', 'Persona desde la web', 'Mybra Tech', 'Sistema']) {
       expect(within(quien).getByRole('option', { name: nombre })).toBeInTheDocument();
     }
     expect(

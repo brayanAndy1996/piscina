@@ -127,16 +127,16 @@ describe('el Excel dice lo mismo que el JSON en R10, R11, R13 y R15 (criterio 32
     }
   });
 
-  it('criterio 32: las propiedades del libro dicen «AquaGestión» y nada más, y ninguna celda lleva un id interno', async () => {
+  it('criterio 32: las propiedades del libro dicen «Mybra Tech» y nada más, y ninguna celda lleva un id interno', async () => {
     for (const reporte of REPORTES_034B) {
       const archivo = await ctx.http.get(rutaDe034b(reporte, 'xlsx', consultaDe034b(reporte)), cookies.admin);
 
       expect(archivo.status, archivo.texto.slice(0, 300)).toBe(200);
       const libro = await leerExcel(archivo.cuerpo);
       expect([libro.creator, libro.lastModifiedBy, libro.company], reporte).toEqual([
-        'AquaGestión',
-        'AquaGestión',
-        'AquaGestión',
+        'Mybra Tech',
+        'Mybra Tech',
+        'Mybra Tech',
       ]);
       expect(libro.title ?? '', reporte).not.toContain('Academia A');
       expect(textoDelLibro(libro), `${reporte}: un id interno`).not.toMatch(UUID);
