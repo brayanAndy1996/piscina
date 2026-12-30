@@ -996,3 +996,14 @@ inscripción, permisos y aislamiento). El límite no depende de las demás y se 
 1. La tarjeta mide 54 × 86 mm.
 2. El carnet impreso no lleva «Datos al».
 3. Una academia sin logo imprime solo el frente, con el símbolo de Mybra Tech.
+
+
+## D-47. Límite de alumnos: meses lejanos y reintento de un pago rechazado
+
+**Fecha:** 30/12/2026. Bryan aprobó la especificación [049](../specs/049-limite-alumnos/spec.md) con las propuestas a sus
+dos preguntas. Precisa la D-45, puntos 5 y 7.
+
+1. Quien ya pagó solo un mes posterior al siguiente **sí ocupa un lugar** para bloquear inscripciones nuevas, pero no se
+   suma en la cifra de consumo que se muestra.
+2. «Reintentar un pago rechazado» vale solo sobre **la misma solicitud** (con su enlace o en recepción). Un formulario
+   nuevo con el mismo DNI cuenta como persona nueva.
