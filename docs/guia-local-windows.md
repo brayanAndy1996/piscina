@@ -1412,6 +1412,26 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/diseno.spec.ts`, que revisa el detalle de una edición y «Ver datos anteriores» con respuestas simuladas en el navegador.
 
+## Después de traer la historia 047a
+
+La 047a trae el carnet del entrenador: su foto y su carnet con el QR, en **Mi carnet** (desde su inicio, con **Ver mi carnet**), y la lista **Carnets de entrenadores**, para recepción. También cambia el carnet impreso de todos: ahora es una tarjeta vertical de 54 × 86 mm, con su frente y, si la academia tiene logo, su dorso, y ya no lleva «Datos al». Tiene **una migración nueva**, `20261231130000_fotos_entrenadores`, que crea la tabla `fotos_entrenadores` (una foto por entrenador). **No cambia ni borra ninguna fila**: los entrenadores que ya existían empiezan con «Foto pendiente». No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 036b, sigue primero «Después de traer la historia 036b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma, porque `schema.prisma` tiene la tabla nueva.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas, y revisa los privilegios del rol de la aplicación con la lista de `scripts/lib/rol-app.mjs`, que ya incluye la tabla nueva. También corre la semilla, que no trae fotos de entrenadores: repetirla no duplica ni modifica nada. Si prefieres solo las migraciones, `npm run db:migrar` y `npm run db:migrar:pruebas` las aplican, sin la semilla.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar el carnet del entrenador y el carnet impreso».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/carnet-entrenador.spec.ts`, que siembra su propia academia.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -1534,12 +1554,12 @@ Lo que ves en `/panel` depende del rol:
 
 - **Administrador:** **Solicitudes de inscripción** (cobro, registro del Yape o la transferencia y ajuste de monto, ver "Probar el cobro en efectivo, el ajuste y el ticket" y "Probar el pago con Yape o transferencia") y **Nueva inscripción** (ver "Probar la foto y el panel de
   solicitudes"), **Caja** (ver "Probar la caja del día"), **Usuarios** (el personal), **Restablecer contraseña**,
-  **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Configuración** (la configuración de la academia, más abajo) y **Planes** y **Clases y horarios** (ver "Probar planes y
+  **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR" y "Probar el carnet del entrenador y el carnet impreso"), **Configuración** (la configuración de la academia, más abajo) y **Planes** y **Clases y horarios** (ver "Probar planes y
   clases"). **Pagos a entrenadores** (ver "Probar los pagos a entrenadores") y **Días de cierre** (ver "Probar los días de cierre"). En **Usuarios** puedes crear, desactivar,
   reactivar y restablecer al personal. No puedes desactivar ni restablecer tu propia cuenta.
-- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo y registra el Yape o la transferencia), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
+- **Secretaria:** **Solicitudes de inscripción** (donde cobra en efectivo y registra el Yape o la transferencia), **Pagos por verificar** (ver "Probar el pago con Yape o transferencia"), **Alumnos y carnets** (ver "Probar el carnet y el QR" y "Probar el carnet del entrenador y el carnet impreso"), **Nueva inscripción** y **Caja** (ver "Probar la caja del día"), y
   **Restablecer contraseña**, solo para alumnos.
-- **Entrenador:** en el inicio, **Tus clases de hoy** y **Cambiar contraseña** (ver "Ver el panel del entrenador"); en el menú, **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno, y **Mis pagos** (ver "Probar los pagos a entrenadores"). Las demás pantallas llegan con sus historias.
+- **Entrenador:** en el inicio, **Tus clases de hoy**, **Mi QR** con **Ver mi carnet** (ver "Probar el carnet del entrenador y el carnet impreso") y **Cambiar contraseña** (ver "Ver el panel del entrenador"); en el menú, **Mi horario**, con sus clases, sus alumnos y la ficha de cada uno, y **Mis pagos** (ver "Probar los pagos a entrenadores"). Las demás pantallas llegan con sus historias.
 - **Alumno:** en el inicio, su panel (el **Carnet digital**, **Mis datos**, **Mi mensualidad**, **Mi asistencia** y **Mi progreso**, ver "Probar el panel del alumno") y **Cambiar contraseña**; en el menú, **Mi carnet** (ver "Probar el carnet y el QR"), **Mi asistencia** y **Mi nivel**. Las demás pantallas llegan con sus historias.
 
 Quién restablece a quién: el administrador, a cualquier usuario de su academia menos a sí mismo; la secretaria, solo a
@@ -2076,7 +2096,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 3. En el menú del panel, pulsa **Alumnos y carnets**: se abre la pantalla **Alumnos**. En el campo **Buscar por DNI o nombre** escribe `20000001`, o parte del nombre (por ejemplo, `Mendoza`), y pulsa **Buscar**. Escribe los 8 dígitos del DNI o al menos 2 letras: con menos, la web lo dice junto al campo.
 4. La fila muestra **Mendoza Salas, Valeria Andrea**, el nivel, la insignia **Activo**, la de su mensualidad (o «Sin mensualidad») y **Foto pendiente**, porque la semilla no trae foto. La lista no muestra el DNI. Pulsa el nombre.
 5. Se abre **Carnet del alumno**, con el carnet: la academia, la foto o «Foto pendiente», el nombre, el DNI, el nivel, el plan, el horario, la vigencia (con «vigente hoy» o «no vigente hoy») y el QR, con la fecha y la hora en que se generó.
-6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 con la tarjeta de 85,6 × 54 mm para recortar, y debajo «Datos al» con la fecha de hoy. El nombre del archivo no lleva nombres ni DNI.
+6. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 vertical con la tarjeta de 54 × 86 mm para recortar, con su línea punteada alrededor. Como la academia de ejemplo no tiene logo, la hoja trae solo el frente, con el símbolo de Mybra Tech en el encabezado, y no hay dorso (para imprimirla, ver "Probar el carnet del entrenador y el carnet impreso"). No dice «Datos al» ni otra fecha. El nombre del archivo no lleva nombres ni DNI.
 
 **Regenerar el QR**
 
@@ -2090,7 +2110,7 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 
 **Otras comprobaciones**
 
-- El entrenador no ve **Alumnos y carnets** ni **Mi carnet**, y la API responde 403 si pide el carnet de un alumno o la búsqueda. Un alumno no ve **Alumnos y carnets**, y si pide por la API el carnet de otro alumno, recibe 403.
+- El entrenador no ve **Alumnos y carnets** ni **Mi carnet** en el menú, y la API responde 403 si pide el carnet de un alumno o la búsqueda. Su propio carnet está en su inicio, con **Ver mi carnet** (ver "Probar el carnet del entrenador y el carnet impreso"). Un alumno no ve **Alumnos y carnets**, y si pide por la API el carnet de otro alumno, recibe 403.
 - Un cliente con la solicitud pendiente de pago no aparece en la búsqueda, aunque escribas su DNI completo, y no tiene carnet.
 - La cuenta de ejemplo `10000004` (Diego Delgado Soto, rol Alumno) no tiene carnet: la semilla no la registra como alumna, y **Mi carnet** le muestra «No encontramos este carnet. Puede que el alumno ya no esté en tu academia.»
 
@@ -2099,6 +2119,39 @@ El carnet (historia 008a) tiene dos vistas: **Mi carnet**, para el alumno, y **A
 - La semilla no crea ningún alumno con carnet: los clientes de ejemplo son `CLIENTE` hasta que pagan, y el carnet aparece cuando se confirma su solicitud (**AQ-SM0001** o **AQ-SM0003**). Repetir `npm run db:preparar` no cambia los QR que ya existen.
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`.
+
+## Probar el carnet del entrenador y el carnet impreso
+
+Desde la 047a, cada entrenador tiene su carnet, con su foto y su QR, y recepción tiene la lista **Carnets de entrenadores**. El carnet impreso también cambia para todos: una tarjeta vertical de 54 × 86 mm, con su frente y, si la academia tiene logo, su dorso. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, pulsa **Cerrar sesión** entre un paso y otro cuando cambies de cuenta.
+
+**Mi carnet, como entrenador**
+
+1. Entra como Mario (`10000003`) en **http://localhost:5173/a/delfines/ingresar**. Cambia la contraseña la primera vez, como en "Entrar como usuario de una academia".
+2. En tu inicio, en la sección **Mi QR**, pulsa **Ver mi carnet**. Se abre **Mi carnet**, con la tarjeta: «Carnet de entrenador», el nombre de la academia, **Foto pendiente** (la semilla no trae fotos), **Mario Castro Vega**, el DNI `10000003`, «Entrenador» y el QR grande, con «Muestra este QR en la entrada de la piscina.».
+3. Pulsa **Descargar PDF**. Se descarga `carnet.pdf`: una hoja A4 vertical con la tarjeta de 54 × 86 mm, su línea punteada y la instrucción «Recorta por la línea punteada y plastifica.». Como la academia de ejemplo no tiene logo, no hay dorso. Para comprobar el tamaño:
+   - imprime en papel normal; en el diálogo de impresión elige **Tamaño real** o **100 %**, y no **Ajustar a la página** (el nombre de la opción cambia según el programa);
+   - mide la tarjeta impresa con una regla: debe medir 54 × 86 mm, y su línea punteada, 58 × 90 mm.
+4. Pulsa **Agregar foto**. En el cuadro, la línea dice **Entrenador: Mario Castro Vega**. Elige **Elegir un archivo** y luego **Elegir imagen**, con un JPG o un PNG que no sea de nadie real (un dibujo o un paisaje), y pulsa **Guardar foto**. Aparece «Se guardó tu foto.» y el botón dice **Cambiar foto**. Esa foto no pasa por **Aprobaciones**.
+5. Pulsa **Cerrar sesión**.
+
+**Carnets de entrenadores, para recepción**
+
+6. Entra como la secretaria (`10000002`) y pulsa **Alumnos y carnets**. Debajo del texto de la pantalla, pulsa **Carnets de entrenadores**. La lista sale por apellidos: **Mario Castro Vega**, con la foto que puso él, y **Paula Fuentes Ibarra**, con **Foto pendiente**. Cada uno tiene su DNI. Si un entrenador no tiene QR, sale **QR sin generar**.
+7. Pulsa **Ver carnet** en la fila de Paula. Se abre su carnet, con **Descargar PDF**, **Agregar foto**, **Cambiar su QR** y **Cerrar**.
+8. Pulsa **Agregar foto**: el cuadro dice **Entrenador: Paula Fuentes Ibarra**. Sube una imagen de prueba y pulsa **Guardar foto**. Aparece «Se guardó la foto de Paula Fuentes Ibarra.», y la lista se actualiza: Paula ya tiene su miniatura.
+9. Pulsa **Cambiar su QR**, escribe un motivo (por ejemplo, «Prueba del carnet») y pulsa **Cambiar QR**. Aparece «Se cambió el QR de Paula Fuentes Ibarra. Si tiene un carnet impreso, imprime uno nuevo.». El QR anterior deja de servir: si después pruebas la asistencia de los entrenadores, usa el QR nuevo (ver "Probar la asistencia de los entrenadores").
+10. Pulsa **Cerrar sesión**.
+
+**Lo que no ve cada uno**
+
+11. Entra como Paula (`10000005`). **Ver mi carnet** le muestra su carnet, no el de Mario, y en su menú no aparece **Alumnos y carnets**. Si abres `http://localhost:5173/api/carnets/entrenadores` con su sesión, la API responde 403.
+
+**Con logo: el frente y el dorso**
+
+12. Entra como el administrador (`10000001`) y sube un logo como en "Probar el logo de la academia" (pasos 1 y 2). Después, entra como Mario, abre **Mi carnet** y pulsa **Descargar PDF**: la hoja trae el frente y el dorso, uno al lado del otro, con la instrucción «Recorta por la línea punteada, pega el frente y el dorso, y plastifica.». El dorso tiene el logo en un cuadro blanco y el nombre de la academia, y no lleva datos de la persona. Recorta, pega el frente y el dorso, y plastifica.
+13. Para quitar el logo, sigue el paso 5 de "Probar el logo de la academia". La hoja vuelve a salir con solo el frente.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla y del PDF, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar la foto desde el panel
 
@@ -2336,7 +2389,7 @@ Esta sección no está probada en la PC del responsable (Windows con Docker). Lo
 
 ## Ver el panel del entrenador
 
-El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. El entrenador no marca asistencia, no cobra y no ve carnets. Desde la 041a ve la ficha de cualquier alumno de la academia, con menos datos (ver «Qué se ve»), y lo que escribe (evaluaciones, cambios de nivel y comentarios) queda pendiente hasta que recepción lo apruebe (ver «Probar las evaluaciones»).
+El entrenador entra en **/panel** con su DNI. El inicio muestra **Tus clases de hoy**, y el menú tiene **Mi horario** (historia 012): sus clases de hoy o de la semana, los alumnos de cada clase y, al tocar un alumno, su ficha. El entrenador no marca asistencia, no cobra y no ve los carnets de los alumnos ni los de otros entrenadores: el suyo sí (ver "Probar el carnet del entrenador y el carnet impreso"). Desde la 041a ve la ficha de cualquier alumno de la academia, con menos datos (ver «Qué se ve»), y lo que escribe (evaluaciones, cambios de nivel y comentarios) queda pendiente hasta que recepción lo apruebe (ver «Probar las evaluaciones»).
 
 Con `npm run dev` encendido:
 
@@ -2477,8 +2530,8 @@ El administrador sube el logo de su academia en **Configuración**, en la secci�
 1. Entra como el administrador (DNI `10000001`) y elige **Configuración** en el menú. Baja hasta la sección **Logo**, debajo del formulario.
 2. Pulsa **Elegir imagen** y elige la imagen. Revisa la vista previa y pulsa **Guardar logo**. Aparece «Logo guardado.» y la cabecera del panel ya muestra el logo.
 3. Abre http://localhost:5173/a/delfines/inscripcion: el logo aparece junto al nombre de la academia, igual que en las páginas de consulta y seguimiento, y al pie de la página sale «Mybra Tech». En http://localhost:5173/a/delfines/ingresar también se ve el logo, con «Mybra Tech» debajo del nombre de la academia y al pie de la página.
-4. Para ver el logo en el carnet y en el ticket, sigue «Probar el carnet y el QR» hasta el paso 6, con el carnet de Valeria (DNI `20000001`), y «Probar el cobro en efectivo, el ajuste y el ticket» hasta el paso 4. En el carnet, el logo sale a la izquierda del nombre de la academia, en la pantalla y en el PDF que descargas. En el ticket, sale encima del nombre de la academia, también al imprimir.
-5. Para quitarlo, pulsa **Quitar logo** y confirma con **Quitar**. Aparece «Logo quitado.» y las páginas vuelven al símbolo de Mybra Tech, también en el encabezado del carnet de la pantalla; «Mybra Tech» deja de salir al pie de las páginas. El ticket y el PDF del carnet salen sin logo, como antes.
+4. Para ver el logo en el carnet y en el ticket, sigue «Probar el carnet y el QR» hasta el paso 6, con el carnet de Valeria (DNI `20000001`), y «Probar el cobro en efectivo, el ajuste y el ticket» hasta el paso 4. En el carnet, el logo sale a la izquierda del nombre de la academia, en la pantalla y en el encabezado del frente del PDF que descargas. Con logo, el PDF trae también el dorso, con el logo en un cuadro blanco (ver "Probar el carnet del entrenador y el carnet impreso", paso 12). En el ticket, sale encima del nombre de la academia, también al imprimir.
+5. Para quitarlo, pulsa **Quitar logo** y confirma con **Quitar**. Aparece «Logo quitado.» y las páginas vuelven al símbolo de Mybra Tech, también en el encabezado del carnet de la pantalla; «Mybra Tech» deja de salir al pie de las páginas. El ticket sale sin logo, como antes. El PDF del carnet sale con el símbolo de Mybra Tech en el encabezado del frente, y sin dorso.
 6. Para ver la dirección pública, abre http://localhost:5173/api/a/delfines/logo: muestra la imagen, o un error 404 si la academia no tiene logo.
 
 - Lo que se guarda no es el archivo original: la API lo convierte en un PNG de hasta 512 píxeles de lado, sin metadatos (la ubicación de la foto del celular no sale). Se guarda en la carpeta de la academia dentro de `ALMACEN_DIRECTORIO` (ver «Dónde se guardan las fotos»).
@@ -3074,6 +3127,10 @@ ciérrala con Ctrl+C. Si no es eso, cambia `PUERTO_WEB` (y `PUERTO_API`) en `.en
 
 La API no está encendida o se cayó. Revisa la ventana de `npm run dev`: el error aparece ahí. Ciérrala con Ctrl+C y
 vuelve a ejecutar `npm run dev`.
+
+### El carnet impreso no mide 54 × 86 mm
+
+Lo más común es que el visor de PDF haya ajustado la hoja a la página. Imprime otra vez con **Tamaño real** o **100 %**, sin **Ajustar a la página** ni **Ajustar**, en papel A4 vertical. La tarjeta debe medir 54 × 86 mm, y su línea punteada, 58 × 90 mm.
 
 ### Node.js equivocado
 

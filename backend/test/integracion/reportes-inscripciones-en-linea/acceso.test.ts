@@ -1,4 +1,5 @@
 // spec: 044-reporte-inscripciones-en-linea (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 2 y «Pruebas protegidas existentes que cambian»; D-44 punto 2 y D-45 punto 11, aprobada por Bryan el 30/12/2026): la matriz suma `MI_CARNET_DE_ENTRENADOR` (solo `ENTRENADOR: 'PROPIO'`), de 30 a 31 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -214,9 +215,9 @@ describe('044: quién ve las inscripciones en línea (criterio 1)', () => {
       Object.assign(fila, original);
     });
 
-    it('criterio 1: la matriz tiene 30 filas y el permiso no cambia', () => {
+    it('criterio 1: la matriz tiene 31 filas y el permiso no cambia', () => {
       // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
-      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(30);
+      expect(Object.keys(MATRIZ_PERMISOS)).toHaveLength(31);
       expect(MATRIZ_PERMISOS.VER_REPORTES_FINANCIEROS).toEqual({ ADMIN: 'TODO', SECRETARIA: 'SU_CAJA' });
     });
 

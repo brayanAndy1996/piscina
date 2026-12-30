@@ -107,6 +107,7 @@ model Academia {
   asistenciasSinPago      AsistenciaSinPago[]
 
   qrEntrenadores          QrEntrenador[]
+  fotosEntrenadores       FotoEntrenador[]
   asistenciasEntrenador   AsistenciaEntrenador[]
   faltasEntrenador        FaltaEntrenador[]
 
@@ -257,6 +258,8 @@ model Usuario {
   cuposPorHora CupoPorHora[]
 
   qrDeEntrenador                 QrEntrenador?
+  fotoDeEntrenador               FotoEntrenador?        @relation("FotoDelEntrenador")
+  fotosDeEntrenadorPuestas       FotoEntrenador[]       @relation("FotoDeEntrenadorPuestaPor")
   asistenciasDeEntrenador        AsistenciaEntrenador[] @relation("AsistenciaDelEntrenador")
   asistenciasDeEntrenadorHechas  AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorRegistradaPor")
   asistenciasDeEntrenadorAnuladas AsistenciaEntrenador[] @relation("AsistenciaDeEntrenadorAnuladaPor")
@@ -1701,6 +1704,24 @@ model QrEntrenador {
   @@id([academiaId, entrenadorId])
   @@unique([academiaId, token])
   @@map("qr_entrenadores")
+}
+
+/// La foto de un entrenador (spec 047a, D-44 punto 2): una por entrenador; sin fila es «sin foto». La `clave` es exactamente `academias/{academia_id}/entrenadores/{entrenador_id}/foto-{version}.jpg`
+/// (CHECK en la base, también para el dueño). La política de filas y los privilegios (`SELECT`, `INSERT` y `UPDATE` de la clave, la versión y quién y cuándo; nunca `DELETE`) viven en la migración.
+model FotoEntrenador {
+  academiaId       String   @map("academia_id") @db.Uuid
+  entrenadorId     String   @map("entrenador_id") @db.Uuid
+  clave            String
+  version          String   @db.Uuid
+  actualizadoEn    DateTime @map("actualizado_en") @db.Timestamptz(3)
+  actualizadoPorId String   @map("actualizado_por") @db.Uuid
+
+  academia       Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entrenador     Usuario  @relation("FotoDelEntrenador", fields: [academiaId, entrenadorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict, map: "fotos_entrenadores_entrenador_fkey")
+  actualizadoPor Usuario  @relation("FotoDeEntrenadorPuestaPor", fields: [academiaId, actualizadoPorId], references: [academiaId, id], onDelete: Restrict, onUpdate: Restrict, map: "fotos_entrenadores_actualizado_por_fkey")
+
+  @@id([academiaId, entrenadorId])
+  @@map("fotos_entrenadores")
 }
 
 /// La llegada registrada de una sesión: la de su titular o la de quien lo reemplazó. Se anula una sola vez y no cambia nada más.

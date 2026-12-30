@@ -541,6 +541,14 @@ export {
   type ResultadoBusquedaAlumnos,
 } from './carnet';
 export {
+  carnetDeEntrenadorEnListaSchema,
+  carnetDeEntrenadorSchema,
+  carnetsDeEntrenadoresSchema,
+  type CarnetDeEntrenador,
+  type CarnetDeEntrenadorEnLista,
+  type CarnetsDeEntrenadores,
+} from './carnets';
+export {
   ALERTAS,
   alertaSchema,
   alumnoConAsistenciasSinPagoSchema,

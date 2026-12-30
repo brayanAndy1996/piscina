@@ -26,6 +26,7 @@
 // Actualizada por la 043a (spec 043-pagos-pendientes, criterio 13 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suma el sembrador de `public.bloqueos_cuenta`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): se suman los sembradores de `public.permisos_sin_pago` y `public.asistencias_sin_pago`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): se suman los sembradores de `public.qr_entrenadores`, `public.asistencias_entrenador` y `public.faltas_entrenador`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 047a (spec 047-carnets, criterios 1 y 6 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 30/12/2026; D-44 punto 2): se suma el sembrador de `public.fotos_entrenadores`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): se suma el sembrador de `public.apariencias_academia` (una fila con los dos colores), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
@@ -810,6 +811,18 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
        ON CONFLICT (academia_id) DO UPDATE
          SET color_botones = EXCLUDED.color_botones, color_encabezados = EXCLUDED.color_encabezados`,
       [academiaId, color(), color()],
+      { academiaId },
+    );
+  },
+  // Historia 047a, criterio 1: la foto de un entrenador nuevo (una por entrenador), con la clave que exige el `CHECK`, puesta por él mismo.
+  'public.fotos_entrenadores': async (academiaId) => {
+    const entrenadorId = await sembrarEntrenadorDeEvaluaciones(academiaId);
+    const version = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.fotos_entrenadores (academia_id, entrenador_id, clave, version, actualizado_en, actualizado_por)
+       VALUES ($1::uuid, $2::uuid, $3, $4::uuid, TIMESTAMPTZ '2027-03-01 09:00:00-05', $2::uuid)`,
+      [academiaId, entrenadorId, `academias/${academiaId}/entrenadores/${entrenadorId}/foto-${version}.jpg`, version],
       { academiaId },
     );
   },

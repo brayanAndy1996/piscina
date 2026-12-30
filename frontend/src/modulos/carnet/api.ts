@@ -1,7 +1,9 @@
 import {
   type BuscarAlumnos,
   type RegenerarQr,
+  carnetDeEntrenadorSchema,
   carnetSchema,
+  carnetsDeEntrenadoresSchema,
   resultadoBusquedaAlumnosSchema,
 } from '@aquagestion/contratos';
 import { enviarJson, pedirArchivo, pedirJson } from '../../api/cliente';
@@ -33,4 +35,29 @@ export async function regenerarQr({ alumnoId, datos }: { alumnoId: string; datos
 /** Busca alumnos por DNI o nombre (criterio 16). El texto va en el cuerpo: nunca en la dirección. */
 export async function buscarAlumnos(datos: BuscarAlumnos) {
   return (await enviarJson('POST', '/api/alumnos/buscar', datos, resultadoBusquedaAlumnosSchema, [200])).datos;
+}
+
+/** El carnet del propio entrenador (spec 047a, criterio 3). No lleva ningún id: la API usa la sesión. */
+export async function obtenerMiCarnetDeEntrenador() {
+  return (await pedirJson('/api/mi-carnet-entrenador', carnetDeEntrenadorSchema)).datos;
+}
+
+/** Los entrenadores activos de la academia, para el personal (spec 047a, criterio 4). */
+export async function obtenerCarnetsDeEntrenadores() {
+  return (await pedirJson('/api/carnets/entrenadores', carnetsDeEntrenadoresSchema)).datos;
+}
+
+/** El carnet de un entrenador, para el personal (spec 047a, criterio 5). */
+export async function obtenerCarnetDeEntrenador(entrenadorId: string) {
+  const ruta = `/api/carnets/entrenadores/${encodeURIComponent(entrenadorId)}`;
+  return (await pedirJson(ruta, carnetDeEntrenadorSchema)).datos;
+}
+
+/** El PDF del carnet de un entrenador: el propio sin id, o el de uno elegido por el personal (spec 047a, criterio 15). */
+export async function obtenerPdfDelCarnetDeEntrenador(entrenadorId: string | null, senal?: AbortSignal): Promise<Blob> {
+  const ruta =
+    entrenadorId === null
+      ? '/api/mi-carnet-entrenador/pdf'
+      : `/api/carnets/entrenadores/${encodeURIComponent(entrenadorId)}/pdf`;
+  return pedirArchivo(ruta, 'application/pdf', senal);
 }

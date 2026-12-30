@@ -1,11 +1,9 @@
 import { type Carnet, NOMBRE_NIVEL, resumenDeHorario } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
-import { Distintivo } from '../../componentes/Distintivo';
 import { Insignia } from '../../componentes/ui';
-import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
-import { useUsuario } from '../sesion/contexto';
+import { formatearFechaCalendario } from '../../lib/fechas';
 import { COLOR_ESTADO_ALUMNO, ETIQUETA_ESTADO_ALUMNO } from './etiquetas';
-import { QrDelCarnet } from './QrDelCarnet';
+import { EncabezadoDelCarnet, FotoDelCarnet, SeccionDelQr } from './PiezasDelCarnet';
 
 interface Propiedades {
   carnet: Carnet;
@@ -21,36 +19,14 @@ interface Propiedades {
 export function VistaCarnet({ carnet, acciones }: Propiedades) {
   const { academia, alumno, foto, matricula, qr } = carnet;
   const nombre = `${alumno.nombres} ${alumno.apellidos}`;
-  const { nombreCorto } = useUsuario().academia;
 
   return (
     <article aria-label={`Carnet de ${nombre}`} className="tarjeta destacada mx-auto w-full max-w-md overflow-hidden">
-      <header className="flex items-center justify-center gap-3 bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
-        {/* El logo de la academia (spec 022b, criterio 32) o, sin él, el símbolo de Mybra Tech (046, criterio 5.1). */}
-        <Distintivo nombreCorto={nombreCorto} />
-        <div className="min-w-0">
-          <p className="break-words text-etiqueta font-semibold uppercase tracking-wide">Carnet de alumno</p>
-          <p className="titulo-tarjeta break-words text-sobre-aqua">{academia.nombre}</p>
-        </div>
-      </header>
+      <EncabezadoDelCarnet titulo="Carnet de alumno" academia={academia.nombre} />
 
       <div className="space-y-5 p-4 sm:p-5">
         <div className="flex items-center gap-4">
-          {foto ? (
-            <img
-              src={foto}
-              alt={`Foto de ${nombre}`}
-              className="h-28 w-24 shrink-0 rounded-control border border-borde-suave object-cover"
-            />
-          ) : (
-            <div
-              role="img"
-              aria-label="Foto pendiente"
-              className="flex h-28 w-24 shrink-0 items-center justify-center rounded-control bg-hundido p-2 text-center text-sm font-medium text-pizarra border border-borde-suave"
-            >
-              Foto pendiente
-            </div>
-          )}
+          <FotoDelCarnet foto={foto} nombre={nombre} />
           <div className="min-w-0 space-y-1">
             <h2 className="titulo-seccion break-words">{nombre}</h2>
             <p className="text-pizarra">
@@ -81,24 +57,7 @@ export function VistaCarnet({ carnet, acciones }: Propiedades) {
           <p className="rounded-control bg-suave p-3 text-pizarra">Sin matrícula registrada.</p>
         )}
 
-        <section
-          aria-label="Código QR"
-          className="flex flex-col items-center gap-2 border-t border-dashed border-borde-campo pt-5"
-        >
-          {qr ? (
-            <>
-              <QrDelCarnet contenido={qr.contenido} />
-              <p className="text-center text-sm text-pizarra">Muestra este QR en la entrada de la piscina.</p>
-              <p className="text-center text-etiqueta text-pizarra">
-                QR generado el {formatearFechaHora(qr.generadoEn)}
-              </p>
-            </>
-          ) : (
-            <p className="rounded-control border border-atencion/30 bg-atencion-fondo p-3 text-center text-atencion">
-              QR sin generar: pide en recepción que lo generen
-            </p>
-          )}
-        </section>
+        <SeccionDelQr qr={qr} />
 
         {acciones ? (
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-center">{acciones}</div>

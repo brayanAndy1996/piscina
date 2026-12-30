@@ -355,6 +355,13 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'asistencias_entrenador', columna: 'motivo_anulacion', privilegio: 'UPDATE' },
     { tabla: 'faltas_entrenador', columna: null, privilegio: 'SELECT' },
     { tabla: 'faltas_entrenador', columna: null, privilegio: 'INSERT' },
+    // Historia 047a (criterio 1): `fotos_entrenadores` (se reemplaza la foto; nunca el entrenador ni la academia). Sin `DELETE`.
+    { tabla: 'fotos_entrenadores', columna: null, privilegio: 'SELECT' },
+    { tabla: 'fotos_entrenadores', columna: null, privilegio: 'INSERT' },
+    { tabla: 'fotos_entrenadores', columna: 'clave', privilegio: 'UPDATE' },
+    { tabla: 'fotos_entrenadores', columna: 'version', privilegio: 'UPDATE' },
+    { tabla: 'fotos_entrenadores', columna: 'actualizado_en', privilegio: 'UPDATE' },
+    { tabla: 'fotos_entrenadores', columna: 'actualizado_por', privilegio: 'UPDATE' },
     // Historia 048a (criterio 9): `apariencias_academia` (una fila por academia que se crea y se actualiza; `SELECT`, `INSERT` y `UPDATE` de la tabla entera, sin `DELETE`).
     { tabla: 'apariencias_academia', columna: null, privilegio: 'SELECT' },
     { tabla: 'apariencias_academia', columna: null, privilegio: 'INSERT' },

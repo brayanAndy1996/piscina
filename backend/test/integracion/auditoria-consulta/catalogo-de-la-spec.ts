@@ -1,4 +1,5 @@
 // spec: 036-auditoria-avanzada (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 14 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): suma `ENTRENADOR_FOTO_ACTUALIZADA` («Cambió la foto de un entrenador», «Usuarios y contraseñas», sin motivo). No se quitó ni se cambió nada más.
 
 /**
  * La tabla «Catálogo» de la spec: operación, nombre en pantalla, tipo y si se ve el motivo. Actualizada por la 036b (criterios 24 y 28): suma sus dos
@@ -111,6 +112,7 @@ export const OPERACIONES: readonly Operacion[] = [
     ['USUARIO_CLAVE_RESTABLECIDA', 'Restableció una contraseña'],
     ['USUARIO_CLAVE_CAMBIADA', 'Cambió su contraseña'],
     ['QR_ENTRENADOR_REGENERADO', 'Cambió el QR de un entrenador', 'PANTALLA'],
+    ['ENTRENADOR_FOTO_ACTUALIZADA', 'Cambió la foto de un entrenador'],
   ]),
   ...de('Consultas y descargas', [
     ['FICHA_CONSULTADA', 'Un entrenador vio la ficha de un alumno que no es de sus clases'],

@@ -94,6 +94,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'qr_entrenadores',
   'asistencias_entrenador',
   'faltas_entrenador',
+  // Historia 047a, criterio 1.
+  'fotos_entrenadores',
   // Historia 048a, criterio 9.
   'apariencias_academia',
 ].sort();

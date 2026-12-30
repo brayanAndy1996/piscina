@@ -1,4 +1,5 @@
 // spec: 036-auditoria-avanzada (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 14 y «Pruebas protegidas existentes que cambian»; D-44 punto 2, aprobada por Bryan el 30/12/2026): suma la muestra de `ENTRENADOR_FOTO_ACTUALIZADA` (de 74 a 75 muestras y de 76 a 77 operaciones). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { type AppReportes } from '../../utilidades/reportes';
@@ -1222,6 +1223,17 @@ const MUESTRAS: Muestra[] = [
     datos: [valor(/QR|fecha/, /08\/03\/2027/)],
     nombrados: ['Mario Castro'],
   },
+  {
+    accion: 'ENTRENADOR_FOTO_ACTUALIZADA',
+    registro: (m) => ({
+      entidad: 'usuario',
+      entidadId: m.entrenadorA.id,
+      antes: { tieneFoto: false },
+      despues: { tieneFoto: true, origen: 'PROPIA' },
+    }),
+    datos: [cambio(/foto/i, 'No', 'Sí'), valor(/desde/i, 'Su propio carnet')],
+    nombrados: ['Mario Castro'],
+  },
 
   // --- Consultas y descargas ---
   {
@@ -1255,8 +1267,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(75);
-  expect(OPERACIONES).toHaveLength(77);
+  expect(MUESTRAS).toHaveLength(76);
+  expect(OPERACIONES).toHaveLength(78);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {

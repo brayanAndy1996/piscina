@@ -27,7 +27,7 @@ const OPCIONES: readonly { valor: Opcion; texto: string }[] = [
 ];
 
 /**
- * Poner o cambiar la foto de un alumno desde el panel (criterio 28 de 008b; D-20, D-24). Ofrece dos caminos: elegir un archivo (`CampoFoto`,
+ * Poner o cambiar la foto de un alumno o de un entrenador desde el panel (criterio 28 de 008b; D-20, D-24; spec 047a, criterio 27). Ofrece dos caminos: elegir un archivo (`CampoFoto`,
  * con sus avisos de tipo y peso) o tomarla con la cámara (`CapturaCamara`). Con el 204 avisa a la página; los errores de la API se dicen en
  * español. Cambiar de opción o cerrar el diálogo apaga la cámara.
  */
@@ -59,13 +59,14 @@ export function DialogoFoto({ titulo, destino, nombre, alCerrar, alGuardar }: Pr
     );
   };
 
+  const esDeEntrenador = destino.tipo === 'entrenador' || destino.tipo === 'mi-carnet';
   const errorGeneral = subir.isError && !esErrorDeApi(subir.error, 401) && !esErrorDeCambioDeSesion(subir.error);
 
   return (
     <Modal titulo={titulo} alCerrar={cerrar}>
       <div className="mt-2 space-y-4">
         <p className="text-pizarra">
-          Alumno: <strong className="break-words text-noche">{nombre}</strong>
+          {esDeEntrenador ? 'Entrenador' : 'Alumno'}: <strong className="break-words text-noche">{nombre}</strong>
         </p>
 
         <div role="group" aria-label="Cómo poner la foto" className={ESTILO_SEGMENTADO}>
@@ -100,7 +101,7 @@ export function DialogoFoto({ titulo, destino, nombre, alCerrar, alGuardar }: Pr
           <CapturaCamara alUsar={guardar} ocupado={pendiente || sinSalida} />
         )}
 
-        {errorGeneral ? <Alerta>{mensajeDeFotoDelPanel(subir.error)}</Alerta> : null}
+        {errorGeneral ? <Alerta>{mensajeDeFotoDelPanel(subir.error, esDeEntrenador)}</Alerta> : null}
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           <button type="button" onClick={cerrar} disabled={pendiente} className={ESTILO_BOTON.secundario}>

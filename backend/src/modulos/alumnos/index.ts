@@ -8,7 +8,17 @@
 export { AlumnosModule } from './alumnos.module';
 export { CarnetService, type CriterioDeCarnet } from './carnet.service';
 export { nuevoTokenQr } from './dominio/token-qr';
-export { type DatosPdfCarnet, GENERADOR_PDF_CARNET, type GeneradorPdfCarnet, generarPdfCarnet } from './pdf/carnet-pdf';
+export {
+  type DatosPdfCarnet,
+  type DatosPdfCarnetEntrenador,
+  GENERADOR_PDF_CARNET,
+  type GeneradorPdfCarnet,
+  generarPdfCarnet,
+  generarPdfCarnetEntrenador,
+} from './pdf/carnet-pdf';
+export { responderConPdf } from './pdf/responder-pdf';
+export { exigirAlcanceDelCarnet } from './alcance';
+export { leerLogoParaCarnet } from './logo-para-carnet';
 export { leerFotoComoData } from './foto-como-data';
 export { alumnoNoEncontrado } from './errores';
 export { type AlumnoDeLaSesion, leerAlumnoDeLaSesion } from './alumno-de-la-sesion';

@@ -1,4 +1,5 @@
 // spec: 030-caja-por-turnos (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 2 y «Pruebas protegidas existentes que cambian»; D-44 punto 2 y D-45 punto 11, aprobada por Bryan el 30/12/2026): la matriz suma `MI_CARNET_DE_ENTRENADOR` (solo `ENTRENADOR: 'PROPIO'`), de 30 a 31 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { MATRIZ_PERMISOS } from '@aquagestion/contratos';
@@ -79,7 +80,7 @@ describe('permisos del ajuste y reapertura eliminada (criterio 7)', () => {
     expect(matriz['ABRIR_CERRAR_CAJA']).toEqual({ ADMIN: 'TODO', SECRETARIA: 'TODO' });
     // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
     // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
-    expect(Object.keys(matriz)).toHaveLength(30);
+    expect(Object.keys(matriz)).toHaveLength(31);
   });
 
   it('criterio 7: el ADMIN registra un ajuste (201) y deja su auditoría', async () => {

@@ -662,6 +662,10 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
   QR_ENTRENADOR_REGENERADO: op('Cambió el QR de un entrenador', 'USUARIOS_Y_CONTRASENAS', 'PANTALLA', [
     campo('generadoEn', 'QR generado', instante),
   ]),
+  ENTRENADOR_FOTO_ACTUALIZADA: op('Cambió la foto de un entrenador', 'USUARIOS_Y_CONTRASENAS', '-', [
+    campo('tieneFoto', 'Foto', siNo),
+    campo('origen', 'Desde', palabra({ PROPIA: 'Su propio carnet', PERSONAL: 'Carnets de entrenadores' })),
+  ]),
 
   // --- Consultas y descargas ---
   FICHA_CONSULTADA: op('Un entrenador vio la ficha de un alumno que no es de sus clases', 'CONSULTAS_Y_DESCARGAS', '-'),

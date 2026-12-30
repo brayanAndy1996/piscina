@@ -1,29 +1,39 @@
-import { type Carnet, NOMBRE_NIVEL, OPCIONES_QR, resumenDeHorario } from '@aquagestion/contratos';
+import type { Carnet, CarnetDeEntrenador } from '@aquagestion/contratos';
 import PDFDocument from 'pdfkit';
-import QRCode from 'qrcode';
-import { textoParaPdf } from '../../caja/pdf/texto-pdf';
+import {
+  abrirRecursos,
+  ANCHO_TARJETA_MM,
+  type ColoresDelCarnet,
+  dibujarDorso,
+  dibujarFrente,
+  dibujarLineaDeCorte,
+  MARGEN_DE_CORTE_MM,
+  PT_POR_MM,
+  type Tarjeta,
+} from './tarjeta';
 
 /**
- * El PDF del carnet (spec 008a, criterios 11 y 12; HU-13; DR-1 a DR-3; DT-9). Una hoja A4 con la tarjeta de 85,6 × 54 mm (como una tarjeta
- * bancaria) y una línea punteada para recortarla, y debajo «Datos al dd/mm/aaaa»: el carnet impreso lleva lo que dice HU-13 tal como está el día
- * de la descarga, pero el QR sigue sirviendo aunque el plan, el horario o la vigencia cambien (DR-2). El DNI va completo (DR-3).
+ * El PDF del carnet de una persona (spec 047a, criterios 15 a 24; 008a, criterios 11 y 12; HU-13): una hoja A4 con el frente y el dorso de la tarjeta de 54 × 86 mm, cada uno con su línea de corte, y la
+ * instrucción arriba. Sin logo no hay dorso y la hoja lleva solo el frente, centrado. Los datos son los del día de la descarga; el QR sigue sirviendo aunque cambien. La tarjeta se dibuja en `tarjeta.ts`.
  *
- * El QR se dibuja con `qrcode` y las mismas opciones que la web (`OPCIONES_QR`, DT-5) a partir de `contenidoQr`, el mismo texto que devuelve el
- * carnet: el token solo va dentro de la imagen, nunca como texto del PDF. Los metadatos del documento son solo el título: sin nombres, DNI ni
- * token. Todo texto que sale de los datos pasa por `textoParaPdf` (la fuente estándar solo muestra Latin-1 y el texto se escribe codificado, así
- * que ningún dato puede cambiar la estructura del PDF). Se arma en memoria, sin cola (una página, DT-9).
+ * Los metadatos del documento son solo el título: sin nombres, DNI ni token. Se arma en memoria, sin cola (una página, DT-9).
  */
 
-/** Lo que el servicio entrega al generador. `contenidoQr` es `AQ1:` + el token guardado, o `null` si el alumno no tiene QR (criterio 10). */
+/** Lo que el servicio entrega al generador del carnet del alumno. `contenidoQr` es `AQ1:` + el token guardado, o `null` si el alumno no tiene QR (criterio 10 de 008a). */
 export interface DatosPdfCarnet {
   readonly carnet: Carnet;
   readonly contenidoQr: string | null;
-  /** La fecha de los datos, `dd/mm/aaaa` en America/Lima. */
-  readonly fechaDatos: string;
   /** El instante de la descarga (la fecha de creación del documento). */
   readonly generadoEn: Date;
-  /** Los bytes del logo de la academia (PNG, spec 022 criterio 31), o ausente/`null` si no tiene o no se pudo leer: el PDF sale sin logo. No forma parte del `Carnet`. */
+  /** Los bytes del logo de la academia (PNG, spec 022 criterio 31), o ausente/`null` si no tiene o no se pudo leer: el PDF sale sin dorso. No forma parte del `Carnet`. */
   readonly logo?: Buffer | null;
+  /** El color del encabezado y del dorso (047a, criterio 24). Por omisión, el de la pantalla. */
+  readonly colores?: ColoresDelCarnet;
+}
+
+/** Lo que el servicio entrega al generador del carnet del entrenador (047a): lo mismo, con `contenidoQr` `AQE1:` + el token. */
+export interface DatosPdfCarnetEntrenador extends Omit<DatosPdfCarnet, 'carnet'> {
+  readonly carnet: CarnetDeEntrenador;
 }
 
 /** El generador que el módulo provee con `GENERADOR_PDF_CARNET` y que las pruebas reemplazan. */
@@ -33,97 +43,25 @@ export interface GeneradorPdfCarnet {
 
 export const GENERADOR_PDF_CARNET = Symbol('GENERADOR_PDF_CARNET');
 
-const FUENTE = 'Helvetica';
-const FUENTE_NEGRITA = 'Helvetica-Bold';
-/** Puntos por milímetro (72 / 25,4). */
-const PT_POR_MM = 72 / 25.4;
-const ANCHO_TARJETA = 85.6 * PT_POR_MM;
-const ALTO_TARJETA = 54 * PT_POR_MM;
-/** El cuadro del logo en el encabezado: 6 mm de alto (y de ancho), con el logo entero dentro (spec 022, criterio 31). */
-const LADO_LOGO = 6 * PT_POR_MM;
-const SEPARACION_LOGO = 4;
-const MENSAJE_SIN_QR = 'QR sin generar: pide en recepción que lo generen';
+/** La hoja: la instrucción a 20 mm del borde, las líneas de corte desde 28 y 6 mm entre las dos. */
+const Y_INSTRUCCION_MM = 20;
+const Y_CORTE_MM = 28;
+const SEPARACION_CORTES_MM = 6;
+const ANCHO_A4_MM = 210;
 
-/** `AAAA-MM-DD` → `dd/mm/aaaa`. */
-function fechaCorta(fecha: string): string {
-  const [anio, mes, dia] = fecha.split('-');
-  return `${dia ?? ''}/${mes ?? ''}/${anio ?? ''}`;
+const INSTRUCCION_CON_DORSO = 'Recorta por la línea punteada, pega el frente y el dorso, y plastifica.';
+const INSTRUCCION_SIN_DORSO = 'Recorta por la línea punteada y plastifica.';
+
+interface DatosDeLaHoja {
+  readonly tarjeta: Tarjeta;
+  readonly generadoEn: Date;
+  readonly logo?: Buffer | null | undefined;
+  readonly colores?: ColoresDelCarnet | undefined;
 }
 
-/** El texto de los datos, ya seguro para la fuente estándar, cortado con «...» para que quepa en `maxLineas` líneas del ancho dado. */
-function ajustado(doc: PDFKit.PDFDocument, texto: string, ancho: number, maxLineas: number): string {
-  const limpio = textoParaPdf(texto);
-  const alto = (valor: string): number => doc.heightOfString(valor, { width: ancho });
-  const maximo = doc.currentLineHeight(true) * maxLineas + 0.5;
-  if (alto(limpio) <= maximo) return limpio;
-  let corte = limpio.length;
-  while (corte > 0 && alto(`${limpio.slice(0, corte).trimEnd()}...`) > maximo) corte -= 1;
-  return `${limpio.slice(0, corte).trimEnd()}...`;
-}
-
-/** Dibuja el logo en su cuadro, entero y centrado. `false` si los bytes no son una imagen que se pueda dibujar: el encabezado queda como el de siempre. */
-function dibujarLogo(doc: PDFKit.PDFDocument, logo: Buffer | null | undefined, x: number, y: number): boolean {
-  if (!logo || logo.length === 0) return false;
-  try {
-    doc.image(logo, x, y, { fit: [LADO_LOGO, LADO_LOGO], align: 'center', valign: 'center' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function dibujarFoto(
-  doc: PDFKit.PDFDocument,
-  foto: string | null,
-  x: number,
-  y: number,
-  ancho: number,
-  alto: number,
-): void {
-  doc.save().lineWidth(0.5).strokeColor('#888888').rect(x, y, ancho, alto).stroke().restore();
-  if (foto !== null) {
-    try {
-      const bytes = Buffer.from(foto.slice(foto.indexOf(',') + 1), 'base64');
-      doc.image(bytes, x + 1, y + 1, { fit: [ancho - 2, alto - 2], align: 'center', valign: 'center' });
-      return;
-    } catch {
-      // Una imagen que no se puede dibujar se muestra como «Foto pendiente».
-    }
-  }
-  doc
-    .font(FUENTE)
-    .fontSize(7)
-    .fillColor('#555555')
-    .text('Foto pendiente', x, y + alto / 2 - 4, { width: ancho, align: 'center', lineBreak: false });
-}
-
-async function dibujarQr(
-  doc: PDFKit.PDFDocument,
-  contenido: string | null,
-  x: number,
-  y: number,
-  lado: number,
-): Promise<void> {
-  if (contenido === null) {
-    doc
-      .font(FUENTE)
-      .fontSize(6.5)
-      .fillColor('#555555')
-      .text(textoParaPdf(MENSAJE_SIN_QR), x, y + lado / 2 - 12, { width: lado, align: 'center' });
-    return;
-  }
-  const imagen = await QRCode.toBuffer(contenido, { ...OPCIONES_QR, type: 'png', width: 400 });
-  doc.image(imagen, x, y, { width: lado, height: lado });
-}
-
-/** Arma el PDF del carnet en memoria. Rechaza si no se puede dibujar (el servicio responde 500 y no cambia nada). */
-export async function generarPdfCarnet(datos: DatosPdfCarnet): Promise<Buffer> {
-  const { carnet } = datos;
-  const doc = new PDFDocument({
-    size: 'A4',
-    margin: 40,
-    info: { Title: 'Carnet', CreationDate: datos.generadoEn },
-  });
+/** Arma la hoja en memoria. Rechaza si no se puede dibujar (el servicio responde 500 y no cambia nada). */
+async function generarHoja(datos: DatosDeLaHoja): Promise<Buffer> {
+  const doc = new PDFDocument({ size: 'A4', margin: 0, info: { Title: 'Carnet', CreationDate: datos.generadoEn } });
   const partes: Buffer[] = [];
   const terminado = new Promise<Buffer>((resolver, rechazar) => {
     doc.on('data', (parte: Buffer) => partes.push(parte));
@@ -132,87 +70,26 @@ export async function generarPdfCarnet(datos: DatosPdfCarnet): Promise<Buffer> {
   });
 
   try {
-    const x = (doc.page.width - ANCHO_TARJETA) / 2;
-    const y = 70;
+    const recursos = abrirRecursos(doc, datos.logo, datos.colores);
+    const { logo } = recursos;
+    const anchoCorte = ANCHO_TARJETA_MM + 2 * MARGEN_DE_CORTE_MM;
+    const anchoConjunto = logo ? 2 * anchoCorte + SEPARACION_CORTES_MM : anchoCorte;
+    const xFrente = ((ANCHO_A4_MM - anchoConjunto) / 2 + MARGEN_DE_CORTE_MM) * PT_POR_MM;
+    const yTarjeta = (Y_CORTE_MM + MARGEN_DE_CORTE_MM) * PT_POR_MM;
 
-    doc
-      .font(FUENTE_NEGRITA)
-      .fontSize(11)
-      .fillColor('#000000')
-      .text('Carnet digital', 40, 36, { width: doc.page.width - 80, align: 'center' });
-    doc
-      .font(FUENTE)
-      .fontSize(8)
-      .fillColor('#555555')
-      .text('Recorta la tarjeta por la línea punteada.', 40, 50, { width: doc.page.width - 80, align: 'center' });
-
-    // La tarjeta, con su línea de corte punteada (DR-1).
-    doc
-      .save()
-      .lineWidth(0.6)
-      .strokeColor('#444444')
-      .dash(3, { space: 3 })
-      .rect(x, y, ANCHO_TARJETA, ALTO_TARJETA)
-      .stroke()
-      .undash()
-      .restore();
-
-    // Encabezado: el logo (si hay) a la izquierda y el nombre de la academia en el ancho que queda.
-    const tieneLogo = dibujarLogo(doc, datos.logo, x + 8, y + 5);
-    const xNombre = tieneLogo ? x + 8 + LADO_LOGO + SEPARACION_LOGO : x + 8;
-    const anchoNombre = ANCHO_TARJETA - 8 - (xNombre - x);
-    doc.font(FUENTE_NEGRITA).fontSize(9).fillColor('#000000');
-    const yNombre = tieneLogo ? y + 5 + (LADO_LOGO - doc.currentLineHeight(true)) / 2 : y + 7;
-    doc.text(ajustado(doc, carnet.academia.nombre, anchoNombre, 1), xNombre, yNombre, {
-      width: anchoNombre,
+    const instruccion = logo ? INSTRUCCION_CON_DORSO : INSTRUCCION_SIN_DORSO;
+    doc.font('Helvetica').fontSize(9).fillColor('#4a5d73');
+    doc.text(instruccion, (doc.page.width - doc.widthOfString(instruccion)) / 2, Y_INSTRUCCION_MM * PT_POR_MM - 3.2, {
       lineBreak: false,
     });
 
-    // La foto, a la izquierda.
-    dibujarFoto(doc, carnet.foto, x + 8, y + 24, 58, 74);
-
-    // Los datos del alumno, a la derecha de la foto.
-    const xTexto = x + 74;
-    const anchoTexto = ANCHO_TARJETA - 74 - 8;
-    doc.font(FUENTE_NEGRITA).fontSize(8.5).fillColor('#000000');
-    const nombre = ajustado(doc, `${carnet.alumno.nombres} ${carnet.alumno.apellidos}`, anchoTexto, 2);
-    doc.text(nombre, xTexto, y + 24, { width: anchoTexto });
-    let yActual = doc.y + 2;
-    doc.font(FUENTE).fontSize(7.5).fillColor('#000000');
-    doc.text(`DNI: ${textoParaPdf(carnet.alumno.dni)}`, xTexto, yActual, { width: anchoTexto, lineBreak: false });
-    yActual = doc.y + 1;
-    doc.text(`Nivel: ${NOMBRE_NIVEL[carnet.alumno.nivel]}`, xTexto, yActual, { width: anchoTexto, lineBreak: false });
-    yActual = doc.y + 1;
-
-    // Plan, horario y vigencia, y el QR a la derecha y abajo.
-    const lado = 62;
-    const xQr = x + ANCHO_TARJETA - 8 - lado;
-    const yQr = y + ALTO_TARJETA - 6 - lado;
-    const anchoDatos = xQr - xTexto - 4;
-    if (carnet.matricula) {
-      const { plan, clases, desde, hasta } = carnet.matricula;
-      doc.font(FUENTE).fontSize(7);
-      doc.text(ajustado(doc, `Plan: ${plan}`, anchoTexto, 2), xTexto, yActual, { width: anchoTexto });
-      yActual = doc.y + 1;
-      doc.text(ajustado(doc, `Horario: ${resumenDeHorario(clases)}`, anchoDatos, 3), xTexto, yActual, {
-        width: anchoDatos,
-      });
-      yActual = doc.y + 1;
-      doc.text(`Vigencia: ${fechaCorta(desde)} al ${fechaCorta(hasta)}`, xTexto, yActual, { width: anchoDatos });
-    } else {
-      doc.font(FUENTE).fontSize(7).text('Sin matrícula', xTexto, yActual, { width: anchoTexto, lineBreak: false });
+    dibujarLineaDeCorte(doc, xFrente, yTarjeta);
+    await dibujarFrente(doc, xFrente, yTarjeta, datos.tarjeta, recursos);
+    if (logo) {
+      const xDorso = xFrente + (anchoCorte + SEPARACION_CORTES_MM) * PT_POR_MM;
+      dibujarLineaDeCorte(doc, xDorso, yTarjeta);
+      dibujarDorso(doc, xDorso, yTarjeta, datos.tarjeta.carnet.academia.nombre, { ...recursos, logo });
     }
-    await dibujarQr(doc, datos.contenidoQr, xQr, yQr, lado);
-
-    // Fuera de la tarjeta: la fecha de los datos (DR-2).
-    doc
-      .font(FUENTE)
-      .fontSize(8)
-      .fillColor('#555555')
-      .text(`Datos al ${textoParaPdf(datos.fechaDatos)}`, 40, y + ALTO_TARJETA + 10, {
-        width: doc.page.width - 80,
-        align: 'center',
-      });
     doc.end();
   } catch (error) {
     // El documento queda sin terminar y se descarta; no se deja ninguna promesa colgada.
@@ -220,4 +97,16 @@ export async function generarPdfCarnet(datos: DatosPdfCarnet): Promise<Buffer> {
     throw error;
   }
   return terminado;
+}
+
+/** Arma el PDF del carnet de un alumno. */
+export function generarPdfCarnet(datos: DatosPdfCarnet): Promise<Buffer> {
+  const { carnet, contenidoQr, generadoEn, logo, colores } = datos;
+  return generarHoja({ tarjeta: { tipo: 'ALUMNO', carnet, contenidoQr }, generadoEn, logo, colores });
+}
+
+/** Arma el PDF del carnet de un entrenador: la misma hoja. */
+export function generarPdfCarnetEntrenador(datos: DatosPdfCarnetEntrenador): Promise<Buffer> {
+  const { carnet, contenidoQr, generadoEn, logo, colores } = datos;
+  return generarHoja({ tarjeta: { tipo: 'ENTRENADOR', carnet, contenidoQr }, generadoEn, logo, colores });
 }

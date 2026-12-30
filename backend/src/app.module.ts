@@ -19,6 +19,7 @@ import { AsistenciaEntrenadoresModule } from './modulos/asistencia-entrenadores'
 import { AuditoriaModule } from './modulos/auditoria';
 import { AutenticacionModule } from './modulos/autenticacion';
 import { CajaModule } from './modulos/caja';
+import { CarnetsModule } from './modulos/carnets';
 import { ClasesModule } from './modulos/clases';
 import { CierresModule } from './modulos/cierres';
 import { ClasesParticularesModule } from './modulos/clases-particulares';
@@ -83,6 +84,7 @@ export class AppModule {
         CierresModule,
         RecuperablesModule,
         AlumnosModule,
+        CarnetsModule,
         CuentasModule,
         AsistenciaModule,
         AsistenciaEntrenadoresModule,

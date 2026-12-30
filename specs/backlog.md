@@ -1240,9 +1240,21 @@ Van antes que la 035 y la 036 (D-43, P12).
 | # | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
 | 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | ✅ |
-| 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | Aprobada el 30/12, en dos entregas; espera que el 046 esté en main (rama claude/047-carnets) |
-| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | Aprobada el 30/12 (D-48); 048a en curso; el carnet espera a la 047 |
+| 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | 047a en `main` (PR #95); 047b pendiente |
+| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | Aprobada el 30/12 (D-48); 048a en curso; falta el color del carnet |
 | 049 | Límite de alumnos activos por academia | Sí | Aprobada el 30/12 (D-47); se implementa después de la 047 y la 048 |
+
+### Notas
+
+- **047 · Carnets** (D-44, puntos 2, 4, 9 y 11, y D-45, puntos 2, 3, 5, 11, 12 y 13; [`spec.md`](047-carnets/spec.md)). La **047a** (criterios 1 a 28: el carnet y la foto del entrenador, y el carnet impreso con frente y dorso) está implementada y en PR, desde la rama `claude/047-carnets`. La **047b** (descargar todos los carnets, criterios 29 a 43) está pendiente y sin commits. La historia no es ✅ hasta que el PR se una a `main`.
+  - **Deuda de la 047a** (ronda 1 del ataque, 30/12/2026; las medias y las bajas no abren ronda, D-31; el detalle está en [`rondas.md`](047-carnets/rondas.md)). Sin fallas críticas ni altas.
+    - **R1-1** (media): un logo dañado en el almacén (un PNG con la cabecera sana y los datos alterados) termina el proceso de la API al dibujar el PDF del carnet. La subida siempre recodifica la imagen, así que el archivo tiene que corromperse en disco. Ya pasaba antes de la 047. Arreglo propuesto: decodificar el logo con `sharp` en `logo-para-carnet.ts` y, si falla, dibujar sin logo.
+    - **R1-2** (baja): mientras se reemplaza una foto, una lectura puede salir con «Foto pendiente», porque se lee la clave y el archivo se borra antes de abrirlo. Arreglo: si la lectura falla, releer la clave una vez.
+    - **R1-3** (baja): con un `COMMIT` incierto y otra subida en medio puede quedar un archivo huérfano (criterio 13). La lógica es la de la foto del alumno. Arreglo: si la clave releída no es la nueva ni la anterior, borrar también la anterior.
+    - **R1-4** (baja): un `{id}` mal codificado (con `%`) responde 400 y no el 404 del criterio 5, igual que en las rutas de alumnos. No revela nada. Arreglo: aceptarlo en la spec.
+  - **Menores de la revisión, para antes de la 047b:**
+    - La condición «entrenador con carnet» (`rol` `ENTRENADOR` y `estado` `ACTIVO`) está escrita cuatro veces: dos en `backend/src/modulos/carnets/carnet-entrenador.service.ts` (la lista y el carnet) y dos en `backend/src/modulos/carnets/foto-entrenador.service.ts` (la consulta y la comprobación en JS). Conviene una sola definición antes de que la 047b la use también en el lote.
+    - `Miniatura`, en `frontend/src/modulos/carnet/PaginaCarnetsDeEntrenadores.tsx`, duplica `FotoDelCarnet` de `frontend/src/modulos/carnet/PiezasDelCarnet.tsx`: la misma lógica con otro tamaño. Conviene una sola pieza, con el tamaño como parámetro.
 
 ## Después del MVP
 

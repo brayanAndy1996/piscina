@@ -1,4 +1,5 @@
 // spec: 002-autenticacion-roles (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 2 y «Pruebas protegidas existentes que cambian»; D-44 punto 2 y D-45 punto 11, aprobada por Bryan el 30/12/2026): la matriz suma la fila `MI_CARNET_DE_ENTRENADOR` (solo `ENTRENADOR: 'PROPIO'`), de 30 a 31 filas; `VER_CARNET` no cambia y el entrenador sigue sin ella. No se quitó ni se cambió nada más.
 // Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 039a (spec 039-cobro, criterio 8; D-43 punto 13, aprobada por Bryan el 23/12/2026): sale `CREAR_CODIGOS_DESCUENTO`, entra `EXCEPCIONES_ADMINISTRADOR` (solo ADMIN) y la secretaria suma `AJUSTAR_MONTO_COBRO`; la matriz sigue con 29 filas.
 // Actualizada por la 030 (spec 030-caja-por-turnos, criterio 7 y «Pruebas protegidas existentes que cambian»; D-39): `REABRIR_CAJA` se reemplaza por `AJUSTAR_CAJA` con `ADMIN: 'TODO'` (la reapertura se eliminó); la matriz sigue con 28 filas. No se cambió nada más.
@@ -93,6 +94,7 @@ const MATRIZ_ESPERADA: Readonly<Record<string, Fila>> = {
   AGENDAR_RECUPERACION: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   APROBAR_PROPUESTAS: { ADMIN: 'TODO', SECRETARIA: 'TODO' },
   VER_AUDITORIA: { ADMIN: 'TODO' },
+  MI_CARNET_DE_ENTRENADOR: { ENTRENADOR: 'PROPIO' },
 };
 
 const PERMISOS_ESPERADOS = Object.keys(MATRIZ_ESPERADA).sort();
@@ -103,8 +105,8 @@ function sinVacias(fila: Fila | undefined): Fila {
 }
 
 describe('criterio 26: matriz de permisos', () => {
-  it('criterio 26: la tabla esperada tiene las 30 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007, EXCEPCIONES_ADMINISTRADOR de la 039 en el lugar de CREAR_CODIGOS_DESCUENTO, y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018 APROBAR_PROPUESTAS de la 041 y VER_AUDITORIA de la 036)', () => {
-    expect(PERMISOS_ESPERADOS).toHaveLength(30);
+  it('criterio 26: la tabla esperada tiene las 31 filas del contrato (21 de la sección 2.1, las 2 de la 002, CONFIGURAR_ACADEMIA de la 003, AJUSTAR_CAJA de la 030 (que reemplaza a REABRIR_CAJA de la 006), AJUSTAR_MONTO_COBRO de la 007, EXCEPCIONES_ADMINISTRADOR de la 039 en el lugar de CREAR_CODIGOS_DESCUENTO, y HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION de la 018 APROBAR_PROPUESTAS de la 041 VER_AUDITORIA de la 036 y MI_CARNET_DE_ENTRENADOR de la 047)', () => {
+    expect(PERMISOS_ESPERADOS).toHaveLength(31);
   });
 
   it('criterio 26: ROLES_USUARIO son exactamente ADMIN, SECRETARIA, ENTRENADOR y ALUMNO', async () => {
@@ -130,7 +132,7 @@ describe('criterio 26: matriz de permisos', () => {
     );
   });
 
-  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 30 permisos del contrato, sin repetir', async () => {
+  it('criterio 26: PERMISOS y las claves de MATRIZ_PERMISOS son exactamente los 31 permisos del contrato, sin repetir', async () => {
     const { PERMISOS, MATRIZ_PERMISOS } = await cargar();
 
     expect([...PERMISOS].sort()).toEqual(PERMISOS_ESPERADOS);
