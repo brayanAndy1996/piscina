@@ -6,7 +6,7 @@
 - **Se apoya en:** [008](../008-carnet-qr/spec.md) (carnet, PDF y foto), [022](../022-logo-academia/spec.md) (logo), [025](../025-lista-alumnos/spec.md) (lista de alumnos),
   [035](../035-asistencia-entrenadores/spec.md) (QR del entrenador), [036](../036-auditoria-avanzada/spec.md) (catálogo) y [044](../044-reporte-inscripciones-en-linea/spec.md) (descarga con imágenes).
 - **Ruta crítica:** en parte. DNI, fotos (muchas de menores) y QR que salen del sistema en un archivo; permisos, aislamiento entre academias y auditoría. El dibujo y las pantallas, no.
-- **Estado:** borrador, pendiente de la aprobación de Bryan (30/12/2026).
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). Sin implementar: falta el lote 046 en `main`.
 - **Antes de implementar:** el lote [046](../046-ajustes-marca-y-pagos/ajustes.md) unido a `main`. Cambia `VistaCarnet`, el inicio del panel y los textos de marca que esta historia vuelve a tocar.
 
 - **Diseño aprobado por Bryan:** [`carnet-aprobado.webp`](carnet-aprobado.webp) (hoja A4, frente y dorso), con el nombre, el DNI y el QR tapados porque el repositorio es público. Manda sobre el texto de los
@@ -338,9 +338,9 @@ Técnicas, tomadas al especificar; la alternativa descartada está en `plan.md`.
 
 ## Preguntas abiertas
 
-- **P-2. Una academia que todavía no subió su logo, ¿imprime dorso?** En la imagen aprobada el dorso lleva las olas, el dibujo que hoy sale cuando no hay logo; pero D-44 punto 4 dice «sin logo, solo el frente».
-  **Propuesta:** solo el frente. En cuanto la academia suba su logo, sale con dorso. **Mientras tanto:** se construye así (criterios 20 y 40).
+Ninguna.
 
-**Cerrada:** P-1, la imagen del carnet impreso. Llegó el 30/12/2026 y los criterios 17 a 21 y 39 ya la siguen.
+- **P-1, cerrada:** la imagen del carnet impreso llegó el 30/12/2026 y los criterios 17 a 21 y 39 la siguen.
+- **P-2, cerrada (Bryan, 30/12/2026):** una academia sin logo imprime **solo el frente**, como dice D-44 punto 4, aunque en la imagen el dorso lleve las olas. Al subir su logo, sale con dorso (criterios 20 y 40).
 
 El archivo del logo de Mybra Tech ya está pedido en D-45 punto 4 (criterio 23).

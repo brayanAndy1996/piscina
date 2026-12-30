@@ -2,8 +2,7 @@
 
 Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es `backend/test/integracion`; M es `backend/src/modulos`; W es `frontend/src/modulos`.
 
-**Antes de empezar:** la spec aprobada por Bryan y el lote 046 en `main`. El dibujo sigue [`carnet-aprobado.webp`](carnet-aprobado.webp). El criterio 23 espera el logo de Mybra Tech, y la
-respuesta a P-2 (dorso sin logo) solo afecta a los criterios 20 y 40.
+**Antes de empezar:** el lote 046 en `main` (la spec ya está aprobada, 30/12/2026). El dibujo sigue [`carnet-aprobado.webp`](carnet-aprobado.webp). El criterio 23 espera el logo de Mybra Tech.
 
 ## 047a · Carnet del entrenador y carnet impreso
 
