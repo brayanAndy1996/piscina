@@ -47,7 +47,7 @@ export function colorDeEncabezadosLegible(color: string): boolean {
   return contraste(color, BLANCO) >= CONTRASTE_MINIMO;
 }
 
-/** Cada canal por `centesimas`/100, redondeado. */
+/** Cada canal por `factor`/100, redondeado. */
 function oscurecer(color: string, factor: number): string {
   return `#${canales(color)
     .map((canal) =>

@@ -113,6 +113,7 @@ function FormularioDeColores({ academia, guardados, alCerrar }: Propiedades & { 
             porDefecto={COLOR_POR_DEFECTO.botones}
             legible={colorDeBotonesLegible}
             eleccion={botones}
+            guardando={guardar.isPending}
             alCambiar={cambiar(setBotones)}
             referencia={primero}
           />
@@ -123,6 +124,7 @@ function FormularioDeColores({ academia, guardados, alCerrar }: Propiedades & { 
             porDefecto={COLOR_POR_DEFECTO.encabezados}
             legible={colorDeEncabezadosLegible}
             eleccion={encabezados}
+            guardando={guardar.isPending}
             alCambiar={cambiar(setEncabezados)}
           />
         </div>
@@ -150,6 +152,7 @@ function FormularioDeColores({ academia, guardados, alCerrar }: Propiedades & { 
             cambiar(setBotones)(desde(null));
             setEncabezados(desde(null));
           }}
+          disabled={guardar.isPending}
           className={ESTILO_BOTON.secundario}
         >
           Restablecer
@@ -171,11 +174,23 @@ interface PropiedadesCampoColor {
   legible: (color: string) => boolean;
   eleccion: Eleccion;
   alCambiar: (eleccion: Eleccion) => void;
+  /** Mientras se guarda no se edita: «Colores guardados.» vale para lo que está en pantalla. */
+  guardando: boolean;
   referencia?: React.Ref<HTMLInputElement>;
 }
 
 /** Un color: con el selector del navegador o escribiendo su código; vacío es «Por defecto». */
-function CampoColor({ titulo, de, para, porDefecto, legible, eleccion, alCambiar, referencia }: PropiedadesCampoColor) {
+function CampoColor({
+  titulo,
+  de,
+  para,
+  porDefecto,
+  legible,
+  eleccion,
+  alCambiar,
+  guardando,
+  referencia,
+}: PropiedadesCampoColor) {
   const [salio, setSalio] = useState(false);
   const malEscrito = !tieneFormato(eleccion.texto);
   const noSeLee = !malEscrito && eleccion.color !== null && !legible(eleccion.color);
@@ -186,7 +201,7 @@ function CampoColor({ titulo, de, para, porDefecto, legible, eleccion, alCambiar
       : undefined;
 
   return (
-    <fieldset className="min-w-0 space-y-2">
+    <fieldset disabled={guardando} className="min-w-0 space-y-2">
       <legend className="text-cuerpo font-bold text-noche">{titulo}</legend>
       <p className="text-etiqueta text-pizarra">{para}</p>
       <div className="flex items-start gap-3">
