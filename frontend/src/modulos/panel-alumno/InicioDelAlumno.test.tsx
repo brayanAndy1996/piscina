@@ -238,6 +238,16 @@ describe('la tarjeta del carnet (criterio 88)', () => {
     expect(await within(tarjeta).findByText('(no vigente hoy)')).toBeInTheDocument();
   });
 
+  it('su encabezado usa el color de los encabezados, con texto blanco (spec 048a, criterio 16)', async () => {
+    servidor();
+    mostrar('/panel');
+    const tarjeta = await tarjetaDelCarnet();
+    const titulo = within(tarjeta).getByRole('heading', { name: 'Carnet digital' });
+    expect(titulo).toHaveClass('text-sobre-aqua');
+    expect(titulo.closest('section > div')).toHaveClass('bg-encabezado');
+    expect(titulo.closest('section > div')).not.toHaveClass('bg-aqua-profundo');
+  });
+
   it('con un error (404) dice «No se pudo cargar el carnet.» como texto, sin alert, y conserva el enlace', async () => {
     servidor({ [RUTA_CARNET]: () => error('NO_ENCONTRADO', 404) });
     mostrar('/panel');

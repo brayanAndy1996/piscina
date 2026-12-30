@@ -1,7 +1,8 @@
-// spec: 048-apariencia-academia (criterios 13 a 15; pruebas de la implementación)
-import { screen } from '@testing-library/react';
+// spec: 048-apariencia-academia (criterios 13 a 16; pruebas de la implementación)
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { carnetDePrueba, ID_ALUMNO } from '../modulos/carnet/pruebas-carnet';
 import { error, mostrar, sesionDe, simularApi } from '../pruebas-api';
 
 const PROPIOS = { colorBotones: '#7a1f5c', colorEncabezados: '#1f3f7a' };
@@ -127,5 +128,42 @@ describe('048: colores en el panel', () => {
     apariencia = undefined;
     window.dispatchEvent(new Event('focus'));
     await expect.poll(() => document.documentElement.getAttribute('style') ?? '').toBe('');
+  });
+});
+
+describe('048: color de los encabezados en el carnet (criterio 16)', () => {
+  const ENTRENADOR = {
+    academia: { nombre: 'Academia de Natación Los Delfines' },
+    entrenador: { id: ID_ALUMNO, nombres: 'Mario', apellidos: 'Castro Vega', dni: '45678912' },
+    foto: null,
+    qr: null,
+  };
+
+  function conSesion(rol: 'ALUMNO' | 'ENTRENADOR') {
+    const sesion = sesionDe(rol);
+    simularApi({
+      'GET /api/sesion': () => ({
+        estado: 200,
+        cuerpo: { usuario: { ...sesion.usuario, academia: { ...sesion.usuario.academia, apariencia: PROPIOS } } },
+      }),
+      'GET /api/mi-carnet': () => ({ estado: 200, cuerpo: carnetDePrueba() }),
+      'GET /api/mi-carnet-entrenador': () => ({ estado: 200, cuerpo: ENTRENADOR }),
+    });
+  }
+
+  function comprobarEncabezado(encabezado: Element | null) {
+    expect(encabezado).toHaveClass('bg-encabezado', 'text-sobre-aqua');
+    expect(encabezado).not.toHaveClass('bg-aqua-profundo');
+    expect(variable('--color-encabezado')).toBe('#1f3f7a');
+  }
+
+  it.each([
+    ['ALUMNO', '/panel/mi-carnet', 'Carnet de Lucía Fernanda Prado Quispe', 'Carnet de alumno'],
+    ['ENTRENADOR', '/panel/mi-carnet-de-entrenador', 'Carnet de Mario Castro Vega', 'Carnet de entrenador'],
+  ] as const)('el carnet del %s lo usa, con texto blanco', async (rol, ruta, nombre, titulo) => {
+    conSesion(rol);
+    mostrar(ruta);
+    const tarjeta = await screen.findByRole('article', { name: nombre });
+    comprobarEncabezado(within(tarjeta).getByText(titulo).closest('header'));
   });
 });

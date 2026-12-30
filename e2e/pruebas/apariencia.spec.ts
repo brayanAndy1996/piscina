@@ -1,13 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
-import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, expect, type Locator, type Page, test } from '@playwright/test';
 import { SUPERADMIN_E2E } from '../datos-e2e';
 import { entrar } from '../utilidades/sesiones-y-axe';
 import { conLaAcademia, sembrarEvaluaciones } from '../utilidades/sembrar-evaluaciones';
 import { type DatosDeLasFotos, sembrarMultimedia } from '../utilidades/sembrar-multimedia';
 
-// Historia 048 (apariencia por academia), entrega 048a: criterio 40 (parte de colores) y criterio 19 (`axe` con los colores del borde). El Superadmin elige dos
-// colores para la academia A desde su diálogo; en A se ven en el ingreso, la inscripción y el panel, con la franja; la academia B no cambia; al restablecer, A
-// vuelve a verse como antes. No inscribe a nadie (límite de 10 por hora y por conexión): solo visita las páginas. La academia A termina sin colores.
+// Historia 048 (apariencia por academia), entrega 048a: criterio 40 (parte de colores), criterio 16 (encabezados del carnet) y criterio 19 (`axe` con los colores
+// del borde). El Superadmin elige dos colores para la academia A desde su diálogo; en A se ven en el ingreso, la inscripción, el panel, con la franja, y en los
+// carnets del alumno y del entrenador; la academia B no cambia; al restablecer, A vuelve a verse como antes. No inscribe a nadie (límite de 10 por hora y por
+// conexión): solo visita las páginas. La academia A termina sin colores.
 
 /** Lo que se escribe en el diálogo y cómo lo calcula el navegador. */
 const BOTONES = { codigo: '#7a1f5c', rgb: 'rgb(122, 31, 92)' };
@@ -44,7 +45,7 @@ test.beforeAll(async ({ browser, baseURL }, testInfo) => {
     data: { correo: SUPERADMIN_E2E.correo, clave: SUPERADMIN_E2E.clave },
   });
   expect(respuesta.ok(), `ingreso del superadmin: ${respuesta.status()}`).toBe(true);
-  for (const dni of [a.administrador.dni, a.alumnoConAlergia.dni]) {
+  for (const dni of [a.administrador.dni, a.alumnoConAlergia.dni, a.entrenador.dni]) {
     await entrar(sesiones, () => browser.newContext(opciones), a.nombreCorto, dni);
   }
 });
@@ -100,6 +101,68 @@ async function comprobarPanel(botones: string, encabezados: string, ancho: numbe
   await page.close();
 }
 
+/** El encabezado tiene el color de los encabezados y su texto es blanco (criterio 16). */
+async function comprobarEncabezado(encabezado: Locator, titulo: Locator, color: string) {
+  await expect(encabezado).toHaveCSS('background-color', color);
+  await expect(titulo).toHaveCSS('color', 'rgb(255, 255, 255)');
+}
+
+/**
+ * Las pantallas con carnet: el «Carnet digital» del inicio del alumno, su carnet, el del entrenador y el que abre el personal en un diálogo desde
+ * «Carnets de entrenadores». En cada una comprueba la franja y el encabezado, y deja que `ademas` mire la página ya dibujada.
+ */
+async function recorrerCarnets(color: string, ancho: number, ademas?: (page: Page, donde: string) => Promise<void>) {
+  const alumno = sesiones.get(a.alumnoConAlergia.dni)!;
+  const nombreDelEntrenador = `${a.entrenador.nombres} ${a.entrenador.apellidos}`;
+
+  const inicio = await alumno.newPage();
+  await abrir(inicio, '/panel', ancho);
+  const tarjeta = inicio.getByRole('region', { name: 'Carnet digital' });
+  await comprobarEncabezado(
+    tarjeta.locator(':scope > div').first(),
+    tarjeta.getByRole('heading', { name: 'Carnet digital' }),
+    color,
+  );
+  await comprobarFranja(inicio, color);
+  await ademas?.(inicio, `el inicio del alumno a ${ancho} px`);
+  await inicio.close();
+
+  const deAlumno = await alumno.newPage();
+  await abrir(deAlumno, '/panel/mi-carnet', ancho);
+  await comprobarEncabezado(deAlumno.locator('article header'), deAlumno.getByText('Carnet de alumno'), color);
+  await comprobarFranja(deAlumno, color);
+  await ademas?.(deAlumno, `el carnet del alumno a ${ancho} px`);
+  await deAlumno.close();
+
+  const deEntrenador = await sesiones.get(a.entrenador.dni)!.newPage();
+  await abrir(deEntrenador, '/panel/mi-carnet-de-entrenador', ancho);
+  await comprobarEncabezado(
+    deEntrenador.locator('article header'),
+    deEntrenador.getByText('Carnet de entrenador'),
+    color,
+  );
+  await comprobarFranja(deEntrenador, color);
+  await ademas?.(deEntrenador, `el carnet del entrenador a ${ancho} px`);
+  await deEntrenador.close();
+
+  const personal = await sesiones.get(a.administrador.dni)!.newPage();
+  await abrir(personal, '/panel/carnets-de-entrenadores', ancho);
+  await personal.getByRole('button', { name: `Ver carnet de ${nombreDelEntrenador}` }).click();
+  const dialogo = personal.getByRole('dialog', { name: `Carnet de ${nombreDelEntrenador}` });
+  await comprobarEncabezado(dialogo.locator('article header'), dialogo.getByText('Carnet de entrenador'), color);
+  await ademas?.(personal, `el carnet en «Carnets de entrenadores» a ${ancho} px`);
+  await personal.close();
+}
+
+/** `axe` sin fallas de contraste en lo que está dibujado. */
+async function comprobarContraste(page: Page, donde: string) {
+  const resultado = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
+  const fallas = resultado.violations.flatMap((falla) =>
+    falla.nodes.map((nodo) => `${falla.id}: ${nodo.target.join(' ')} → ${nodo.failureSummary ?? ''}`),
+  );
+  expect(fallas, donde).toEqual([]);
+}
+
 /** El diálogo «Apariencia» de la academia A en la lista de la plataforma. */
 async function abrirDialogo(page: Page, ancho: number) {
   await abrir(page, '/plataforma/academias', ancho);
@@ -138,6 +201,7 @@ test('el Superadmin elige dos colores, se ven solo en esa academia y al restable
   for (const ancho of ANCHOS) {
     await comprobarPaginas(a.nombreCorto, BOTONES.rgb, ENCABEZADOS.rgb, ancho);
     await comprobarPanel(BOTONES.rgb, ENCABEZADOS.rgb, ancho);
+    await recorrerCarnets(ENCABEZADOS.rgb, ancho);
     // La otra academia no cambia.
     await comprobarPaginas(b.nombreCorto, DE_SIEMPRE, DE_SIEMPRE, ancho);
   }
@@ -149,6 +213,7 @@ test('el Superadmin elige dos colores, se ven solo en esa academia y al restable
   await expect(dialogo.getByRole('status')).toHaveText('Colores guardados.');
   await comprobarPaginas(a.nombreCorto, DE_SIEMPRE, DE_SIEMPRE, 1280);
   await comprobarPanel(DE_SIEMPRE, DE_SIEMPRE, 1280);
+  await recorrerCarnets(DE_SIEMPRE, 1280);
   await page.close();
 });
 
@@ -165,19 +230,15 @@ test('con los colores más claros que se aceptan, axe no da fallas de contraste'
     [visitante, `/a/${a.nombreCorto}/inscripcion`],
     [administrador, '/panel'],
     [administrador, '/panel/alumnos'],
-    [sesiones.get(a.alumnoConAlergia.dni)!, '/panel/mi-carnet'],
   ];
   for (const ancho of ANCHOS) {
     for (const [contexto, ruta] of paginas) {
       const page = await contexto.newPage();
       await abrir(page, ruta, ancho);
       await comprobarFranja(page, 'rgb(118, 118, 118)');
-      const resultado = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();
-      const fallas = resultado.violations.flatMap((falla) =>
-        falla.nodes.map((nodo) => `${falla.id}: ${nodo.target.join(' ')} → ${nodo.failureSummary ?? ''}`),
-      );
-      expect(fallas, `${ruta} a ${ancho} px`).toEqual([]);
+      await comprobarContraste(page, `${ruta} a ${ancho} px`);
       await page.close();
     }
+    await recorrerCarnets('rgb(118, 118, 118)', ancho, comprobarContraste);
   }
 });
