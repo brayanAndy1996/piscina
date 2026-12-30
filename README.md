@@ -1021,7 +1021,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): B1 a B3 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 036b» y «Probar el Excel y los datos anteriores de la auditoría» en la guía local.
 
-**046 · Lote de ajustes: marca Mybra Tech, contacto, enlaces, datos de pago y logo por defecto** está construido, en revisión (pendiente de unirse a `main`; el lote se marca ✅ al unirlo). Es el lote de ajustes del 29/12/2026 (D-44, puntos 1, 3, 5, 8 y 11; D-45; criterios 1.1 a 5.4 en [`ajustes.md`](specs/046-ajustes-marca-y-pagos/ajustes.md)). La revisión y la suite completa se hicieron antes del cambio 5 (`d323846`); falta repetirlas para lo que toca ese cambio. Trae:
+**046 · Lote de ajustes: marca Mybra Tech, contacto, enlaces, datos de pago y logo por defecto** está construido y unido a `main` ([#94](https://github.com/brayanAndy1996/piscina/pull/94)). Es el lote de ajustes del 29/12/2026 (D-44, puntos 1, 3, 5, 8 y 11; D-45; criterios 1.1 a 5.4 en [`ajustes.md`](specs/046-ajustes-marca-y-pagos/ajustes.md)). El cambio 5 se revisó aparte y la integración continua del PR pasó entera. Trae:
 
 - **Marca «Mybra Tech»:** la pestaña, los encabezados, la página de inicio, el ingreso, el Superadmin, el seguimiento, los Excel y el actor de la auditoría que ve el Superadmin dicen «Mybra Tech». Los nombres internos no cambian (`@aquagestion/*`, las claves `aquagestion:*`, la base de datos, las carpetas y el prefijo del QR), y «mybratech» queda reservado como nombre corto, igual que «aquagestion».
 - **«Contáctanos:»** en lugar de «Teléfono:» en las pantallas y en el ticket. Los campos de los formularios siguen diciendo «Teléfono».
