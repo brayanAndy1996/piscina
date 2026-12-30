@@ -12,6 +12,7 @@ import { crearOpcionesRegistro } from './infraestructura/registro';
 import { RelojModule } from './infraestructura/reloj';
 import { AcademiasModule } from './modulos/academias';
 import { AlumnosModule } from './modulos/alumnos';
+import { AparienciaModule } from './modulos/apariencia';
 import { AprobacionesModule } from './modulos/aprobaciones';
 import { AsistenciaModule, TareasAsistenciaModule } from './modulos/asistencia';
 import { AsistenciaEntrenadoresModule } from './modulos/asistencia-entrenadores';
@@ -68,6 +69,7 @@ export class AppModule {
         PrismaModule,
         AuditoriaModule,
         AcademiasModule,
+        AparienciaModule,
         AutenticacionModule,
         UsuariosModule,
         ConfiguracionModule,

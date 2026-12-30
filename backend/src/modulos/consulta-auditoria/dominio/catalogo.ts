@@ -145,6 +145,8 @@ const resultadoDeCierre = palabra({
   FALTANTE: 'Faltante',
   MIXTO: 'Sobra y falta',
 });
+/** Un color guardado (`#` y seis hexadecimales). */
+const color: Formato = (valor) => (typeof valor === 'string' && /^#[0-9a-f]{6}$/.test(valor) ? valor : null);
 const causaDeCierre = palabra({ FERIADO: 'Feriado', MANTENIMIENTO: 'Mantenimiento', OTRO: 'Otro' });
 
 /** El «quién» de los filtros de una descarga: un actor sin persona con su nombre, o la persona por el suyo. */
@@ -640,6 +642,10 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
     OCULTOS_DE_IMAGEN,
   ),
   QR_YAPE_QUITADO: op('Quitó el QR de Yape', 'CONFIGURACION', '-', IMAGEN('tieneQr', 'QR de Yape'), OCULTOS_DE_IMAGEN),
+  COLORES_DE_ACADEMIA_CAMBIADOS: op('Cambió los colores de la academia', 'CONFIGURACION', '-', [
+    campo('colorBotones', 'Color de los botones', color, { vacio: 'Por defecto' }),
+    campo('colorEncabezados', 'Color de los encabezados', color, { vacio: 'Por defecto' }),
+  ]),
 
   // --- Usuarios y contraseñas ---
   USUARIO_CREADO: op(

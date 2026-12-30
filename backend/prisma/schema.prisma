@@ -99,6 +99,7 @@ model Academia {
   pagosEntrenadores       PagoEntrenador[]
   logo                    LogoAcademia?
   qrYape                  QrYapeAcademia?
+  apariencia              AparienciaAcademia?
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
   bloqueosCuenta          BloqueoCuenta[]
@@ -1425,6 +1426,20 @@ model PagoEntrenador {
   @@unique([academiaId, movimientoCajaId])
   @@index([academiaId, entrenadorId, periodo])
   @@map("pagos_entrenadores")
+}
+
+/// Los colores que eligió el Superadmin para cada academia (spec 048, D-44.6, D-23): una fila por academia como mucho. Un color nulo es el de por
+/// defecto; los demás son `#` y seis hexadecimales en minúsculas (CHECK en la base). El rol de la API no borra filas (sin DELETE).
+model AparienciaAcademia {
+  academiaId       String   @id @map("academia_id") @db.Uuid
+  colorBotones     String?  @map("color_botones")
+  colorEncabezados String?  @map("color_encabezados")
+  creadoEn         DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn    DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("apariencias_academia")
 }
 
 /// El logo vigente de cada academia (spec 022, D-22, D-23): una fila por academia como mucho. Una fila con `clave` nula es una academia sin logo.
