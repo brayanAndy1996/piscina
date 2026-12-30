@@ -17,10 +17,12 @@ interface Propiedades {
   entrenador: EntrenadorDeAsistencia;
   alCerrar: () => void;
   alCambiar: (generadoEn: string) => void;
+  /** Opcional: el servidor respondió 403; la pantalla de atrás decide qué deja de mostrar. */
+  alQuedarSinPermiso?: () => void;
 }
 
 /** Cambiar el QR de un entrenador con motivo (criterio 5). La clave se genera al abrir: un reintento no lo cambia otra vez. */
-export function DialogoCambiarQr({ entrenador, alCerrar, alCambiar }: Propiedades) {
+export function DialogoCambiarQr({ entrenador, alCerrar, alCambiar, alQuedarSinPermiso }: Propiedades) {
   const [clave] = useState(nuevaClaveUuid);
   const { register, handleSubmit, setError, setValue, clearErrors, formState } = useForm<{ motivo: string }>({
     defaultValues: { motivo: '' },
@@ -48,6 +50,9 @@ export function DialogoCambiarQr({ entrenador, alCerrar, alCambiar }: Propiedade
       { id: entrenador.id, datos: validado.data },
       {
         onSuccess: ({ generadoEn }) => alCambiar(generadoEn),
+        onError: (error) => {
+          if (esErrorDeApi(error, 403)) alQuedarSinPermiso?.();
+        },
         onSettled: () => {
           enCurso.current = false;
         },

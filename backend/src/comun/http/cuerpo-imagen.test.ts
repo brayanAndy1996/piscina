@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   esSubidaDeComprobante,
   esSubidaDeFoto,
+  esSubidaDeFotoDeEntrenadorDelPersonal,
   esSubidaDeFotoDelPanel,
+  esSubidaDeMiFotoDeEntrenador,
   esSubidaDeImagen,
   imagenNoValida,
   MENSAJE_IMAGEN_NO_VALIDA,
@@ -112,6 +114,48 @@ describe('esSubidaDeFotoDelPanel (008b)', () => {
     '/a/delfines/alumnos/abc/foto',
   ])('PUT %s no es la foto del panel', (ruta) => {
     expect(esSubidaDeFotoDelPanel('PUT', ruta)).toBe(false);
+  });
+});
+
+describe('las fotos del entrenador (047a)', () => {
+  it.each(['/mi-carnet-entrenador/foto', '/mi-carnet-entrenador/foto/', '/Mi-Carnet-Entrenador/FOTO'])(
+    'PUT %s es la foto propia del entrenador y una subida de imagen',
+    (ruta) => {
+      expect(esSubidaDeMiFotoDeEntrenador('PUT', ruta)).toBe(true);
+      expect(esSubidaDeImagen('PUT', ruta)).toBe(true);
+      expect(esSubidaDeFotoDeEntrenadorDelPersonal('PUT', ruta)).toBe(false);
+      expect(esSubidaDeFotoDelPanel('PUT', ruta)).toBe(false);
+    },
+  );
+
+  it.each(['/carnets/entrenadores/abc/foto', '/carnets/entrenadores/abc/foto/', '/CARNETS/Entrenadores/x/FOTO'])(
+    'PUT %s es la foto que pone el personal y una subida de imagen',
+    (ruta) => {
+      expect(esSubidaDeFotoDeEntrenadorDelPersonal('PUT', ruta)).toBe(true);
+      expect(esSubidaDeImagen('PUT', ruta)).toBe(true);
+      expect(esSubidaDeMiFotoDeEntrenador('PUT', ruta)).toBe(false);
+    },
+  );
+
+  it.each([
+    '/mi-carnet/foto',
+    '/mi-carnet-entrenador',
+    '/mi-carnet-entrenador/pdf',
+    '/mi-carnet-entrenador/foto/otra',
+    '/carnets/entrenadores/foto',
+    '/carnets/entrenadores//foto',
+    '/carnets/entrenadores/a/b/foto',
+    '/carnets/entrenadores/abc',
+    '/a/delfines/carnets/entrenadores/abc/foto',
+  ])('PUT %s no es la foto de un entrenador', (ruta) => {
+    expect(esSubidaDeMiFotoDeEntrenador('PUT', ruta)).toBe(false);
+    expect(esSubidaDeFotoDeEntrenadorDelPersonal('PUT', ruta)).toBe(false);
+    expect(esSubidaDeImagen('PUT', ruta)).toBe(false);
+  });
+
+  it.each(['GET', 'POST', 'PATCH', 'DELETE', 'HEAD', 'put'])('%s no es la subida', (metodo) => {
+    expect(esSubidaDeImagen(metodo, '/mi-carnet-entrenador/foto')).toBe(false);
+    expect(esSubidaDeImagen(metodo, '/carnets/entrenadores/abc/foto')).toBe(false);
   });
 });
 

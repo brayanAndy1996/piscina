@@ -1,4 +1,5 @@
 // spec: 006-caja (pruebas protegidas)
+// Actualizada por la 047a (spec 047-carnets, criterio 2 y «Pruebas protegidas existentes que cambian»; D-44 punto 2 y D-45 punto 11, aprobada por Bryan el 30/12/2026): la matriz suma `MI_CARNET_DE_ENTRENADOR` (solo `ENTRENADOR: 'PROPIO'`), de 30 a 31 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 036a (spec 036-auditoria-avanzada, criterio 3 y «Pruebas protegidas existentes que cambian»; D-42 punto 6, aprobada por Bryan el 27/12/2026): la matriz suma `VER_AUDITORIA` (solo `ADMIN: 'TODO'`), de 29 a 30 filas. No se quitó ni se cambió nada más.
 // Actualizada por la 007 (spec 007-pagos, DT-12 y criterio 8): la matriz pasa de 25 a 26 filas con `AJUSTAR_MONTO_COBRO` (solo ADMIN); solo cambia el conteo de la matriz.
 // Actualizada por la 018a (spec 018-clases-recuperables, criterio 2 y A2, aprobado por Bryan el 05/12/2026): la matriz pasa de 26 a 28 filas con `HABILITAR_CLASES_RECUPERABLES` (solo ADMIN) y `AGENDAR_RECUPERACION` (ADMIN y SECRETARIA); solo cambia el conteo de la matriz.
@@ -375,7 +376,7 @@ describe('criterio 7 (006b): permisos del historial, el detalle y el PDF', () =>
       // Historia 018a (A2): la matriz suma HABILITAR_CLASES_RECUPERABLES y AGENDAR_RECUPERACION (de 26 a 28).
       // Historia 041a (criterio 1): la matriz suma APROBAR_PROPUESTAS (de 28 a 29).
       // Historia 036a (criterio 3): la matriz suma VER_AUDITORIA (de 29 a 30).
-      expect(Object.keys(matriz)).toHaveLength(30);
+      expect(Object.keys(matriz)).toHaveLength(31);
     });
   });
 });

@@ -10,7 +10,9 @@ import { PaginaClasesPorCompletar } from '../modulos/recuperables/por-completar/
 import { PaginaCaja } from '../modulos/caja/PaginaCaja';
 import { PaginaCajasDelDia } from '../modulos/caja/PaginaCajasDelDia';
 import { PaginaHistorialCajas } from '../modulos/caja/PaginaHistorialCajas';
+import { PaginaCarnetsDeEntrenadores } from '../modulos/carnet/PaginaCarnetsDeEntrenadores';
 import { PaginaMiCarnet } from '../modulos/carnet/PaginaMiCarnet';
+import { PaginaMiCarnetEntrenador } from '../modulos/carnet/PaginaMiCarnetEntrenador';
 import { DetalleCierre } from '../modulos/cierres/DetalleCierre';
 import { PaginaCierres } from '../modulos/cierres/PaginaCierres';
 import { PaginaClases } from '../modulos/clases/PaginaClases';
@@ -86,6 +88,8 @@ export function Rutas() {
         <Route path="/panel/asistencias-sin-pago" element={<PaginaAsistenciasSinPago />} />
         <Route path="/panel/clases-por-completar" element={<PaginaClasesPorCompletar />} />
         <Route path="/panel/mi-carnet" element={<PaginaMiCarnet />} />
+        <Route path="/panel/mi-carnet-de-entrenador" element={<PaginaMiCarnetEntrenador />} />
+        <Route path="/panel/carnets-de-entrenadores" element={<PaginaCarnetsDeEntrenadores />} />
         <Route path="/panel/mi-horario" element={<PaginaMiHorario />} />
         <Route path="/panel/mi-asistencia" element={<PaginaMiAsistencia />} />
         <Route path="/panel/asistencia-de-mis-clases" element={<PaginaAsistenciaDeMisClases />} />

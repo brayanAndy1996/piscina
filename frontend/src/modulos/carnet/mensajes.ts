@@ -28,3 +28,11 @@ export function mensajeDeBusqueda(error: unknown): string {
   if (esErrorDeApi(error, 403)) return 'No tienes permiso para buscar alumnos.';
   return mensajeGeneral(error);
 }
+
+/** Lo que se dice ante cada error del carnet de un entrenador (spec 047a, criterios 3 a 5 y 15). */
+export function mensajeDeCarnetDeEntrenador(error: unknown): string {
+  if (esErrorDeApi(error, 404)) {
+    return 'No encontramos este carnet. Puede que el entrenador ya no esté activo en tu academia.';
+  }
+  return mensajeDeCarnet(error);
+}
