@@ -1239,10 +1239,10 @@ Van antes que la 035 y la 036 (D-43, P12).
 
 | # | Historia | Ruta crítica | Estado |
 | --- | --- | --- | --- |
-| 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | En curso (el logo por defecto espera el archivo) |
-| 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | Pendiente |
+| 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | En revisión (PR) |
+| 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | Aprobada el 30/12, en dos entregas; espera que el 046 esté en main (rama claude/047-carnets) |
 | 048 | Apariencia por academia: colores e imágenes de fondo | En parte | Pendiente |
-| 049 | Límite de alumnos activos por academia | Sí | En especificación |
+| 049 | Límite de alumnos activos por academia | Sí | Especificada; espera aprobación (P-1 y P-2) |
 
 ## Después del MVP
 

@@ -1,6 +1,6 @@
 import { type Carnet, NOMBRE_NIVEL, resumenDeHorario } from '@aquagestion/contratos';
 import type { ReactNode } from 'react';
-import { LogoDeAcademia } from '../../componentes/Distintivo';
+import { Distintivo } from '../../componentes/Distintivo';
 import { Insignia } from '../../componentes/ui';
 import { formatearFechaCalendario, formatearFechaHora } from '../../lib/fechas';
 import { useUsuario } from '../sesion/contexto';
@@ -26,8 +26,8 @@ export function VistaCarnet({ carnet, acciones }: Propiedades) {
   return (
     <article aria-label={`Carnet de ${nombre}`} className="tarjeta destacada mx-auto w-full max-w-md overflow-hidden">
       <header className="flex items-center justify-center gap-3 bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
-        {/* El logo de la academia (spec 022b, criterio 32): solo cuando carga; sin logo el encabezado es el de siempre. */}
-        <LogoDeAcademia nombreCorto={nombreCorto} />
+        {/* El logo de la academia (spec 022b, criterio 32) o, sin él, el símbolo de Mybra Tech (046, criterio 5.1). */}
+        <Distintivo nombreCorto={nombreCorto} />
         <div className="min-w-0">
           <p className="break-words text-etiqueta font-semibold uppercase tracking-wide">Carnet de alumno</p>
           <p className="titulo-tarjeta break-words text-sobre-aqua">{academia.nombre}</p>

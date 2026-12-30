@@ -912,7 +912,8 @@ describe('R8 · pagos por Yape y transferencia (criterios 27, 28, 41 y 42)', () 
     await elegirR8();
     await verReporte();
     expect(await screen.findByText('<img src=x onerror=alert(1)>')).toBeInTheDocument();
-    expect(document.querySelector('img')).toBeNull();
+    // La única imagen de la página es el símbolo de Mybra Tech de la cabecera: el texto no crea ninguna.
+    expect(document.querySelector('img[src="x"]')).toBeNull();
   });
 
   it('sin pagos dice «Sin datos en el periodo»', async () => {

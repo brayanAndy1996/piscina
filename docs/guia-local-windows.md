@@ -2476,9 +2476,9 @@ El administrador sube el logo de su academia en **Configuración**, en la secci�
 
 1. Entra como el administrador (DNI `10000001`) y elige **Configuración** en el menú. Baja hasta la sección **Logo**, debajo del formulario.
 2. Pulsa **Elegir imagen** y elige la imagen. Revisa la vista previa y pulsa **Guardar logo**. Aparece «Logo guardado.» y la cabecera del panel ya muestra el logo.
-3. Abre http://localhost:5173/a/delfines/inscripcion: el logo aparece junto al nombre de la academia, igual que en las páginas de consulta y seguimiento. En http://localhost:5173/a/delfines/ingresar también se ve.
+3. Abre http://localhost:5173/a/delfines/inscripcion: el logo aparece junto al nombre de la academia, igual que en las páginas de consulta y seguimiento, y al pie de la página sale «Mybra Tech». En http://localhost:5173/a/delfines/ingresar también se ve el logo, con «Mybra Tech» debajo del nombre de la academia y al pie de la página.
 4. Para ver el logo en el carnet y en el ticket, sigue «Probar el carnet y el QR» hasta el paso 6, con el carnet de Valeria (DNI `20000001`), y «Probar el cobro en efectivo, el ajuste y el ticket» hasta el paso 4. En el carnet, el logo sale a la izquierda del nombre de la academia, en la pantalla y en el PDF que descargas. En el ticket, sale encima del nombre de la academia, también al imprimir.
-5. Para quitarlo, pulsa **Quitar logo** y confirma con **Quitar**. Aparece «Logo quitado.» y las páginas vuelven al distintivo genérico. El carnet y el ticket salen sin logo, como antes.
+5. Para quitarlo, pulsa **Quitar logo** y confirma con **Quitar**. Aparece «Logo quitado.» y las páginas vuelven al símbolo de Mybra Tech, también en el encabezado del carnet de la pantalla; «Mybra Tech» deja de salir al pie de las páginas. El ticket y el PDF del carnet salen sin logo, como antes.
 6. Para ver la dirección pública, abre http://localhost:5173/api/a/delfines/logo: muestra la imagen, o un error 404 si la academia no tiene logo.
 
 - Lo que se guarda no es el archivo original: la API lo convierte en un PNG de hasta 512 píxeles de lado, sin metadatos (la ubicación de la foto del celular no sale). Se guarda en la carpeta de la academia dentro de `ALMACEN_DIRECTORIO` (ver «Dónde se guardan las fotos»).

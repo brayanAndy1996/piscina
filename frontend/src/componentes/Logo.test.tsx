@@ -20,16 +20,21 @@ beforeEach(() => {
   olvidarVersionesDeLogo();
 });
 
+/** El `img` del símbolo de Mybra Tech (046, criterio 5.1), o `null`. */
+function simboloEn(elemento: Element): HTMLImageElement | null {
+  return elemento.querySelector('img[src*="mybratech-simbolo"]');
+}
+
 function direccionesDeFetch(simulado: ReturnType<typeof simularApi>): string[] {
   return simulado.mock.calls.map(([url]) => String(url));
 }
 
 describe('Distintivo con logo (criterio 24)', () => {
-  it('sin nombre corto no pide nada y es el distintivo genérico', () => {
+  it('sin nombre corto no pide nada y es el símbolo de Mybra Tech', () => {
     const imagenes = simularImagenes();
     const { container } = render(<Distintivo />);
     expect(imagenes.pedidas()).toEqual([]);
-    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(simboloEn(container)).not.toBeNull();
   });
 
   it('con nombre corto pide `/api/a/{nombreCorto}/logo` con una imagen y, mientras no cargue, el DOM es el mismo de siempre', () => {
@@ -38,7 +43,7 @@ describe('Distintivo con logo (criterio 24)', () => {
     const { container } = render(<Distintivo nombreCorto="delfines" />);
     expect(imagenes.pedidas()).toEqual([LOGO]);
     expect(container.innerHTML).toBe(sin);
-    expect(container.querySelector('img')).toBeNull();
+    expect(simboloEn(container)).not.toBeNull();
   });
 
   it('codifica el nombre corto en la dirección', () => {
@@ -60,7 +65,6 @@ describe('Distintivo con logo (criterio 24)', () => {
     const { container } = render(<Distintivo nombreCorto="delfines" />);
     act(() => imagenes.ultima()?.onerror?.());
     expect(container.innerHTML).toBe(sin);
-    expect(container.querySelector('img')).toBeNull();
   });
 
   it('cuando carga, dibuja un cuadro blanco del mismo tamaño con la imagen entera, decorativa y sin texto', () => {
@@ -78,7 +82,7 @@ describe('Distintivo con logo (criterio 24)', () => {
     expect(imagen).toHaveAttribute('alt', '');
     expect(imagen).toHaveClass('size-full', 'object-contain');
     expect(imagen).not.toHaveClass('object-cover');
-    expect(container.querySelector('svg')).toBeNull();
+    expect(container.querySelectorAll('img')).toHaveLength(1);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
 
     rerender(<Distintivo nombreCorto="delfines" tamano="grande" />);
@@ -86,15 +90,14 @@ describe('Distintivo con logo (criterio 24)', () => {
     expect(container.firstElementChild).not.toHaveClass('size-11');
   });
 
-  it('un logo que ya se vio y luego falla (por ejemplo, se quitó) vuelve al distintivo genérico', () => {
+  it('un logo que ya se vio y luego falla (por ejemplo, se quitó) vuelve al símbolo de Mybra Tech', () => {
     const imagenes = simularImagenes();
     const { container } = render(<Distintivo nombreCorto="delfines" />);
     act(() => imagenes.ultima()?.onload?.());
-    expect(container.querySelector('img')).not.toBeNull();
+    expect(simboloEn(container)).toBeNull();
     act(() => marcarLogoQuitado('delfines'));
     act(() => imagenes.ultima()?.onerror?.());
-    expect(container.querySelector('img')).toBeNull();
-    expect(container.querySelectorAll('svg')).toHaveLength(1);
+    expect(simboloEn(container)).not.toBeNull();
   });
 });
 
@@ -133,33 +136,30 @@ describe('versión en memoria (criterio 28)', () => {
 });
 
 describe('el nombre se sigue viendo (criterio 25)', () => {
-  it('`MarcaAcademia` con el logo cargado dice lo mismo: el nombre y «Mybra Tech»', () => {
-    const imagenes = simularImagenes();
-    const { container } = render(<MarcaAcademia nombre="Delfines Dorados" nombreCorto="delfines" />);
-    act(() => imagenes.ultima()?.onload?.());
-    expect(container.querySelector('img')).not.toBeNull();
+  it('`MarcaAcademia` con logo dice lo mismo: el nombre y «Mybra Tech»', () => {
+    const { container } = render(<MarcaAcademia nombre="Delfines Dorados" logo={LOGO} />);
+    expect(container.querySelector('img')).toHaveAttribute('src', LOGO);
+    expect(simboloEn(container)).toBeNull();
     expect(container.textContent).toBe('Delfines DoradosMybra Tech');
     expect(screen.getByText('Delfines Dorados')).toBeInTheDocument();
     expect(screen.getAllByText('Mybra Tech')).toHaveLength(1);
   });
 
-  it('`MarcaAcademia` con nombre corto, mientras el logo no carga, es la misma de la 021', () => {
-    simularImagenes();
+  it('`MarcaAcademia` sin logo (mientras no carga) es la del símbolo de Mybra Tech', () => {
     const sin = render(<MarcaAcademia nombre="Delfines Dorados" />).container.innerHTML;
-    const con = render(<MarcaAcademia nombre="Delfines Dorados" nombreCorto="delfines" />).container.innerHTML;
+    const con = render(<MarcaAcademia nombre="Delfines Dorados" logo={null} />).container.innerHTML;
     expect(con).toBe(sin);
   });
 
-  it('`TarjetaCentrada` con nombre corto muestra el logo grande y conserva su estructura', () => {
-    const imagenes = simularImagenes();
+  it('`TarjetaCentrada` con logo lo muestra grande, con «Mybra Tech» al pie, y conserva su estructura', () => {
     const { container } = render(
-      <TarjetaCentrada nombreCorto="delfines">
+      <TarjetaCentrada logo={LOGO}>
         <h1>Título</h1>
       </TarjetaCentrada>,
     );
-    act(() => imagenes.ultima()?.onload?.());
     expect(container.querySelectorAll('main')).toHaveLength(1);
-    expect(container.querySelector('section span.size-14 img')).not.toBeNull();
+    expect(container.querySelector('section span.size-14 img')).toHaveAttribute('src', LOGO);
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Mybra Tech');
     expect(screen.getByRole('heading', { level: 1, name: 'Título' })).toBeInTheDocument();
   });
 });
@@ -178,7 +178,10 @@ describe('dónde se ve el logo (criterio 26)', () => {
       mostrar('/panel');
       await screen.findByRole('banner');
       await waitFor(() => expect(imagenes.pedidas()).toContain(LOGO));
+      expect(simboloEn(screen.getByRole('banner'))).not.toBeNull();
+      expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
       act(() => imagenes.cargar(LOGO));
+      expect(screen.getByRole('contentinfo')).toHaveTextContent('Mybra Tech');
       const cabecera = screen.getByRole('banner');
       expect(cabecera.querySelector('span.size-11 img')).toHaveAttribute('src', LOGO);
       expect(within(cabecera).getByText('Academia de Natación Los Delfines')).toBeInTheDocument();
@@ -219,9 +222,13 @@ describe('dónde se ve el logo (criterio 26)', () => {
       await Promise.resolve();
     });
     await waitFor(() => expect(imagenes.pedidas()).toContain(LOGO));
+    expect(simboloEn(screen.getByRole('banner'))).not.toBeNull();
+    expect(screen.queryByRole('contentinfo')).not.toBeInTheDocument();
     act(() => imagenes.cargar(LOGO));
     expect(screen.getByRole('banner').querySelector('span.size-11 img')).toHaveAttribute('src', LOGO);
     expect(within(screen.getByRole('banner')).getByText(ACADEMIA.nombre)).toBeInTheDocument();
+    expect(within(screen.getByRole('banner')).getByText('Mybra Tech')).toBeInTheDocument();
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Mybra Tech');
   });
 
   it('una academia que no existe o está suspendida no pide el logo', async () => {
@@ -240,8 +247,15 @@ describe('dónde se ve el logo (criterio 26)', () => {
     const { container } = mostrar('/a/delfines/ingresar');
     expect(await screen.findByRole('heading', { level: 1, name: ACADEMIA.nombre })).toBeInTheDocument();
     await waitFor(() => expect(imagenes.pedidas()).toEqual([LOGO]));
+    // Sin logo cargado: el símbolo, sin «Mybra Tech» bajo el nombre ni pie.
+    expect(simboloEn(container)).not.toBeNull();
+    expect(screen.queryByText('Mybra Tech')).not.toBeInTheDocument();
     act(() => imagenes.cargar(LOGO));
     expect(container.querySelector('main section span.size-14 img')).toHaveAttribute('src', LOGO);
+    // Con logo: «Mybra Tech» bajo el nombre y al pie (046, criterio 5.2).
+    const nombre = screen.getByRole('heading', { level: 1, name: ACADEMIA.nombre });
+    expect(nombre.nextElementSibling).toHaveTextContent('Mybra Tech');
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Mybra Tech');
   });
 
   it('el ingreso de una academia suspendida o inexistente no lo pide', async () => {
@@ -263,7 +277,7 @@ describe('dónde se ve el logo (criterio 26)', () => {
     expect(direccionesDeFetch(api).filter((url) => url.startsWith('/api/a/'))).toEqual([]);
   });
 
-  it('la plataforma del Superadmin sigue con el distintivo genérico y no pide nada bajo `/api/a/`', async () => {
+  it('la plataforma del Superadmin lleva el símbolo de Mybra Tech y no pide nada bajo `/api/a/`', async () => {
     const imagenes = simularImagenes();
     const api = simularApi({
       'GET /api/plataforma/sesion': () => ({
@@ -275,7 +289,7 @@ describe('dónde se ve el logo (criterio 26)', () => {
     const { container } = mostrar('/plataforma/academias');
     expect(await screen.findByRole('heading', { name: 'Academias' })).toBeInTheDocument();
     expect(imagenes.pedidas()).toEqual([]);
-    expect(container.querySelector('header img')).toBeNull();
+    expect(simboloEn(container.querySelector('header')!)).not.toBeNull();
     expect(direccionesDeFetch(api).filter((url) => url.startsWith('/api/a/'))).toEqual([]);
   });
 });

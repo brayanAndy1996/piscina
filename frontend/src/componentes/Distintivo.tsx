@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
-import { direccionDelLogo, useVersionDeLogo } from '../lib/logo';
-import { Icono, Waves } from './iconos';
+import simboloMybraTech from '../assets/mybratech-simbolo.png';
+import { useLogoCargado } from '../lib/logo';
 
 type Tamano = 'normal' | 'grande';
 
@@ -33,39 +32,8 @@ export function CuadroDeLogo({
 }
 
 /**
- * El logo ya cargado: la dirección que se pidió con un objeto `Image`, fuera del DOM (no con `fetch`: las peticiones del marco no
- * cambian, criterio 27). Solo cuando carga se dibuja; mientras carga, si responde 404, 403 o 429 o si falla, no hay nada: el DOM del
- * distintivo es el de la 021 (DT-8). Con un logo nuevo (otra versión) sigue a la vista el anterior hasta que cargue el nuevo.
- */
-function useLogoCargado(nombreCorto: string | undefined): string | null {
-  const version = useVersionDeLogo(nombreCorto);
-  const [cargado, setCargado] = useState<{ nombreCorto: string; direccion: string } | null>(null);
-
-  useEffect(() => {
-    if (nombreCorto === undefined) return;
-    const direccion = direccionDelLogo(nombreCorto, version);
-    const imagen = new Image();
-    let vigente = true;
-    imagen.onload = () => {
-      if (vigente) setCargado({ nombreCorto, direccion });
-    };
-    imagen.onerror = () => {
-      if (vigente) setCargado(null);
-    };
-    imagen.src = direccion;
-    return () => {
-      vigente = false;
-      imagen.onload = null;
-      imagen.onerror = null;
-    };
-  }, [nombreCorto, version]);
-
-  return nombreCorto !== undefined && cargado?.nombreCorto === nombreCorto ? cargado.direccion : null;
-}
-
-/**
- * Solo el logo de la academia (spec 022b, criterios 32 y 33): el cuadro del logo en cuanto carga y, sin logo, nada (a diferencia de
- * `Distintivo`, que cae al distintivo genérico). Lo usan el carnet en pantalla y el ticket, que sin logo se ven como siempre.
+ * Solo el logo de la academia (spec 022b, criterio 33): el cuadro del logo en cuanto carga y, sin logo, nada (a diferencia de
+ * `Distintivo`, que cae al símbolo de Mybra Tech). Lo usa el ticket, que sin logo se ve como siempre.
  */
 export function LogoDeAcademia({
   nombreCorto,
@@ -81,21 +49,14 @@ export function LogoDeAcademia({
 }
 
 /**
- * El distintivo de la marca (spec 021d, criterio 121; DR-3, DR-10): un cuadro aqua profundo con una ola, decorativo (sin texto ni rol): el
- * nombre va al lado. `normal` mide 44 px (la cabecera y la marca del panel); `grande` mide 56 px (las tarjetas centradas).
+ * El distintivo de la marca (spec 021d, criterio 121; 046, criterios 5.1 y 5.3): el símbolo de Mybra Tech en un cuadro blanco,
+ * decorativo (sin texto ni rol): el nombre va al lado. `normal` mide 44 px (la cabecera y la marca del panel); `grande` mide 56 px
+ * (las tarjetas centradas).
  *
  * Con `nombreCorto` (spec 022a, criterios 24 a 29) muestra el logo de esa academia en cuanto carga, en un cuadro del mismo tamaño; sin
- * logo, o sin nombre corto, es el distintivo genérico y no pide nada.
+ * logo, o sin nombre corto, es el símbolo de Mybra Tech y no pide nada.
  */
 export function Distintivo({ tamano = 'normal', nombreCorto }: { tamano?: Tamano; nombreCorto?: string }) {
   const logo = useLogoCargado(nombreCorto);
-  if (logo) return <CuadroDeLogo src={logo} tamano={tamano} />;
-  return (
-    <span
-      aria-hidden="true"
-      className={`grid ${MEDIDA[tamano]} shrink-0 place-items-center rounded-marca bg-aqua-profundo text-sobre-aqua shadow-relieve`}
-    >
-      <Icono icono={Waves} className={tamano === 'grande' ? 'size-8' : 'size-6'} />
-    </span>
-  );
+  return <CuadroDeLogo src={logo ?? simboloMybraTech} tamano={tamano} />;
 }
