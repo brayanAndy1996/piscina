@@ -43,6 +43,15 @@ const RUTA_LOGO = /^\/configuracion\/logo\/?$/i;
 /** `PUT /api/configuracion/qr-yape` (lote 037b, criterio 6.2): el QR de Yape de la academia de la sesión, con las mismas reglas que el logo. */
 const RUTA_QR_YAPE = /^\/configuracion\/qr-yape\/?$/i;
 
+/**
+ * `PUT /api/plataforma/academias/{id}/apariencia/fondos/{forma}` (048b, criterio 22): una imagen de fondo que sube el Superadmin. Es el primer cuerpo binario bajo
+ * `/api/plataforma`: no lleva permiso de la matriz porque el middleware de ese prefijo ya respondió 401 sin sesión de plataforma antes de llegar aquí.
+ */
+const RUTA_FONDO_DE_ACADEMIA = /^\/plataforma\/academias\/[^/]+\/apariencia\/fondos\/(?:escritorio|celular)\/?$/i;
+
+/** Todo lo que cuelga de `…/apariencia/fondos`, también las formas que no existen: su cuerpo lo lee el lector de imagen o nadie. */
+const RUTA_BAJO_LOS_FONDOS = /^\/plataforma\/academias\/[^/]+\/apariencia\/fondos(?:\/.*)?$/i;
+
 /** El mismo mensaje para todo `IMAGEN_NO_VALIDA`: nada distingue por qué se rechazó una imagen (criterio 34). */
 export const MENSAJE_IMAGEN_NO_VALIDA = 'La imagen no es válida. Sube una foto en JPEG o PNG de buen tamaño.';
 
@@ -109,6 +118,19 @@ export function esSubidaDeQrYape(metodo: string, rutaBajoElPrefijo: string): boo
   return metodo === 'PUT' && RUTA_QR_YAPE.test(rutaBajoElPrefijo);
 }
 
+/** ¿Es la subida de una imagen de fondo por el Superadmin (048b)? `rutaBajoElPrefijo` es la ruta sin `/api`. */
+export function esSubidaDeFondo(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return metodo === 'PUT' && RUTA_FONDO_DE_ACADEMIA.test(rutaBajoElPrefijo);
+}
+
+/**
+ * ¿Es una petición bajo `…/apariencia/fondos` cuyo cuerpo el lector JSON no debe tocar (048b, criterios 23 y 29)? El `DELETE` no lee el cuerpo, sea cual sea su tipo, y una forma que
+ * no existe responde 404 (no un 400 por el tipo del cuerpo).
+ */
+export function esFondoSinCuerpoJson(metodo: string, rutaBajoElPrefijo: string): boolean {
+  return (metodo === 'PUT' || metodo === 'DELETE') && RUTA_BAJO_LOS_FONDOS.test(rutaBajoElPrefijo);
+}
+
 /**
  * ¿Es una subida de imagen (la foto o el comprobante de la solicitud, públicos, o la foto y el comprobante de la renovación del panel)? Todas usan
  * el lector binario y no el lector JSON.
@@ -125,7 +147,8 @@ export function esSubidaDeImagen(metodo: string, rutaBajoElPrefijo: string): boo
     esSubidaDeComprobanteDeSolicitudDelPanel(metodo, rutaBajoElPrefijo) ||
     esSubidaDeMultimedia(metodo, rutaBajoElPrefijo) ||
     esSubidaDeLogo(metodo, rutaBajoElPrefijo) ||
-    esSubidaDeQrYape(metodo, rutaBajoElPrefijo)
+    esSubidaDeQrYape(metodo, rutaBajoElPrefijo) ||
+    esSubidaDeFondo(metodo, rutaBajoElPrefijo)
   );
 }
 
@@ -154,7 +177,7 @@ function largoDeclarado(solicitud: Request): number | null {
  * (criterio 24 d). Desde la 010a también en `PUT /api/alumnos/{id}/renovacion/comprobante` (con sesión y el mismo permiso), desde la 016a en `PUT /api/clases-particulares/{id}/comprobante` (con sesión y `COBRAR_CLASE_PARTICULAR`: administrador y secretaria) y, desde la 014a, en
  * `PUT /api/solicitudes/{id}/comprobante` desde la 023a (con sesión y `REGISTRAR_INSCRIPCION_Y_COBRO`: recepción registra el Yape o la transferencia) y en
  * `POST /api/multimedia/alumnos/{id}` (con sesión y el permiso `SUBIR_MULTIMEDIA`: administrador y entrenador; la secretaria y el alumno no lo tienen, criterio 10 a) y, desde la 022a, en
- * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador) y, desde la 037b, en `PUT /api/configuracion/qr-yape` (igual que el logo). Desde la 047a, también en `PUT /api/mi-carnet-entrenador/foto` (con `MI_CARNET_DE_ENTRENADOR`) y `PUT /api/carnets/entrenadores/{id}/foto` (con `REGISTRAR_INSCRIPCION_Y_COBRO`). Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
+ * `PUT /api/configuracion/logo` (con sesión y `CONFIGURAR_ACADEMIA`: solo el administrador) y, desde la 037b, en `PUT /api/configuracion/qr-yape` (igual que el logo). Desde la 047a, también en `PUT /api/mi-carnet-entrenador/foto` (con `MI_CARNET_DE_ENTRENADOR`) y `PUT /api/carnets/entrenadores/{id}/foto` (con `REGISTRAR_INSCRIPCION_Y_COBRO`). Desde la 048b, en `PUT /api/plataforma/academias/{id}/apariencia/fondos/{forma}`, que solo pide la sesión de plataforma que ya comprobó el middleware del prefijo. Se instala después de los límites por conexión (criterio 33, que cuentan antes de leer el
  * cuerpo) y antes del lector JSON, que deja esa ruta sin tocar (`noLeerCuerpoEn` de `crear-app.ts`). En este orden, la primera
  * comprobación que falla decide la respuesta, siempre antes de buscar la academia:
  *

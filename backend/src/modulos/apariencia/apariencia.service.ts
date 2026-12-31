@@ -3,17 +3,17 @@ import type { ColoresDeAcademia, RespuestaApariencia } from '@aquagestion/contra
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
-import { leerColores } from './lectura';
+import { leerAparienciaDePlataforma, leerColores } from './lectura';
 
 /** Acción y entidad de la auditoría de los colores (spec 048, criterio 7). El id de la entidad es el de la academia. */
 export const ACCION_COLORES_DE_ACADEMIA_CAMBIADOS = 'COLORES_DE_ACADEMIA_CAMBIADOS';
 const ENTIDAD_APARIENCIA = 'apariencia_academia';
 
-const sonIguales = (a: RespuestaApariencia, b: RespuestaApariencia): boolean =>
+const sonIguales = (a: ColoresDeAcademia, b: ColoresDeAcademia): boolean =>
   a.colorBotones === b.colorBotones && a.colorEncabezados === b.colorEncabezados;
 
 /**
- * Los colores de una academia vistos por el Superadmin (spec 048a). Todo corre con `conAcademia` de la academia de la dirección,
+ * La apariencia de una academia vista por el Superadmin (spec 048): consultar y guardar los colores (las imágenes, en `FondosService`). Todo corre con `conAcademia` de la academia de la dirección,
  * que responde 404 `ACADEMIA_NO_ENCONTRADA` o 403 `ACADEMIA_SUSPENDIDA`.
  */
 @Injectable()
@@ -26,7 +26,7 @@ export class AparienciaService {
 
   /** `GET /api/plataforma/academias/{id}/apariencia`: no escribe. */
   consultar(academiaId: string): Promise<RespuestaApariencia> {
-    return this.baseDatos.conAcademia(academiaId, (tx) => leerColores(tx));
+    return this.baseDatos.conAcademia(academiaId, (tx) => leerAparienciaDePlataforma(tx));
   }
 
   /**
@@ -42,7 +42,7 @@ export class AparienciaService {
   ): Promise<RespuestaApariencia> {
     return this.baseDatos.conAcademia(academiaId, async (tx) => {
       // Sin cambios no se crea ni la fila.
-      if (sonIguales(await leerColores(tx), nuevos)) return nuevos;
+      if (sonIguales(await leerColores(tx), nuevos)) return leerAparienciaDePlataforma(tx);
 
       const ahora = this.reloj.ahora();
       await tx.cliente.$executeRaw`
@@ -53,7 +53,7 @@ export class AparienciaService {
         SELECT academia_id FROM apariencias_academia WHERE academia_id = ${tx.academiaId}::uuid FOR UPDATE`;
       // Con la fila bloqueada se lee lo último confirmado: es el «antes» de la auditoría.
       const previos = await leerColores(tx);
-      if (sonIguales(previos, nuevos)) return nuevos;
+      if (sonIguales(previos, nuevos)) return leerAparienciaDePlataforma(tx);
 
       await tx.cliente.$executeRaw`
         UPDATE apariencias_academia
@@ -70,7 +70,7 @@ export class AparienciaService {
         datosDespues: nuevos,
         ip,
       });
-      return nuevos;
+      return leerAparienciaDePlataforma(tx);
     });
   }
 }
