@@ -106,8 +106,8 @@ Para el entrenador:
 1. Alcance y `parte` (403 antes que 400), sin leer la base.
 2. Turno en `ColaDeCarnets` (`{ simultaneos: 1, enEspera: 4, porPersona: 1, porAcademia: 2 }`), sin transacción abierta.
 3. `volverAVerificar(solicitud, 'VER_CARNET')` y otra vez el alcance.
-4. «Ahora», hoy y M. Una transacción `REPEATABLE READ`, sin bloqueos: los ids de todos en el orden fijo, los de la parte y, solo de esos, los datos. Los alumnos: `EXISTS (matriculas VIGENTE con anio y mes de M)` y
-   `estado <> 'CLIENTE'`. Las matrículas de la parte se leen en **una** consulta y se eligen con `elegirMatriculaDelCarnet`, para que cada tarjeta sea igual a la individual.
+4. «Ahora», hoy y M. Una transacción `REPEATABLE READ`, sin bloqueos: los ids de todos en el orden fijo, los de la parte y, solo de esos, los datos. Los alumnos: `EXISTS (matriculas VIGENTE con anio y mes de M)`, sin
+   mirar `alumnos.estado` (spec, «Definiciones»). Las matrículas de la parte se leen en **una** consulta y se eligen con `elegirMatriculaDelCarnet`, para que cada tarjeta sea igual a la individual.
 5. Cerrada la transacción, el logo y las fotos, de una en una, con plazo y con la señal del cliente, reducidas a 300 píxeles.
 6. El generador (`GENERADOR_PDF_CARNETS`, reemplazable en pruebas). Entre tarjeta y tarjeta cede el turno al bucle de eventos (el QR ya se genera con `await`) y mira la señal.
 7. La auditoría, en su propia transacción que empieza por `bloquearActorVigente`. Solo después se envía el archivo.

@@ -6,7 +6,7 @@
 - **Se apoya en:** [008](../008-carnet-qr/spec.md) (carnet, PDF y foto), [022](../022-logo-academia/spec.md) (logo), [025](../025-lista-alumnos/spec.md) (lista de alumnos),
   [035](../035-asistencia-entrenadores/spec.md) (QR del entrenador), [036](../036-auditoria-avanzada/spec.md) (catálogo) y [044](../044-reporte-inscripciones-en-linea/spec.md) (descarga con imágenes).
 - **Ruta crítica:** en parte. DNI, fotos (muchas de menores) y QR que salen del sistema en un archivo; permisos, aislamiento entre academias y auditoría. El dibujo y las pantallas, no.
-- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). **047a implementada, en PR** (rama `claude/047-carnets`); **047b pendiente**.
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). **047a unida a `main`** (PR #95); **047b implementada, en PR** (rama `claude/047b-carnets`).
 - **Antes de implementar:** el lote [046](../046-ajustes-marca-y-pagos/ajustes.md) unido a `main`. Cambia `VistaCarnet`, el inicio del panel y los textos de marca que esta historia vuelve a tocar.
 
 - **Diseño aprobado por Bryan:** [`carnet-aprobado.webp`](carnet-aprobado.webp) (hoja A4, frente y dorso), con el nombre, el DNI y el QR tapados porque el repositorio es público. Manda sobre el texto de los
@@ -47,7 +47,7 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
 
 - **Personal:** `ADMIN` y `SECRETARIA`. No tienen carnet (D-45 punto 3).
 - **Entrenador con carnet:** un usuario de rol `ENTRENADOR` y estado `ACTIVO` (DT-6).
-- **Alumno activo para la descarga (D-45 punto 5):** quien tiene una matrícula `VIGENTE` cuyo `anio` y `mes` son M. No se mira `alumnos.estado` ni si el período ya empezó.
+- **Alumno activo para la descarga (D-45 punto 5):** quien tiene una matrícula `VIGENTE` cuyo `anio` y `mes` son M. No se mira `alumnos.estado` ni si el período ya empezó (salvo `CLIENTE`, DT-15).
 - **Frente y dorso:** las dos caras de la tarjeta, cada una de 54 × 86 mm en vertical, con las esquinas redondeadas.
 - **Línea de corte:** el rectángulo punteado que rodea cada cara a 2 mm, con papel blanco en medio. Mide 58 × 90 mm: ese es el tamaño del papel recortado.
 - **Sin logo:** la academia no tiene logo o su archivo no se puede leer.
@@ -196,6 +196,8 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
     «Descargar»; con varias, un botón por parte («Parte 1 de 3 · 180 carnets»), una a la vez. Los filtros de la lista no cambian lo que se descarga, y el diálogo lo dice. Con cero carnets, el botón queda
     desactivado. Mensajes propios para 429 y 404, y con 401 o 403 no queda nada a la vista. _(prueba obligatoria)_ (D-44.9)
 42. **[b] Rendimiento.** 180 carnets con fotos de 800 píxeles se arman en menos de 30 s y sin que otra petición espere más de 1 s. Se mide y se anota; si no se cumple, se baja el tope. _(revisor)_
+    **Medido el 31/12/2026** (nube, 4 núcleos; 178 alumnos y 2 entrenadores con fotos de 640 × 800 y unos 200 KB, logo con transparencia y dorsos; tres descargas seguidas): 7,2 a 7,8 s y 9,7 MB; la petición que
+    más esperó mientras tanto, 248 ms. El tope queda en 180.
 43. **[b] E2E y documentación.** S descarga los carnets de la semilla y AD ve «Descargó los carnets» en la auditoría. `docs/arquitectura.md`, la guía de uso y la de Windows (doble cara). _(prueba obligatoria el E2E;
     revisor la documentación)_
 
@@ -335,6 +337,8 @@ Técnicas, tomadas al especificar; la alternativa descartada está en `plan.md`.
 - **DT-13.** El PDF usa Helvetica, como hoy, y no la letra de la pantalla (Plus Jakarta Sans). Con una letra incrustada, el PDF guarda números de dibujo en vez de letras: las pruebas que leen el DNI y el nombre
   fallarían, y las protegidas que buscan el token como texto pasarían sin comprobar nada.
 - **DT-14.** En el lote, las tarjetas vecinas comparten la línea de corte.
+- **DT-15.** Un `CLIENTE` queda fuera del lote aunque tuviera una matrícula `VIGENTE`: no tiene carnet (RN-05) y con él fallaría toda la descarga.
+- **DT-16.** Sin logo, la hoja del lote dice «Imprime a una sola cara, en tamaño real (100 %)», en vez del texto de doble cara del criterio 39.
 
 ## Preguntas abiertas
 

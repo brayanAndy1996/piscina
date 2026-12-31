@@ -688,6 +688,12 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
     campo('hasta', 'Hasta', fecha),
     campo('cantidad', 'Cantidad', entero),
   ]),
+  CARNETS_DESCARGADOS: op('Descargó los carnets', 'CONSULTAS_Y_DESCARGAS', '-', [
+    campo('alumnos', 'Alumnos', entero),
+    campo('entrenadores', 'Entrenadores', entero),
+    campo('parte', 'Parte', entero),
+    campo('partes', 'De cuántas partes', entero),
+  ]),
   AUDITORIA_DESCARGADA: op('Descargó la auditoría', 'CONSULTAS_Y_DESCARGAS', '-', [
     campo('desde', 'Desde', fecha),
     campo('hasta', 'Hasta', fecha),

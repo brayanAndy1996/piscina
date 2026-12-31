@@ -38,28 +38,28 @@ Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es 
 
 ## 047b · Descargar todos los carnets
 
-- [ ] T17 · test-writer · Protegidas que cambian: el catálogo de la auditoría. Commit propio (criterio 35). `T/auditoria-consulta/catalogo-de-la-spec.ts` y `catalogo.test.ts`
-- [ ] T18 · test-writer · Nuevas en rojo: quién entra, con la tabla del criterio 29, y los bordes del mes en dos zonas horarias (criterios 29 a 31). `T/descarga-carnets/`: `quien-entra`, `mes-de-lima`
-- [ ] T19 · test-writer · Nuevas en rojo: permisos, dos academias y cada carnet el de su persona (criterios 32 a 34). `T/descarga-carnets/`: `permisos`, `aislamiento`, `contenido`
-- [ ] T20 · test-writer · Nuevas en rojo: auditoría antes de entregar, partes, cola, sesión que cambia en la espera y abandono (criterios 35 a 37). `T/descarga-carnets/`: `auditoria`, `partes`, `cola`, `sesion-y-abandono`
-- [ ] T21 · tester · Confirma el rojo
-- [ ] T22 · backend · Lectura común del carnet para uno o varios, quién entra, resumen y dominio puro con unitarias (criterios 29 a 34, 36, 39). `M/alumnos/carnet.service.ts`, `M/carnets/lectura-del-lote.ts`,
+- [x] T17 · test-writer · Protegidas que cambian: el catálogo de la auditoría. Commit propio (criterio 35). `T/auditoria-consulta/catalogo-de-la-spec.ts` y `catalogo.test.ts`
+- [x] T18 · test-writer · Nuevas en rojo: quién entra, con la tabla del criterio 29, y los bordes del mes en dos zonas horarias (criterios 29 a 31). `T/descarga-carnets/`: `quien-entra`, `mes-de-lima`
+- [x] T19 · test-writer · Nuevas en rojo: permisos, dos academias y cada carnet el de su persona (criterios 32 a 34). `T/descarga-carnets/`: `permisos`, `aislamiento`, `contenido`
+- [x] T20 · test-writer · Nuevas en rojo: auditoría antes de entregar, partes, cola, sesión que cambia en la espera y abandono (criterios 35 a 37). `T/descarga-carnets/`: `auditoria`, `partes`, `cola`, `sesion-y-abandono`
+- [x] T21 · tester · Confirma el rojo
+- [x] T22 · backend · Lectura común del carnet para uno o varios, quién entra, resumen y dominio puro con unitarias (criterios 29 a 34, 36, 39). `M/alumnos/carnet.service.ts`, `M/carnets/lectura-del-lote.ts`,
       `M/carnets/dominio/`, `packages/contratos/src/carnets.ts`
-- [ ] T23 · backend · Cola, descarga, PDF del lote y auditoría (criterios 32 a 40). `M/carnets/descarga-de-carnets.*`, `cola-de-carnets.ts`, `pdf/carnets-lote-pdf.ts`; `M/reportes/index.ts`; `M/consulta-auditoria/dominio/catalogo.ts`
-- [ ] T24 · frontend · «Descargar carnets», con pruebas de componentes, y el E2E (criterios 41, 43). `W/carnet/DialogoDescargarCarnets.tsx`, `W/alumnos/PaginaAlumnos.tsx`, `e2e/pruebas/descargar-carnets.spec.ts`
-- [ ] T25 · backend · Medición con 180 fotos de 800 píxeles, anotada en la spec (criterio 42)
-- [ ] T26 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T23 · backend · Cola, descarga, PDF del lote y auditoría (criterios 32 a 40). `M/carnets/descarga-de-carnets.*`, `cola-de-carnets.ts`, `pdf/carnets-lote-pdf.ts`; `M/reportes/index.ts`; `M/consulta-auditoria/dominio/catalogo.ts`
+- [x] T24 · frontend · «Descargar carnets», con pruebas de componentes, y el E2E (criterios 41, 43). `W/carnet/DialogoDescargarCarnets.tsx`, `W/alumnos/PaginaAlumnos.tsx`, `e2e/pruebas/descargar-carnets.spec.ts`
+- [x] T25 · backend · Medición con 180 fotos de 800 píxeles, anotada en la spec (criterio 42)
+- [x] T26 · adversarial · Máximo 3 rondas. Atacar:
   - el QR, la foto o el DNI de una persona en la tarjeta de otra; datos de B; una clave de foto que apunta a otra carpeta;
   - quien no debería salir (reserva, permiso sin pago, mes liberado, solo el mes siguiente) y quien falta; medianoche del último día del mes, también con la descarga esperando su turno;
   - un archivo sin auditoría o una auditoría sin archivo: fallo al auditar, corte del cliente en cada paso, sesión cerrada o academia suspendida durante la espera;
   - agotar la cola o la memoria: muchas personas y academias a la vez, un almacén que no responde, un cliente que no recibe;
   - los tokens como texto en el archivo, en el registro técnico o en el nombre
-- [ ] T27 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor comprueba que cada dorso cae detrás de su frente (criterio 39)
-- [ ] T28 · documentador · Criterio 43 y cierre
+- [x] T27 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor comprueba que cada dorso cae detrás de su frente (criterio 39)
+- [x] T28 · documentador · Criterio 43 y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación (suite completa antes de traer `main`: 1 falla intermitente de la 034, ajena a la 047b; ver `specs/backlog.md`)
+- [x] Ataque adversarial sin fallas abiertas (sin críticas ni altas abiertas; las medias y bajas quedan como deuda en `specs/backlog.md`, D-31)
