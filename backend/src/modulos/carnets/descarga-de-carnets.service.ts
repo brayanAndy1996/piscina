@@ -25,7 +25,7 @@ import {
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { errorDeAborto, esErrorDeAborto } from '../caja';
+import { errorDeAborto } from '../caja';
 import { type ArchivoExportado, conPlazo, LecturaSinRespuesta, PLAZO_DE_LECTURA_MS } from '../reportes';
 import { ColaDeCarnets } from './cola-de-carnets';
 import { nombreDelArchivo, partesDe, tramoDeParte } from './dominio/partes';
@@ -241,7 +241,7 @@ export class DescargaDeCarnetsService {
     exigirQueSiga();
     const tarjetas: Tarjeta[] = [];
     for (const { claveDeFoto, armar } of lectura.pendientes) {
-      const foto = claveDeFoto === null ? null : await this.foto(almacen, academiaId, claveDeFoto);
+      const foto = claveDeFoto === null ? null : await this.foto(almacen, academiaId, claveDeFoto, senal);
       exigirQueSiga();
       tarjetas.push(armar(foto));
     }
@@ -249,12 +249,18 @@ export class DescargaDeCarnetsService {
   }
 
   /** La foto reducida, como `data:`, o `null` si falta o no se puede leer («Foto pendiente»). */
-  private async foto(almacen: AlmacenArchivos, academiaId: string, clave: string): Promise<string | null> {
+  private async foto(
+    almacen: AlmacenArchivos,
+    academiaId: string,
+    clave: string,
+    senal: AbortSignal,
+  ): Promise<string | null> {
     try {
       const reducida = await reducirJpeg(await almacen.leer(academiaId, clave), LADO_DE_LA_FOTO, { rapido: true });
       return `data:image/jpeg;base64,${reducida.toString('base64')}`;
     } catch (error) {
-      if (esErrorDeAborto(error)) throw error;
+      // Solo corta la descarga si cortó el cliente: un `AbortError` propio del almacén es una foto que no se pudo leer.
+      if (senal.aborted) throw error;
       // Solo la academia y el tipo del error: el mensaje lleva la ruta del archivo.
       this.registro.warn(
         { academiaId, error: { tipo: tipoDeError(error) } },
