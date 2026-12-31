@@ -523,9 +523,13 @@ export {
   carnetDeEntrenadorEnListaSchema,
   carnetDeEntrenadorSchema,
   carnetsDeEntrenadoresSchema,
+  consultaDeCarnetsSchema,
+  resumenDeCarnetsSchema,
+  TOPE_DE_CARNETS_POR_ARCHIVO,
   type CarnetDeEntrenador,
   type CarnetDeEntrenadorEnLista,
   type CarnetsDeEntrenadores,
+  type ResumenDeCarnets,
 } from './carnets';
 export {
   ALERTAS,

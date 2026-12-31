@@ -1,12 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  carnetSchema,
-  type Carnet,
-  contenidoQr,
-  type NivelNatacion,
-  type RegenerarQr,
-  type EstadoConCarnet,
-} from '@aquagestion/contratos';
+import type { Carnet, RegenerarQr } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
 import { hoyEnLima } from '../../comun/fechas';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
@@ -16,39 +9,15 @@ import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { elegirMatriculaDelCarnet, vigenteHoy } from './dominio/matricula-del-carnet';
 import { nuevoTokenQr } from './dominio/token-qr';
 import { alumnoNoEncontrado } from './errores';
 import { leerFotoComoData } from './foto-como-data';
+import { armarCarnet, leerAlumnosParaCarnet, leerMatriculasParaCarnet } from './lectura-del-carnet';
 import { leerLogoParaCarnet } from './logo-para-carnet';
 import { GENERADOR_PDF_CARNET, type GeneradorPdfCarnet } from './pdf/carnet-pdf';
 
 /** A quién pertenece el carnet que se lee: un alumno por su id (rutas del personal) o el alumno de una cuenta (`/api/mi-carnet`). */
 export type CriterioDeCarnet = { readonly alumnoId: string } | { readonly usuarioId: string };
-
-interface FilaDelAlumno {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  dni: string;
-  nivel: NivelNatacion;
-  estado: EstadoConCarnet;
-  foto_clave: string | null;
-  qr_token: string | null;
-  qr_generado_en: Date | null;
-  academia_nombre: string;
-}
-
-interface FilaDeMatricula {
-  estado: 'VIGENTE' | 'FINALIZADA';
-  anio: number;
-  mes: number;
-  desde: string;
-  hasta: string;
-  creado_en: Date;
-  plan: string;
-  clases: { diaSemana: number; horaInicio: string; horaFin: string }[];
-}
 
 interface FilaParaRegenerar {
   id: string;
@@ -163,33 +132,11 @@ export class CarnetService {
     const ahora = this.reloj.ahora();
     const hoy = hoyEnLima(ahora);
     const leido = await this.baseDatos.conAcademia(academiaId, async (tx) => {
-      const filas = porId
-        ? await tx.cliente.$queryRaw<FilaDelAlumno[]>`
-            SELECT a.id::text AS id, a.nombres, a.apellidos, a.dni, a.nivel::text AS nivel, a.estado::text AS estado, a.foto_clave,
-                   a.qr_token, a.qr_generado_en, ac.nombre AS academia_nombre
-              FROM alumnos a JOIN academias ac ON ac.id = a.academia_id
-             WHERE a.academia_id = ${tx.academiaId}::uuid AND a.id = ${valor}::uuid AND a.estado <> 'CLIENTE'`
-        : await tx.cliente.$queryRaw<FilaDelAlumno[]>`
-            SELECT a.id::text AS id, a.nombres, a.apellidos, a.dni, a.nivel::text AS nivel, a.estado::text AS estado, a.foto_clave,
-                   a.qr_token, a.qr_generado_en, ac.nombre AS academia_nombre
-              FROM alumnos a JOIN academias ac ON ac.id = a.academia_id
-             WHERE a.academia_id = ${tx.academiaId}::uuid AND a.usuario_id = ${valor}::uuid AND a.estado <> 'CLIENTE'`;
-      const alumno = filas[0];
+      const [alumno] = porId
+        ? await leerAlumnosParaCarnet(tx, { alumnoIds: [valor], sinClientes: true })
+        : await leerAlumnosParaCarnet(tx, { usuarioId: valor });
       if (!alumno) throw alumnoNoEncontrado();
-      const matriculas = await tx.cliente.$queryRaw<FilaDeMatricula[]>`
-        SELECT m.estado::text AS estado, m.anio::int AS anio, m.mes::int AS mes,
-               to_char(m.fecha_inicio, 'YYYY-MM-DD') AS desde, to_char(m.fecha_fin, 'YYYY-MM-DD') AS hasta, m.creado_en, p.nombre AS plan,
-               COALESCE((
-                 SELECT json_agg(json_build_object(
-                          'diaSemana', h.dia_semana::int,
-                          'horaInicio', to_char(h.hora_inicio, 'HH24:MI'),
-                          'horaFin', to_char(h.hora_fin, 'HH24:MI'))
-                        ORDER BY h.dia_semana, h.hora_inicio)
-                   FROM horarios_con_clase h
-                  WHERE h.academia_id = m.academia_id AND h.matricula_id = m.id
-               ), '[]'::json) AS clases
-          FROM matriculas m JOIN planes p ON p.academia_id = m.academia_id AND p.id = m.plan_id
-         WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = ${alumno.id}::uuid AND m.estado IN ('VIGENTE', 'FINALIZADA')`;
+      const matriculas = await leerMatriculasParaCarnet(tx, [alumno.id]);
       // El logo de la academia (solo para el PDF): la fila en la misma transacción, el archivo después de cerrarla.
       const filasDeLogo = conLogo
         ? await tx.cliente.$queryRaw<{ clave: string }[]>`
@@ -198,43 +145,13 @@ export class CarnetService {
       return { alumno, matriculas, claveDeLogo: filasDeLogo[0]?.clave ?? null };
     });
     const { alumno } = leido;
-    const elegida = elegirMatriculaDelCarnet(
-      leido.matriculas.map((fila) => ({ ...fila, creadoEn: fila.creado_en })),
-      hoy,
-    );
-    const matricula = elegida
-      ? {
-          plan: elegida.plan,
-          clases: elegida.clases.map(({ diaSemana, horaInicio, horaFin }) => ({ diaSemana, horaInicio, horaFin })),
-          desde: elegida.desde,
-          hasta: elegida.hasta,
-          vigenteHoy: vigenteHoy(elegida, hoy),
-        }
-      : null;
-
     // La foto, fuera de toda transacción y con la academia de la sesión (DT-6, criterio 9).
     const foto = await leerFotoComoData(this.almacen, this.registro, academiaId, alumno.foto_clave);
 
     // El logo, también fuera de toda transacción y con la academia de la sesión (spec 022b, criterio 31).
     const logo = await leerLogoParaCarnet(this.almacen, this.registro, academiaId, leido.claveDeLogo);
 
-    const carnet = carnetSchema.parse({
-      academia: { nombre: alumno.academia_nombre },
-      alumno: {
-        id: alumno.id,
-        nombres: alumno.nombres,
-        apellidos: alumno.apellidos,
-        dni: alumno.dni,
-        nivel: alumno.nivel,
-        estado: alumno.estado,
-      },
-      foto,
-      matricula,
-      qr:
-        alumno.qr_token !== null && alumno.qr_generado_en !== null
-          ? { contenido: contenidoQr(alumno.qr_token), generadoEn: alumno.qr_generado_en.toISOString() }
-          : null,
-    });
+    const carnet = armarCarnet(alumno, leido.matriculas, foto, hoy);
     return { carnet, ahora, logo };
   }
 }
