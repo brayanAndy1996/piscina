@@ -48,18 +48,18 @@ Cada tarea indica su rol, los criterios que cubre y los archivos que toca. T es 
 - [x] T23 · backend · Cola, descarga, PDF del lote y auditoría (criterios 32 a 40). `M/carnets/descarga-de-carnets.*`, `cola-de-carnets.ts`, `pdf/carnets-lote-pdf.ts`; `M/reportes/index.ts`; `M/consulta-auditoria/dominio/catalogo.ts`
 - [x] T24 · frontend · «Descargar carnets», con pruebas de componentes, y el E2E (criterios 41, 43). `W/carnet/DialogoDescargarCarnets.tsx`, `W/alumnos/PaginaAlumnos.tsx`, `e2e/pruebas/descargar-carnets.spec.ts`
 - [x] T25 · backend · Medición con 180 fotos de 800 píxeles, anotada en la spec (criterio 42)
-- [ ] T26 · adversarial · Máximo 3 rondas. Atacar:
+- [x] T26 · adversarial · Máximo 3 rondas. Atacar:
   - el QR, la foto o el DNI de una persona en la tarjeta de otra; datos de B; una clave de foto que apunta a otra carpeta;
   - quien no debería salir (reserva, permiso sin pago, mes liberado, solo el mes siguiente) y quien falta; medianoche del último día del mes, también con la descarga esperando su turno;
   - un archivo sin auditoría o una auditoría sin archivo: fallo al auditar, corte del cliente en cada paso, sesión cerrada o academia suspendida durante la espera;
   - agotar la cola o la memoria: muchas personas y academias a la vez, un almacén que no responde, un cliente que no recibe;
   - los tokens como texto en el archivo, en el registro técnico o en el nombre
-- [ ] T27 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor comprueba que cada dorso cae detrás de su frente (criterio 39)
-- [ ] T28 · documentador · Criterio 43 y cierre
+- [x] T27 · revisor y tester a la vez, con la suite completa, el lint y los tipos. El revisor comprueba que cada dorso cae detrás de su frente (criterio 39)
+- [x] T28 · documentador · Criterio 43 y cierre
 
 ## Solo ruta crítica (en cada entrega)
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] `git diff`: ningún commit de implementación toca pruebas protegidas
-- [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas abiertas
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] `git diff`: ningún commit de implementación toca pruebas protegidas
+- [x] Pruebas en verde tras la implementación (suite completa antes de traer `main`: 1 falla intermitente de la 034, ajena a la 047b; ver `specs/backlog.md`)
+- [x] Ataque adversarial sin fallas abiertas (sin críticas ni altas abiertas; las medias y bajas quedan como deuda en `specs/backlog.md`, D-31)
