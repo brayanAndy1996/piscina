@@ -47,7 +47,7 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
 
 - **Personal:** `ADMIN` y `SECRETARIA`. No tienen carnet (D-45 punto 3).
 - **Entrenador con carnet:** un usuario de rol `ENTRENADOR` y estado `ACTIVO` (DT-6).
-- **Alumno activo para la descarga (D-45 punto 5):** quien tiene una matrícula `VIGENTE` cuyo `anio` y `mes` son M. No se mira `alumnos.estado` ni si el período ya empezó.
+- **Alumno activo para la descarga (D-45 punto 5):** quien tiene una matrícula `VIGENTE` cuyo `anio` y `mes` son M. No se mira `alumnos.estado` ni si el período ya empezó (salvo `CLIENTE`, DT-15).
 - **Frente y dorso:** las dos caras de la tarjeta, cada una de 54 × 86 mm en vertical, con las esquinas redondeadas.
 - **Línea de corte:** el rectángulo punteado que rodea cada cara a 2 mm, con papel blanco en medio. Mide 58 × 90 mm: ese es el tamaño del papel recortado.
 - **Sin logo:** la academia no tiene logo o su archivo no se puede leer.
@@ -337,6 +337,8 @@ Técnicas, tomadas al especificar; la alternativa descartada está en `plan.md`.
 - **DT-13.** El PDF usa Helvetica, como hoy, y no la letra de la pantalla (Plus Jakarta Sans). Con una letra incrustada, el PDF guarda números de dibujo en vez de letras: las pruebas que leen el DNI y el nombre
   fallarían, y las protegidas que buscan el token como texto pasarían sin comprobar nada.
 - **DT-14.** En el lote, las tarjetas vecinas comparten la línea de corte.
+- **DT-15.** Un `CLIENTE` queda fuera del lote aunque tuviera una matrícula `VIGENTE`: no tiene carnet (RN-05) y con él fallaría toda la descarga.
+- **DT-16.** Sin logo, la hoja del lote dice «Imprime a una sola cara, en tamaño real (100 %)», en vez del texto de doble cara del criterio 39.
 
 ## Preguntas abiertas
 

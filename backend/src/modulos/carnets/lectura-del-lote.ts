@@ -14,7 +14,7 @@ export interface PersonaDelLote {
 }
 
 export interface QuienEntra {
-  /** Quien tiene una matrícula `VIGENTE` del mes en curso, sin mirar `alumnos.estado`. */
+  /** Quien tiene una matrícula `VIGENTE` del mes en curso, sea cual sea su `alumnos.estado`, salvo `CLIENTE`: no tiene carnet (RN-05, DT-15). */
   readonly alumnos: PersonaDelLote[];
   /** Los entrenadores con carnet; van después de los alumnos. */
   readonly entrenadores: PersonaDelLote[];
@@ -50,7 +50,7 @@ export async function leerQuienEntra(tx: TransaccionAcademia, anio: number, mes:
     SELECT a.id::text AS id, a.nombres, a.apellidos, (a.foto_clave IS NOT NULL) AS tiene_foto,
            (a.qr_token IS NOT NULL AND a.qr_generado_en IS NOT NULL) AS tiene_qr
       FROM alumnos a
-     WHERE a.academia_id = ${tx.academiaId}::uuid
+     WHERE a.academia_id = ${tx.academiaId}::uuid AND a.estado <> 'CLIENTE'
        AND EXISTS (SELECT 1 FROM matriculas m
                     WHERE m.academia_id = ${tx.academiaId}::uuid AND m.alumno_id = a.id
                       AND m.estado = 'VIGENTE' AND m.anio = ${anio} AND m.mes = ${mes})`;
