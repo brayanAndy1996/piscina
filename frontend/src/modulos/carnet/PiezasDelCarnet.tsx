@@ -5,11 +5,11 @@ import { QrDelCarnet } from './QrDelCarnet';
 
 /** Las piezas que comparten la tarjeta del alumno (`VistaCarnet`) y la del entrenador (`VistaCarnetEntrenador`, spec 047a, criterio 25). */
 
-/** El encabezado de color: el logo de la academia o, sin él, el símbolo de Mybra Tech (046, criterio 5.1), el título y la academia. */
+/** El encabezado, con el color de los encabezados de la academia (048a, criterio 16): su logo o, sin él, el símbolo de Mybra Tech (046, criterio 5.1), el título y la academia. */
 export function EncabezadoDelCarnet({ titulo, academia }: { titulo: string; academia: string }) {
   const { nombreCorto } = useUsuario().academia;
   return (
-    <header className="flex items-center justify-center gap-3 bg-aqua-profundo px-4 py-3 text-center text-sobre-aqua">
+    <header className="flex items-center justify-center gap-3 bg-encabezado px-4 py-3 text-center text-sobre-aqua">
       {/* El logo de la academia (spec 022b, criterio 32) o, sin él, el símbolo de Mybra Tech (046, criterio 5.1). */}
       <Distintivo nombreCorto={nombreCorto} />
       <div className="min-w-0">

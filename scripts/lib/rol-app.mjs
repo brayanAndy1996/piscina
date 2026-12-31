@@ -461,6 +461,10 @@ export const PRIVILEGIOS_APP = Object.freeze(
     { tabla: 'fotos_entrenadores', columna: 'version', privilegio: 'UPDATE' },
     { tabla: 'fotos_entrenadores', columna: 'actualizado_en', privilegio: 'UPDATE' },
     { tabla: 'fotos_entrenadores', columna: 'actualizado_por', privilegio: 'UPDATE' },
+    // Historia 048a (criterio 9): `apariencias_academia` (una fila por academia que se crea y se actualiza; `SELECT`, `INSERT` y `UPDATE` de la tabla entera, sin `DELETE`).
+    { tabla: 'apariencias_academia', columna: null, privilegio: 'SELECT' },
+    { tabla: 'apariencias_academia', columna: null, privilegio: 'INSERT' },
+    { tabla: 'apariencias_academia', columna: null, privilegio: 'UPDATE' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 

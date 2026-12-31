@@ -1,6 +1,7 @@
 import type { AcademiaResumen } from '@aquagestion/contratos';
 import { useState } from 'react';
 import { DialogoAdministradores } from './DialogoAdministradores';
+import { DialogoApariencia } from './DialogoApariencia';
 import { DialogoReactivar, DialogoSuspender } from './DialogosAcademia';
 import { DialogoEnlaces } from './DialogoEnlaces';
 import { FormularioNuevaAcademia } from './FormularioNuevaAcademia';
@@ -22,9 +23,10 @@ type Accion =
   | { tipo: 'suspender'; academia: AcademiaResumen }
   | { tipo: 'reactivar'; academia: AcademiaResumen }
   | { tipo: 'administradores'; academia: AcademiaResumen }
+  | { tipo: 'apariencia'; academia: AcademiaResumen }
   | { tipo: 'enlaces'; academia: AcademiaResumen };
 
-/** `/plataforma/academias`: las academias de la plataforma y sus acciones (crear, suspender, reactivar, ver sus enlaces). */
+/** `/plataforma/academias`: las academias de la plataforma y sus acciones (crear, suspender, reactivar, ver sus enlaces, elegir su apariencia). */
 export function PaginaAcademias() {
   const navegar = useNavigate();
   const sesion = useSesionPlataforma();
@@ -77,6 +79,7 @@ export function PaginaAcademias() {
             alReactivar={(academia) => setAccion({ tipo: 'reactivar', academia })}
             alAdministradores={(academia) => setAccion({ tipo: 'administradores', academia })}
             alEnlaces={(academia) => setAccion({ tipo: 'enlaces', academia })}
+            alApariencia={(academia) => setAccion({ tipo: 'apariencia', academia })}
           />
         </div>
       </main>
@@ -99,6 +102,9 @@ export function PaginaAcademias() {
       {accion?.tipo === 'administradores' ? (
         <DialogoAdministradores academia={accion.academia} alCerrar={() => setAccion(null)} />
       ) : null}
+      {accion?.tipo === 'apariencia' ? (
+        <DialogoApariencia academia={accion.academia} alCerrar={() => setAccion(null)} />
+      ) : null}
     </div>
   );
 }
@@ -109,9 +115,17 @@ interface PropiedadesLista {
   alReactivar: (academia: AcademiaResumen) => void;
   alAdministradores: (academia: AcademiaResumen) => void;
   alEnlaces: (academia: AcademiaResumen) => void;
+  alApariencia: (academia: AcademiaResumen) => void;
 }
 
-function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores, alEnlaces }: PropiedadesLista) {
+function ListaAcademias({
+  consulta,
+  alSuspender,
+  alReactivar,
+  alAdministradores,
+  alEnlaces,
+  alApariencia,
+}: PropiedadesLista) {
   if (consulta.isPending) {
     return <Cargando texto="Cargando academias…" textoVisible />;
   }
@@ -142,6 +156,7 @@ function ListaAcademias({ consulta, alSuspender, alReactivar, alAdministradores,
             alReactivar={alReactivar}
             alAdministradores={alAdministradores}
             alEnlaces={alEnlaces}
+            alApariencia={alApariencia}
           />
         </li>
       ))}
@@ -155,12 +170,20 @@ interface PropiedadesFila {
   alReactivar: (academia: AcademiaResumen) => void;
   alAdministradores: (academia: AcademiaResumen) => void;
   alEnlaces: (academia: AcademiaResumen) => void;
+  alApariencia: (academia: AcademiaResumen) => void;
 }
 
-function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores, alEnlaces }: PropiedadesFila) {
+function FilaAcademia({
+  academia,
+  alSuspender,
+  alReactivar,
+  alAdministradores,
+  alEnlaces,
+  alApariencia,
+}: PropiedadesFila) {
   const suspendida = academia.estado === 'SUSPENDIDA';
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="titulo-tarjeta min-w-0 break-words">{academia.nombre}</h2>
@@ -187,6 +210,17 @@ function FilaAcademia({ academia, alSuspender, alReactivar, alAdministradores, a
         >
           Administradores
         </button>
+        {/* Una academia suspendida no admite ver ni cambiar su apariencia (048, DR-5). */}
+        {suspendida ? null : (
+          <button
+            type="button"
+            onClick={() => alApariencia(academia)}
+            aria-label={`Apariencia de ${academia.nombre}`}
+            className={ESTILO_BOTON.secundario}
+          >
+            Apariencia
+          </button>
+        )}
         <button
           type="button"
           onClick={() => alEnlaces(academia)}

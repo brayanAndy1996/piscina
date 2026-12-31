@@ -30,3 +30,13 @@ export function mensajeDeAdministradores(error: unknown): string {
   if (esErrorDeApi(error, 404)) return 'El administrador ya no existe.';
   return mensajeGeneral(error);
 }
+
+/** Mensaje de las acciones sobre la apariencia de una academia (048a). */
+export function mensajeDeApariencia(error: unknown): string {
+  if (esErrorDeApi(error, 403, 'ACADEMIA_SUSPENDIDA')) {
+    return 'La academia está suspendida. Reactívala para cambiar su apariencia.';
+  }
+  if (esErrorDeApi(error, 404, 'ACADEMIA_NO_ENCONTRADA')) return 'La academia no existe.';
+  if (esErrorDeApi(error, 400)) return 'Revisa los colores e inténtalo de nuevo.';
+  return mensajeGeneral(error);
+}

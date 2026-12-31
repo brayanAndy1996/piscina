@@ -1021,7 +1021,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): B1 a B3 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 036b» y «Probar el Excel y los datos anteriores de la auditoría» en la guía local.
 
-**046 · Lote de ajustes: marca Mybra Tech, contacto, enlaces, datos de pago y logo por defecto** está construido, en revisión (pendiente de unirse a `main`; el lote se marca ✅ al unirlo). Es el lote de ajustes del 29/12/2026 (D-44, puntos 1, 3, 5, 8 y 11; D-45; criterios 1.1 a 5.4 en [`ajustes.md`](specs/046-ajustes-marca-y-pagos/ajustes.md)). La revisión y la suite completa se hicieron antes del cambio 5 (`d323846`); falta repetirlas para lo que toca ese cambio. Trae:
+**046 · Lote de ajustes: marca Mybra Tech, contacto, enlaces, datos de pago y logo por defecto** está construido y unido a `main` ([#94](https://github.com/brayanAndy1996/piscina/pull/94)). Es el lote de ajustes del 29/12/2026 (D-44, puntos 1, 3, 5, 8 y 11; D-45; criterios 1.1 a 5.4 en [`ajustes.md`](specs/046-ajustes-marca-y-pagos/ajustes.md)). El cambio 5 se revisó aparte y la integración continua del PR pasó entera. Trae:
 
 - **Marca «Mybra Tech»:** la pestaña, los encabezados, la página de inicio, el ingreso, el Superadmin, el seguimiento, los Excel y el actor de la auditoría que ve el Superadmin dicen «Mybra Tech». Los nombres internos no cambian (`@aquagestion/*`, las claves `aquagestion:*`, la base de datos, las carpetas y el prefijo del QR), y «mybratech» queda reservado como nombre corto, igual que «aquagestion».
 - **«Contáctanos:»** en lugar de «Teléfono:» en las pantallas y en el ticket. Los campos de los formularios siguen diciendo «Teléfono».
@@ -1031,6 +1031,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Sin migraciones, paquetes ni variables nuevas.**
 - **Lo que no trae:** el PDF del carnet no cambia; lo cambia la 047 (criterio 5.4).
 - **Cómo probarlo en tu PC:** sigue «Enlaces de la academia» y «Probar el logo de la academia» en la guía local.
+
+**048a · Colores por academia** está construida, en PR (pendiente de unirse a `main`; la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+
+- **Colores de cada academia:** el Superadmin elige, con el botón **Apariencia** de la lista de academias (solo en las activas), el color de los botones y el de los encabezados. Cada uno se escribe con el selector del navegador o con su código; vacío es «Por defecto». Hay vista previa, **Usar un tono más oscuro** y **Restablecer**, y **Guardar colores** guarda los dos a la vez.
+- **Solo colores que se leen:** el de los botones tiene que leerse con blanco y sobre el fondo de la página; el de los encabezados, con blanco. Si no se lee, la API responde 400 con el campo, y la pantalla dice «Con este color el texto no se lee. Elige uno más oscuro.».
+- **Dónde se ven:** en el panel y en las páginas públicas de la academia, los botones principales y su sombra, los enlaces, la opción activa del menú, las casillas, el anillo de foco y los diálogos, y la franja de 8 px de arriba con el color de los encabezados. El encabezado del carnet del alumno, el de «Carnet digital» de su inicio y el del entrenador usan el color de los encabezados, en pantalla y en el PDF.
+- **La marca del menú cambió en todas las academias:** la de la opción activa pasa del aqua más claro a aqua profundo (`#0b7a7e`, el color de los botones), también en las que no eligieron nada.
+- **Auditoría:** cada cambio queda como «Cambió los colores de la academia», con los colores antes y después.
+- **Una migración nueva:** `20261231140000_apariencias_academia`, que crea la tabla `apariencias_academia`. No cambia ninguna fila.
+- **Sin paquetes ni variables nuevas.**
+- **Lo que no trae:** las imágenes de fondo (la 048b, criterios 21 a 40), y los colores en el PDF del cierre de caja, los reportes, los Excel, los correos y el ticket (D-45.2).
+- **Deuda** (en `specs/backlog.md`): F1 y F2 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 048a» y «Probar los colores de cada academia» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -1155,6 +1168,8 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Consultar la asistencia de los entrenadores (035b):** el reporte R6 y «Mi asistencia» leen lo registrado con una sola función (`leerRegistrosDeEntrenadores`), y la pantalla «Entrenadores» usa la misma regla para decidir si un titular está cubierto. Solo cuentan las clases ya terminadas. Las reglas están en `docs/arquitectura.md`.
 - **Auditoría (036a):** la consulta lee `auditoria` por academia, con índices y tramos, y no escribe nada. Lo que se muestra sale de un catálogo cerrado de operaciones (`backend/src/modulos/consulta-auditoria/dominio/catalogo.ts`): lo que no está ahí no se ve. Las reglas están en `docs/arquitectura.md`.
 - **Auditoría: Excel y datos anteriores (036b):** el Excel usa la misma descripción que la lista y el detalle, y «Ver datos anteriores» recorre los 21 campos de la edición. La base entrega solo las columnas sin datos de salud (`valores_antes_visibles` y `valores_despues_visibles`). Cada descarga y cada consulta de datos anteriores queda anotada antes de entregar nada. Las reglas están en `docs/arquitectura.md`.
+
+- **Colores por academia (048a):** los colores que elige el Superadmin viajan en la página pública y en las respuestas de la sesión solo si hay algo elegido. La web los pone como variables en la raíz del documento (`frontend/src/lib/apariencia.ts`), y la API y la web comparten la regla de contraste (`packages/contratos/src/apariencia.ts`); la base solo valida el formato. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
