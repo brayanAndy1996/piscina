@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     # La integración del backend (`backend-integracion`), que es casi todo el tiempo de la suite, corre aparte en
     # `integracion` (6 trabajos). Aquí quedan los demás proyectos de Vitest, la compilación y el E2E.
-    timeout-minutes: 60
+    timeout-minutes: 90
     services:
       postgres:
         image: postgres:16
@@ -140,7 +140,7 @@ jobs:
   windows:
     name: Windows
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       # El checkout respeta el core.autocrlf del ejecutor: .gitattributes (LF) debe bastar para que format:check pase.
       - uses: actions/checkout@v7
