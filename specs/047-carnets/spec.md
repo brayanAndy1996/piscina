@@ -196,6 +196,8 @@ Los demás llevan _(prueba obligatoria)_ o los verifica el _(revisor)_.
     «Descargar»; con varias, un botón por parte («Parte 1 de 3 · 180 carnets»), una a la vez. Los filtros de la lista no cambian lo que se descarga, y el diálogo lo dice. Con cero carnets, el botón queda
     desactivado. Mensajes propios para 429 y 404, y con 401 o 403 no queda nada a la vista. _(prueba obligatoria)_ (D-44.9)
 42. **[b] Rendimiento.** 180 carnets con fotos de 800 píxeles se arman en menos de 30 s y sin que otra petición espere más de 1 s. Se mide y se anota; si no se cumple, se baja el tope. _(revisor)_
+    **Medido el 31/12/2026** (nube, 4 núcleos; 178 alumnos y 2 entrenadores con fotos de 640 × 800 y unos 200 KB, logo con transparencia y dorsos; tres descargas seguidas): 7,2 a 7,8 s y 9,7 MB; la petición que
+    más esperó mientras tanto, 248 ms. El tope queda en 180.
 43. **[b] E2E y documentación.** S descarga los carnets de la semilla y AD ve «Descargó los carnets» en la auditoría. `docs/arquitectura.md`, la guía de uso y la de Windows (doble cara). _(prueba obligatoria el E2E;
     revisor la documentación)_
 
