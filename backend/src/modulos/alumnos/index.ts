@@ -17,10 +17,23 @@ export {
   generarPdfCarnetEntrenador,
 } from './pdf/carnet-pdf';
 export { responderConPdf } from './pdf/responder-pdf';
-export { type ColoresDelCarnet, coloresDelCarnet } from './pdf/tarjeta';
 export { exigirAlcanceDelCarnet } from './alcance';
 export { leerLogoParaCarnet } from './logo-para-carnet';
 export { leerFotoComoData } from './foto-como-data';
+//   La lectura y el armado del carnet, y las piezas del dibujo de la tarjeta, para «descargar todos» (047b): una sola lectura y una sola tarjeta.
+export { armarCarnet, leerAlumnosParaCarnet, leerMatriculasParaCarnet } from './lectura-del-carnet';
+export {
+  abrirRecursos,
+  ALTO_TARJETA_MM,
+  ANCHO_TARJETA_MM,
+  type ColoresDelCarnet,
+  coloresDelCarnet,
+  dibujarDorso,
+  dibujarFrente,
+  MARGEN_DE_CORTE_MM,
+  PT_POR_MM,
+  type Tarjeta,
+} from './pdf/tarjeta';
 export { alumnoNoEncontrado } from './errores';
 export { type AlumnoDeLaSesion, leerAlumnoDeLaSesion } from './alumno-de-la-sesion';
 //   leerClasesDelEntrenador / leerAlumnosDelEntrenador / leerAlumnoDelEntrenador (spec 012): «sus alumnos», la única fuente de quiénes son los alumnos de un entrenador (RN-18).

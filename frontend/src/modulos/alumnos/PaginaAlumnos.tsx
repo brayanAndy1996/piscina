@@ -9,6 +9,7 @@ import {
   NOMBRE_NIVEL,
   textoDeLaListaSchema,
 } from '@aquagestion/contratos';
+import { useQueryClient } from '@tanstack/react-query';
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { esErrorDeApi } from '../../api/cliente';
@@ -25,6 +26,7 @@ import {
 import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { capitalizar, formatearMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
+import { DialogoDescargarCarnets } from '../carnet/DialogoDescargarCarnets';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import type { AvisoDeLaLista } from './AccionesDeLaFila';
@@ -40,7 +42,7 @@ import {
   SIN_FILTROS,
   sinFiltrosDeLaClase,
 } from './filtros';
-import { useClasesDeLaLista, useListaAlumnos } from './hooks';
+import { useClasesDeLaLista, useClavesListaAlumnos, useListaAlumnos } from './hooks';
 
 const AYUDA_DE_LA_BUSQUEDA = 'Escribe al menos 2 letras o los 8 dígitos del DNI.';
 
@@ -80,6 +82,17 @@ function ContenidoAlumnos() {
   const [errorDelTexto, setErrorDelTexto] = useState<string | undefined>(undefined);
   const [aviso, setAviso] = useState<AvisoDeLaLista | null>(null);
   const encabezadoDeLaLista = useRef<HTMLDivElement>(null);
+  const [descargando, setDescargando] = useState(false);
+  // Un 401 o un 403 de «Descargar carnets» (047b, criterio 41) también vacía la lista de atrás, aunque su consulta todavía no lo sepa.
+  const [rechazo, setRechazo] = useState<401 | 403 | null>(null);
+  const cliente = useQueryClient();
+  const clavesDeLaLista = useClavesListaAlumnos();
+  const quedarSinAcceso = (estado: 401 | 403) => {
+    setDescargando(false);
+    setAviso(null);
+    setRechazo(estado);
+    void cliente.resetQueries({ queryKey: clavesDeLaLista.todas });
+  };
 
   const consulta = useListaAlumnos(consultaDe(filtros, textoAplicado));
   const clasesConsulta = useClasesDeLaLista();
@@ -94,8 +107,8 @@ function ContenidoAlumnos() {
   const soloFallaElTexto = erroresDelCampo.length > 0 && erroresDelCampo.every((error) => error.campo === 'texto');
   // Ante un 403 o un 401 no queda ninguna lista a la vista: ni la que TanStack Query conserva de la misma consulta ni la guardada. Con el 400 del
   // texto tampoco: la lista anterior no es la de esta búsqueda y quedaría bajo el error del campo.
-  const sinPermiso = esErrorDeApi(consulta.error, 403);
-  const sinAcceso = sinPermiso || esErrorDeApi(consulta.error, 401);
+  const sinPermiso = rechazo === 403 || esErrorDeApi(consulta.error, 403);
+  const sinAcceso = rechazo !== null || sinPermiso || esErrorDeApi(consulta.error, 401);
   const lista = sinAcceso || soloFallaElTexto ? null : (consulta.data ?? (consulta.isError ? ultima : null));
   const actualizando = lista !== null && (consulta.isPlaceholderData || (consulta.isFetching && !consulta.isError));
 
@@ -174,9 +187,17 @@ function ContenidoAlumnos() {
         filtra por estado, nivel, mensualidad o foto, y usa «Acciones» para ver el carnet, renovar o abrir su ficha.
         Elige una clase para ver quiénes tienen su cupo en ella.
       </p>
-      <Link to="/panel/carnets-de-entrenadores" className={`${ESTILO_BOTON.secundario} self-start`}>
-        Carnets de entrenadores
-      </Link>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" onClick={() => setDescargando(true)} className={ESTILO_BOTON.secundario}>
+          Descargar carnets
+        </button>
+        <Link to="/panel/carnets-de-entrenadores" className={ESTILO_BOTON.secundario}>
+          Carnets de entrenadores
+        </Link>
+      </div>
+      {descargando ? (
+        <DialogoDescargarCarnets alCerrar={() => setDescargando(false)} alQuedarSinAcceso={quedarSinAcceso} />
+      ) : null}
 
       <form
         role="search"

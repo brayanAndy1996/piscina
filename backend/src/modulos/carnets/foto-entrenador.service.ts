@@ -10,6 +10,7 @@ import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
 import { reemplazarFoto } from '../inscripciones';
+import { ESTADO_CON_CARNET, esEntrenadorConCarnet, ROL_CON_CARNET } from './entrenador-con-carnet';
 import { entrenadorNoEncontrado } from './errores';
 
 /** Desde dónde se subió la foto: la del propio entrenador o la que pone el personal (047a, criterio 14). */
@@ -53,7 +54,7 @@ export class FotoEntrenadorService {
       const filas = await tx.cliente.$queryRaw<{ id: string }[]>`
         SELECT id::text AS id FROM usuarios
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${idPedido}::uuid
-           AND rol = 'ENTRENADOR'::rol_usuario AND estado = 'ACTIVO'::estado_usuario`;
+           AND rol::text = ${ROL_CON_CARNET} AND estado::text = ${ESTADO_CON_CARNET}`;
       if (!filas[0]) throw entrenadorNoEncontrado();
       return filas[0].id;
     });
@@ -71,7 +72,7 @@ export class FotoEntrenadorService {
         mensajeSinGuardar: 'No se pudo guardar la foto del entrenador.',
         confirmar: async (tx) => {
           const { objetivo } = await bloquearActorVigente(tx, bloqueo, { ...opciones, objetivoId: entrenadorId });
-          if (objetivo?.rol !== 'ENTRENADOR' || objetivo.estado !== 'ACTIVO') throw entrenadorNoEncontrado();
+          if (!esEntrenadorConCarnet(objetivo)) throw entrenadorNoEncontrado();
           const anterior = await this.claveGuardada(tx, entrenadorId);
           // «Ahora» después de los bloqueos (DT-10 de la 007).
           return { anterior, ahora: this.reloj.ahora() };

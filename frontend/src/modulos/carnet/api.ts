@@ -5,8 +5,9 @@ import {
   carnetSchema,
   carnetsDeEntrenadoresSchema,
   resultadoBusquedaAlumnosSchema,
+  resumenDeCarnetsSchema,
 } from '@aquagestion/contratos';
-import { enviarJson, pedirArchivo, pedirJson } from '../../api/cliente';
+import { enviarJson, pedirArchivo, pedirArchivoConNombre, pedirJson } from '../../api/cliente';
 
 /** Llamadas del carnet. La academia sale de la sesión: ninguna ruta la lleva (criterios 4 a 6 de 008). Las respuestas se validan con los esquemas compartidos. */
 
@@ -60,4 +61,14 @@ export async function obtenerPdfDelCarnetDeEntrenador(entrenadorId: string | nul
       ? '/api/mi-carnet-entrenador/pdf'
       : `/api/carnets/entrenadores/${encodeURIComponent(entrenadorId)}/pdf`;
   return pedirArchivo(ruta, 'application/pdf', senal);
+}
+
+/** A quién traería ahora «Descargar carnets», sin nombres ni ids (spec 047b, criterio 41). */
+export async function obtenerResumenDeCarnets() {
+  return (await pedirJson('/api/carnets/resumen', resumenDeCarnetsSchema)).datos;
+}
+
+/** Una parte del PDF con todos los carnets, con el nombre que manda la API (spec 047b, criterio 36). */
+export async function obtenerPdfDeTodosLosCarnets(parte: number, senal?: AbortSignal) {
+  return pedirArchivoConNombre(`/api/carnets/pdf?parte=${parte}`, 'application/pdf', senal);
 }

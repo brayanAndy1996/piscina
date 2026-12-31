@@ -36,3 +36,14 @@ export function mensajeDeCarnetDeEntrenador(error: unknown): string {
   }
   return mensajeDeCarnet(error);
 }
+
+/** Lo que se dice ante cada error al descargar una parte de «Descargar carnets» (spec 047b, criterios 36 y 41). El 401 y el 403 no se escriben: no queda nada a la vista. */
+export function mensajeDeDescargaDeTodos(error: unknown): string {
+  if (esErrorDeApi(error, 429)) {
+    return 'Ya se está preparando una descarga de carnets. Espera a que termine y vuelve a intentarlo.';
+  }
+  if (esErrorDeApi(error, 404)) {
+    return 'No hay carnets en esa parte: la lista cambió. Actualizamos las cantidades; vuelve a descargar.';
+  }
+  return `No pudimos descargar los carnets. ${mensajeGeneral(error)}`;
+}

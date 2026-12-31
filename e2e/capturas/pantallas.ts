@@ -731,6 +731,17 @@ export const PANTALLAS: readonly Pantalla[] = [
     preparar: buscarYEsperar('Buscar por DNI o nombre', (d) => d.cuentas.ALUMNO.dni, 'Alumnos encontrados'),
   },
   // La ficha de la alumna con fotos, uso de imagen, clases recuperables, asistencia y mensualidad sembradas (021b-2, criterios 73 y 85).
+  // «Descargar carnets» (047b, criterio 41): el diálogo con las cantidades, sin descargar nada.
+  {
+    nombre: 'alumnos-descargar-carnets',
+    rol: 'SECRETARIA',
+    ruta: () => '/panel/alumnos',
+    preparar: async (page) => {
+      await abrirDialogoPorNombre(/^Descargar carnets$/)(page);
+      await page.getByRole('list', { name: 'Carnets que se descargan' }).waitFor({ state: 'visible', timeout: 8000 });
+    },
+    soloVentana: true,
+  },
   { nombre: 'alumno-ficha', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}` },
   { nombre: 'alumno-editar', rol: 'ADMIN', ruta: (d) => `/panel/alumnos/${d.alumnoId}/editar` },
   // Los diálogos de la ficha, abiertos por el nombre accesible de su botón y sin confirmar nada (no cambian datos).

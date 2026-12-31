@@ -1432,6 +1432,24 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/carnet-entrenador.spec.ts`, que siembra su propia academia.
 
+## Después de traer la historia 047b
+
+La 047b trae **Descargar carnets**, en **Alumnos y carnets** (solo para el administrador y la secretaria). Baja un PDF con los carnets de todos los alumnos activos del mes y de los entrenadores con carnet, por partes de 180 carnets, con hojas a doble cara si la academia tiene logo. Antes de descargar, la ventana dice cuántos carnets hay, cuántos salen sin foto o sin QR y si lleva dorso. La descarga queda en la auditoría como «Descargó los carnets» (quién, cuándo y qué parte; sin nombres ni DNI). **No tiene migraciones, paquetes ni variables nuevas**: no hace falta recrear la base ni tocar tu `.env`.
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm run dev
+```
+
+- Si todavía no aplicaste la 048a (la migración `20261231140000_apariencias_academia`), sigue primero «Después de traer la historia 048a», que tiene los pasos con `npm ci` y `npm run db:preparar`.
+- La 047b no cambia la base de datos: no hace falta `docker compose down -v`, y no se pierde nada.
+
+Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`, sigue «Probar la descarga de todos los carnets».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/descargar-carnets.spec.ts`, que siembra su propia academia.
+
 ## Después de traer la historia 048a
 
 La 048a trae los colores de cada academia. Los elige solo el Superadmin, en la lista de academias, con el botón **Apariencia** (ver «Probar los colores de cada academia»). Sin colores elegidos, la academia se ve como antes, salvo dos cosas que cambian en todas: la franja de 8 px de arriba del panel y de las páginas de la academia, que sale en aqua profundo (`#0b7a7e`), y la marca de la opción activa del menú, que pasa del aqua más claro (`#2ec4c6`) a aqua profundo. Tiene **una migración nueva**, `20261231140000_apariencias_academia`, que crea la tabla `apariencias_academia` (una fila por academia que eligió colores). **No cambia ni borra ninguna fila**: ninguna academia tiene colores al migrar. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 047a, sigue primero «Después de traer la historia 047a».
@@ -2194,6 +2212,28 @@ Desde la 047a, cada entrenador tiene su carnet, con su foto y su QR, y recepció
 13. Para quitar el logo, sigue el paso 5 de "Probar el logo de la academia". La hoja vuelve a salir con solo el frente.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla y del PDF, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar la descarga de todos los carnets
+
+Con `npm run dev` encendido y los datos de ejemplo de `delfines`. La academia de ejemplo no tiene logo, así que el archivo sale solo con frentes. Para probar el dorso, sube antes un logo (paso 6).
+
+1. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar** y pulsa **Alumnos y carnets**. Debajo del texto de la pantalla, pulsa **Descargar carnets**.
+2. La ventana **Descargar carnets** dice cuántos alumnos activos hay de este mes y cuántos entrenadores (en los datos de ejemplo, Mario y Paula), cuántos carnets salen sin foto y sin QR, y que salen sin dorso porque la academia no tiene logo. Para la secretaria, «Sube el logo en Configuración» aparece solo como texto: lo puede hacer únicamente el administrador.
+3. Pulsa **Descargar**. Se descarga `carnets.pdf`. Ábrelo y comprueba:
+   - cada hoja trae hasta nueve tarjetas de 54 × 86 mm, con su línea punteada alrededor;
+   - cada tarjeta tiene el frente: el nombre, el DNI, la foto o «Foto pendiente», y el QR;
+   - la instrucción de arriba dice «Imprime a una sola cara, en tamaño real (100 %)», y no hay hojas de dorsos.
+4. Imprime la primera hoja en papel normal, con **Tamaño real** o **100 %** (no **Ajustar a la página**), y mide una tarjeta con una regla: debe medir 54 × 86 mm.
+5. Pulsa **Cerrar sesión** y entra como el administrador (`10000001`). Pulsa **Auditoría** y busca la fila **Descargó los carnets**, del tipo «Consultas y descargas»: aparece con el nombre de la secretaria.
+6. Para probar el dorso, entra como el administrador, sube un logo como en «Probar el logo de la academia» (pasos 1 y 2) y vuelve a descargar como la secretaria. Ahora la ventana ya no dice que los carnets salen sin dorso, y pide imprimir a doble cara por el borde largo: cada hoja de frentes va seguida de la de sus dorsos, con las columnas en espejo, para que cada dorso caiga detrás de su frente.
+
+Notas:
+
+- La búsqueda y los filtros de la lista no cambian el archivo: siempre trae a todos.
+- Si pulsas **Descargar** otra vez mientras se arma, puede aparecer «Ya se está preparando una descarga de carnets. Espera a que termine y vuelve a intentarlo.».
+- Si tu impresora no imprime a doble cara, imprime primero las páginas impares (1, 3, 5…), que son los frentes, y después, con las hojas dadas vuelta como indique la impresora, las pares (2, 4, 6…), que son los dorsos. Como alternativa, imprime solo los frentes y pega cada dorso detrás a mano.
+
+Esta sección no está probada en la PC del responsable (Windows con Docker). Los pasos y los textos salen del código de la pantalla y del E2E. Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar los colores de cada academia
 

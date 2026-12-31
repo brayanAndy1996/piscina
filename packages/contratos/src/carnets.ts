@@ -42,3 +42,27 @@ export const carnetsDeEntrenadoresSchema = z.strictObject({
   entrenadores: z.array(carnetDeEntrenadorEnListaSchema),
 });
 export type CarnetsDeEntrenadores = z.infer<typeof carnetsDeEntrenadoresSchema>;
+
+/** Cuántos carnets lleva como mucho un archivo de «descargar todos» (spec 047b, criterio 36; DT-7): 20 hojas de frentes. */
+export const TOPE_DE_CARNETS_POR_ARCHIVO = 180;
+
+/** Los parámetros de `GET /api/carnets/pdf`: solo `parte`, un entero desde 1. Sin ella, la 1. */
+export const consultaDeCarnetsSchema = z.strictObject({
+  parte: z
+    .string()
+    .regex(/^[1-9][0-9]{0,8}$/)
+    .transform(Number)
+    .optional(),
+});
+
+/** `GET /api/carnets/resumen`: a quién traería la descarga de todos (047b, criterios 29, 31, 36 y 40). Sin nombres ni ids. */
+export const resumenDeCarnetsSchema = z.strictObject({
+  mes: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+  alumnos: z.number().int().nonnegative(),
+  entrenadores: z.number().int().nonnegative(),
+  sinFoto: z.number().int().nonnegative(),
+  sinQr: z.number().int().nonnegative(),
+  conDorso: z.boolean(),
+  partes: z.array(z.strictObject({ parte: z.number().int().positive(), cantidad: z.number().int().positive() })),
+});
+export type ResumenDeCarnets = z.infer<typeof resumenDeCarnetsSchema>;

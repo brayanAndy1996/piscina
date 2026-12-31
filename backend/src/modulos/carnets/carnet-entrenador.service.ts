@@ -1,13 +1,10 @@
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type CarnetDeEntrenador,
-  carnetDeEntrenadorSchema,
   type CarnetsDeEntrenadores,
   carnetsDeEntrenadoresSchema,
-  contenidoQrEntrenador,
 } from '@aquagestion/contratos';
 import { PinoLogger } from 'nestjs-pino';
-import { fechaDeBaseONula } from '../../comun/fechas';
 import { reducirJpeg } from '../../comun/http/recodificar-imagen';
 import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
@@ -16,24 +13,15 @@ import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { type ColoresDelCarnet, coloresDelCarnet, leerFotoComoData, leerLogoParaCarnet } from '../alumnos';
 import { leerApariencia } from '../apariencia/lectura';
+import { ESTADO_CON_CARNET, ROL_CON_CARNET } from './entrenador-con-carnet';
 import { entrenadorNoEncontrado } from './errores';
 import { GENERADOR_PDF_CARNET_ENTRENADOR, type GeneradorPdfCarnetEntrenador } from './generador-entrenador';
+import { armarCarnetDeEntrenador, leerEntrenadoresParaCarnet } from './lectura-de-entrenadores';
 
 /** Lado mayor de las miniaturas de la lista (DT-5). */
 const LADO_MINIATURA = 160;
 const COLADOR = new Intl.Collator('es');
 const MENSAJE_DE_FOTO = 'No se pudo leer la foto del entrenador';
-
-interface FilaDelEntrenador {
-  id: string;
-  nombres: string;
-  apellidos: string;
-  dni: string;
-  foto_clave: string | null;
-  qr_token: string | null;
-  qr_generado_en: Date | null;
-  academia_nombre: string;
-}
 
 interface FilaDeLaLista {
   id: string;
@@ -93,7 +81,7 @@ export class CarnetEntrenadorService {
             FROM usuarios u
             LEFT JOIN qr_entrenadores q ON q.academia_id = u.academia_id AND q.entrenador_id = u.id
             LEFT JOIN fotos_entrenadores f ON f.academia_id = u.academia_id AND f.entrenador_id = u.id
-           WHERE u.academia_id = ${tx.academiaId}::uuid AND u.rol = 'ENTRENADOR'::rol_usuario AND u.estado = 'ACTIVO'::estado_usuario`,
+           WHERE u.academia_id = ${tx.academiaId}::uuid AND u.rol::text = ${ROL_CON_CARNET} AND u.estado::text = ${ESTADO_CON_CARNET}`,
     );
     filas.sort(
       (a, b) =>
@@ -132,16 +120,7 @@ export class CarnetEntrenadorService {
     // Un id que no es UUID no se consulta: el mismo 404 (criterio 5).
     if (!PATRON_UUID.test(entrenadorId)) throw entrenadorNoEncontrado();
     const leido = await this.baseDatos.conAcademia(academiaId, async (tx) => {
-      const filas = await tx.cliente.$queryRaw<FilaDelEntrenador[]>`
-        SELECT u.id::text AS id, u.nombres, u.apellidos, u.dni, f.clave AS foto_clave,
-               q.token AS qr_token, q.generado_en AS qr_generado_en, ac.nombre AS academia_nombre
-          FROM usuarios u
-          JOIN academias ac ON ac.id = u.academia_id
-          LEFT JOIN qr_entrenadores q ON q.academia_id = u.academia_id AND q.entrenador_id = u.id
-          LEFT JOIN fotos_entrenadores f ON f.academia_id = u.academia_id AND f.entrenador_id = u.id
-         WHERE u.academia_id = ${tx.academiaId}::uuid AND u.id = ${entrenadorId}::uuid
-           AND u.rol = 'ENTRENADOR'::rol_usuario AND u.estado = 'ACTIVO'::estado_usuario`;
-      const fila = filas[0];
+      const [fila] = await leerEntrenadoresParaCarnet(tx, [entrenadorId]);
       if (!fila) throw entrenadorNoEncontrado();
       const filasDeLogo = paraPdf
         ? await tx.cliente.$queryRaw<{ clave: string }[]>`
@@ -156,17 +135,7 @@ export class CarnetEntrenadorService {
     // Con la transacción cerrada y con la academia de la sesión (criterio 6).
     const foto = await leerFotoComoData(this.almacen, this.registro, academiaId, fila.foto_clave, MENSAJE_DE_FOTO);
     const logo = await leerLogoParaCarnet(this.almacen, this.registro, academiaId, leido.claveDeLogo);
-    const generadoEn = fechaDeBaseONula(fila.qr_generado_en);
-
-    const carnet = carnetDeEntrenadorSchema.parse({
-      academia: { nombre: fila.academia_nombre },
-      entrenador: { id: fila.id, nombres: fila.nombres, apellidos: fila.apellidos, dni: fila.dni },
-      foto,
-      qr:
-        fila.qr_token !== null && generadoEn !== null
-          ? { contenido: contenidoQrEntrenador(fila.qr_token), generadoEn: generadoEn.toISOString() }
-          : null,
-    });
+    const carnet = armarCarnetDeEntrenador(fila, foto);
     return { carnet, logo, colores: coloresDelCarnet(leido.apariencia?.colorEncabezados) };
   }
 }
