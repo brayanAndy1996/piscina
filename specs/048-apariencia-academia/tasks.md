@@ -38,38 +38,38 @@ T11 a T13 pueden ir a la vez que T7 a T10 una vez terminada T6.
 
 ### Pruebas primero
 
-- [ ] T15 · test-writer · Actualizar las listas exactas: tablas, privilegios y catálogo (dos operaciones más), en un commit
+- [x] T15 · test-writer · Actualizar las listas exactas: tablas, privilegios y catálogo (dos operaciones más), en un commit
       propio «Pruebas protegidas (048b): …» (criterios 21, 28)
-- [ ] T16 · test-writer · Pruebas protegidas de la subida: tabla, permisos, orden, imágenes inválidas y bordes, recodificación
+- [x] T16 · test-writer · Pruebas protegidas de la subida: tabla, permisos, orden, imágenes inválidas y bordes, recodificación
       (EXIF con GPS, orientación, animada, bytes pegados), almacén que falla, simultáneas, auditoría y quitar (criterios 21 a 29)
-- [ ] T17 · test-writer · Pruebas protegidas de la entrega: academia y forma, recorridos, cabeceras, 304, suspensión, límite con
+- [x] T17 · test-writer · Pruebas protegidas de la entrega: academia y forma, recorridos, cabeceras, 304, suspensión, límite con
       y sin cookie de recepción, archivo ilegible y `apariencia.fondos` (criterios 30 a 34)
-- [ ] T18 · tester · Confirmar que T16 y T17 fallan por la razón esperada
+- [x] T18 · tester · Confirmar que T16 y T17 fallan por la razón esperada
 
 ### Implementación
 
-- [ ] T19 · backend · Contratos: formas, medidas y `fondos` (criterios 22, 34)
-- [ ] T20 · backend · Migración, `schema.prisma` y las dos listas de privilegios (criterio 21)
-- [ ] T21 · backend · Lector binario, `recodificarFondo` e `ImagenDeAcademia` con otro actor y JPEG, sin tocar las pruebas del
+- [x] T19 · backend · Contratos: formas, medidas y `fondos` (criterios 22, 34)
+- [x] T20 · backend · Migración, `schema.prisma` y las dos listas de privilegios (criterio 21)
+- [x] T21 · backend · Lector binario, `recodificarFondo` e `ImagenDeAcademia` con otro actor y JPEG, sin tocar las pruebas del
       logo ni del QR de Yape (criterios 23 a 27)
-- [ ] T22 · backend · Subir, quitar, auditoría y catálogo (criterios 22, 26 a 29)
-- [ ] T23 · backend · Dirección pública, límite `fondo`, registro técnico y `apariencia.fondos` (criterios 30 a 34)
-- [ ] T24 · frontend · `FondoDeAcademia` y el panel opaco en las páginas públicas (criterios 35 a 38)
-- [ ] T25 · frontend · Las dos imágenes en el diálogo «Apariencia» (criterio 39)
-- [ ] T26 · frontend · E2E completa (criterio 40)
+- [x] T22 · backend · Subir, quitar, auditoría y catálogo (criterios 22, 26 a 29)
+- [x] T23 · backend · Dirección pública, límite `fondo`, registro técnico y `apariencia.fondos` (criterios 30 a 34)
+- [x] T24 · frontend · `FondoDeAcademia` y el panel opaco en las páginas públicas (criterios 35 a 38)
+- [x] T25 · frontend · Las dos imágenes en el diálogo «Apariencia» (criterio 39)
+- [x] T26 · frontend · E2E completa (criterio 40)
 
 T24 y T25 pueden ir a la vez que T20 a T23 una vez terminada T19.
 
 ## Solo ruta crítica, en cada entrega
 
-- [ ] Pruebas escritas por test-writer y confirmadas en rojo
+- [x] Pruebas escritas por test-writer y confirmadas en rojo
 - [ ] Pruebas en verde tras la implementación
-- [ ] Ataque adversarial sin fallas críticas ni altas abiertas (como máximo 3 rondas, en `rondas.md`). Prioridades de la 048a:
+- [x] Ataque adversarial sin fallas críticas ni altas abiertas (como máximo 3 rondas, en `rondas.md`). Prioridades de la 048a:
       escribir en otra academia, un color que lleve otro texto a las páginas y colores de A en la sesión de B. De la 048b:
       subir sin sesión de plataforma, servir un archivo ajeno, metadatos que queden, y subidas y borrados simultáneos
 
 ## Cierre de cada entrega
 
 - [ ] revisor y tester · A la vez: revisión contra `spec.md`, y suite completa, lint y tipos
-- [ ] documentador · `docs/arquitectura.md` (tablas, rutas y tokens de color), guía de usuario si la hay, tareas marcadas y
+- [x] documentador · `docs/arquitectura.md` (tablas, rutas y tokens de color), guía de usuario si la hay, tareas marcadas y
       `specs/backlog.md`

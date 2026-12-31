@@ -124,6 +124,7 @@ pestaña la imagen anterior. `onError` quita la capa.
 | `no-cache` con `ETag` | Caché larga por versión | Una suspensión o un cambio se ven en la siguiente carga, como el logo |
 | `<picture>` con `orientation` | Elegir con JavaScript | El navegador descarga una sola y reacciona al girar |
 | Dirección pública también para la vista previa | Una ruta de plataforma para la imagen | Menos superficie: es la misma imagen que ya es pública |
+| DT-9 (048b). Bloqueo consultivo del estado de la academia (`backend/src/modulos/academias/bloqueo-de-estado.ts`): `suspender` lo toma en exclusiva; subir y quitar fondos lo toman en compartido y releen el estado | Bloquear la fila de `academias` desde el contexto de la academia (`FOR SHARE`) | Las políticas de RLS de `academias` solo permiten bloquear esa fila desde el contexto de la plataforma. Con el bloqueo consultivo, una suspensión confirmada no deja confirmar una subida después, y las subidas no se esperan entre sí |
 
 ## Migraciones
 

@@ -1045,6 +1045,19 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): F1 y F2 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048a» y «Probar los colores de cada academia» en la guía local.
 
+**048b · Imágenes de fondo por academia** está construida y en PR (desde la rama `claude/awesome-brahmagupta-502d7b`; la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la segunda entrega de la 048 (D-44, punto 7; criterios 21 a 40 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+
+- **Dos imágenes por academia:** en el diálogo **Apariencia** de la lista de academias, el Superadmin sube una imagen para **escritorio** (horizontal) y otra para **celular** (vertical). Son JPG o PNG de hasta 5 MB; la API las guarda como JPEG de 1920 píxeles como mucho, sin metadatos y con lo transparente en blanco. Cada una se quita con confirmación, y si solo hay una, se usa en los dos casos.
+- **Dónde se ven:** detrás de las páginas públicas de la academia (ingreso, inscripción y seguimiento de la solicitud), con un velo que deja leer el texto y un panel opaco sobre la imagen. La web elige la de escritorio o la de celular según la forma de la pantalla. No aparecen en el panel ni en las pantallas del Superadmin, salvo la vista previa.
+- **Entrega sin sesión:** `GET` y `HEAD /api/a/{nombreCorto}/fondo/escritorio` y `…/fondo/celular`, con `ETag` por versión y un límite de 120 por minuto por conexión. Una academia sin imagen de esa forma responde 404, y la web deja el fondo liso.
+- **Suspender mientras se sube:** la suspensión espera a que termine la escritura en curso, y una subida que llega después responde 403 y borra su archivo.
+- **Auditoría:** «Cambió la imagen de fondo» y «Quitó la imagen de fondo», con la forma. Nunca aparecen la imagen ni su archivo.
+- **Una migración nueva:** `20261231150000_fondos_academia`, que crea la tabla `fondos_academia`. No cambia ninguna fila.
+- **Sin paquetes ni variables nuevas.**
+- **Lo que no trae:** las imágenes en el panel, en el PDF del cierre de caja, los reportes, los Excel, los correos y el ticket (D-45.2).
+- **Deuda** (en `specs/backlog.md`): R1-1 y R1-2 de `rondas.md`, y F1 de la 048a.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 048b» y «Probar las imágenes de fondo de cada academia» en la guía local.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -1170,6 +1183,8 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Auditoría: Excel y datos anteriores (036b):** el Excel usa la misma descripción que la lista y el detalle, y «Ver datos anteriores» recorre los 21 campos de la edición. La base entrega solo las columnas sin datos de salud (`valores_antes_visibles` y `valores_despues_visibles`). Cada descarga y cada consulta de datos anteriores queda anotada antes de entregar nada. Las reglas están en `docs/arquitectura.md`.
 
 - **Colores por academia (048a):** los colores que elige el Superadmin viajan en la página pública y en las respuestas de la sesión solo si hay algo elegido. La web los pone como variables en la raíz del documento (`frontend/src/lib/apariencia.ts`), y la API y la web comparten la regla de contraste (`packages/contratos/src/apariencia.ts`); la base solo valida el formato. Las reglas están en `docs/arquitectura.md`.
+
+- **Imágenes de fondo por academia (048b):** la API guarda hasta dos JPEG por academia (`fondos_academia`, uno por forma) y los sirve sin sesión en `/api/a/{nombreCorto}/fondo/{forma}`. La web los pone detrás de las páginas públicas (`frontend/src/componentes/FondoDeAcademia.tsx`), sobre un panel opaco. La suspensión y las subidas se coordinan con un bloqueo consultivo (`backend/src/modulos/academias/bloqueo-de-estado.ts`). Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
