@@ -2079,6 +2079,8 @@ describe('Inscripciones cerradas por el límite de alumnos (049, criterios 22 y 
     servidor(conCerradas());
     mostrar('/a/delfines/inscripcion');
     expect(await screen.findByText(CERRADAS)).toBeInTheDocument();
+    // Al abrir se anuncia sin interrumpir.
+    expect(screen.getByText(CERRADAS).closest('[role]')).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('heading', { name: PRIMER_PASO })).not.toBeInTheDocument();
     // El de la cabecera y el del aviso.
     expect(screen.getAllByRole('link', { name: TELEFONO })).toHaveLength(2);
@@ -2113,6 +2115,8 @@ describe('Inscripciones cerradas por el límite de alumnos (049, criterios 22 y 
     await aceptarYEnviar(user);
     expect(await screen.findByText(CERRADAS)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Resumen y confirmación' })).toBeInTheDocument();
+    // Como los demás errores de envío, se anuncia al instante.
+    expect(screen.getByRole('alert')).toHaveTextContent(CERRADAS);
     expect(screen.getByLabelText(/Acepto el deslinde de responsabilidad/)).toBeChecked();
     // El borrador sigue guardado (se escribe con una pequeña espera).
     await waitFor(() => expect(sessionStorage.length).toBeGreaterThan(0));

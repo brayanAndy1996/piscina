@@ -178,9 +178,11 @@ interface DetalleDeError {
   conConsulta: boolean;
   /** `SIN_CLASES_EN_EL_MES`: `texto` es el de la API y lo que se dice se arma al pintar, con los meses al día. */
   sinClases?: boolean;
-  /** `INSCRIPCIONES_CERRADAS`: en lugar de `texto` se ve el mismo aviso que al abrir (049, criterio 23). */
-  cerradas?: boolean;
+  cerradas?: never;
 }
+
+/** Lo que falló al seguir o al enviar. Con `INSCRIPCIONES_CERRADAS` no hay texto: se ve el mismo aviso que al abrir (049, criterio 23). */
+type ErrorDelFormulario = DetalleDeError | { cerradas: true };
 
 /** Lo que se dice cuando una oferta nueva deja sin valor algo de lo elegido después de haberlo elegido. */
 const AVISO_DE_CAMBIO = {
@@ -211,7 +213,7 @@ function Asistente({
   const [creada, setCreada] = useState<RespuestaInscripcionCreada | null>(null);
   const esRecepcion = useEsRecepcion(nombreCorto);
   const [aviso, setAviso] = useState<string | null>(recuperado ? AVISO_DE_RECUPERACION : null);
-  const [error, setError] = useState<DetalleDeError | null>(null);
+  const [error, setError] = useState<ErrorDelFormulario | null>(null);
   // El intento de salir de «Datos» y su fecha de nacimiento: mientras la fecha siga y no cuadre con lo respondido, se avisa (criterio 46).
   const [revision, setRevision] = useState<{ fecha: string; intento: number } | null>(null);
   const revisarEdad = (fecha: string) => setRevision((anterior) => ({ fecha, intento: (anterior?.intento ?? 0) + 1 }));
@@ -647,7 +649,7 @@ function Asistente({
     if (esErrorDeApi(falla, 409, 'INSCRIPCIONES_CERRADAS')) {
       // Lo escrito, el borrador y la clave de envío se quedan: el botón sirve para intentarlo de nuevo (049, criterio 23).
       setAviso(null);
-      setError({ texto: falla.message, conConsulta: false, cerradas: true });
+      setError({ cerradas: true });
       return;
     }
     if (esErrorDeApi(falla, 409, 'DNI_YA_REGISTRADO')) {
@@ -936,7 +938,7 @@ function Asistente({
         ) : null}
 
         {error?.cerradas ? (
-          <InscripcionesCerradas telefono={telefonoAcademia} esRecepcion={esRecepcion} />
+          <InscripcionesCerradas telefono={telefonoAcademia} esRecepcion={esRecepcion} alEnviar />
         ) : error ? (
           <div className="space-y-2">
             <Alerta>{error.sinClases ? textoSinClasesEnElMes(error.texto) : error.texto}</Alerta>
