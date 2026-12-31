@@ -27,6 +27,7 @@ export {
   ALTO_TARJETA_MM,
   ANCHO_TARJETA_MM,
   type ColoresDelCarnet,
+  coloresDelCarnet,
   dibujarDorso,
   dibujarFrente,
   MARGEN_DE_CORTE_MM,

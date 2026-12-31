@@ -24,7 +24,7 @@ export function TarjetaDelCarnet({ indice = 0 }: { indice?: number }) {
       className="tarjeta destacada animate-entrar overflow-hidden"
       style={retrasoEscalonado(indice)}
     >
-      <div className="bg-aqua-profundo px-4 py-3 sm:px-6">
+      <div className="bg-encabezado px-4 py-3 sm:px-6">
         <h2 id={id} className="titulo-seccion text-sobre-aqua">
           Carnet digital
         </h2>

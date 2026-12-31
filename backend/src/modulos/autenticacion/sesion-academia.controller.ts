@@ -65,8 +65,8 @@ export class SesionAcademiaController {
 
   @Get()
   @SoloSesion()
-  obtener(@SesionActual() sesion: SesionVerificada): RespuestaSesionAcademia {
-    return this.servicio.respuestaDe(sesion);
+  obtener(@SesionActual() sesion: SesionVerificada): Promise<RespuestaSesionAcademia> {
+    return this.servicio.respuestaConApariencia(sesion);
   }
 
   /** Siempre responde 204 y borra la cookie; si la sesión era válida, además invalida el token de la cuenta. */

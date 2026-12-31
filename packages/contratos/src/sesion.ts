@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { coloresElegidosSchema } from './apariencia';
 import { ROLES_USUARIO } from './permisos';
 import { sinControles } from './texto';
 
@@ -58,7 +59,12 @@ export const usuarioSesionSchema = z.strictObject({
   apellidos: z.string(),
   rol: rolUsuarioSchema,
   debeCambiarClave: z.boolean(),
-  academia: z.strictObject({ nombreCorto: z.string(), nombre: z.string() }),
+  academia: z.strictObject({
+    nombreCorto: z.string(),
+    nombre: z.string(),
+    /** Spec 048: los colores elegidos; solo aparece si la academia tiene alguno. */
+    apariencia: coloresElegidosSchema.optional(),
+  }),
   /** Solo aparece, con `true`, si la cuenta del alumno está bloqueada por falta de pago (spec 043a, criterio 8); en las demás respuestas la clave no viaja. */
   cuentaBloqueada: z.literal(true).optional(),
 });

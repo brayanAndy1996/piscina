@@ -6,6 +6,7 @@ import { PATRON_UUID } from '../../comun/validacion/patron-uuid';
 import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/almacen-archivos';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
+import { leerApariencia } from '../apariencia/lectura';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -15,6 +16,7 @@ import { leerFotoComoData } from './foto-como-data';
 import { armarCarnet, leerAlumnosParaCarnet, leerMatriculasParaCarnet } from './lectura-del-carnet';
 import { leerLogoParaCarnet } from './logo-para-carnet';
 import { GENERADOR_PDF_CARNET, type GeneradorPdfCarnet } from './pdf/carnet-pdf';
+import { type ColoresDelCarnet, coloresDelCarnet } from './pdf/tarjeta';
 
 /** A quién pertenece el carnet que se lee: un alumno por su id (rutas del personal) o el alumno de una cuenta (`/api/mi-carnet`). */
 export type CriterioDeCarnet = { readonly alumnoId: string } | { readonly usuarioId: string };
@@ -33,6 +35,8 @@ interface CarnetLeido {
   readonly ahora: Date;
   /** Los bytes del logo de la academia, solo cuando se pidieron (el PDF). No forma parte del `Carnet`. */
   readonly logo: Buffer | null;
+  /** Los colores del PDF: los de la academia cuando se pidieron; si no, los de por defecto. Tampoco forman parte del `Carnet`. */
+  readonly colores: ColoresDelCarnet;
 }
 
 /**
@@ -66,15 +70,17 @@ export class CarnetService {
 
   /**
    * El PDF del carnet: los datos se leen como en `leer` (la transacción ya terminó) y después se dibuja con el generador inyectado. Con logo (spec 022b, criterio 31), la fila
-   * de `logos_academia` se lee en la misma transacción y el archivo después de cerrarla; si no se puede leer, el PDF sale sin logo y queda un `warn`.
+   * de `logos_academia` se lee en la misma transacción y el archivo después de cerrarla; si no se puede leer, el PDF sale sin logo y queda un `warn`. El color de los encabezados de la
+   * academia (spec 048, criterio 17) se lee también en esa transacción.
    */
   async pdf(academiaId: string, criterio: CriterioDeCarnet): Promise<Buffer> {
-    const { carnet, ahora, logo } = await this.leerConFecha(academiaId, criterio, true);
+    const { carnet, ahora, logo, colores } = await this.leerConFecha(academiaId, criterio, true);
     return this.generador.generar({
       carnet,
       contenidoQr: carnet.qr?.contenido ?? null,
       generadoEn: ahora,
       logo,
+      colores,
     });
   }
 
@@ -123,7 +129,7 @@ export class CarnetService {
     return this.leer(actor.academiaId, { alumnoId: idPedido });
   }
 
-  private async leerConFecha(academiaId: string, criterio: CriterioDeCarnet, conLogo: boolean): Promise<CarnetLeido> {
+  private async leerConFecha(academiaId: string, criterio: CriterioDeCarnet, paraPdf: boolean): Promise<CarnetLeido> {
     const porId = 'alumnoId' in criterio;
     const valor = porId ? criterio.alumnoId : criterio.usuarioId;
     // Un id que no es UUID no se consulta: el mismo 404 (criterio 5).
@@ -138,11 +144,12 @@ export class CarnetService {
       if (!alumno) throw alumnoNoEncontrado();
       const matriculas = await leerMatriculasParaCarnet(tx, [alumno.id]);
       // El logo de la academia (solo para el PDF): la fila en la misma transacción, el archivo después de cerrarla.
-      const filasDeLogo = conLogo
+      const filasDeLogo = paraPdf
         ? await tx.cliente.$queryRaw<{ clave: string }[]>`
             SELECT clave FROM logos_academia WHERE academia_id = ${tx.academiaId}::uuid AND clave IS NOT NULL`
         : [];
-      return { alumno, matriculas, claveDeLogo: filasDeLogo[0]?.clave ?? null };
+      const apariencia = paraPdf ? await leerApariencia(tx) : undefined;
+      return { alumno, matriculas, claveDeLogo: filasDeLogo[0]?.clave ?? null, apariencia };
     });
     const { alumno } = leido;
     // La foto, fuera de toda transacción y con la academia de la sesión (DT-6, criterio 9).
@@ -152,7 +159,7 @@ export class CarnetService {
     const logo = await leerLogoParaCarnet(this.almacen, this.registro, academiaId, leido.claveDeLogo);
 
     const carnet = armarCarnet(alumno, leido.matriculas, foto, hoy);
-    return { carnet, ahora, logo };
+    return { carnet, ahora, logo, colores: coloresDelCarnet(leido.apariencia?.colorEncabezados) };
   }
 }
 

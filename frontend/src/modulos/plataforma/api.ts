@@ -1,10 +1,12 @@
 import {
+  type ColoresDeAcademia,
   type CrearAcademia,
   type CrearAdministrador,
   type IniciarSesionPlataforma,
   type ReactivarAcademia,
   respuestaAcademiaSchema,
   respuestaAdministradorSchema,
+  respuestaAparienciaSchema,
   respuestaListaAdministradoresSchema,
   respuestaListaAcademiasSchema,
   respuestaSesionPlataformaSchema,
@@ -58,4 +60,15 @@ export async function crearAdministrador(academiaId: string, datos: CrearAdminis
 export async function restablecerClaveAdministrador(academiaId: string, usuarioId: string) {
   const ruta = `/api/plataforma/academias/${encodeURIComponent(academiaId)}/administradores/${encodeURIComponent(usuarioId)}/restablecer-clave`;
   return (await enviarJson('POST', ruta, {}, respuestaAdministradorSchema, [200])).datos.administrador;
+}
+
+/** Los colores de una academia (spec 048a, criterios 5 y 6): cada uno o `null` («por defecto»). */
+export async function obtenerApariencia(academiaId: string) {
+  const ruta = `/api/plataforma/academias/${encodeURIComponent(academiaId)}/apariencia`;
+  return (await pedirJson(ruta, respuestaAparienciaSchema)).datos;
+}
+
+export async function guardarColores(academiaId: string, datos: ColoresDeAcademia) {
+  const ruta = `/api/plataforma/academias/${encodeURIComponent(academiaId)}/apariencia/colores`;
+  return (await enviarJson('PUT', ruta, datos, respuestaAparienciaSchema, [200])).datos;
 }

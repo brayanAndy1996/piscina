@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   type CambiarClave,
+  type ColoresElegidos,
   type Permiso,
   puede,
   type RespuestaSesionAcademia,
@@ -29,6 +30,7 @@ import {
   ServicioTokens,
   verificarClave,
 } from '../../infraestructura/seguridad';
+import { leerApariencia } from '../apariencia/lectura';
 import { AuditoriaService } from '../auditoria';
 import { evaluarCuenta, type FilaDeHechos, hechosDeCuentaSql, hechosDeLaFila } from '../cuentas/lectura';
 import { estaBloqueado, evaluarIntentoFallido } from '../academias/dominio/bloqueo';
@@ -119,7 +121,7 @@ interface ClaveVerificada {
 /** `BLOQUEADA` lleva el `bloqueado_hasta` que se acaba de escribir o el que la fila ya tenía (para decir cuántos minutos faltan). */
 type ResultadoFallo = { tipo: 'FALLO' } | { tipo: 'BLOQUEADA'; bloqueadoHasta: Date | null } | { tipo: 'DESAPARECIDO' };
 type ResultadoAcierto =
-  | { tipo: 'ACIERTO'; fila: FilaIngreso; bloqueadaPorPago: boolean }
+  | { tipo: 'ACIERTO'; fila: FilaIngreso; bloqueadaPorPago: boolean; apariencia: ColoresElegidos | undefined }
   | { tipo: 'BLOQUEADA'; bloqueadoHasta: Date | null }
   | { tipo: 'INACTIVO' }
   | { tipo: 'DESAPARECIDO' }
@@ -347,7 +349,7 @@ export class SesionAcademiaService {
         entidadId: usuario.id,
         ip,
       });
-      return { tipo: 'CAMBIADA' as const, versionNueva };
+      return { tipo: 'CAMBIADA' as const, versionNueva, apariencia: await leerApariencia(tx) };
     });
 
     if (resultado.tipo === 'SESION_PERDIDA') throw noAutenticado();
@@ -360,7 +362,7 @@ export class SesionAcademiaService {
       academia: sesion.academia,
       cuentaBloqueada: sesion.cuentaBloqueada,
     };
-    return this.emitir(nueva);
+    return this.emitir(nueva, resultado.apariencia);
   }
 
   /**
@@ -381,8 +383,17 @@ export class SesionAcademiaService {
     this.registro.info(contexto, 'Petición de academia rechazada');
   }
 
+  /**
+   * La respuesta de `GET /api/sesion`: la de la sesión más los colores de su academia, leídos aquí y no en la consulta del
+   * middleware, que corre en cada petición (spec 048, criterio 11).
+   */
+  async respuestaConApariencia(sesion: SesionVerificada): Promise<RespuestaSesionAcademia> {
+    const apariencia = await this.baseDatos.conAcademia(sesion.usuario.academiaId, (tx) => leerApariencia(tx));
+    return this.respuestaDe(sesion, apariencia);
+  }
+
   /** La respuesta de una sesión (`RespuestaSesionAcademia`): nunca lleva el DNI, el hash ni la versión de token. */
-  respuestaDe(sesion: SesionVerificada): RespuestaSesionAcademia {
+  private respuestaDe(sesion: SesionVerificada, apariencia: ColoresElegidos | undefined): RespuestaSesionAcademia {
     const { usuario, academia } = sesion;
     return {
       usuario: {
@@ -391,7 +402,12 @@ export class SesionAcademiaService {
         apellidos: usuario.apellidos,
         rol: usuario.rol,
         debeCambiarClave: usuario.debeCambiarClave,
-        academia: { nombreCorto: academia.nombreCorto, nombre: academia.nombre },
+        // La apariencia solo viaja si hay algo elegido (spec 048, criterio 11).
+        academia: {
+          nombreCorto: academia.nombreCorto,
+          nombre: academia.nombre,
+          ...(apariencia ? { apariencia } : {}),
+        },
         // La clave solo viaja si está bloqueada (spec 043a, criterio 8): las demás respuestas no cambian.
         ...(sesion.cuentaBloqueada ? { cuentaBloqueada: true as const } : {}),
       },
@@ -399,13 +415,13 @@ export class SesionAcademiaService {
   }
 
   /** Firma el token de la sesión con la versión de token y la duración del rol. */
-  private emitir(sesion: SesionVerificada): SesionEmitida {
+  private emitir(sesion: SesionVerificada, apariencia: ColoresElegidos | undefined): SesionEmitida {
     const duracionSegundos = duracionSesionSegundos(sesion.usuario.rol);
     const token = this.tokens.firmar(
       { sub: sesion.usuario.id, tipo: TIPO_TOKEN_ACADEMIA, aca: sesion.usuario.academiaId, ver: sesion.versionToken },
       duracionSegundos,
     );
-    return { respuesta: this.respuestaDe(sesion), token, duracionSegundos };
+    return { respuesta: this.respuestaDe(sesion, apariencia), token, duracionSegundos };
   }
 
   private async verificarSesion(solicitud: Request): Promise<SesionVerificada> {
@@ -604,7 +620,7 @@ export class SesionAcademiaService {
          WHERE academia_id = ${tx.academiaId}::uuid AND id = ${id}::uuid`;
       // La cuenta se lee solo con la contraseña ya aceptada (criterio 8): un ingreso fallido no envía ni una sentencia más.
       const bloqueadaPorPago = actual.rol === 'ALUMNO' && this.estaBloqueadaPorPago(await leerHechosDeLaSesion(tx, id));
-      return { tipo: 'ACIERTO', fila: actual, bloqueadaPorPago };
+      return { tipo: 'ACIERTO', fila: actual, bloqueadaPorPago, apariencia: await leerApariencia(tx) };
     });
     const contexto = { usuarioId: id, academiaId: academia.id, ip };
     if (resultado.tipo === 'BLOQUEADA') {
@@ -623,20 +639,23 @@ export class SesionAcademiaService {
       );
       throw credencialesInvalidas();
     }
-    const { fila, bloqueadaPorPago } = resultado;
+    const { fila, bloqueadaPorPago, apariencia } = resultado;
     this.registro.info(contexto, 'Inicio de sesión correcto');
-    return this.emitir({
-      usuario: {
-        id: fila.id,
-        academiaId: academia.id,
-        rol: fila.rol,
-        nombres: fila.nombres,
-        apellidos: fila.apellidos,
-        debeCambiarClave: fila.debe_cambiar_clave,
+    return this.emitir(
+      {
+        usuario: {
+          id: fila.id,
+          academiaId: academia.id,
+          rol: fila.rol,
+          nombres: fila.nombres,
+          apellidos: fila.apellidos,
+          debeCambiarClave: fila.debe_cambiar_clave,
+        },
+        versionToken: Number(fila.version_token),
+        academia: { nombreCorto: academia.nombreCorto, nombre: academia.nombre },
+        cuentaBloqueada: bloqueadaPorPago,
       },
-      versionToken: Number(fila.version_token),
-      academia: { nombreCorto: academia.nombreCorto, nombre: academia.nombre },
-      cuentaBloqueada: bloqueadaPorPago,
-    });
+      apariencia,
+    );
   }
 }
