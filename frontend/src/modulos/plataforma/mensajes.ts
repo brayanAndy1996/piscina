@@ -40,3 +40,15 @@ export function mensajeDeApariencia(error: unknown): string {
   if (esErrorDeApi(error, 400)) return 'Revisa los colores e inténtalo de nuevo.';
   return mensajeGeneral(error);
 }
+
+export const MENSAJE_FONDO_TIPO = 'Elige una imagen JPG o PNG.';
+export const MENSAJE_FONDO_PESO = 'La imagen pesa más de 5 MB.';
+
+/** Mensaje al guardar o quitar una imagen de fondo (048b). */
+export function mensajeDeFondo(error: unknown): string {
+  if (esErrorDeApi(error, 400, 'IMAGEN_NO_VALIDA')) {
+    return 'La imagen no es válida. Sube un JPG o PNG de 100 a 8000 píxeles por lado.';
+  }
+  if (esErrorDeApi(error, 413)) return MENSAJE_FONDO_PESO;
+  return mensajeDeApariencia(error);
+}

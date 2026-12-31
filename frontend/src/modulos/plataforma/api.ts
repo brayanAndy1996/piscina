@@ -2,6 +2,7 @@ import {
   type ColoresDeAcademia,
   type CrearAcademia,
   type CrearAdministrador,
+  type FormaDeFondo,
   type IniciarSesionPlataforma,
   type ReactivarAcademia,
   respuestaAcademiaSchema,
@@ -12,7 +13,7 @@ import {
   respuestaSesionPlataformaSchema,
   type SuspenderAcademia,
 } from '@aquagestion/contratos';
-import { enviarJson, enviarSinRespuesta, pedirJson } from '../../api/cliente';
+import { enviarJson, enviarSinRespuesta, pedirJson, subirArchivoConRespuesta } from '../../api/cliente';
 
 /** Llamadas a `/api/plataforma/*`. La cookie de sesión viaja sola (mismo dominio); la web no guarda nada de ella. */
 
@@ -62,7 +63,7 @@ export async function restablecerClaveAdministrador(academiaId: string, usuarioI
   return (await enviarJson('POST', ruta, {}, respuestaAdministradorSchema, [200])).datos.administrador;
 }
 
-/** Los colores de una academia (spec 048a, criterios 5 y 6): cada uno o `null` («por defecto»). */
+/** La apariencia de una academia (spec 048, criterios 5, 6 y 22): cada color y cada imagen de fondo, o `null`. */
 export async function obtenerApariencia(academiaId: string) {
   const ruta = `/api/plataforma/academias/${encodeURIComponent(academiaId)}/apariencia`;
   return (await pedirJson(ruta, respuestaAparienciaSchema)).datos;
@@ -71,4 +72,17 @@ export async function obtenerApariencia(academiaId: string) {
 export async function guardarColores(academiaId: string, datos: ColoresDeAcademia) {
   const ruta = `/api/plataforma/academias/${encodeURIComponent(academiaId)}/apariencia/colores`;
   return (await enviarJson('PUT', ruta, datos, respuestaAparienciaSchema, [200])).datos;
+}
+
+const rutaDeFondo = (academiaId: string, forma: FormaDeFondo) =>
+  `/api/plataforma/academias/${encodeURIComponent(academiaId)}/apariencia/fondos/${forma}`;
+
+/** La imagen va como cuerpo binario, con su tipo en `Content-Type` (048b, criterio 22). */
+export async function subirFondo(academiaId: string, forma: FormaDeFondo, archivo: File) {
+  const ruta = rutaDeFondo(academiaId, forma);
+  return (await subirArchivoConRespuesta(ruta, archivo, archivo.type, {}, respuestaAparienciaSchema, [200])).datos;
+}
+
+export async function quitarFondo(academiaId: string, forma: FormaDeFondo): Promise<void> {
+  await enviarSinRespuesta('DELETE', rutaDeFondo(academiaId, forma));
 }

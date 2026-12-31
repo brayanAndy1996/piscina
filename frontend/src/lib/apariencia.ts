@@ -1,4 +1,10 @@
-import { colorSchema, type ColoresElegidos, tonoDeHover } from '@aquagestion/contratos';
+import {
+  colorSchema,
+  type ColoresElegidos,
+  type FondosElegidos,
+  type FormaDeFondo,
+  tonoDeHover,
+} from '@aquagestion/contratos';
 import { useLayoutEffect } from 'react';
 
 /**
@@ -45,4 +51,14 @@ export function useAparienciaDeAcademia(apariencia: ColoresElegidos | undefined)
       for (const nombre of Object.keys(variables)) style.removeProperty(nombre);
     };
   }, [botones, encabezados]);
+}
+
+/** La dirección pública de una imagen de fondo (spec 048b). La versión en la consulta evita reutilizar en la pestaña la imagen anterior. */
+export function direccionDelFondo(nombreCorto: string, forma: FormaDeFondo, version: string): string {
+  return `/api/a/${encodeURIComponent(nombreCorto)}/fondo/${forma}?v=${encodeURIComponent(version)}`;
+}
+
+/** Si la academia tiene alguna imagen de fondo: con ella, lo escrito va sobre superficies opacas (criterio 36). */
+export function hayFondos(fondos: FondosElegidos | undefined): boolean {
+  return Boolean(fondos?.escritorio || fondos?.celular);
 }

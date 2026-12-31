@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { esErrorDeApi } from '../api/cliente';
 import { MENSAJE_ACADEMIA_SUSPENDIDA, useAcademiaPublica } from '../modulos/sesion/hooks';
-import { useAparienciaDeAcademia } from '../lib/apariencia';
+import { hayFondos, useAparienciaDeAcademia } from '../lib/apariencia';
 import { mensajeGeneral } from '../lib/errores';
 import { llevarALaVistaEnLaVentana, useFocoDeTeclado } from '../lib/foco-a-la-vista';
 import { useLogoCargado } from '../lib/logo';
+import { FondoDeAcademia } from './FondoDeAcademia';
 import { FranjaDeAcademia } from './FranjaDeAcademia';
 import { MarcaAcademia } from './MarcaAcademia';
 import { PieMybraTech } from './PieMybraTech';
@@ -21,7 +22,8 @@ interface Propiedades {
 /**
  * El marco de las páginas públicas de una academia (`/a/{nombreCorto}/…`, sin sesión): su nombre y su teléfono arriba, leídos de
  * `GET /api/a/{nombreCorto}` sin caché entre visitas (criterio 45 de 005), y el contenido debajo. Una academia que no existe o está
- * suspendida muestra un mensaje en lugar del contenido (D-27, DR-4 de 001). Con la academia cargada lleva sus colores y la franja (048a).
+ * suspendida muestra un mensaje en lugar del contenido (D-27, DR-4 de 001). Con la academia cargada lleva sus colores y la franja (048a), y
+ * sus imágenes de fondo (048b).
  */
 export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propiedades) {
   const academia = useAcademiaPublica(nombreCorto);
@@ -68,6 +70,16 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
     );
   }
 
+  // Con imagen de fondo nada se dibuja sobre ella (spec 048b, criterio 36): la cabecera, el contenido y el pie forman un panel opaco del color del
+  // fondo liso, que en el celular deja ver la imagen a 12 px de los lados y 16 px arriba. Son los mismos elementos con y sin imagen.
+  const fondos = academia.data.apariencia?.fondos;
+  const conFondo = hayFondos(fondos);
+  const bloque = conFondo
+    ? `mx-auto w-[calc(100%-1.5rem)] ${columna} bg-fondo px-3 sm:px-4`
+    : `mx-auto ${columna} px-4`;
+  // El panel termina en el pie de Mybra Tech si lo hay (academia con logo) y, si no, en el contenido.
+  const finDelPanel = conFondo ? 'mb-4 rounded-b-seccion' : '';
+
   return (
     <div
       className="min-h-screen [--alto-barra-inferior:0px]"
@@ -77,16 +89,17 @@ export function MarcoPublico({ nombreCorto, ancho = 'normal', children }: Propie
         if (esFocoDeTeclado(evento)) llevarALaVistaEnLaVentana(evento.target);
       }}
     >
+      {conFondo ? <FondoDeAcademia nombreCorto={nombreCorto} fondos={fondos} /> : null}
       <FranjaDeAcademia />
       <header>
-        <div className={`mx-auto ${columna} px-4 py-4`}>
+        <div className={`${bloque} py-4 ${conFondo ? 'mt-4 rounded-t-seccion' : ''}`.trim()}>
           <MarcaAcademia nombre={academia.data.nombre} logo={logo}>
             <TelefonoAcademia telefono={academia.data.telefono} />
           </MarcaAcademia>
         </div>
       </header>
-      <main className={`mx-auto ${columna} px-4 pt-2 pb-10`}>{children}</main>
-      {logo ? <PieMybraTech className="px-4 pb-6" /> : null}
+      <main className={`${bloque} pt-2 pb-10 ${logo ? '' : finDelPanel}`.trim()}>{children}</main>
+      {logo ? <PieMybraTech className={conFondo ? `${bloque} pb-6 ${finDelPanel}` : 'px-4 pb-6'} /> : null}
     </div>
   );
 }
