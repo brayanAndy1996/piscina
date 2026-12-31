@@ -1,4 +1,5 @@
 // Actualizada por la 039b (spec 039-cobro, criterio 18, aprobada por Bryan): en las respuestas de un cobro, `mes` pasa a `periodo: { desde, hasta, cantidad }`.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 17; D-47): la respuesta de ejemplo del formulario lleva `recibeInscripciones`. No se quitó ni se cambió nada más.
 import { describe, expect, it } from 'vitest';
 import {
   cotizarInscripcionSchema,
@@ -256,6 +257,7 @@ describe('respuestas de la inscripción', () => {
       mes: '2026-11',
       hoy: '2026-11-11',
       mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
+      recibeInscripciones: true,
       planes: [],
       horas: [hora],
       consentimientos: { version: VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },

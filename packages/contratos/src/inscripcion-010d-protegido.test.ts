@@ -3,6 +3,7 @@
 // Actualizada por la 039a (spec 039-cobro, criterio 4; D-43 punto 10, aprobada por Bryan el 23/12/2026): la cotización ya no trae `esProporcional`.
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): los cuerpos llevan `horario` en vez de `claseIds` y el formulario, `horas` en vez de `clases`.
 // Actualizada por la 039c (spec 039-cobro, criterios 29, 30, 37 y 41; D-43 punto 6, aprobada por Bryan el 23/12/2026): sale `mesesInscripcionSchema`; entran `meses`, `mesEnCurso` y `mesesSinCupo`.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 17; D-47): las respuestas de ejemplo del formulario llevan `recibeInscripciones`. No se quitó ni se cambió nada más.
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
 
@@ -135,6 +136,7 @@ describe('los demás esquemas de la inscripción (criterio 16)', () => {
       mes: '2026-12',
       hoy: '2026-11-27',
       mesEnCurso: { mes: '2026-11', enLinea: false, aviso: 'UNA_SEMANA' },
+      recibeInscripciones: true,
       planes: [],
       horas: [{ diaSemana: 1, horaInicio: '07:00', cuposRestantes: 0, mesesSinCupo: ['2027-02'] }],
       consentimientos: { version: contratos.VERSION_CONSENTIMIENTOS, textos, textosMenor: textos },

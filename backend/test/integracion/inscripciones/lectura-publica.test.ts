@@ -2,6 +2,7 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 23 y 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario trae `horas` en vez de `clases`, los cupos son por día y hora y un cuerpo con `claseIds` responde 400.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): cada plan suma `vigenciaInicio` y `meses`, y los programados también salen (sin meses si no se pueden elegir todavía).
 // Actualizada por la 039c (spec 039-cobro, criterios 28, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): el formulario suma `mesEnCurso` y `horas[].mesesSinCupo`; `planes[].meses` llega a M+12.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 17; D-47): el formulario suma `recibeInscripciones`. No se quitó ni se cambió nada más.
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ponerCupo } from '../../utilidades/cupos-por-hora';
@@ -175,6 +176,7 @@ describe('GET /api/a/{nombreCorto}/inscripcion: los datos del formulario (criter
       'mes',
       'mesEnCurso',
       'planes',
+      'recibeInscripciones',
     ]);
     expect(respuesta.body?.['academia']).toEqual({ nombre: 'Academia A', telefono: '+51 987 654 321' });
     expect(respuesta.body?.['mes']).toBe('2026-11');

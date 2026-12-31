@@ -1,5 +1,6 @@
 // spec: 038-cupo-por-hora (pruebas protegidas)
 // Actualizada por la 039c (spec 039-cobro, criterios 29, 30 y 37; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): los cuerpos piden `meses` y el formulario trae `mesEnCurso` y `horas[].mesesSinCupo`.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 17; D-47): la respuesta de ejemplo del formulario lleva `recibeInscripciones`. No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import * as contratos from './index';
@@ -165,6 +166,7 @@ describe('criterio 24: el formulario público trae `horas` y no `clases`', () =>
     mes: '2026-12',
     hoy: '2026-11-27',
     mesEnCurso: { mes: '2026-11', enLinea: false, aviso: 'UNA_SEMANA' },
+    recibeInscripciones: true,
     planes: [],
     horas: [],
     consentimientos: {
