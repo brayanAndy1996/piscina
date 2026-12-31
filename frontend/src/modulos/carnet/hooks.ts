@@ -20,6 +20,7 @@ export function useClavesCarnet() {
     miCarnetDeEntrenador: [...base, 'mi-carnet-de-entrenador'] as const,
     entrenadores: [...base, 'entrenadores'] as const,
     deEntrenador: (entrenadorId: string) => [...base, 'entrenador', entrenadorId] as const,
+    resumenDeTodos: [...base, 'resumen-de-todos'] as const,
   };
 }
 
@@ -85,6 +86,19 @@ export function useCarnetDeEntrenador(entrenadorId: string) {
     queryKey: claves.deEntrenador(entrenadorId),
     queryFn: () => api.obtenerCarnetDeEntrenador(entrenadorId),
     ...LECTURA_DE_ENTRENADOR,
+  });
+}
+
+/** Las cantidades de «Descargar carnets» (spec 047b, criterio 41): se piden al abrir el diálogo y no quedan en la memoria al cerrarlo. */
+export function useResumenDeCarnets() {
+  const claves = useClavesCarnet();
+  return useQuery({
+    queryKey: claves.resumenDeTodos,
+    queryFn: api.obtenerResumenDeCarnets,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
   });
 }
 
