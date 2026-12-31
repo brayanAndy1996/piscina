@@ -1459,3 +1459,18 @@ export {
   type RespuestaOpcionesDeAuditoria,
   type TipoDeAuditoria,
 } from './auditoria';
+// El límite de alumnos por academia (spec 049).
+export {
+  AVISOS_DE_LIMITE,
+  cambiarLimiteDeAlumnosSchema,
+  LIMITE_DE_ALUMNOS_MAXIMO,
+  LIMITE_DE_ALUMNOS_MINIMO,
+  MENSAJE_INSCRIPCIONES_CERRADAS,
+  MENSAJE_INSCRIPCIONES_CERRADAS_RECEPCION,
+  respuestaConsumoDeAlumnosSchema,
+  respuestaLimiteDeAlumnosSchema,
+  type AvisoDeLimite,
+  type CambiarLimiteDeAlumnos,
+  type RespuestaConsumoDeAlumnos,
+  type RespuestaLimiteDeAlumnos,
+} from './limite-alumnos';
