@@ -1,6 +1,11 @@
 import { MENSAJE_SOLICITUD_INVALIDA } from '../../comun/validacion';
 import { ErrorNegocio } from '../../comun/errores';
-import type { Cotizacion, TextosConsentimiento } from '@aquagestion/contratos';
+import {
+  type Cotizacion,
+  MENSAJE_INSCRIPCIONES_CERRADAS,
+  MENSAJE_INSCRIPCIONES_CERRADAS_RECEPCION,
+  type TextosConsentimiento,
+} from '@aquagestion/contratos';
 import type { ErrorDeSeleccion } from './dominio/seleccion';
 
 export { imagenNoValida } from '../../comun/http/cuerpo-imagen';
@@ -134,5 +139,14 @@ export function solicitudConPagoPendiente(): ErrorNegocio {
     409,
     'SOLICITUD_CON_PAGO_PENDIENTE',
     'La solicitud tiene un comprobante en revisión. Apruébalo o recházalo antes de cancelar.',
+  );
+}
+
+/** 409 de la academia llena (049, criterios 10 y 18): sin `detalles` ni cifras. El código es el mismo para todos; solo cambia el mensaje con sesión de recepción (DR-4). */
+export function inscripcionesCerradas(recepcion: boolean): ErrorNegocio {
+  return new ErrorNegocio(
+    409,
+    'INSCRIPCIONES_CERRADAS',
+    recepcion ? MENSAJE_INSCRIPCIONES_CERRADAS_RECEPCION : MENSAJE_INSCRIPCIONES_CERRADAS,
   );
 }

@@ -47,6 +47,7 @@ import {
   LLAVE_DEL_PLAN,
   vencimientoDeReservaDelMes,
 } from '../matriculas';
+import { academiaLlena, bloquearLimiteDeAlumnos } from '../limite-alumnos';
 import { cotizarRenovacion } from '../mensualidades/dominio/cotizacion';
 import {
   estaEnElRango,
@@ -64,6 +65,7 @@ import { destinatariosDelEnlace } from './dominio/destinatarios';
 import { validarHorario, validarTotalDeLaRacha } from './dominio/seleccion';
 import {
   dniYaRegistrado,
+  inscripcionesCerradas,
   limiteDeReservasPendientes,
   mesCambio,
   mesSoloEnRecepcion,
@@ -124,7 +126,7 @@ interface ClienteExistente {
  *
  * - Formulario y cotización: lecturas informativas, sin bloquear ni escribir; el cupo se decide al enviar (D3).
  * - Envío: una sola transacción con este orden de bloqueos (arquitectura, "Orden de bloqueos con alumnos y solicitudes"): bloqueos
- *   consultivos de la IP y del DNI, filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`), horas
+ *   consultivos de la IP, del DNI y del límite de alumnos (049, solo si la academia lo tiene), filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`), horas
  *   (`bloquearHorasParaCupo`, una sola llamada) y las escrituras. Los 409 se deciden en el orden del contrato. El correo se envía
  *   después de confirmar y nunca hace fallar la respuesta.
  */
@@ -148,6 +150,7 @@ export class InscripcionesService {
    * Los datos del formulario. Los planes son todos los `VIGENTE` y `PROGRAMADO` hoy, sea cual sea `mes`, cada uno con sus meses elegibles (039c, criterio 28). Las horas son las de la racha pedida
    * (sin `mes`, M; sin `meses`, uno): cada día y hora abierta con el menor cupo libre para una inscripción nueva de la racha (en un mes futuro, con las reservas de prioridad, D-06; también con 0, 038b,
    * criterio 24) y los meses en que no queda lugar. Una racha que no cabe entre M y M+12: `horas` vacías. No depende de la sesión.
+   * `recibeInscripciones` (049, criterio 17) usa la misma regla del envío, sea cual sea el mes; no bloquea: quien decide es el envío.
    */
   async leerFormulario(
     academia: AcademiaResuelta,
@@ -206,6 +209,7 @@ export class InscripcionesService {
           textos: textosConsentimiento(academia.nombre, { menor: false }),
           textosMenor: textosConsentimiento(academia.nombre, { menor: true }),
         },
+        recibeInscripciones: !(await academiaLlena(tx, ahora)),
       };
     });
   }
@@ -351,6 +355,8 @@ export class InscripcionesService {
     await tx.cliente.$executeRaw`
       SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(${`inscripcion-ip:${tx.academiaId}:${conexion}`}::text, 0))`;
     await bloquearDnis(tx, [dni]);
+    //    Y el del límite de alumnos (049, criterio 13): ordena los envíos de una academia con límite entre sí y con el cambio del límite.
+    await bloquearLimiteDeAlumnos(tx);
 
     // 2. Idempotencia: la misma clave ya creó una solicitud (doble clic o reintento). Con el mismo DNI se devuelve su código (nunca el
     //    token); con otro DNI, nada (no se revela el código de otra persona).
@@ -380,6 +386,9 @@ export class InscripcionesService {
 
     // 5. La persona: filas del cliente (`alumnos`, `solicitudes_inscripcion`, `cobros`, `matriculas`) con `FOR UPDATE`.
     const cliente = await this.comprobarPersona(tx, dni, ahora);
+
+    //    El límite de alumnos (049, criterios 10, 12 y 15): quien llega aquí es una persona nueva sin reservas vigentes, así que no está entre los lugares tomados. Vale también para la recepción.
+    if (await academiaLlena(tx, ahora)) throw inscripcionesCerradas(actor !== null);
 
     // 6. Límite de reservas sin pagar por conexión (criterio 25). Una IP desconocida es una conexión más (clave ''), igual que en el
     //    bloqueo consultivo: sus solicitudes se guardan con `ip_origen` nulo y se cuentan juntas. La recepción no tiene este límite

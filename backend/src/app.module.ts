@@ -30,6 +30,7 @@ import { CuentasModule } from './modulos/cuentas';
 import { DashboardModule } from './modulos/dashboard';
 import { EvaluacionesModule } from './modulos/evaluaciones';
 import { InscripcionesModule } from './modulos/inscripciones';
+import { LimiteAlumnosModule } from './modulos/limite-alumnos';
 import { MensualidadesModule, TareasMensualidadesModule } from './modulos/mensualidades';
 import { MultimediaModule, TareasMultimediaModule } from './modulos/multimedia';
 import { PagosEntrenadoresModule } from './modulos/pagos-entrenadores';
@@ -77,6 +78,7 @@ export class AppModule {
         PlanesModule,
         ClasesModule,
         InscripcionesModule,
+        LimiteAlumnosModule,
         CajaModule,
         PagosModule,
         PagosEntrenadoresModule,

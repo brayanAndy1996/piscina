@@ -9,6 +9,7 @@
 //   `titularesDelMesSql` (la única definición de titular de prioridad de todo mes futuro, 039c) y `leerTitularidadDelAlumno`;
 //   leerOcupacionDeLaSemana (`ocupacion-semana.ts`) es la lectura única del dashboard, R11 y la ocupación de la semana.
 //   leerHorarioDeLaMatricula(tx, matriculaId), leerDiasYHorasDeMatriculas, insertarHorario y reemplazarHorario  el horario (día, hora y nivel) de una matrícula (038a, `horario.ts`).
+//   ocupaCupo(ahora)  la condición SQL (sobre el alias `m`) de una matrícula que ocupa cupo: la usa el límite de alumnos (049).
 // Cuentan sin bloquear: quien escribe ya llamó a `bloquearHorasParaCupo` (de `clases/`). Sin Nest, como `leerConfiguracion`.
 // El cobro (`clasesRestantes`, `totalDelCobro` y `totalGuardado`) está en `dominio/cobro.ts`.
 export {
@@ -19,6 +20,7 @@ export {
   leerMatriculasQueOcupanElBloque,
   mesesConOcupacion,
   type MatriculaQueOcupa,
+  ocupaCupo,
 } from './ocupacion';
 export {
   claveDeDiaYHora,

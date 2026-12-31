@@ -370,6 +370,11 @@ export const PRIVILEGIOS_APP: readonly PrivilegioApp[] = Object.freeze(
     { tabla: 'fondos_academia', columna: null, privilegio: 'SELECT' },
     { tabla: 'fondos_academia', columna: null, privilegio: 'INSERT' },
     { tabla: 'fondos_academia', columna: null, privilegio: 'UPDATE' },
+    // Historia 049 (criterio 5 d): `limites_alumnos` (una fila por academia; `SELECT` e `INSERT` de la tabla y `UPDATE` solo de `limite` y `actualizado_en`, sin `DELETE`).
+    { tabla: 'limites_alumnos', columna: null, privilegio: 'SELECT' },
+    { tabla: 'limites_alumnos', columna: null, privilegio: 'INSERT' },
+    { tabla: 'limites_alumnos', columna: 'limite', privilegio: 'UPDATE' },
+    { tabla: 'limites_alumnos', columna: 'actualizado_en', privilegio: 'UPDATE' },
   ].map((privilegio) => Object.freeze(privilegio)),
 );
 
