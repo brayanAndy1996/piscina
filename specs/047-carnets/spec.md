@@ -6,7 +6,7 @@
 - **Se apoya en:** [008](../008-carnet-qr/spec.md) (carnet, PDF y foto), [022](../022-logo-academia/spec.md) (logo), [025](../025-lista-alumnos/spec.md) (lista de alumnos),
   [035](../035-asistencia-entrenadores/spec.md) (QR del entrenador), [036](../036-auditoria-avanzada/spec.md) (catálogo) y [044](../044-reporte-inscripciones-en-linea/spec.md) (descarga con imágenes).
 - **Ruta crítica:** en parte. DNI, fotos (muchas de menores) y QR que salen del sistema en un archivo; permisos, aislamiento entre academias y auditoría. El dibujo y las pantallas, no.
-- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). **047a implementada, en PR** (rama `claude/047-carnets`); **047b pendiente**.
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con la imagen del carnet y P-2 respondida (sin logo, solo el frente). **047a unida a `main`** (PR #95); **047b implementada, en PR** (rama `claude/047-carnets`).
 - **Antes de implementar:** el lote [046](../046-ajustes-marca-y-pagos/ajustes.md) unido a `main`. Cambia `VistaCarnet`, el inicio del panel y los textos de marca que esta historia vuelve a tocar.
 
 - **Diseño aprobado por Bryan:** [`carnet-aprobado.webp`](carnet-aprobado.webp) (hoja A4, frente y dorso), con el nombre, el DNI y el QR tapados porque el repositorio es público. Manda sobre el texto de los
