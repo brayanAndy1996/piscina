@@ -1,4 +1,6 @@
 export { AcademiasModule } from './academias.module';
+export { exigirAcademiaActivaHastaConfirmar } from './bloqueo-de-estado';
+export { coincideConLaVigente } from './logo-publico.service';
 export { AvisosDeLimites } from './avisos-de-limites';
 export { instalarProteccionDePrefijos } from './proteccion-de-prefijos';
 export { ResolverAcademiaPipe } from './resolver-academia.pipe';

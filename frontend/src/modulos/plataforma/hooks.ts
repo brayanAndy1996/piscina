@@ -1,3 +1,4 @@
+import type { FormaDeFondo, RespuestaApariencia } from '@aquagestion/contratos';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
@@ -82,7 +83,7 @@ export function useRestablecerClaveAdministrador(academiaId: string) {
   });
 }
 
-/** Los colores de una academia: se vuelven a pedir cada vez que se abre el diálogo. */
+/** La apariencia de una academia: se vuelve a pedir cada vez que se abre el diálogo. */
 export function useApariencia(academiaId: string) {
   return useQuery({
     queryKey: claveApariencia(academiaId),
@@ -93,13 +94,44 @@ export function useApariencia(academiaId: string) {
   });
 }
 
+// Los colores y cada imagen se guardan por separado (048, criterio 39 d): cada respuesta actualiza solo lo suyo, así dos guardados a la vez
+// no se pisan aunque lleguen en otro orden.
+
 export function useGuardarColores(academiaId: string) {
   const cliente = useQueryClient();
   return useMutation({
     mutationFn: (datos: Parameters<typeof api.guardarColores>[1]) => api.guardarColores(academiaId, datos),
-    onSuccess: (datos) => {
-      cliente.setQueryData(claveApariencia(academiaId), datos);
+    onSuccess: ({ colorBotones, colorEncabezados }) => {
+      cliente.setQueryData<RespuestaApariencia>(claveApariencia(academiaId), (anterior) =>
+        anterior ? { ...anterior, colorBotones, colorEncabezados } : anterior,
+      );
     },
+  });
+}
+
+/** Cambia en la memoria la imagen de una forma, sin tocar la otra ni los colores. */
+function useFijarFondo(academiaId: string, forma: FormaDeFondo) {
+  const cliente = useQueryClient();
+  return (fondo: RespuestaApariencia['fondos'][FormaDeFondo]) => {
+    cliente.setQueryData<RespuestaApariencia>(claveApariencia(academiaId), (anterior) =>
+      anterior ? { ...anterior, fondos: { ...anterior.fondos, [forma]: fondo } } : anterior,
+    );
+  };
+}
+
+export function useSubirFondo(academiaId: string, forma: FormaDeFondo) {
+  const fijar = useFijarFondo(academiaId, forma);
+  return useMutation({
+    mutationFn: (archivo: File) => api.subirFondo(academiaId, forma, archivo),
+    onSuccess: (datos) => fijar(datos.fondos[forma]),
+  });
+}
+
+export function useQuitarFondo(academiaId: string, forma: FormaDeFondo) {
+  const fijar = useFijarFondo(academiaId, forma);
+  return useMutation({
+    mutationFn: () => api.quitarFondo(academiaId, forma),
+    onSuccess: () => fijar(null),
   });
 }
 

@@ -136,8 +136,8 @@ export function instalarProteccionDePrefijos(app: NestExpressApplication, prefij
       // La clave es la de conexión (005, criterio 59; 027, criterio 20): una IPv4 por dirección, una IPv6 por bloque /64.
       const conexion = claveDeLaPeticion(solicitud);
       const clave = `publico-${publico.nombre}:${conexion}`;
-      // La recepción (007, criterio 33) no cuenta: se mira la cookie antes de contar.
-      esDeRecepcion(solicitud)
+      // La recepción (007, criterio 33) no cuenta: se mira la cookie antes de contar. Las reglas `sinExencion` cuentan siempre.
+      (publico.sinExencion ? Promise.resolve(false) : esDeRecepcion(solicitud))
         .then((recepcion) =>
           recepcion
             ? { isBlocked: false }

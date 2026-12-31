@@ -224,6 +224,12 @@ const horaDelCierre = (clave: string, nombre: string): Dato => ({
 const DATOS_DE_APROBACION = (formato: Formato): readonly Dato[] => [estado(formato), entrenador()];
 const IMAGEN = (clave: 'tieneLogo' | 'tieneQr', nombre: string): readonly Dato[] => [campo(clave, nombre, siNo)];
 const OCULTOS_DE_IMAGEN = ['ancho', 'alto', 'sha256'];
+/** Las imágenes de fondo (048b): la forma y si había imagen. */
+const DATOS_DE_FONDO: readonly Dato[] = [
+  campo('forma', 'Pantalla', palabra({ escritorio: 'Escritorio', celular: 'Celular' })),
+  campo('tieneFondo', 'Imagen de fondo', siNo),
+];
+const OCULTOS_DE_FONDO = ['ancho', 'alto'];
 const RECUPERACION_DE_CIERRE: readonly Dato[] = [clase, fechaDe, campo('horaInicio', 'Hora', hora)];
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -646,6 +652,14 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
     campo('colorBotones', 'Color de los botones', color, { vacio: 'Por defecto' }),
     campo('colorEncabezados', 'Color de los encabezados', color, { vacio: 'Por defecto' }),
   ]),
+  FONDO_DE_ACADEMIA_ACTUALIZADO: op(
+    'Cambió la imagen de fondo',
+    'CONFIGURACION',
+    '-',
+    DATOS_DE_FONDO,
+    OCULTOS_DE_FONDO,
+  ),
+  FONDO_DE_ACADEMIA_QUITADO: op('Quitó la imagen de fondo', 'CONFIGURACION', '-', DATOS_DE_FONDO, OCULTOS_DE_FONDO),
 
   // --- Usuarios y contraseñas ---
   USUARIO_CREADO: op(

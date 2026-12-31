@@ -38,14 +38,15 @@ const destinoReenviado: DestinationStream = {
 };
 
 /**
- * La dirección pública del logo (`/api/a/{nombreCorto}/logo`, con o sin barra final y con o sin consulta) no deja una línea por petición (spec 022a, criterio 20): la web la pide en cada
- * carga de página y casi todas son un 304 sin cuerpo. Las demás direcciones públicas sí la dejan.
+ * Las direcciones públicas de las imágenes de una academia (`/api/a/{nombreCorto}/logo` y `/api/a/{nombreCorto}/fondo/{forma}`, con o sin barra final y con o sin consulta) no
+ * dejan una línea por petición (spec 022a, criterio 20; 048b, criterio 33): la web las pide en cada carga de página y casi todas son un 304 sin cuerpo. Las demás direcciones
+ * públicas sí la dejan.
  */
-const DIRECCION_DEL_LOGO = /^\/api\/a\/[^/?]+\/logo\/?(?:\?.*)?$/i;
+const DIRECCION_DE_IMAGEN_PUBLICA = /^\/api\/a\/[^/?]+\/(?:logo|fondo\/(?:escritorio|celular))\/?(?:\?.*)?$/i;
 
-/** ¿Es una petición a la dirección pública del logo? `pino-http` la mira antes de escribir la línea de la petición. */
-export function esPeticionDelLogo(solicitud: { url?: string; originalUrl?: string }): boolean {
-  return DIRECCION_DEL_LOGO.test(solicitud.originalUrl ?? solicitud.url ?? '');
+/** ¿Es una petición a la dirección pública de una imagen? `pino-http` la mira antes de escribir la línea de la petición. */
+export function esPeticionDeImagenPublica(solicitud: { url?: string; originalUrl?: string }): boolean {
+  return DIRECCION_DE_IMAGEN_PUBLICA.test(solicitud.originalUrl ?? solicitud.url ?? '');
 }
 
 export interface OpcionesRegistro {
@@ -64,7 +65,7 @@ export function crearOpcionesRegistro({ nodeEnv, nivel, destino }: OpcionesRegis
   const base = {
     level: nivel ?? (nodeEnv === 'test' ? 'silent' : 'info'),
     redact: { paths: [...RUTAS_REDACTADAS], censor: TEXTO_REDACTADO },
-    autoLogging: { ignore: esPeticionDelLogo },
+    autoLogging: { ignore: esPeticionDeImagenPublica },
   };
   if (destino) {
     destinoPedido = destino;

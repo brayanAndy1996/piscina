@@ -7,7 +7,7 @@ import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { type DefinicionDeImagen, type FilaDeImagen, ImagenDeAcademia } from './imagen-de-academia';
+import { actorDeLaSesion, type DefinicionDeImagen, type FilaDeImagen, ImagenDeAcademia } from './imagen-de-academia';
 import { leerImagenDelQr, leerClaveDelQr } from './qr-yape.lectura';
 
 /** Acciones de auditoría del QR de Yape (lote 037b, criterios 6.2 y 6.4). La entidad es `qr_yape_academia` y su id es el de la academia. */
@@ -17,7 +17,7 @@ const ENTIDAD_QR_YAPE = 'qr_yape_academia';
 
 /** El QR en `qrs_yape_academia`: como el logo, más la huella SHA-256 del PNG guardado, que también se audita (un QR cambiado desvía el dinero). */
 const QR_YAPE: DefinicionDeImagen = {
-  carpeta: 'qr-yape',
+  archivo: { carpeta: 'qr-yape', nombre: 'qr-yape', extension: 'png', tipo: 'image/png' },
   entidad: ENTIDAD_QR_YAPE,
   accionActualizada: ACCION_QR_YAPE_ACTUALIZADO,
   accionQuitada: ACCION_QR_YAPE_QUITADO,
@@ -26,7 +26,10 @@ const QR_YAPE: DefinicionDeImagen = {
     errorAlGuardar: 'No se pudo guardar el QR de Yape de la academia.',
     guardada: 'QR de Yape de la academia guardado',
   },
-  recodificar: recodificarQrYape,
+  async recodificar(cuerpo, tipo) {
+    const { png, ancho, alto } = await recodificarQrYape(cuerpo, tipo);
+    return { contenido: png, ancho, alto };
+  },
 
   async leer(tx) {
     const filas = await tx.cliente.$queryRaw<{ ancho: number; alto: number; actualizado_en: Date }[]>`
@@ -97,12 +100,13 @@ export class QrYapeService {
 
   /** `PUT /api/configuracion/qr-yape`. */
   async subir(sesion: SesionVerificada, cuerpo: Buffer, tipo: LogoTipo, ip: string | null): Promise<RespuestaQrYape> {
-    return { qrYape: await this.imagen.subir(sesion, cuerpo, tipo, ip) };
+    const actor = actorDeLaSesion(sesion, this.registro, ip);
+    return { qrYape: await this.imagen.subir(actor, cuerpo, tipo, ip) };
   }
 
   /** `DELETE /api/configuracion/qr-yape`: idempotente; sin QR no escribe ni audita. */
   quitar(sesion: SesionVerificada, ip: string | null): Promise<void> {
-    return this.imagen.quitar(sesion, ip);
+    return this.imagen.quitar(actorDeLaSesion(sesion, this.registro, ip), ip);
   }
 
   /** `GET /api/qr-yape`: los bytes del PNG vigente de la academia de la sesión, o 404. */

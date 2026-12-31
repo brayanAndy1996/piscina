@@ -79,7 +79,7 @@ export function PaginaIngresarAcademia() {
   }
 
   return (
-    <TarjetaCentrada logo={logo} franja>
+    <TarjetaCentrada logo={logo} franja fondo={{ nombreCorto, fondos: academia.data.apariencia?.fondos }}>
       <h1 className="titulo-pagina text-center break-words">{academia.data.nombre}</h1>
       {logo ? <p className="text-center text-etiqueta text-pizarra">Mybra Tech</p> : null}
       <p className="mt-1 text-center text-pizarra">Ingresa con tu DNI</p>
