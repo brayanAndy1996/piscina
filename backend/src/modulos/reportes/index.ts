@@ -36,6 +36,7 @@ export {
   type OpcionesDeLaExportacion,
 } from './exportacion/exportacion.service';
 export { fechaCorta, fechaYHoraEnLima, textoDeGeneracion, textoDelPeriodo } from './exportacion/formato';
+export { conPlazo, LecturaSinRespuesta, PLAZO_DE_LECTURA_MS } from './exportacion/plazos';
 export { generarPdfDeReporte } from './exportacion/pdf';
 export { reporteDemasiadoGrande } from './errores';
 export { ReportesModule } from './reportes.module';
