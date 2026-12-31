@@ -1242,7 +1242,7 @@ Van antes que la 035 y la 036 (D-43, P12).
 | 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | ✅ |
 | 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | ✅ | En `main`: 047a (PR #95) y 047b (PR #97) |
 | 048 | Apariencia por academia: colores e imágenes de fondo | ✅ | En `main`: 048a (PR #96) y 048b (PR #98, unida sin una corrida completa de CI en verde: GitHub dejó de iniciar los trabajos por facturación) |
-| 049 | Límite de alumnos activos por academia | Sí | Aprobada el 30/12 (D-47); se implementa después de la 047 y la 048 |
+| 049 | Límite de alumnos activos por academia | Sí | Implementada; pendiente de unir (rama `claude/awesome-brahmagupta-502d7b`) |
 
 ### Notas
 
@@ -1279,6 +1279,14 @@ Van antes que la 035 y la 036 (D-43, P12).
   - **Cambio visible en todas las academias: la marca del menú.** La marca de la opción activa del menú (la barra de 24 × 4 px y, en la PC, el punto) pasó de aqua `#2ec4c6` a aqua profundo `#0b7a7e`, que es el color de los botones, también en las academias sin colores elegidos. Con un color de botones elegido, la marca sigue ese color.
   - **Para la 047b (hecho en `239b2a50`):** su PDF del lote recibe los colores de la academia, leídos una sola vez en la misma transacción (criterio 17 de la 048). La 048a ya lo hacía para el carnet del alumno y el del entrenador.
   - **Migraciones:** `20261231140000_apariencias_academia` (048a) y `20261231150000_fondos_academia` (048b): tablas nuevas, sin datos ni conversiones, así que no hace falta recrear la base. No traen paquetes ni variables nuevas.
+
+- **049 · Límite de alumnos activos por academia** (D-44, punto 10; D-45, puntos 5 a 9; D-47; [`spec.md`](049-limite-alumnos/spec.md), criterios 1 a 25). Implementada en la rama `claude/awesome-brahmagupta-502d7b`: **pendiente de unir**, sin ✅. Ronda 1 del ataque adversarial ([`rondas.md`](049-limite-alumnos/rondas.md)): sin fallas críticas ni altas.
+  - **Deuda de la 049** (ronda 1, 31/12/2026; las medias y las bajas no abren ronda, D-31; el detalle está en [`rondas.md`](049-limite-alumnos/rondas.md)):
+    - **F1 (media).** Los envíos en cola de una academia con límite esperan el bloqueo `limite-alumnos:` sin `lock_timeout`: el envío no fija `esperaMaximaDeBloqueoMs` (`inscripciones/inscripciones.service.ts`). Con un bloqueo provocado, pueden agotar las conexiones y dar 500 en otra academia.
+    - **F2 (media).** Si se pierde la respuesta del envío que tomó el último lugar, al recargar el formulario se ven las inscripciones cerradas, aunque la solicitud existe. Cumple el criterio 22. **Decisión pendiente de Bryan.**
+    - **F3 (baja).** Un `PUT` del límite o un envío en espera se confirma después de suspender la academia: `limite-alumnos.service.ts` no usa `exigirAcademiaActivaHastaConfirmar` (`academias/bloqueo-de-estado.ts`), que sí usan las imágenes de fondo (048b).
+  - **Pendiente antes de unir:** las pruebas protegidas de integración (`backend/test/integracion/limite-alumnos/`) las corre la CI del PR, y hay que confirmarlas en verde. Revisar también el commit `a3fbe63`, posterior a la implementación de la API, que corrige una prueba protegida del criterio 8 (`conteo.test.ts`): aprobaba con quien no tenía la caja abierta. Las afirmaciones no cambian.
+  - **Migración** `20261231160000_limite_alumnos`: una tabla nueva, sin datos ni conversiones, así que no hace falta recrear la base. No trae paquetes ni variables nuevas.
 
 ## Después del MVP
 

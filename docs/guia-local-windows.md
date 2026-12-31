@@ -1492,6 +1492,28 @@ Para probarla, con `npm run dev` encendido, sigue «Probar las imágenes de fond
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/apariencia.spec.ts`, que también prueba las imágenes; siembra sus propias academias y deja la academia A sin colores ni imágenes al terminar.
 
+## Después de traer la historia 049
+
+La 049 trae el límite de alumnos por academia. Lo pone solo el Superadmin, en la lista de academias, con el botón **Límite de alumnos** (ver «Probar el límite de alumnos de cada academia»). Sin límite, la academia se ve y se inscribe como antes. Tiene **una migración nueva**, `20261231160000_limite_alumnos`, que crea la tabla `limites_alumnos` (una fila por academia, como mucho). **No cambia ni borra ninguna fila**: ninguna academia tiene límite al migrar. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 048b, sigue primero «Después de traer la historia 048b».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:migrar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma, porque `schema.prisma` tiene la tabla nueva.
+- `npm run db:migrar` aplica la migración a la base de desarrollo, la que usa `npm run dev`. No vuelve a cargar los datos de ejemplo.
+- La base de pruebas la migra sola `npm test` antes de correr. Si quieres migrarla ahora, `npm run db:migrar:pruebas`.
+- Si la migración dice «Falta el rol aquagestion_app», ejecuta `npm run db:crear` (o `npm run db:preparar`) y vuelve a intentarlo. Está explicado en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido, sigue «Probar el límite de alumnos de cada academia».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/limite-alumnos.spec.ts`, que siembra su propia academia.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2304,6 +2326,43 @@ Necesitas dos imágenes de prueba en JPG o PNG, de hasta 5 MB: una horizontal (p
 - Las imágenes se guardan aparte de los colores: **Restablecer** y **Guardar colores** no las tocan.
 
 Esta sección no se ha probado todavía en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática cubre lo principal de estos pasos (`e2e/pruebas/apariencia.spec.ts`). Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar el límite de alumnos de cada academia
+
+Desde la 049, el Superadmin pone a cada academia un límite de alumnos activos. Cuando la academia está llena, no entran personas nuevas, ni en línea ni desde recepción, y se les dice antes de pagar. Quien ya es alumno, quien tiene un pago en verificación y la renovación siguen igual. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, que empieza sin límite, pulsa **Cerrar sesión** entre un paso y otro cuando cambies de cuenta.
+
+**Poner el límite, como Superadmin**
+
+1. Entra a **http://localhost:5173/plataforma/ingresar** con tu superadmin (ver «Entrar a la plataforma y crear una academia de prueba»). Llegas a **Academias**.
+2. En la fila de **Delfines** lee el texto debajo del nombre: **N alumnos activos · sin límite**. Anota N, que es el número de alumnos activos.
+3. Pulsa **Límite de alumnos**. Se abre «Límite de alumnos de Academia de Natación Los Delfines», con «Ahora: N alumnos activos.» y el campo **Límite de alumnos activos**. Escribe un número menor que N, por ejemplo N − 1, y pulsa **Guardar**.
+4. Antes de guardar aparece «Hay N alumnos activos. Nadie pierde su lugar, pero no entrarán personas nuevas.». Es solo un aviso: el límite se guarda igual. La fila dice ahora **N de N − 1 alumnos activos**.
+
+**Ver el consumo y el aviso, como secretaria o administrador**
+
+5. Entra como la secretaria (`10000002`) en **http://localhost:5173/a/delfines/ingresar**. En su inicio aparece **N de N − 1 alumnos activos**, con «Con este mes o el siguiente pagado» y el aviso «No se aceptan inscripciones nuevas: los alumnos activos y las inscripciones en curso llegaron al límite. Pide la ampliación a Mybra Tech. Tus alumnos pueden renovar con normalidad.». El administrador (`10000001`) lo ve igual, arriba de sus indicadores.
+6. Pulsa **Alumnos y carnets**: el mismo consumo aparece debajo del texto de la pantalla, con el mismo aviso.
+7. Para ver el aviso de «cerca del límite» (el 90 %), vuelve como superadmin y pon un límite de N + 1, si N es 9 o más. Con solicitudes pendientes de pago, la academia puede quedar completa en vez de cerca. Entonces el inicio dice «Tu academia está cerca de su límite de alumnos. Pide la ampliación a Mybra Tech.».
+
+**Ver cómo se cierran las inscripciones**
+
+8. Abre **http://localhost:5173/a/delfines/inscripcion** (no hace falta sesión). No ves los pasos del formulario. Dice **Por ahora no recibimos inscripciones nuevas.**, con «Contáctanos:» y el teléfono de la academia (o «Acércate a recepción.» si no tiene teléfono), y los enlaces **Consulta tu solicitud** e **Ingresar**.
+9. Entra como la secretaria (`10000002`) y pulsa **Nueva inscripción**. Se ve el mismo aviso, con el texto de recepción: «La academia llegó a su límite de alumnos. Pide la ampliación a Mybra Tech.», y el enlace **Ir al panel**. Tampoco recepción puede inscribir a una persona nueva con la academia llena.
+10. Quien ya es alumno sigue igual. En **Alumnos y carnets**, renueva la mensualidad de un alumno activo (ver «Probar la renovación de la mensualidad»): la renovación funciona con la academia llena.
+
+**Quitar el límite**
+
+11. Como Superadmin, pulsa **Límite de alumnos** en la fila de **Delfines**, deja el campo vacío y pulsa **Guardar**. La fila vuelve a decir «N alumnos activos · sin límite», y el formulario público vuelve a mostrar los pasos.
+12. Como administrador (`10000001`), abre **Auditoría** y busca «Cambió el límite de alumnos». Cada cambio aparece con el límite anterior y el nuevo («Sin límite» si no había).
+
+**Lo que no cambia**
+
+- Una academia **suspendida** no muestra el botón **Límite de alumnos** ni su consumo en la lista de academias: reactívala para cambiarlo.
+- Solo el Superadmin pone el límite. El administrador y la secretaria ven el consumo, pero no lo cambian en **Configuración**.
+- El número que se ve cuenta solo a los alumnos activos. Las inscripciones en curso no entran en ese número, pero sí ocupan lugar para decidir si la academia está completa.
+- Un límite menor que el consumo no quita nada: nadie pierde su lugar ni sus pagos.
+
+Esta sección no se ha probado todavía en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática cubre estos pasos (`e2e/pruebas/limite-alumnos.spec.ts`). Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar la foto desde el panel
 

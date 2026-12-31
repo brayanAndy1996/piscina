@@ -1068,6 +1068,20 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): R1-1 y R1-2 de `rondas.md`, y F1 de la 048a.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048b» y «Probar las imágenes de fondo de cada academia» en la guía local.
 
+**049 · Límite de alumnos por academia** está construido y pendiente de unir, desde la rama `claude/awesome-brahmagupta-502d7b` (la 049 se marca ✅ al unirla). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44, punto 10, y de D-45, puntos 5 a 9 (criterios 1 a 25 en [`spec.md`](specs/049-limite-alumnos/spec.md)). Trae:
+
+- **Un límite por academia:** solo el Superadmin lo pone, con el botón **Límite de alumnos** de la lista de academias: un número de 1 a 100 000, o vacío para no tener límite. Si lo baja por debajo de los alumnos activos, se guarda y no saca a nadie: solo no entran personas nuevas.
+- **Qué cuenta:** los alumnos activos, con una mensualidad pagada del mes en curso o del siguiente. Para el límite, además cuentan las inscripciones en curso (reservas vigentes y comprobantes en verificación) y los meses pagados posteriores al siguiente.
+- **Academia llena:** el formulario público y el envío desde recepción responden 409 `INSCRIPCIONES_CERRADAS`, sin cifras. El formulario dice que no se reciben inscripciones nuevas y muestra el teléfono de la academia. Nada de lo que ya está en marcha se bloquea: cobrar, subir el comprobante, aprobar o rechazar un pago, reintentar un pago rechazado y renovar a un alumno.
+- **Consumo para la academia:** el administrador y la secretaria ven «120 de 150 alumnos activos» en el inicio y en la lista de alumnos, con un aviso al 90 % («cerca del límite») o cuando la academia está completa. Es `GET /api/limite-alumnos`.
+- **Envíos a la vez:** los envíos de una academia con límite se deciden de uno en uno, con un bloqueo consultivo `limite-alumnos:` por academia. Dos envíos por el último lugar no pasan los dos, y los de otra academia no se esperan.
+- **Auditoría:** «Cambió el límite de alumnos», con el límite anterior y el nuevo, en la auditoría de la academia.
+- **Una migración nueva:** `20261231160000_limite_alumnos`, que crea la tabla `limites_alumnos`. Sin datos: ninguna academia tiene límite al migrar.
+- **Sin paquetes ni variables nuevas.**
+- **Lo que no trae:** avisos por correo o WhatsApp, lista de espera, cobrar o pedir la ampliación desde el sistema, y límites para entrenadores, usuarios, archivos o clases particulares.
+- **Deuda** (en `specs/backlog.md`): F1, F2 y F3 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 049» y «Probar el límite de alumnos de cada academia» en la guía local.
+
 ## Cómo levantarlo en Windows
 
 La guía paso a paso, escrita para quien no es experto, está en
@@ -1197,6 +1211,8 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Colores por academia (048a):** los colores que elige el Superadmin viajan en la página pública y en las respuestas de la sesión solo si hay algo elegido. La web los pone como variables en la raíz del documento (`frontend/src/lib/apariencia.ts`), y la API y la web comparten la regla de contraste (`packages/contratos/src/apariencia.ts`); la base solo valida el formato. Las reglas están en `docs/arquitectura.md`.
 
 - **Imágenes de fondo por academia (048b):** la API guarda hasta dos JPEG por academia (`fondos_academia`, uno por forma) y los sirve sin sesión en `/api/a/{nombreCorto}/fondo/{forma}`. La web los pone detrás de las páginas públicas (`frontend/src/componentes/FondoDeAcademia.tsx`), sobre un panel opaco. La suspensión y las subidas se coordinan con un bloqueo consultivo (`backend/src/modulos/academias/bloqueo-de-estado.ts`). Las reglas están en `docs/arquitectura.md`.
+
+- **Límite de alumnos (049):** el envío toma el bloqueo consultivo `limite-alumnos:` de la academia, solo si tiene límite y después del bloqueo del DNI. El conteo y la regla de «llena» están en `backend/src/modulos/limite-alumnos/` (`conteo.ts` y `bloqueo.ts`). El cobro, la aprobación y la renovación no lo toman, y `pagos/` y `mensualidades/` no cambian. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 
