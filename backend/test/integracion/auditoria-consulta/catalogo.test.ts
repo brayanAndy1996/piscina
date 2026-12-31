@@ -35,6 +35,8 @@ import {
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7 y 20): suma la muestra de `COLORES_DE_ACADEMIA_CAMBIADOS` (los dos colores antes y después,
 // «Por defecto» si es nulo) y los dos totales suben en uno. No se quitó ni se cambió nada más.
 
+// Unión de la 047b con la 048a (31/12/2026): cada una sumó una operación, así que quedan 77 muestras y 79 operaciones. No se quitó ni se cambió nada más.
+
 const PERSONAL = /^Rosa Alvarez$/;
 const FECHA_HECHO = '2027-03-08T15:00:00.000Z';
 
@@ -1282,8 +1284,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(76);
-  expect(OPERACIONES).toHaveLength(78);
+  expect(MUESTRAS).toHaveLength(77);
+  expect(OPERACIONES).toHaveLength(79);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {
