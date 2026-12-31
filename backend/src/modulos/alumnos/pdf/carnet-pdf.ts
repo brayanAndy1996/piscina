@@ -27,7 +27,7 @@ export interface DatosPdfCarnet {
   readonly generadoEn: Date;
   /** Los bytes del logo de la academia (PNG, spec 022 criterio 31), o ausente/`null` si no tiene o no se pudo leer: el PDF sale sin dorso. No forma parte del `Carnet`. */
   readonly logo?: Buffer | null;
-  /** El color del encabezado y del dorso (047a, criterio 24). Por omisión, el de la pantalla. */
+  /** El color del encabezado y del dorso: el de los encabezados de la academia (048, criterio 17). Por omisión, el de siempre. */
   readonly colores?: ColoresDelCarnet;
 }
 
