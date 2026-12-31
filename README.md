@@ -1032,7 +1032,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** el PDF del carnet no cambia; lo cambia la 047 (criterio 5.4).
 - **Cómo probarlo en tu PC:** sigue «Enlaces de la academia» y «Probar el logo de la academia» en la guía local.
 
-**048a · Colores por academia** está construida, en PR (pendiente de unirse a `main`; la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+**048a · Colores por academia** está construida y unida a `main` ([#96](https://github.com/brayanAndy1996/piscina/pull/96); la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
 
 - **Colores de cada academia:** el Superadmin elige, con el botón **Apariencia** de la lista de academias (solo en las activas), el color de los botones y el de los encabezados. Cada uno se escribe con el selector del navegador o con su código; vacío es «Por defecto». Hay vista previa, **Usar un tono más oscuro** y **Restablecer**, y **Guardar colores** guarda los dos a la vez.
 - **Solo colores que se leen:** el de los botones tiene que leerse con blanco y sobre el fondo de la página; el de los encabezados, con blanco. Si no se lee, la API responde 400 con el campo, y la pantalla dice «Con este color el texto no se lee. Elige uno más oscuro.».

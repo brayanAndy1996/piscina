@@ -1241,7 +1241,7 @@ Van antes que la 035 y la 036 (D-43, P12).
 | --- | --- | --- | --- |
 | 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | ✅ |
 | 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | 047a en `main` (PR #95); 047b pendiente |
-| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | 048a en PR; 048b pendiente |
+| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | 048a en `main` (PR #96); 048b pendiente |
 | 049 | Límite de alumnos activos por academia | Sí | Aprobada el 30/12 (D-47); se implementa después de la 047 y la 048 |
 
 ### Notas
