@@ -16,12 +16,15 @@ import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import {
   armarCarnet,
+  type ColoresDelCarnet,
+  coloresDelCarnet,
   exigirAlcanceDelCarnet,
   leerAlumnosParaCarnet,
   leerLogoParaCarnet,
   leerMatriculasParaCarnet,
   type Tarjeta,
 } from '../alumnos';
+import { leerApariencia } from '../apariencia/lectura';
 import { insertarEnAuditoriaDeAcademia } from '../auditoria/insercion';
 import { actorDeSesion, bloquearActorVigente } from '../autenticacion/actor-vigente';
 import type { SesionVerificada } from '../autenticacion/tipos';
@@ -59,6 +62,8 @@ function parteNoEncontrada(): ErrorNegocio {
 interface LecturaDeLaParte {
   readonly partes: number;
   readonly claveDeLogo: string | null;
+  /** Los colores de la academia (spec 048, criterio 17), leídos una sola vez para todo el archivo. */
+  readonly colores: ColoresDelCarnet;
   /** Cada tarjeta con la clave de su foto, en el orden del archivo. */
   readonly pendientes: readonly {
     readonly claveDeFoto: string | null;
@@ -135,7 +140,10 @@ export class DescargaDeCarnetsService {
       exigirQueSigaViva(senal);
       const { logo, tarjetas } = await this.leerArchivos(academiaId, lectura, senal);
 
-      const contenido = await this.generador.generar({ tarjetas, generadoEn: ahora, logo }, senal);
+      const contenido = await this.generador.generar(
+        { tarjetas, generadoEn: ahora, logo, colores: lectura.colores },
+        senal,
+      );
       exigirQueSigaViva(senal);
       await this.registrarDescarga(vigente, lectura, parte, opciones.ip);
       return { nombreArchivo: nombreDelArchivo(parte, lectura.partes), tipo: 'application/pdf', contenido };
@@ -168,6 +176,7 @@ export class DescargaDeCarnetsService {
         const matriculas = await leerMatriculasParaCarnet(tx, idsDeAlumnos);
         const entrenadores = await leerEntrenadoresParaCarnet(tx, idsDeEntrenadores);
         const claveDeLogo = await leerClaveDeLogo(tx);
+        const apariencia = await leerApariencia(tx);
 
         const matriculasDe = new Map<string, typeof matriculas>();
         for (const fila of matriculas) {
@@ -203,6 +212,7 @@ export class DescargaDeCarnetsService {
         return {
           partes: partesDe(todos, TOPE_DE_CARNETS_POR_ARCHIVO).length,
           claveDeLogo,
+          colores: coloresDelCarnet(apariencia?.colorEncabezados),
           pendientes,
           alumnos: idsDeAlumnos.length,
           entrenadores: idsDeEntrenadores.length,
