@@ -29,7 +29,7 @@ sobre `matriculas m` unida a `alumnos a` por `(academia_id, alumno_id)`:
 - Filtro común: `m.academia_id = tx.academiaId`, `a.estado <> 'INACTIVO'` y mes de la matrícula ≥ M. El mes se compara como
   `anio * 12 + mes - 1`, como en `cierre-de-mes.service.ts`, con M de `anioYMesEnLima(ahora)`.
 - `activos`: `count(DISTINCT m.alumno_id)` con `m.estado = 'VIGENTE'` y mes ≤ M+1.
-- `tomados`: `count(DISTINCT m.alumno_id)` con `m.estado = 'VIGENTE'` (cualquier mes ≥ M, P-1), o `a.estado = 'CLIENTE'` y la
+- `tomados`: `count(DISTINCT m.alumno_id)` con `m.estado = 'VIGENTE'` (cualquier mes ≥ M, D-47.1), o `a.estado = 'CLIENTE'` y la
   reserva sin vencer. Para lo último se reutiliza `ocupaCupo(ahora)` de `matriculas/ocupacion.ts`.
 
 El índice `matriculas_academia_id_anio_mes_estado_idx` ya sirve: no hace falta otro. Al sumar por persona y no por

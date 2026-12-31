@@ -1,6 +1,7 @@
 import {
   type Carnet,
   type CarnetDeEntrenador,
+  COLOR_POR_DEFECTO,
   type EstadoConCarnet,
   NOMBRE_NIVEL,
   OPCIONES_QR,
@@ -60,13 +61,19 @@ const PASTILLAS: Readonly<Record<EstadoConCarnet, { texto: string; fondo: string
 
 const MENSAJE_SIN_QR = 'QR sin generar: pide en recepción que lo generen';
 
-/** El color del encabezado y del dorso (criterio 24). La 048 pondrá el de cada academia. */
+/** El color del encabezado y del dorso (047a, criterio 24): un dato aparte del carnet. */
 export interface ColoresDelCarnet {
   readonly encabezado: string;
   readonly dorso: string;
 }
 
-export const COLORES_POR_DEFECTO: ColoresDelCarnet = { encabezado: '#0b7a7e', dorso: '#0b7a7e' };
+/** El frente y el dorso van con el color de los encabezados de la academia (048, criterio 17); sin elegirlo, el de por defecto. El texto sobre él es blanco: la API solo guarda colores con los que se lee. */
+export function coloresDelCarnet(colorEncabezados: string | undefined): ColoresDelCarnet {
+  const color = colorEncabezados ?? COLOR_POR_DEFECTO.encabezados;
+  return { encabezado: color, dorso: color };
+}
+
+export const COLORES_POR_DEFECTO: ColoresDelCarnet = coloresDelCarnet(undefined);
 
 /** Lo que va en el frente: el carnet de la pantalla y el contenido del QR (`AQ1:` o `AQE1:` y el token), o `null` sin QR. */
 export type Tarjeta =

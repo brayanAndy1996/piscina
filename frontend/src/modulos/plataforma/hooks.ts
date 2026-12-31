@@ -10,6 +10,7 @@ export const RUTA_ACADEMIAS = '/plataforma/academias';
 const CLAVE_SESION = ['plataforma', 'sesion'] as const;
 const CLAVE_ACADEMIAS = ['plataforma', 'academias'] as const;
 const claveAdministradores = (academiaId: string) => ['plataforma', 'administradores', academiaId] as const;
+const claveApariencia = (academiaId: string) => ['plataforma', 'apariencia', academiaId] as const;
 
 /** Sesión del superadmin: un 401 es una respuesta esperada (no hay sesión), no hay que reintentar. */
 export function useSesionPlataforma() {
@@ -78,6 +79,27 @@ export function useRestablecerClaveAdministrador(academiaId: string) {
     mutationFn: (usuarioId: string) => api.restablecerClaveAdministrador(academiaId, usuarioId),
     // También tras un 404: la lista se vuelve a pedir para mostrar el estado real.
     onSettled: () => cliente.invalidateQueries({ queryKey: claveAdministradores(academiaId) }),
+  });
+}
+
+/** Los colores de una academia: se vuelven a pedir cada vez que se abre el diálogo. */
+export function useApariencia(academiaId: string) {
+  return useQuery({
+    queryKey: claveApariencia(academiaId),
+    queryFn: () => api.obtenerApariencia(academiaId),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useGuardarColores(academiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: Parameters<typeof api.guardarColores>[1]) => api.guardarColores(academiaId, datos),
+    onSuccess: (datos) => {
+      cliente.setQueryData(claveApariencia(academiaId), datos);
+    },
   });
 }
 

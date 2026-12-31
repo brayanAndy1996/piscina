@@ -460,6 +460,7 @@ const SOBRE_FIJO: ReadonlyMap<string, string> = new Map([
   ['configuracion', 'Configuración'],
   ['cupos_por_hora', 'Cupos por hora'],
   ['logo_academia', 'Logo de la academia'],
+  ['apariencia_academia', 'Colores de la academia'],
   ['qr_yape_academia', 'QR de Yape'],
   ['reporte', 'Inscripciones en línea'],
   ['auditoria', 'Auditoría'],

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aparienciaPublicaSchema } from './apariencia';
 import { sinControles, textoVisibleSchema } from './texto';
 
 /**
@@ -105,11 +106,13 @@ export type RespuestaListaAcademias = z.infer<typeof respuestaListaAcademiasSche
 
 /**
  * `GET /api/a/{nombreCorto}`: lo que cualquier visitante puede saber de una academia activa. Desde la 005, también su teléfono (el valor
- * efectivo de la configuración, o `null`; DR-4 de 003, D-22).
+ * efectivo de la configuración, o `null`; DR-4 de 003, D-22). Desde la 048, los colores que la academia tenga elegidos.
  */
 export const academiaPublicaSchema = z.strictObject({
   nombreCorto: z.string(),
   nombre: z.string(),
   telefono: z.string().nullable(),
+  /** Spec 048: solo si la academia tiene algo elegido, y dentro solo lo elegido. */
+  apariencia: aparienciaPublicaSchema.optional(),
 });
 export type AcademiaPublica = z.infer<typeof academiaPublicaSchema>;

@@ -6,6 +6,27 @@ z.config(z.locales.es());
 
 export { estadoCorreoSchema, type EstadoCorreo } from './correo';
 export { estadoComponenteSchema, respuestaSaludSchema, type RespuestaSalud } from './salud';
+// La apariencia por academia (spec 048).
+export {
+  aparienciaPublicaSchema,
+  COLOR_FONDO,
+  COLOR_POR_DEFECTO,
+  colorDeBotonesLegible,
+  colorDeEncabezadosLegible,
+  coloresDeAcademiaSchema,
+  coloresElegidosSchema,
+  colorSchema,
+  contraste,
+  CONTRASTE_MINIMO,
+  MENSAJE_COLOR_NO_SE_LEE,
+  respuestaAparienciaSchema,
+  tonoDeHover,
+  tonoLegibleMasCercano,
+  type AparienciaPublica,
+  type ColoresDeAcademia,
+  type ColoresElegidos,
+  type RespuestaApariencia,
+} from './apariencia';
 export { detallesValidacionSchema, errorApiSchema, type DetallesValidacion, type ErrorApi } from './error-api';
 export {
   academiaPublicaSchema,

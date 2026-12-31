@@ -1,7 +1,6 @@
 # 049 · Tareas
 
-Cada tarea indica su rol y los criterios de aceptación que cubre. Antes de T1: respuestas a P-1 y P-2 y aprobación de
-`spec.md`.
+Cada tarea indica su rol y los criterios de aceptación que cubre. `spec.md` aprobada el 30/12/2026, con P-1 y P-2 resueltas (D-47).
 
 ## Pruebas primero
 

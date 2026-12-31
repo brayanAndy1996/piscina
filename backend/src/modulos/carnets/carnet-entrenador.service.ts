@@ -11,7 +11,8 @@ import { ALMACEN_ARCHIVOS, type AlmacenArchivos } from '../../infraestructura/al
 import { tipoDeError } from '../../infraestructura/correo';
 import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
-import { leerFotoComoData, leerLogoParaCarnet } from '../alumnos';
+import { type ColoresDelCarnet, coloresDelCarnet, leerFotoComoData, leerLogoParaCarnet } from '../alumnos';
+import { leerApariencia } from '../apariencia/lectura';
 import { ESTADO_CON_CARNET, ROL_CON_CARNET } from './entrenador-con-carnet';
 import { entrenadorNoEncontrado } from './errores';
 import { GENERADOR_PDF_CARNET_ENTRENADOR, type GeneradorPdfCarnetEntrenador } from './generador-entrenador';
@@ -35,6 +36,8 @@ interface CarnetLeido {
   readonly carnet: CarnetDeEntrenador;
   /** Los bytes del logo de la academia, solo cuando se pidieron (el PDF). */
   readonly logo: Buffer | null;
+  /** Los colores del PDF: los de la academia cuando se pidieron; si no, los de por defecto. */
+  readonly colores: ColoresDelCarnet;
 }
 
 /**
@@ -63,8 +66,9 @@ export class CarnetEntrenadorService {
   /** El PDF del carnet: los datos se leen como en `leer` (la transacción ya terminó) y después se dibuja con el generador inyectado. */
   async pdf(academiaId: string, entrenadorId: string): Promise<Buffer> {
     const ahora = this.reloj.ahora();
-    const { carnet, logo } = await this.leerCarnet(academiaId, entrenadorId, true);
-    return this.generador.generar({ carnet, contenidoQr: carnet.qr?.contenido ?? null, generadoEn: ahora, logo });
+    const { carnet, logo, colores } = await this.leerCarnet(academiaId, entrenadorId, true);
+    const contenidoQr = carnet.qr?.contenido ?? null;
+    return this.generador.generar({ carnet, contenidoQr, generadoEn: ahora, logo, colores });
   }
 
   /** «Carnets de entrenadores»: los entrenadores activos por apellidos, con miniatura y si tienen QR. */
@@ -112,17 +116,19 @@ export class CarnetEntrenadorService {
     }
   }
 
-  private async leerCarnet(academiaId: string, entrenadorId: string, conLogo: boolean): Promise<CarnetLeido> {
+  private async leerCarnet(academiaId: string, entrenadorId: string, paraPdf: boolean): Promise<CarnetLeido> {
     // Un id que no es UUID no se consulta: el mismo 404 (criterio 5).
     if (!PATRON_UUID.test(entrenadorId)) throw entrenadorNoEncontrado();
     const leido = await this.baseDatos.conAcademia(academiaId, async (tx) => {
       const [fila] = await leerEntrenadoresParaCarnet(tx, [entrenadorId]);
       if (!fila) throw entrenadorNoEncontrado();
-      const filasDeLogo = conLogo
+      const filasDeLogo = paraPdf
         ? await tx.cliente.$queryRaw<{ clave: string }[]>`
             SELECT clave FROM logos_academia WHERE academia_id = ${tx.academiaId}::uuid AND clave IS NOT NULL`
         : [];
-      return { fila, claveDeLogo: filasDeLogo[0]?.clave ?? null };
+      // El color de los encabezados (spec 048, criterio 17), en la misma transacción que los datos del carnet.
+      const apariencia = paraPdf ? await leerApariencia(tx) : undefined;
+      return { fila, claveDeLogo: filasDeLogo[0]?.clave ?? null, apariencia };
     });
     const { fila } = leido;
 
@@ -130,6 +136,6 @@ export class CarnetEntrenadorService {
     const foto = await leerFotoComoData(this.almacen, this.registro, academiaId, fila.foto_clave, MENSAJE_DE_FOTO);
     const logo = await leerLogoParaCarnet(this.almacen, this.registro, academiaId, leido.claveDeLogo);
     const carnet = armarCarnetDeEntrenador(fila, foto);
-    return { carnet, logo };
+    return { carnet, logo, colores: coloresDelCarnet(leido.apariencia?.colorEncabezados) };
   }
 }

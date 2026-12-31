@@ -4,7 +4,8 @@
   D-29, D-42 punto 3; sección 2.1 (matriz de permisos).
 - **Ruta crítica:** sí, casi toda. Decide quién se puede inscribir antes de pagar, cruza el aislamiento entre academias
   (el Superadmin ve un conteo) y no debe tocar ningún pago ya hecho.
-- **Estado:** borrador. Falta la aprobación del responsable y las respuestas a P-1 y P-2.
+- **Estado:** **aprobada por Bryan el 30/12/2026**, con las propuestas a P-1 y P-2 (D-47). Se implementa después de la 047 y
+  la 048 (orden de la D-45).
 
 ## Objetivo
 
@@ -23,7 +24,7 @@ Todas usan «ahora» del reloj inyectable (`RELOJ`) y la zona America/Lima, nunc
 - **Reserva vigente de una persona nueva:** una matrícula `RESERVADA` de M o de un mes posterior, sin vencimiento (pago en
   verificación) o con vencimiento posterior a «ahora», de una persona `CLIENTE`.
 - **Lugares tomados:** la cantidad de personas distintas que son alumnos activos, o tienen una reserva vigente de persona
-  nueva, o tienen una matrícula `VIGENTE` de un mes posterior a M+1 y no están `INACTIVO` (esto último, según P-1). Solo
+  nueva, o tienen una matrícula `VIGENTE` de un mes posterior a M+1 y no están `INACTIVO` (esto último, D-47.1). Solo
   sirve para bloquear: no se muestra.
 - **Academia llena:** tiene límite y sus lugares tomados son iguales o mayores que el límite.
 - **Persona nueva:** quien envía el formulario y la 005 deja inscribir: un DNI nuevo, o un `CLIENTE` sin solicitud activa.
@@ -86,7 +87,7 @@ Todas usan «ahora» del reloj inyectable (`RELOJ`) y la zona America/Lima, nunc
      esperar ninguna tarea;
    - b) el `CLIENTE` con el comprobante en verificación;
    - c) el `CLIENTE` con una solicitud de varios meses: una persona, no una por mes;
-   - d) quien pagó y solo tiene meses posteriores a M+1 _(P-1)_.
+   - d) quien pagó y solo tiene meses posteriores a M+1 _(D-47.1)_.
 
    No cuentan la reserva de un alumno que renueva o regresa, la solicitud cancelada, la vencida ni la de pago rechazado.
 9. **Aislamiento del conteo.** Dadas las academias A (llena) y B (con lugar), con alumnos, reservas y límites distintos,
@@ -172,7 +173,7 @@ Todas usan «ahora» del reloj inyectable (`RELOJ`) y la zona America/Lima, nunc
   pasó. Si después se aprueba, no se bloquea (criterio 14).
 - **Solicitud de varios meses que empezó el mes anterior:** cuenta por sus meses de M en adelante.
 - **Confirmar un pago:** la persona pasa de reserva a activa en la misma transacción; los lugares tomados no cambian, salvo
-  P-1.
+  D-47.1.
 - **El día 1:** quien no renovó y solo tenía el mes anterior deja de contar a las 00:00 de Lima.
 - **«Liberar meses» (039, P-4):** la matrícula liberada deja de ser `VIGENTE` y deja de contar.
 - **Límite 1:** con un activo, el aviso es `COMPLETO`, sin pasar por `CERCA`.
@@ -261,12 +262,4 @@ Esquemas zod estrictos en `packages/contratos/src/limite-alumnos.ts`.
 
 ## Preguntas abiertas
 
-- **P-1. ¿Cuenta para bloquear quien ya pagó un mes lejano?** Alguien se inscribe en diciembre para marzo. Mientras no paga,
-  su reserva cuenta (D-45.6), pero al pagar dejaría de contar hasta febrero, porque D-45.5 mira solo este mes y el
-  siguiente. Con un límite de 150 podrían pagar 200 personas para marzo.
-  **Propuesta:** que siga contando para bloquear, sin sumarse en lo que se muestra. **Valor provisional:** la propuesta. Si
-  la respuesta es no, se quitan el criterio 8 d y la última parte de «Lugares tomados».
-- **P-2. ¿Qué es «reintentar un pago rechazado» (D-45.7)?** La persona puede reintentar en su misma solicitud, con su enlace o
-  en recepción, o llenar un formulario nuevo con el mismo DNI.
-  **Propuesta:** la garantía vale para la misma solicitud; un formulario nuevo cuenta como persona nueva. Con la academia
-  llena el formulario ni se abre y ofrece «Consulta tu solicitud», donde se reintenta. **Valor provisional:** la propuesta.
+Ninguna. P-1 y P-2 se resolvieron como se proponía (D-47).

@@ -4,7 +4,8 @@
 
 /**
  * La tabla «Catálogo» de la spec: operación, nombre en pantalla, tipo y si se ve el motivo. Actualizada por la 036b (criterios 24 y 28): suma sus dos
- * operaciones nuevas, `AUDITORIA_DESCARGADA` y `DATOS_ANTERIORES_CONSULTADOS`.
+ * operaciones nuevas, `AUDITORIA_DESCARGADA` y `DATOS_ANTERIORES_CONSULTADOS`. Actualizada por la 048a (spec 048-apariencia-academia, criterio 20): suma
+ * `COLORES_DE_ACADEMIA_CAMBIADOS`, del tipo Configuración. No se quitó ni se cambió nada más.
  */
 export type MotivoDelCatalogo = 'SI' | 'PANTALLA' | 'NO' | '-';
 export interface Operacion {
@@ -103,6 +104,7 @@ export const OPERACIONES: readonly Operacion[] = [
     ['LOGO_ACADEMIA_QUITADO', 'Quitó el logo'],
     ['QR_YAPE_ACTUALIZADO', 'Cambió el QR de Yape'],
     ['QR_YAPE_QUITADO', 'Quitó el QR de Yape'],
+    ['COLORES_DE_ACADEMIA_CAMBIADOS', 'Cambió los colores de la academia'],
   ]),
   ...de('Usuarios y contraseñas', [
     ['USUARIO_CREADO', 'Creó una cuenta'],

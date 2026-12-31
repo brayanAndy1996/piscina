@@ -17,6 +17,7 @@ export {
   generarPdfCarnetEntrenador,
 } from './pdf/carnet-pdf';
 export { responderConPdf } from './pdf/responder-pdf';
+export { type ColoresDelCarnet, coloresDelCarnet } from './pdf/tarjeta';
 export { exigirAlcanceDelCarnet } from './alcance';
 export { leerLogoParaCarnet } from './logo-para-carnet';
 export { leerFotoComoData } from './foto-como-data';

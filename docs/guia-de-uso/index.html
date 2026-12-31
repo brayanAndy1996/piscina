@@ -1285,6 +1285,7 @@ npm ci</code></pre>
     <li><strong>El resumen de tu rol:</strong> debajo de tu panel. La secretaria y el administrador ven su caja de hoy, los comprobantes por verificar y las solicitudes activas, cada uno con un enlace a su pantalla. El administrador ve además, arriba de ese resumen, los <a href="#indicadores-de-la-academia">indicadores de la academia</a>. El entrenador ve sus clases de hoy, y el alumno, su carnet y su mensualidad.</li>
     <li><strong>El menú:</strong> las opciones que tu rol puede usar. Para abrir una pantalla, elige su opción. Dónde queda el menú en cada ancho está en <a href="#como-leer">Cómo leer esta guía</a>.</li>
   </ol>
+  <div class="consejo"><p>Los botones, los enlaces y la opción activa del menú usan el color de los botones de tu academia, y la franja de arriba usa el color de los encabezados. Si la plataforma no eligió colores, son los de siempre. Ver <a href="#apariencia-de-la-academia">Colores de la academia</a>.</p></div>
   <figure class="maqueta">
     <div class="maqueta-barra">/panel</div>
     <div class="maqueta-cuerpo">
@@ -1388,7 +1389,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Tras varios intentos fallidos la cuenta se bloquea: «La cuenta está bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.» Aquí el tiempo es fijo, no se configura.</p></div>
 
   <h3>Ver las academias</h3>
-  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>. Cada fila tiene el botón <kbd>Enlaces</kbd>, que se explica en <a href="#enlaces-de-la-academia">Enlaces de la academia</a>.</p>
+  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>. Cada fila tiene el botón <kbd>Enlaces</kbd>, que se explica en <a href="#enlaces-de-la-academia">Enlaces de la academia</a>, y, si la academia está activa, el botón <kbd>Apariencia</kbd>, para elegir sus colores (<a href="#apariencia-de-la-academia">Colores de la academia</a>).</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/plataforma/academias</div>
     <div class="maqueta-cuerpo">
@@ -1396,7 +1397,7 @@ npm ci</code></pre>
       <div class="m-fila"><span class="m-boton">Nueva academia</span></div>
       <table class="m-tabla">
         <tr><th>Academia</th><th>Estado</th><th>Acciones</th></tr>
-        <tr><td>Delfines<br>delfines · Creada el 02/11/2026</td><td><span class="m-estado ok">Activa</span></td><td><span class="m-boton suave">Enlaces</span> <span class="m-boton suave">Administradores</span> <span class="m-boton suave">Suspender</span></td></tr>
+        <tr><td>Delfines<br>delfines · Creada el 02/11/2026</td><td><span class="m-estado ok">Activa</span></td><td><span class="m-boton suave">Enlaces</span> <span class="m-boton suave">Administradores</span> <span class="m-boton suave">Apariencia</span> <span class="m-boton suave">Suspender</span></td></tr>
         <tr><td>Tiburones<br>tiburones · Creada el 05/11/2026<br>Suspendida el 20/11/2026. Motivo: Falta de pago de la suscripción</td><td><span class="m-estado pend">Suspendida</span></td><td><span class="m-boton suave">Enlaces</span> <span class="m-boton suave">Administradores</span> <span class="m-boton">Reactivar</span></td></tr>
       </table>
     </div>
@@ -1513,6 +1514,34 @@ npm ci</code></pre>
     <li>Haz clic en <kbd>Reactivar academia</kbd>.</li>
   </ol>
 
+  <h3 id="apariencia-de-la-academia">Colores de la academia («Apariencia»)</h3>
+  <p>Cada academia activa puede tener dos colores que elige el Superadmin: el de los <strong>botones</strong> (los botones principales, los enlaces, la opción activa del menú y el anillo de foco) y el de los <strong>encabezados</strong> (la franja de arriba del panel y de las páginas de la academia, y el encabezado del carnet). Si no elige ninguno, la academia usa el azul verdoso de siempre (aqua profundo). Los colores no cambian el texto, el fondo ni los botones secundarios o de peligro.</p>
+  <ol class="pasos">
+    <li>En la fila de la academia activa, haz clic en <kbd>Apariencia</kbd>. Se abre «Apariencia de Delfines» con dos campos: <kbd>Color de los botones</kbd> y <kbd>Color de los encabezados</kbd>.</li>
+    <li>En cada campo, elige el color con el selector del navegador o escribe su código, por ejemplo <code>#0b7a7e</code>. Mientras no tenga uno elegido, dice <strong>Por defecto</strong>.</li>
+    <li>Mira la <strong>Vista previa</strong>: el encabezado de un carnet con el nombre de la academia, un botón, el mismo botón con el cursor encima, un enlace y la opción activa del menú.</li>
+    <li>Haz clic en <kbd>Guardar colores</kbd>. Aparece «Colores guardados.». Si el color no se lee, elige uno más oscuro o pulsa <kbd>Usar un tono más oscuro</kbd>.</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Plataforma → Apariencia de Delfines</div>
+    <div class="maqueta-cuerpo">
+      <h5>Apariencia de Delfines</h5>
+      <div class="m-fila">
+        <label class="m-campo"><span>Color de los botones</span><span>#0b7a7e</span></label>
+        <label class="m-campo"><span>Color de los encabezados</span><span>Por defecto</span></label>
+      </div>
+      <p>Con este color el texto no se lee. Elige uno más oscuro.</p>
+      <div class="m-fila"><span class="m-boton suave">Usar un tono más oscuro</span></div>
+      <div class="m-fila"><span class="m-boton suave">Cerrar</span> <span class="m-boton suave">Restablecer</span> <span class="m-boton suave">Guardar colores</span></div>
+    </div>
+    <figcaption>Con un color que no se lee, «Guardar colores» queda desactivado. «Restablecer» vuelve los dos a «Por defecto», y se aplica al guardar.</figcaption>
+  </figure>
+  <ul>
+    <li>Una academia suspendida no muestra el botón <kbd>Apariencia</kbd>: reactívala para cambiar sus colores.</li>
+    <li>El administrador y el resto del personal no eligen colores ni los ven en <strong>Configuración</strong>.</li>
+    <li>Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso. Todavía no trae las imágenes de fondo, que llegan con la 048b.</li>
+  </ul>
+
   <h3>Qué NO ve el Superadmin</h3>
   <div class="regla"><p>El Superadmin solo ve lo que necesita para administrar las academias: nombre, nombre corto, estado, fechas, motivo de suspensión y la lista de administradores con su DNI y nombre. <strong>No ve</strong> alumnos, solicitudes, pagos, caja, asistencia, planes ni el personal de la academia, salvo sus administradores. Los datos de cada academia son privados de esa academia.</p></div>
 
@@ -1528,6 +1557,10 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «La academia está suspendida. Reactívala para gestionar a sus administradores.»?</summary><div><p>No se pueden crear ni restablecer administradores de una academia suspendida. Reactívala primero y vuelve a intentarlo.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «Ya existe una cuenta con ese DNI en esta academia.»?</summary><div><p>Ese DNI ya tiene una cuenta. Revisa que lo hayas escrito bien o usa a otra persona.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La academia no existe.» o «El administrador ya no existe.»?</summary><div><p>La lista está desactualizada. Cierra la ventana y recarga la página.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Con este color el texto no se lee. Elige uno más oscuro.»?</summary><div><p>Con ese color, el texto no se lee bien. Los encabezados llevan texto blanco encima; los botones también llevan texto blanco, y el color de los botones sirve además para los enlaces sobre el fondo de la página. Elige un tono más oscuro o pulsa <kbd>Usar un tono más oscuro</kbd>.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Revisa los colores e inténtalo de nuevo.»?</summary><div><p>El servidor no aceptó los colores: alguno no tiene la forma de <code>#</code> y seis dígitos (por ejemplo, <code>#0b7a7e</code>), o no se lee. Revisa los dos campos. Los nombres de color, como «rojo», no se aceptan.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La academia está suspendida. Reactívala para cambiar su apariencia.»?</summary><div><p>Una academia suspendida no admite cambios de colores. Reactívala y vuelve a intentarlo.</p></div></details>
+  <details class="faq"><summary>¿Por qué no aparece el botón «Apariencia»?</summary><div><p>Porque la academia está suspendida. Reactívala para verlo.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -1649,6 +1682,8 @@ npm ci</code></pre>
   </ol>
   <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el símbolo de Mybra Tech, también en el carnet de la pantalla, y «Mybra Tech» deja de aparecer al pie de las páginas. El ticket impreso sale sin logo, como antes. El PDF del carnet sale con el símbolo de Mybra Tech en el encabezado del frente, y sin dorso (ver <a href="#carnet">Carnet digital con QR</a>).</p>
   <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el frente del PDF del carnet, de 7,5 mm, y en su dorso, de 26 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
+
+  <div class="consejo"><p>Los colores de tu academia no se cambian aquí: los elige la plataforma (el Superadmin), y se ven en el panel, en las páginas de inscripción e ingreso y en el encabezado del carnet. Ver <a href="#plataforma">Plataforma</a>.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>
@@ -3904,7 +3939,7 @@ npm ci</code></pre>
   <h3>Ver y descargar el carnet de un alumno</h3>
   <ol class="pasos">
     <li>Abre al alumno desde <span class="ruta">Menú → Alumnos y carnets</span> (mira <a href="#alumnos">Alumnos y ficha</a>), o elige <kbd>Acciones → Ver carnet</kbd> en su fila de la lista.</li>
-    <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia. Si la academia tiene logo, aparece a la izquierda de ese nombre.</li>
+    <li>El carnet aparece arriba, con el título «Carnet de alumno» y el nombre de la academia. Si la academia tiene logo, aparece a la izquierda de ese nombre. Su encabezado lleva el color de los encabezados que eligió la plataforma para tu academia (si no eligió ninguno, el de siempre).</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd>. El botón dice «Preparando el PDF…» unos segundos.</li>
     <li>Imprime el PDF en papel y entrégalo al alumno.</li>
   </ol>
@@ -4547,7 +4582,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Tu QR es tuyo: no lo compartas. Si lo perdiste o lo mostraste a otra persona, pide a recepción que lo cambie. El anterior deja de servir, y tú no puedes cambiarlo desde tu cuenta.</p></div>
 
   <h3 id="mi-carnet-entrenador">Ver tu carnet («Mi carnet»)</h3>
-  <p>Tu carnet tiene la academia, «Carnet de entrenador», tu foto (o «Foto pendiente»), tu nombre, tu DNI, «Entrenador» y tu QR, grande. Lo abres desde tu inicio, con el botón <kbd>Ver mi carnet</kbd>, que está debajo de tu QR, junto a <kbd>Ver mi asistencia</kbd>. No está en el menú, que sigue con sus cuatro opciones. No tiene nivel, estado, plan, horario ni vigencia.</p>
+  <p>Tu carnet tiene la academia, «Carnet de entrenador», tu foto (o «Foto pendiente»), tu nombre, tu DNI, «Entrenador» y tu QR, grande. Lo abres desde tu inicio, con el botón <kbd>Ver mi carnet</kbd>, que está debajo de tu QR, junto a <kbd>Ver mi asistencia</kbd>. No está en el menú, que sigue con sus cuatro opciones. No tiene nivel, estado, plan, horario ni vigencia. El encabezado de la tarjeta tiene el color de los encabezados de tu academia.</p>
   <ol class="pasos">
     <li>Entra a tu inicio y haz clic en <kbd>Ver mi carnet</kbd>. Se abre la página «Mi carnet».</li>
     <li>Haz clic en <kbd>Descargar PDF</kbd> para tenerlo en papel. Sale como el de recepción: la hoja con el frente (y el dorso, si la academia tiene logo), para recortar y plastificar. Para imprimirlo, sigue <a href="#imprimir-carnet">Imprimir el carnet y plastificarlo</a>.</li>

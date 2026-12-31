@@ -1432,6 +1432,27 @@ Para probarla, con `npm run dev` encendido y los datos de ejemplo de `delfines`,
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/carnet-entrenador.spec.ts`, que siembra su propia academia.
 
+## Después de traer la historia 048a
+
+La 048a trae los colores de cada academia. Los elige solo el Superadmin, en la lista de academias, con el botón **Apariencia** (ver «Probar los colores de cada academia»). Sin colores elegidos, la academia se ve como antes, salvo dos cosas que cambian en todas: la franja de 8 px de arriba del panel y de las páginas de la academia, que sale en aqua profundo (`#0b7a7e`), y la marca de la opción activa del menú, que pasa del aqua más claro (`#2ec4c6`) a aqua profundo. Tiene **una migración nueva**, `20261231140000_apariencias_academia`, que crea la tabla `apariencias_academia` (una fila por academia que eligió colores). **No cambia ni borra ninguna fila**: ninguna academia tiene colores al migrar. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 047a, sigue primero «Después de traer la historia 047a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma, porque `schema.prisma` tiene la tabla nueva.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas, y revisa los privilegios del rol de la aplicación con la lista de `scripts/lib/rol-app.mjs`, que ya incluye la tabla nueva. Si prefieres solo las migraciones, `npm run db:migrar` y `npm run db:migrar:pruebas` las aplican, sin la semilla.
+- Si la migración dice «Falta el rol aquagestion_app», ejecuta `npm run db:crear` (o `npm run db:preparar`) y vuelve a intentarlo. Está explicado en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido, sigue «Probar los colores de cada academia».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/apariencia.spec.ts`, que siembra sus propias academias y deja la academia A sin colores al terminar.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2152,6 +2173,39 @@ Desde la 047a, cada entrenador tiene su carnet, con su foto y su QR, y recepció
 13. Para quitar el logo, sigue el paso 5 de "Probar el logo de la academia". La hoja vuelve a salir con solo el frente.
 
 Esta sección no está probada en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla y del PDF, y la suite automática corre en la nube y en la integración continua. Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar los colores de cada academia
+
+Desde la 048a, el Superadmin elige dos colores para cada academia: el de los botones y el de los encabezados. El de los botones se ve en los botones principales, los enlaces y la opción activa del menú; el de los encabezados, en la franja de arriba y en el encabezado del carnet, en pantalla y en el PDF. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, pulsa **Cerrar sesión** entre un paso y otro cuando cambies de cuenta.
+
+**Elegir los colores, como Superadmin**
+
+1. Entra a **http://localhost:5173/plataforma/ingresar** con tu superadmin (ver «Entrar a la plataforma y crear una academia de prueba»). Llegas a **Academias**.
+2. En la fila de **Delfines**, pulsa **Apariencia**. Se abre «Apariencia de Academia de Natación Los Delfines». Cada color dice **Por defecto** mientras no tenga uno elegido.
+3. En **Color de los encabezados**, escribe `#dc2626`. Se acepta, porque se lee con texto blanco.
+4. En **Color de los botones**, escribe también `#dc2626`. No se acepta: aparece «Con este color el texto no se lee. Elige uno más oscuro.» y **Guardar colores** queda desactivado. Pulsa **Usar un tono más oscuro**: el campo pasa al tono más parecido que sí se lee.
+5. Mira la **Vista previa**: el encabezado de un carnet de alumno con el nombre de la academia, un **Botón**, el mismo botón con el cursor encima, un **Enlace de ejemplo** y la **Opción activa del menú**. Muestra el nombre de la academia y el símbolo de Mybra Tech, pero no su logo ni sus datos internos.
+6. Pulsa **Guardar colores**. Aparece «Colores guardados.».
+7. Pulsa **Cerrar** y mira la fila de **Tiburones**: su **Apariencia** sigue con **Por defecto**. Lo que guardas en una academia no cambia la otra.
+
+**Ver los colores en la academia**
+
+8. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. La primera vez, cambia la contraseña, como en «Entrar como usuario de una academia». Verás la franja de arriba en rojo (`#dc2626`), y los botones principales, los enlaces y la opción activa del menú con el color de los botones que guardaste, con el tono que te puso la página.
+9. Abre **http://localhost:5173/a/delfines/inscripcion** (no hace falta sesión): lleva los mismos colores.
+10. Cierra sesión y entra como Mario (`10000003`). En su inicio, pulsa **Ver mi carnet**: el encabezado de la tarjeta sale en rojo, con el texto blanco. Pulsa **Descargar PDF**: el encabezado del frente sale en el mismo color. Como la academia de ejemplo no tiene logo, la hoja sale solo con el frente.
+11. Cierra sesión y entra como la alumna Andrea (`20000008`), con el cambio de contraseña la primera vez. En su inicio, el **Carnet digital** tiene el encabezado en rojo. (Diego, `10000004`, no tiene ficha de alumno en los datos de ejemplo, así que no sirve para esta prueba.)
+
+**Restablecer**
+
+12. Como Superadmin, pulsa **Apariencia** en la fila de **Delfines**, pulsa **Restablecer** y luego **Guardar colores**. Aparece «Colores guardados.». **Restablecer** solo cambia lo que ves en el diálogo: no se aplica hasta que guardas. Al volver a entrar, Delfines se ve como antes.
+
+**Lo que no cambia**
+
+- Una academia **suspendida** no muestra el botón **Apariencia**: reactívala para cambiar sus colores.
+- El administrador y el resto del personal no eligen colores ni los ven en **Configuración**: solo los elige el Superadmin.
+- Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso, que siguen como antes. Las imágenes de fondo llegan con la 048b.
+
+Esta sección no se ha probado todavía en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática cubre estos pasos (`e2e/pruebas/apariencia.spec.ts`). Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar la foto desde el panel
 
