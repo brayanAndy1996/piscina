@@ -28,6 +28,7 @@
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): se suman los sembradores de `public.qr_entrenadores`, `public.asistencias_entrenador` y `public.faltas_entrenador`, para que la prueba de RLS de todas las tablas las cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 047a (spec 047-carnets, criterios 1 y 6 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 30/12/2026; D-44 punto 2): se suma el sembrador de `public.fotos_entrenadores`, para que la prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): se suma el sembrador de `public.apariencias_academia` (una fila con los dos colores), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
+// Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): se suma el sembrador de `public.fondos_academia` (la imagen de escritorio, con una versión nueva en cada llamada), para que la misma prueba de RLS de todas las tablas la cubra. No se quitó ni se cambió nada más.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { ejecutarComo } from './base-datos';
 import { ejecutarTransaccion, filaPagoValida, insertarPago, sentenciasDelPagoDeSoporte } from './pagos';
@@ -823,6 +824,18 @@ export const SEMBRADORES_POR_TABLA: Readonly<Record<string, Sembrador>> = {
       `INSERT INTO public.fotos_entrenadores (academia_id, entrenador_id, clave, version, actualizado_en, actualizado_por)
        VALUES ($1::uuid, $2::uuid, $3, $4::uuid, TIMESTAMPTZ '2027-03-01 09:00:00-05', $2::uuid)`,
       [academiaId, entrenadorId, `academias/${academiaId}/entrenadores/${entrenadorId}/foto-${version}.jpg`, version],
+      { academiaId },
+    );
+  },
+  // Historia 048b, criterio 21: el fondo de la academia (una fila por academia y forma: cada llamada la crea o cambia su imagen).
+  'public.fondos_academia': async (academiaId) => {
+    const version = randomUUID();
+    await ejecutarComo(
+      'propietario',
+      `INSERT INTO public.fondos_academia (academia_id, forma, clave, version, ancho, alto, bytes, actualizado_en)
+       VALUES ($1::uuid, 'escritorio', $2, $3, 1920, 1080, 4096, TIMESTAMPTZ '2026-12-31 10:00:00-05')
+       ON CONFLICT (academia_id, forma) DO UPDATE SET clave = EXCLUDED.clave, version = EXCLUDED.version`,
+      [academiaId, `academias/${academiaId}/fondos/escritorio-${version}.jpg`, version],
       { academiaId },
     );
   },

@@ -37,6 +37,7 @@
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
 // Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): la lista exacta suma `apariencias_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): la lista exacta suma `fondos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -358,6 +359,10 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('apariencias_academia', null, 'SELECT'),
   efectivo('apariencias_academia', null, 'INSERT'),
   efectivo('apariencias_academia', null, 'UPDATE'),
+  // Historia 048b, criterio 21: `fondos_academia` (una fila por academia y forma que se crea y se actualiza; SELECT, INSERT y UPDATE de la tabla entera, sin DELETE).
+  efectivo('fondos_academia', null, 'SELECT'),
+  efectivo('fondos_academia', null, 'INSERT'),
+  efectivo('fondos_academia', null, 'UPDATE'),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {
