@@ -244,6 +244,8 @@ describe('peticiones del inicio (criterio 57)', () => {
         [
           'GET /api/cajas/actual',
           ...(rol === 'ADMIN' ? ['GET /api/dashboard'] : []),
+          // spec 049, criterio 20: el consumo del límite de alumnos, para los dos.
+          'GET /api/limite-alumnos',
           'GET /api/mi-academia',
           'GET /api/pagos/pendientes',
           'GET /api/sesion',

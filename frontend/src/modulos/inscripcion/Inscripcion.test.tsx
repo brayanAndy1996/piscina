@@ -88,6 +88,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     mes: '2026-11',
     hoy: '2026-11-20',
     mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
+    recibeInscripciones: true,
     planes: [PLAN_2, PLAN_3],
     horas: HORAS,
     consentimientos: {
@@ -2062,5 +2063,63 @@ describe('un cobro de tres meses en el formulario (039b, criterios 18 y 21)', ()
     expect(
       await screen.findByText('Se llenó: Lunes 17:00 a 18:00 (diciembre de 2026 y enero de 2027). Elige otra opción.'),
     ).toBeInTheDocument();
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+
+describe('Inscripciones cerradas por el límite de alumnos (049, criterios 22 y 23)', () => {
+  const CERRADAS = 'Por ahora no recibimos inscripciones nuevas.';
+  const CERRADAS_RECEPCION = 'La academia llegó a su límite de alumnos. Pide la ampliación a Mybra Tech.';
+  const conCerradas = (extra: Record<string, unknown> = {}) => ({
+    [GET_OFERTA]: () => ({ estado: 200, cuerpo: oferta({ recibeInscripciones: false, ...extra }) }),
+  });
+
+  it('al abrir no muestra los pasos, sino el aviso, el teléfono y los enlaces', async () => {
+    servidor(conCerradas());
+    mostrar('/a/delfines/inscripcion');
+    expect(await screen.findByText(CERRADAS)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: PRIMER_PASO })).not.toBeInTheDocument();
+    // El de la cabecera y el del aviso.
+    expect(screen.getAllByRole('link', { name: TELEFONO })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Consulta tu solicitud' })).toHaveAttribute(
+      'href',
+      '/a/delfines/solicitud',
+    );
+    expect(screen.getByRole('link', { name: 'Ingresar' })).toHaveAttribute('href', '/a/delfines/ingresar');
+  });
+
+  it('sin teléfono configurado manda a recepción', async () => {
+    servidor(conCerradas({ academia: { nombre: NOMBRE, telefono: null } }));
+    mostrar('/a/delfines/inscripcion');
+    expect(await screen.findByText('Acércate a recepción.')).toBeInTheDocument();
+  });
+
+  it('con sesión de recepción dice que pida la ampliación y enlaza al panel', async () => {
+    servidor({ ...conCerradas(), 'GET /api/sesion': () => ({ estado: 200, cuerpo: sesionDe('SECRETARIA') }) });
+    mostrar('/a/delfines/inscripcion');
+    expect(await screen.findByText(CERRADAS_RECEPCION)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ir al panel' })).toHaveAttribute('href', '/panel');
+    expect(screen.queryByRole('link', { name: 'Ingresar' })).not.toBeInTheDocument();
+  });
+
+  it('si se llenó mientras tanto, al enviar muestra el mismo aviso y conserva lo escrito y la clave', async () => {
+    let llena = true;
+    const api = servidor({
+      [POST_ENVIO]: () => (llena ? error('INSCRIPCIONES_CERRADAS', 409) : { estado: 201, cuerpo: CREADA }),
+    });
+    const user = await abrir();
+    await llegarAlResumen(user);
+    await aceptarYEnviar(user);
+    expect(await screen.findByText(CERRADAS)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Resumen y confirmación' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Acepto el deslinde de responsabilidad/)).toBeChecked();
+    // El borrador sigue guardado (se escribe con una pequeña espera).
+    await waitFor(() => expect(sessionStorage.length).toBeGreaterThan(0));
+
+    llena = false;
+    await user.click(screen.getByRole('button', { name: 'Enviar inscripción' }));
+    expect(await screen.findByText('AQ-7F3K9X')).toBeInTheDocument();
+    expect(cuerpoDeEnvio(api, 1).claveIdempotencia).toBe(cuerpoDeEnvio(api, 0).claveIdempotencia);
   });
 });

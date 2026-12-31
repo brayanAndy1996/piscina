@@ -4,6 +4,7 @@ import { ESTILO_BOTON } from '../../componentes/ui';
 import { alcanceDe } from '../../lib/permisos';
 import { AvisoDeCuenta } from '../cuenta/AvisoDeCuenta';
 import { IndicadoresDeLaAcademia } from '../dashboard/IndicadoresDeLaAcademia';
+import { ConsumoDeAlumnos } from '../limite-alumnos/ConsumoDeAlumnos';
 import { PanelDelAlumno } from '../panel-alumno/PanelDelAlumno';
 import { InicioDelEntrenador } from '../panel-entrenador/InicioDelEntrenador';
 import { MiQr } from '../panel-entrenador/MiQr';
@@ -50,6 +51,9 @@ export function PaginaPanel() {
           </Link>
         </div>
       </section>
+
+      {/* El consumo del límite, antes de las cifras (049, criterio 20); el componente no se muestra a quien no inscribe ni cobra. */}
+      <ConsumoDeAlumnos />
 
       {verIndicadores ? <IndicadoresDeLaAcademia /> : null}
 

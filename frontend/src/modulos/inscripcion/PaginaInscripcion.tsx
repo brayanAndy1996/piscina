@@ -57,6 +57,7 @@ import {
   textosActualizadosDe,
 } from './errores';
 import { IndicadorDeAvance } from './IndicadorDeAvance';
+import { InscripcionesCerradas } from './InscripcionesCerradas';
 import {
   claveDeLosTotales,
   useCotizar,
@@ -85,7 +86,7 @@ export function PaginaInscripcion() {
   const { nombreCorto = '' } = useParams();
   return (
     <MarcoPublico nombreCorto={nombreCorto} ancho="amplio">
-      <ContenidoInscripcion nombreCorto={nombreCorto} />
+      <ContenidoInscripcion key={nombreCorto} nombreCorto={nombreCorto} />
     </MarcoPublico>
   );
 }
@@ -93,6 +94,10 @@ export function PaginaInscripcion() {
 function ContenidoInscripcion({ nombreCorto }: { nombreCorto: string }) {
   // La oferta del mes en curso trae los planes con sus meses (que no dependen de la racha), la academia, la fecha de hoy y los textos.
   const oferta = useFormularioInscripcion(nombreCorto, null);
+  // Con la academia llena no se muestran los pasos (049, criterio 22). Una vez abiertos no se desmontan aunque una oferta nueva diga que se
+  // llenó: lo dirá el envío, sin perder lo escrito (criterio 23).
+  const [conPasos, setConPasos] = useState(false);
+  if (!conPasos && oferta.data?.recibeInscripciones === true) setConPasos(true);
 
   if (oferta.data === undefined) {
     if (oferta.isPending) {
@@ -100,15 +105,39 @@ function ContenidoInscripcion({ nombreCorto }: { nombreCorto: string }) {
     }
     return <ErrorDeCarga error={oferta.error} reintentar={() => void oferta.refetch()} />;
   }
+  if (!conPasos) {
+    return <FormularioCerrado nombreCorto={nombreCorto} telefono={oferta.data.academia.telefono} />;
+  }
   return (
     <Asistente
-      key={nombreCorto}
       nombreCorto={nombreCorto}
       oferta={oferta.data}
       recargarOfertaDelMes={async () => {
         await oferta.refetch();
       }}
     />
+  );
+}
+
+/** La página al abrirla con la academia llena: el aviso y los enlaces que siguen sirviendo (049, criterio 22). */
+function FormularioCerrado({ nombreCorto, telefono }: { nombreCorto: string; telefono: string | null }) {
+  const esRecepcion = useEsRecepcion(nombreCorto);
+  const base = `/a/${encodeURIComponent(nombreCorto)}`;
+  return (
+    <div className="space-y-4">
+      <h1 className="titulo-pagina">Inscripción</h1>
+      <InscripcionesCerradas telefono={telefono} esRecepcion={esRecepcion} />
+      <div className="flex flex-wrap gap-x-5 gap-y-1">
+        <Link to={`${base}/solicitud`} className={ESTILO_ENLACE}>
+          Consulta tu solicitud
+        </Link>
+        {esRecepcion ? null : (
+          <Link to={`${base}/ingresar`} className={ESTILO_ENLACE}>
+            Ingresar
+          </Link>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -149,6 +178,8 @@ interface DetalleDeError {
   conConsulta: boolean;
   /** `SIN_CLASES_EN_EL_MES`: `texto` es el de la API y lo que se dice se arma al pintar, con los meses al día. */
   sinClases?: boolean;
+  /** `INSCRIPCIONES_CERRADAS`: en lugar de `texto` se ve el mismo aviso que al abrir (049, criterio 23). */
+  cerradas?: boolean;
 }
 
 /** Lo que se dice cuando una oferta nueva deja sin valor algo de lo elegido después de haberlo elegido. */
@@ -613,6 +644,12 @@ function Asistente({
       });
       return;
     }
+    if (esErrorDeApi(falla, 409, 'INSCRIPCIONES_CERRADAS')) {
+      // Lo escrito, el borrador y la clave de envío se quedan: el botón sirve para intentarlo de nuevo (049, criterio 23).
+      setAviso(null);
+      setError({ texto: falla.message, conConsulta: false, cerradas: true });
+      return;
+    }
     if (esErrorDeApi(falla, 409, 'DNI_YA_REGISTRADO')) {
       setError({ texto: `${falla.message}${telefono}`, conConsulta: true });
       return;
@@ -898,7 +935,9 @@ function Asistente({
           />
         ) : null}
 
-        {error ? (
+        {error?.cerradas ? (
+          <InscripcionesCerradas telefono={telefonoAcademia} esRecepcion={esRecepcion} />
+        ) : error ? (
           <div className="space-y-2">
             <Alerta>{error.sinClases ? textoSinClasesEnElMes(error.texto) : error.texto}</Alerta>
             {error.conConsulta ? (

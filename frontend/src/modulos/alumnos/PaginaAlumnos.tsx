@@ -27,6 +27,7 @@ import { SIN_ENTRENADOR } from '../../lib/entrenador';
 import { capitalizar, formatearMes } from '../../lib/fechas';
 import { erroresPorCampo, mensajeGeneral } from '../../lib/errores';
 import { DialogoDescargarCarnets } from '../carnet/DialogoDescargarCarnets';
+import { ConsumoDeAlumnos } from '../limite-alumnos/ConsumoDeAlumnos';
 import { useAlPerderSesion } from '../sesion/hooks';
 import { RequierePermiso } from '../sesion/RequierePermiso';
 import type { AvisoDeLaLista } from './AccionesDeLaFila';
@@ -187,6 +188,7 @@ function ContenidoAlumnos() {
         filtra por estado, nivel, mensualidad o foto, y usa «Acciones» para ver el carnet, renovar o abrir su ficha.
         Elige una clase para ver quiénes tienen su cupo en ella.
       </p>
+      <ConsumoDeAlumnos />
       <div className="flex flex-wrap gap-3">
         <button type="button" onClick={() => setDescargando(true)} className={ESTILO_BOTON.secundario}>
           Descargar carnets

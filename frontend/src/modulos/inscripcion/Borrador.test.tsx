@@ -44,6 +44,7 @@ function oferta(extra: Record<string, unknown> = {}) {
     mes: '2026-11',
     hoy: '2026-11-20',
     mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
+    recibeInscripciones: true,
     planes: [PLAN_2, PLAN_3],
     horas: [hora(1, '17:00'), hora(3, '17:00'), hora(1, '18:00'), hora(3, '18:00')],
     consentimientos: {
