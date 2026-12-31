@@ -308,7 +308,9 @@ describe('el conteo de alumnos del límite (criterios 6 a 9)', () => {
       await exigirTomados(ctx, A(), 1);
       expect(await activos()).toBe(0);
 
-      const aprobacion = await ctx.http.post(rutaAprobacion(cliente.pagoId), {}, { cookie: admin() });
+      // Aprueba quien tiene la caja abierta: un Yape entra a la caja de quien lo verifica (D-39).
+      const { secretaria } = cookiesDePagos(e, ctx.reloj.ahora());
+      const aprobacion = await ctx.http.post(rutaAprobacion(cliente.pagoId), {}, { cookie: secretaria });
 
       expect(aprobacion.status, aprobacion.texto).toBe(200);
       await exigirTomados(ctx, A(), 1);
