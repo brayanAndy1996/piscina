@@ -320,7 +320,8 @@ describe('criterios 24 y 25: la imagen de fondo que se acepta y la que se guarda
       expect(respuesta.status, respuesta.texto).toBe(200);
       const fila = await leerFondo(esc.e.A.id, 'escritorio');
       expect(fila?.clave).toMatch(patronDeClaveDeFondo(esc.e.A.id, 'escritorio'));
-      expect(fila?.clave).not.toMatch(/mia|secreto|\.\./);
+      // El prefijo fijo `academias/` contiene «mia»: se busca lo enviado en todo lo que va después.
+      expect((fila?.clave as string).replace(/^academias\//, '')).not.toMatch(/mia|secreto|\.\./);
       expect(archivosDeFondo(ctx.raiz, esc.e.A.id)).toEqual([fila?.clave]);
       expect(archivosDeFondo(ctx.raiz, esc.e.B.id)).toEqual([]);
     });

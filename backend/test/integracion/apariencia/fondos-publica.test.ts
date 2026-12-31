@@ -225,19 +225,38 @@ describe('criterios 30 y 31: la dirección pública de los fondos', () => {
       await sembrarFondo(ctx.raiz, esc.e.A.id, 'escritorio', { jpeg: jpegA });
       const antes = await instantanea(ctx, esc.e);
 
+      // Sin cuerpo o con JSON, 404. Con una imagen, el 400 del criterio 74 de 001 (solo cuerpos JSON), como en
+      // cualquier ruta de /api: la dirección pública no admite subidas.
+      const peticiones = [
+        { nombre: 'sin cuerpo', extra: {}, estado: 404 },
+        {
+          nombre: 'con JSON',
+          extra: { cuerpo: Buffer.from('{}'), headers: { 'content-type': 'application/json' } },
+          estado: 404,
+        },
+        {
+          nombre: 'con una imagen',
+          extra: { cuerpo: pngNegro(100, 100), headers: { 'content-type': 'image/png' } },
+          estado: 400,
+        },
+      ];
+
       for (const metodo of ['POST', 'PUT', 'PATCH', 'DELETE']) {
         for (const opciones of [{}, { cookie: esc.cookies.admin }, { cookie: esc.cookies.superadmin }]) {
-          const cuerpo = { cuerpo: pngNegro(100, 100), headers: { 'content-type': 'image/png' } };
-          const inexistente = await pedirLogo(ctx, metodo, '/api/a/academia-a/fondo-no-existe', {
-            ...opciones,
-            ...cuerpo,
-          });
-          const respuesta = await pedirLogo(ctx, metodo, rutaFondoPublico('academia-a', 'escritorio'), {
-            ...opciones,
-            ...cuerpo,
-          });
-          expect(respuesta.status, `${metodo} ${JSON.stringify(opciones)}`).toBe(404);
-          expect(respuesta.status).toBe(inexistente.status);
+          for (const { nombre, extra, estado } of peticiones) {
+            const inexistente = await pedirLogo(ctx, metodo, '/api/a/academia-a/fondo-no-existe', {
+              ...opciones,
+              ...extra,
+            });
+            const respuesta = await pedirLogo(ctx, metodo, rutaFondoPublico('academia-a', 'escritorio'), {
+              ...opciones,
+              ...extra,
+            });
+            const caso = `${metodo} ${nombre} ${JSON.stringify(opciones)}`;
+            expect(respuesta.status, caso).toBe(estado);
+            expect(respuesta.status, caso).toBe(inexistente.status);
+            expect(codigoDeLogo(respuesta), caso).toBe(codigoDeLogo(inexistente));
+          }
         }
       }
       expect(ctx.almacenDeLogo.llamadas).toEqual([]);
