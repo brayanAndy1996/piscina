@@ -1032,7 +1032,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** el PDF del carnet no cambia; lo cambia la 047 (criterio 5.4).
 - **Cómo probarlo en tu PC:** sigue «Enlaces de la academia» y «Probar el logo de la academia» en la guía local.
 
-**048a · Colores por academia** está construida y unida a `main` ([#96](https://github.com/brayanAndy1996/piscina/pull/96); la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+**048a · Colores por academia** está construida y unida a `main` ([#96](https://github.com/brayanAndy1996/piscina/pull/96); la 048 quedó completa con la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
 
 - **Colores de cada academia:** el Superadmin elige, con el botón **Apariencia** de la lista de academias (solo en las activas), el color de los botones y el de los encabezados. Cada uno se escribe con el selector del navegador o con su código; vacío es «Por defecto». Hay vista previa, **Usar un tono más oscuro** y **Restablecer**, y **Guardar colores** guarda los dos a la vez.
 - **Solo colores que se leen:** el de los botones tiene que leerse con blanco y sobre el fondo de la página; el de los encabezados, con blanco. Si no se lee, la API responde 400 con el campo, y la pantalla dice «Con este color el texto no se lee. Elige uno más oscuro.».
@@ -1045,7 +1045,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): F1 y F2 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048a» y «Probar los colores de cada academia» en la guía local.
 
-**048b · Imágenes de fondo por academia** está construida y en PR (desde la rama `claude/awesome-brahmagupta-502d7b`; la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la segunda entrega de la 048 (D-44, punto 7; criterios 21 a 40 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+**048b · Imágenes de fondo por academia** está construida y unida a `main` ([#98](https://github.com/brayanAndy1996/piscina/pull/98)). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la segunda entrega de la 048 (D-44, punto 7; criterios 21 a 40 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
 
 - **Dos imágenes por academia:** en el diálogo **Apariencia** de la lista de academias, el Superadmin sube una imagen para **escritorio** (horizontal) y otra para **celular** (vertical). Son JPG o PNG de hasta 5 MB; la API las guarda como JPEG de 1920 píxeles como mucho, sin metadatos y con lo transparente en blanco. Cada una se quita con confirmación, y si solo hay una, se usa en los dos casos.
 - **Dónde se ven:** detrás de las páginas públicas de la academia (ingreso, inscripción y seguimiento de la solicitud), con un velo que deja leer el texto y un panel opaco sobre la imagen. La web elige la de escritorio o la de celular según la forma de la pantalla. No aparecen en el panel ni en las pantallas del Superadmin, salvo la vista previa.
