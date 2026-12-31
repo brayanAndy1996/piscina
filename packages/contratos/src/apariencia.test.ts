@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  aparienciaPublicaSchema,
   COLOR_FONDO,
   COLOR_POR_DEFECTO,
   colorDeBotonesLegible,
   colorDeEncabezadosLegible,
+  FONDO_LADO_GUARDADO,
+  respuestaAparienciaSchema,
   tonoDeHover,
   tonoLegibleMasCercano,
 } from './apariencia';
@@ -59,5 +62,35 @@ describe('048 criterio 18c: tonoLegibleMasCercano', () => {
 
   it('si nada pasa, termina en el negro', () => {
     expect(tonoLegibleMasCercano('#ffffff', (color) => color === '#000000')).toBe('#000000');
+  });
+});
+
+describe('048b criterios 22 y 34: las imágenes de fondo en los contratos', () => {
+  const version = '3f2a1b60-9d4e-4c57-8a1f-0b6f2f7a9c11';
+  const fondo = { ancho: FONDO_LADO_GUARDADO, alto: 1, version, actualizadoEn: '2026-12-31T15:00:00.000Z' };
+  const sinColores = { colorBotones: null, colorEncabezados: null };
+
+  it('la respuesta de la plataforma trae las dos formas, cada una con sus medidas o en null', () => {
+    const respuesta = { ...sinColores, fondos: { escritorio: fondo, celular: null } };
+
+    expect(respuestaAparienciaSchema.parse(respuesta)).toEqual(respuesta);
+    for (const fondos of [{ escritorio: fondo }, { escritorio: { ...fondo, clave: 'x' }, celular: null }]) {
+      expect(respuestaAparienciaSchema.safeParse({ ...sinColores, fondos }).success).toBe(false);
+    }
+    expect(
+      respuestaAparienciaSchema.safeParse({
+        ...sinColores,
+        fondos: { escritorio: { ...fondo, ancho: 1921 }, celular: null },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('la página pública trae solo la versión de cada imagen que existe', () => {
+    for (const apariencia of [{ fondos: { escritorio: version } }, { fondos: { celular: version } }]) {
+      expect(aparienciaPublicaSchema.parse(apariencia)).toEqual(apariencia);
+    }
+    for (const apariencia of [{ fondos: { escritorio: fondo } }, { fondos: { escritorio: null } }]) {
+      expect(aparienciaPublicaSchema.safeParse(apariencia).success).toBe(false);
+    }
   });
 });

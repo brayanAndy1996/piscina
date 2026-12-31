@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { FOTO_TAMANO_MAXIMO, FOTO_TIPOS } from './fotos';
 
 /**
- * Apariencia por academia (spec 048, D-44.6): los colores que elige el Superadmin, la regla de contraste que la API y la web
- * comparten y los tonos que salen solos. Las constantes son las de `frontend/src/estilos.css`. La coma flotante es correcta aquí:
+ * Apariencia por academia (spec 048, D-44.6 y D-44.7): los colores y las imágenes de fondo que elige el Superadmin, la regla de
+ * contraste que la API y la web comparten y los tonos que salen solos. Las constantes son las de `frontend/src/estilos.css`. La coma flotante es correcta aquí:
  * no son montos.
  */
 
@@ -91,13 +92,49 @@ export const coloresDeAcademiaSchema = z.strictObject({
 });
 export type ColoresDeAcademia = z.infer<typeof coloresDeAcademiaSchema>;
 
+/** Las formas de la imagen de fondo (048b): `escritorio` es la horizontal y `celular`, la vertical. */
+export const FORMAS_DE_FONDO = ['escritorio', 'celular'] as const;
+export type FormaDeFondo = (typeof FORMAS_DE_FONDO)[number];
+
+/** Tipos de medio que acepta la subida de un fondo: JPEG o PNG (el mismo lector binario de las demás subidas). */
+export const FONDO_TIPOS = FOTO_TIPOS;
+export type FondoTipo = (typeof FONDO_TIPOS)[number];
+
+/** 5 MB: 5 242 880 bytes exactos pasan; un byte más es 413 `CARGA_EXCESIVA`. */
+export const FONDO_TAMANO_MAXIMO = FOTO_TAMANO_MAXIMO;
+
+/** Lado mayor del JPEG que se guarda, en píxeles (sin agrandar una imagen más chica). */
+export const FONDO_LADO_GUARDADO = 1920;
+
+/** Las medidas que la web sugiere para cada forma (criterio 39). No son obligatorias. */
+export const FONDO_MEDIDAS_SUGERIDAS = Object.freeze({
+  escritorio: Object.freeze({ ancho: 1920, alto: 1080 }),
+  celular: Object.freeze({ ancho: 1080, alto: 1920 }),
+});
+
+/** Con el lado mayor por debajo de esto, la web avisa que la imagen puede verse borrosa (P-5): no impide guardarla. */
+export const FONDO_LADO_RECOMENDADO = 1280;
+
+/** La imagen de fondo vigente de una forma, tal como se guardó: sin id de la academia, clave ni bytes. */
+export const fondoDeAcademiaSchema = z.strictObject({
+  ancho: z.number().int().min(1).max(FONDO_LADO_GUARDADO),
+  alto: z.number().int().min(1).max(FONDO_LADO_GUARDADO),
+  version: z.uuid(),
+  actualizadoEn: z.iso.datetime(),
+});
+export type FondoDeAcademia = z.infer<typeof fondoDeAcademiaSchema>;
+
 /**
- * Respuesta de `GET` y `PUT` de la apariencia en la plataforma: cada color o `null`. Solo valida el formato: si mañana cambia la
- * regla de contraste, una academia ya guardada no deja de funcionar.
+ * Respuesta de `GET` y `PUT` de la apariencia en la plataforma (colores y fondos): cada color y cada fondo, o `null`. Solo valida
+ * el formato: si mañana cambia la regla de contraste, una academia ya guardada no deja de funcionar.
  */
 export const respuestaAparienciaSchema = z.strictObject({
   colorBotones: colorSchema.nullable(),
   colorEncabezados: colorSchema.nullable(),
+  fondos: z.strictObject({
+    escritorio: fondoDeAcademiaSchema.nullable(),
+    celular: fondoDeAcademiaSchema.nullable(),
+  }),
 });
 export type RespuestaApariencia = z.infer<typeof respuestaAparienciaSchema>;
 
@@ -108,8 +145,19 @@ export const coloresElegidosSchema = z.strictObject({
 });
 export type ColoresElegidos = z.infer<typeof coloresElegidosSchema>;
 
-/** Lo que la página pública sabe de la apariencia de una academia. La 048b suma los fondos. */
+/**
+ * Las imágenes de fondo que existen, cada una con su versión, para armar su dirección (`…/fondo/{forma}?v={version}`). Sin clave,
+ * tamaño ni fecha; una forma sin imagen no aparece.
+ */
+export const fondosElegidosSchema = z.strictObject({
+  escritorio: z.uuid().optional(),
+  celular: z.uuid().optional(),
+});
+export type FondosElegidos = z.infer<typeof fondosElegidosSchema>;
+
+/** Lo que la página pública sabe de la apariencia de una academia: los colores elegidos y, si hay alguna, las imágenes. */
 export const aparienciaPublicaSchema = z.strictObject({
   ...coloresElegidosSchema.shape,
+  fondos: fondosElegidosSchema.optional(),
 });
 export type AparienciaPublica = z.infer<typeof aparienciaPublicaSchema>;
