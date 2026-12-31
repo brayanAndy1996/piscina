@@ -5,32 +5,32 @@ desde el 30/12; solo lo del carnet (criterios 16 y 17) espera a que la 047 esté
 
 ## 048a · Colores (después de unir la 047)
 
-- [ ] T0 · especificador · Comparar los criterios 16 y 17 con la 047 ya unida y ajustarlos si hace falta
+- [x] T0 · especificador · Comparar los criterios 16 y 17 con la 047 ya unida y ajustarlos si hace falta
 
 ### Pruebas primero
 
-- [ ] T1 · test-writer · Actualizar las pruebas con listas exactas: tablas, privilegios del rol y catálogo de auditoría (una
+- [x] T1 · test-writer · Actualizar las pruebas con listas exactas: tablas, privilegios del rol y catálogo de auditoría (una
       operación más), en un commit propio «Pruebas protegidas (048a): …» (criterios 7, 9, 20)
-- [ ] T2 · test-writer · Pruebas protegidas de los contratos: formato, contraste en los bordes y textos peligrosos (criterios 1
+- [x] T2 · test-writer · Pruebas protegidas de los contratos: formato, contraste en los bordes y textos peligrosos (criterios 1
       a 3)
-- [ ] T3 · test-writer · Pruebas protegidas del Superadmin: consultar, guardar, permisos por rol, academia inexistente y
+- [x] T3 · test-writer · Pruebas protegidas del Superadmin: consultar, guardar, permisos por rol, academia inexistente y
       suspendida, auditoría, cambios simultáneos, RLS, privilegios y `CHECK` (criterios 5 a 9)
-- [ ] T4 · test-writer · Pruebas protegidas de lo que recibe la web, con dos academias: ruta pública, las tres respuestas de la
+- [x] T4 · test-writer · Pruebas protegidas de lo que recibe la web, con dos academias: ruta pública, las tres respuestas de la
       sesión y lo que no cambia (criterios 10 a 12)
-- [ ] T5 · tester · Confirmar que T2 a T4 fallan por la razón esperada
+- [x] T5 · tester · Confirmar que T2 a T4 fallan por la razón esperada
 
 ### Implementación
 
-- [ ] T6 · backend · Contratos: `apariencia.ts`, `academias.ts`, `sesion.ts` y exportaciones, con las unitarias de los tonos
+- [x] T6 · backend · Contratos: `apariencia.ts`, `academias.ts`, `sesion.ts` y exportaciones, con las unitarias de los tonos
       (criterios 1 a 4)
-- [ ] T7 · backend · Migración, `schema.prisma` y las dos listas de privilegios (criterio 9)
-- [ ] T8 · backend · Módulo `apariencia`, rutas del Superadmin, auditoría y catálogo (criterios 5 a 8, 20)
-- [ ] T9 · backend · `apariencia` en la ruta pública y en la sesión (criterios 10 a 12)
-- [ ] T10 · backend · Color en el PDF del carnet (criterio 17)
-- [ ] T11 · frontend · Tokens, `useAparienciaDeAcademia` y franja en el panel y las páginas públicas (criterios 13 a 15)
-- [ ] T12 · frontend · Encabezado del carnet en pantalla (criterio 16)
-- [ ] T13 · frontend · Botón y diálogo «Apariencia» con los colores (criterio 18)
-- [ ] T14 · frontend · E2E de los colores y `axe` con los colores del borde (criterios 19 y 40, parte de colores)
+- [x] T7 · backend · Migración, `schema.prisma` y las dos listas de privilegios (criterio 9)
+- [x] T8 · backend · Módulo `apariencia`, rutas del Superadmin, auditoría y catálogo (criterios 5 a 8, 20)
+- [x] T9 · backend · `apariencia` en la ruta pública y en la sesión (criterios 10 a 12)
+- [x] T10 · backend · Color en el PDF del carnet (criterio 17)
+- [x] T11 · frontend · Tokens, `useAparienciaDeAcademia` y franja en el panel y las páginas públicas (criterios 13 a 15)
+- [x] T12 · frontend · Encabezado del carnet en pantalla (criterio 16)
+- [x] T13 · frontend · Botón y diálogo «Apariencia» con los colores (criterio 18)
+- [x] T14 · frontend · E2E de los colores y `axe` con los colores del borde (criterios 19 y 40, parte de colores)
 
 T11 a T13 pueden ir a la vez que T7 a T10 una vez terminada T6.
 

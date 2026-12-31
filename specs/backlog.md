@@ -1241,12 +1241,12 @@ Van antes que la 035 y la 036 (D-43, P12).
 | --- | --- | --- | --- |
 | 046 | Lote de ajustes: marca Mybra Tech, «Contáctanos:», enlaces, datos de pago y logo por defecto | No | ✅ |
 | 047 | Carnets: entrenador con foto, PDF con frente y dorso y descarga de todos | En parte | 047a en `main` (PR #95); 047b pendiente |
-| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | Aprobada el 30/12 (D-48); 048a en curso; falta el color del carnet |
+| 048 | Apariencia por academia: colores e imágenes de fondo | En parte | 048a en PR; 048b pendiente |
 | 049 | Límite de alumnos activos por academia | Sí | Aprobada el 30/12 (D-47); se implementa después de la 047 y la 048 |
 
 ### Notas
 
-- **047 · Carnets** (D-44, puntos 2, 4, 9 y 11, y D-45, puntos 2, 3, 5, 11, 12 y 13; [`spec.md`](047-carnets/spec.md)). La **047a** (criterios 1 a 28: el carnet y la foto del entrenador, y el carnet impreso con frente y dorso) está implementada y en PR, desde la rama `claude/047-carnets`. La **047b** (descargar todos los carnets, criterios 29 a 43) está pendiente y sin commits. La historia no es ✅ hasta que el PR se una a `main`.
+- **047 · Carnets** (D-44, puntos 2, 4, 9 y 11, y D-45, puntos 2, 3, 5, 11, 12 y 13; [`spec.md`](047-carnets/spec.md)). La **047a** (criterios 1 a 28: el carnet y la foto del entrenador, y el carnet impreso con frente y dorso) está unida a `main` (PR #95, desde la rama `claude/047-carnets`). La **047b** (descargar todos los carnets, criterios 29 a 43) está pendiente y sin commits, y su PDF del lote tiene que llevar los colores de la academia (ver la nota de la 048). La historia no es ✅ hasta que la 047b se una a `main`.
   - **Deuda de la 047a** (ronda 1 del ataque, 30/12/2026; las medias y las bajas no abren ronda, D-31; el detalle está en [`rondas.md`](047-carnets/rondas.md)). Sin fallas críticas ni altas.
     - **R1-1** (media): un logo dañado en el almacén (un PNG con la cabecera sana y los datos alterados) termina el proceso de la API al dibujar el PDF del carnet. La subida siempre recodifica la imagen, así que el archivo tiene que corromperse en disco. Ya pasaba antes de la 047. Arreglo propuesto: decodificar el logo con `sharp` en `logo-para-carnet.ts` y, si falla, dibujar sin logo.
     - **R1-2** (baja): mientras se reemplaza una foto, una lectura puede salir con «Foto pendiente», porque se lee la clave y el archivo se borra antes de abrirlo. Arreglo: si la lectura falla, releer la clave una vez.
@@ -1255,6 +1255,14 @@ Van antes que la 035 y la 036 (D-43, P12).
   - **Menores de la revisión, para antes de la 047b:**
     - La condición «entrenador con carnet» (`rol` `ENTRENADOR` y `estado` `ACTIVO`) está escrita cuatro veces: dos en `backend/src/modulos/carnets/carnet-entrenador.service.ts` (la lista y el carnet) y dos en `backend/src/modulos/carnets/foto-entrenador.service.ts` (la consulta y la comprobación en JS). Conviene una sola definición antes de que la 047b la use también en el lote.
     - `Miniatura`, en `frontend/src/modulos/carnet/PaginaCarnetsDeEntrenadores.tsx`, duplica `FotoDelCarnet` de `frontend/src/modulos/carnet/PiezasDelCarnet.tsx`: la misma lógica con otro tamaño. Conviene una sola pieza, con el tamaño como parámetro.
+
+- **048 · Apariencia por academia** (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; [`spec.md`](048-apariencia-academia/spec.md), criterios 1 a 40). Dos entregas. La **048a** (colores, criterios 1 a 20) está en PR, desde la rama `claude/awesome-brahmagupta-502d7b`: los criterios 16 y 17 para el carnet del alumno y el del entrenador ya cuentan con la 047a en `main`, y el 17 para la descarga de todos espera a la 047b. La **048b** (imágenes de fondo, criterios 21 a 40) está pendiente y va después de unir la 048a. Ronda 1 del ataque adversarial de la 048a ([`rondas.md`](048-apariencia-academia/rondas.md)): sin fallas críticas ni altas.
+  - **Deuda de la 048a** (ronda 1, 30/12/2026; las medias y las bajas no abren ronda, D-31):
+    - **F1 (baja).** Una suspensión confirmada mientras se guardan colores no detiene el `PUT`: responde 200 y audita. Es el riesgo que ya aceptó la 002 (AR3-3). En la 048b hay que decidirlo antes de probar «se suspende mientras se sube».
+    - **F2 (baja), sigue.** Si se cierra «Apariencia» con el guardado en curso, al reabrir puede mostrar colores viejos y pisar los de otro Superadmin (`plataforma/hooks.ts`, `DialogoApariencia.tsx`). El cambio de 199da30 hace que el formulario no se edite mientras se guarda, pero «Cerrar» sigue activo, así que el riesgo no desaparece.
+  - **Cambio visible en todas las academias: la marca del menú.** La marca de la opción activa del menú (la barra de 24 × 4 px y, en la PC, el punto) pasó de aqua `#2ec4c6` a aqua profundo `#0b7a7e`, que es el color de los botones, también en las academias sin colores elegidos. Con un color de botones elegido, la marca sigue ese color.
+  - **Para la 047b:** su PDF del lote (la descarga de todos los carnets, tarea T23 de la 047b) tiene que recibir los colores de la academia, leídos una sola vez en la misma transacción (criterio 17 de la 048). La 048a ya lo hace para el carnet del alumno y el del entrenador.
+  - **Migración** `20261231140000_apariencias_academia`: una tabla nueva, sin datos ni conversiones, así que no hace falta recrear la base. No trae paquetes ni variables nuevas.
 
 ## Después del MVP
 
