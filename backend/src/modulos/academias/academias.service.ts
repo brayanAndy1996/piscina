@@ -5,6 +5,7 @@ import { fechaDeBase, fechaDeBaseONula } from '../../comun/fechas';
 import { BaseDatos, type TransaccionPlataforma } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
+import { bloquearEstadoDeAcademiaExclusivo } from './bloqueo-de-estado';
 import type { SuperadminAutenticado } from './tipos';
 
 interface FilaAcademia {
@@ -91,9 +92,10 @@ export class AcademiasService {
     return filas.map(aResumen);
   }
 
-  /** Suspende una academia activa (DR-4). Con la fila bloqueada, dos suspensiones simultáneas dan 200 y 409. */
+  /** Suspende una academia activa (DR-4). Con la fila bloqueada, dos suspensiones simultáneas dan 200 y 409. Espera a las escrituras que la suspensión no debe dejar a medias (048b). */
   suspender(id: string, motivo: string, actor: SuperadminAutenticado, ip: string | null): Promise<AcademiaResumen> {
     return this.baseDatos.comoPlataforma(async (tx) => {
+      await bloquearEstadoDeAcademiaExclusivo(tx.cliente, id);
       const estado = await this.bloquearYLeerEstado(tx, id);
       if (estado === 'SUSPENDIDA') {
         throw new ErrorNegocio(409, 'ACADEMIA_YA_SUSPENDIDA', 'La academia ya está suspendida.');

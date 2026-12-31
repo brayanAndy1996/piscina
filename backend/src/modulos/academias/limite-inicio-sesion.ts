@@ -29,6 +29,8 @@ export interface LimitePublico {
   /** Ventana en milisegundos. */
   readonly ttl: number;
   readonly limite: number;
+  /** `true`: ninguna cookie de sesión la salta, tampoco la de recepción (spec 048b, criterio 32). */
+  readonly sinExencion?: boolean;
 }
 
 const MINUTO = 60_000;
@@ -47,6 +49,15 @@ export const LIMITES_PUBLICOS: readonly LimitePublico[] = Object.freeze([
   { nombre: 'comprobante', metodo: 'PUT', patron: /^\/[^/]+\/solicitudes\/comprobante\/?$/i, ttl: HORA, limite: 10 },
   // El logo de la academia (022a, criterio 18, DT-10): 120 por minuto por conexión, con su propio contador (`HEAD` entra en el mismo, como en las lecturas). Cuenta también los 304 y los rechazos.
   { nombre: 'logo', metodo: 'GET', patron: /^\/[^/]+\/logo\/?$/i, ttl: MINUTO, limite: 120 },
+  // Las imágenes de fondo (048b, criterio 32): 120 por minuto por conexión, sumando las dos formas y `HEAD`, con su propio contador. Cuenta antes de buscar la academia, sin exención.
+  {
+    nombre: 'fondo',
+    metodo: 'GET',
+    patron: /^\/[^/]+\/fondo\/(?:escritorio|celular)\/?$/i,
+    ttl: MINUTO,
+    limite: 120,
+    sinExencion: true,
+  },
   // La imagen del QR de Yape con el token (037b, criterio 6.6): 30 por minuto por conexión, con su propio contador (`HEAD` entra en el mismo). Cuenta también los rechazos.
   { nombre: 'qr-yape', metodo: 'GET', patron: /^\/[^/]+\/solicitudes\/qr-yape\/?$/i, ttl: MINUTO, limite: 30 },
 ]);

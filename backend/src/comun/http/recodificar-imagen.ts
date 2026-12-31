@@ -1,4 +1,5 @@
 import {
+  FONDO_LADO_GUARDADO,
   FOTO_LADO_MAXIMO,
   FOTO_LADO_MINIMO,
   FOTO_PIXELES_MAXIMOS,
@@ -92,6 +93,35 @@ export async function recodificarQrYape(cuerpo: Buffer, tipo: LogoTipo): Promise
       .png({ compressionLevel: 9, adaptiveFiltering: true, palette: false })
       .toBuffer({ resolveWithObject: true });
     return { png: data, ancho: info.width, alto: info.height };
+  } catch {
+    throw imagenNoValida();
+  }
+}
+
+/** Un fondo ya recodificado: el JPEG que se guarda y sus medidas, que son las del JPEG devuelto (spec 048b, criterio 25). */
+export interface FondoRecodificado {
+  readonly jpeg: Buffer;
+  readonly ancho: number;
+  readonly alto: number;
+}
+
+/**
+ * Valida la imagen de fondo que sube el Superadmin y la vuelve a codificar (criterios 24 y 25 de 048b). La validación es la misma de `recodificarImagen`. Sale un JPEG nuevo de
+ * como mucho `FONDO_LADO_GUARDADO` píxeles de lado mayor (sin agrandar), con la orientación aplicada, en sRGB, con lo transparente en blanco y sin metadatos (`sharp` no copia
+ * ninguno si no se le pide). De una imagen con varios cuadros queda el primero, y los bytes que vengan después del final no llegan al resultado. Cualquier fallo es el mismo 400
+ * `IMAGEN_NO_VALIDA`.
+ */
+export async function recodificarFondo(cuerpo: Buffer, tipo: FotoTipo): Promise<FondoRecodificado> {
+  try {
+    const imagen = await abrirImagenValida(cuerpo, tipo, { pages: 1 });
+    const { data, info } = await imagen
+      .rotate()
+      .resize({ width: FONDO_LADO_GUARDADO, height: FONDO_LADO_GUARDADO, fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .toColourspace('srgb')
+      .jpeg({ quality: CALIDAD_JPEG, mozjpeg: true })
+      .toBuffer({ resolveWithObject: true });
+    return { jpeg: data, ancho: info.width, alto: info.height };
   } catch {
     throw imagenNoValida();
   }

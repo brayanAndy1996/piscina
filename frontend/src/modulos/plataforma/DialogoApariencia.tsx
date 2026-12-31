@@ -4,6 +4,7 @@ import {
   colorDeBotonesLegible,
   colorDeEncabezadosLegible,
   colorSchema,
+  FORMAS_DE_FONDO,
   MENSAJE_COLOR_NO_SE_LEE,
   type RespuestaApariencia,
   tonoLegibleMasCercano,
@@ -15,6 +16,7 @@ import { Alerta, CampoTexto, Cargando, ESTILO_BOTON, Modal } from '../../compone
 import { variablesDeApariencia } from '../../lib/apariencia';
 import { useApariencia, useGuardarColores, useRedirigirSiNoAutenticado } from './hooks';
 import { mensajeDeApariencia } from './mensajes';
+import { SeccionFondo } from './SeccionFondo';
 
 interface Propiedades {
   academia: AcademiaResumen;
@@ -22,8 +24,9 @@ interface Propiedades {
 }
 
 /**
- * «Apariencia» de una academia (spec 048a, criterio 18): los colores de los botones y de los encabezados, con vista previa. Los elige solo
- * el Superadmin (D-44.6). La vista previa fija los colores en su propio recuadro: la pantalla de la plataforma no cambia.
+ * «Apariencia» de una academia (spec 048, criterios 18 y 39): los colores de los botones y de los encabezados, con vista previa, y las imágenes
+ * de fondo para escritorio y celular. Los elige solo el Superadmin (D-44.6). La vista previa fija los colores en su propio recuadro: la
+ * pantalla de la plataforma no cambia.
  */
 export function DialogoApariencia({ academia, alCerrar }: Propiedades) {
   const consulta = useApariencia(academia.id);
@@ -37,7 +40,21 @@ export function DialogoApariencia({ academia, alCerrar }: Propiedades) {
   return (
     <Modal titulo={`Apariencia de ${academia.nombre}`} alCerrar={alCerrar} ancho="amplio">
       {consulta.data ? (
-        <FormularioDeColores academia={academia} guardados={consulta.data} alCerrar={alCerrar} />
+        <>
+          <FormularioDeColores academia={academia} guardados={consulta.data} />
+          <div className="mt-6 border-t border-borde-suave pt-4">
+            <p className="text-sm text-pizarra">
+              Las imágenes de fondo se ven en el ingreso, la inscripción y el seguimiento. Se guardan una por una,
+              aparte de los colores.
+            </p>
+            <div className="mt-3 grid gap-6 sm:grid-cols-2 sm:items-start">
+              {FORMAS_DE_FONDO.map((forma) => (
+                <SeccionFondo key={forma} academia={academia} forma={forma} fondos={consulta.data.fondos} />
+              ))}
+            </div>
+          </div>
+          <div className="mt-6 flex flex-col sm:flex-row sm:justify-end">{cerrar}</div>
+        </>
       ) : consulta.isError ? (
         <div className="mt-4 space-y-3">
           <Alerta>No se pudo cargar la apariencia. {mensajeDeApariencia(consulta.error)}</Alerta>
@@ -77,7 +94,10 @@ const tieneFormato = (texto: string) => texto.trim() === '' || colorSchema.safeP
 /** Lo que se está escribiendo (`#` y menos de seis dígitos) no es todavía un error: se avisa al salir del campo. */
 const aMedioEscribir = (texto: string) => /^#?[0-9a-f]{0,5}$/i.test(texto.trim());
 
-function FormularioDeColores({ academia, guardados, alCerrar }: Propiedades & { guardados: RespuestaApariencia }) {
+function FormularioDeColores({
+  academia,
+  guardados,
+}: Pick<Propiedades, 'academia'> & { guardados: RespuestaApariencia }) {
   const guardar = useGuardarColores(academia.id);
   useRedirigirSiNoAutenticado(guardar.error);
   const [botones, setBotones] = useState(() => desde(guardados.colorBotones));
@@ -143,9 +163,6 @@ function FormularioDeColores({ academia, guardados, alCerrar }: Propiedades & { 
       </p>
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
-        <button type="button" onClick={alCerrar} className={ESTILO_BOTON.secundario}>
-          Cerrar
-        </button>
         <button
           type="button"
           onClick={() => {

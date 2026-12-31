@@ -1390,7 +1390,7 @@ npm ci</code></pre>
   <div class="atencion"><p>Tras varios intentos fallidos la cuenta se bloquea: «La cuenta está bloqueada por varios intentos fallidos. Intenta de nuevo en 15 minutos.» Aquí el tiempo es fijo, no se configura.</p></div>
 
   <h3>Ver las academias</h3>
-  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>. Cada fila tiene el botón <kbd>Enlaces</kbd>, que se explica en <a href="#enlaces-de-la-academia">Enlaces de la academia</a>, y, si la academia está activa, el botón <kbd>Apariencia</kbd>, para elegir sus colores (<a href="#apariencia-de-la-academia">Colores de la academia</a>).</p>
+  <p>La pantalla <strong>Academias</strong> lista cada academia con su nombre, su estado (<span class="m-estado ok">Activa</span> o <span class="m-estado pend">Suspendida</span>), su nombre corto, la fecha en que se creó y, si está suspendida, la fecha y el motivo. Arriba a la derecha ves tu correo y <kbd>Cerrar sesión</kbd>. Cada fila tiene el botón <kbd>Enlaces</kbd>, que se explica en <a href="#enlaces-de-la-academia">Enlaces de la academia</a>, y, si la academia está activa, el botón <kbd>Apariencia</kbd>, para elegir sus colores (<a href="#apariencia-de-la-academia">Colores de la academia</a>) y sus imágenes de fondo (<a href="#imagenes-de-fondo-de-la-academia">Imágenes de fondo</a>).</p>
   <figure class="maqueta">
     <div class="maqueta-barra">/plataforma/academias</div>
     <div class="maqueta-cuerpo">
@@ -1540,7 +1540,32 @@ npm ci</code></pre>
   <ul>
     <li>Una academia suspendida no muestra el botón <kbd>Apariencia</kbd>: reactívala para cambiar sus colores.</li>
     <li>El administrador y el resto del personal no eligen colores ni los ven en <strong>Configuración</strong>.</li>
-    <li>Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso. Todavía no trae las imágenes de fondo, que llegan con la 048b.</li>
+    <li>Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso. Las imágenes de fondo se eligen aparte, en el mismo diálogo (ver <a href="#imagenes-de-fondo-de-la-academia">Imágenes de fondo</a>).</li>
+  </ul>
+
+  <h3 id="imagenes-de-fondo-de-la-academia">Imágenes de fondo («Apariencia»)</h3>
+  <p>Cada academia activa puede tener una imagen para la pantalla horizontal (<strong>escritorio</strong>) y otra para la vertical (<strong>celular</strong>). Se ven detrás de las páginas públicas de la academia: el ingreso, la inscripción y el seguimiento de una solicitud. Un velo del color de la página deja leer el texto, y el formulario o la tarjeta van sobre un panel opaco, así que nada se escribe directamente sobre la imagen. Si la academia tiene una sola, se usa en los dos casos. Sin imágenes, las páginas se ven como siempre.</p>
+  <ol class="pasos">
+    <li>En el diálogo <kbd>Apariencia</kbd>, debajo de los colores, hay dos secciones: <strong>Fondo para escritorio</strong> (sugerida: 1920 × 1080 píxeles) y <strong>Fondo para celular</strong> (sugerida: 1080 × 1920).</li>
+    <li>En cada una, haz clic en <kbd>Elegir imagen</kbd> (o en <kbd>Cambiar</kbd>, si ya tiene una) y elige un archivo JPG o PNG de hasta 5 MB. Aparece una vista previa con el velo y una tarjeta de ejemplo.</li>
+    <li>Haz clic en <kbd>Guardar imagen</kbd>. Aparece «Imagen guardada.». Para dejarla sin guardar, pulsa <kbd>Descartar</kbd>.</li>
+    <li>Para quitar una imagen guardada, pulsa <kbd>Quitar</kbd> y confirma con <kbd>Sí, quitar</kbd>, o elige <kbd>No, dejarla</kbd>. Aparece «Imagen quitada.».</li>
+  </ol>
+  <figure class="maqueta">
+    <div class="maqueta-barra">Plataforma → Apariencia de Delfines</div>
+    <div class="maqueta-cuerpo">
+      <h5>Fondo para escritorio</h5>
+      <p>Sin guardar: escritorio-delfines.jpg</p>
+      <div class="m-fila"><span class="m-boton">Guardar imagen</span> <span class="m-boton suave">Descartar</span></div>
+      <p>Esta imagen puede verse borrosa o muy recortada.</p>
+    </div>
+    <figcaption>Cada forma tiene su sección. Con una imagen de la otra forma, o con el lado mayor menor de 1280 píxeles, aparece este aviso, pero se puede guardar igual.</figcaption>
+  </figure>
+  <div class="consejo"><p>Para que se vea bien, usa una imagen de al menos 1280 píxeles en su lado mayor: horizontal para el escritorio y vertical para el celular. Una imagen cuadrada sirve para las dos.</p></div>
+  <ul>
+    <li>Una academia suspendida no admite imágenes: reactívala para cambiarlas.</li>
+    <li>Las imágenes se guardan aparte de los colores: <kbd>Guardar colores</kbd> no las cambia.</li>
+    <li>No salen en el panel ni en el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso.</li>
   </ul>
 
   <h3>Qué NO ve el Superadmin</h3>
@@ -1562,6 +1587,10 @@ npm ci</code></pre>
   <details class="faq"><summary>¿Por qué me sale «Revisa los colores e inténtalo de nuevo.»?</summary><div><p>El servidor no aceptó los colores: alguno no tiene la forma de <code>#</code> y seis dígitos (por ejemplo, <code>#0b7a7e</code>), o no se lee. Revisa los dos campos. Los nombres de color, como «rojo», no se aceptan.</p></div></details>
   <details class="faq"><summary>¿Por qué me sale «La academia está suspendida. Reactívala para cambiar su apariencia.»?</summary><div><p>Una academia suspendida no admite cambios de colores. Reactívala y vuelve a intentarlo.</p></div></details>
   <details class="faq"><summary>¿Por qué no aparece el botón «Apariencia»?</summary><div><p>Porque la academia está suspendida. Reactívala para verlo.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Elige una imagen JPG o PNG.»?</summary><div><p>Solo se aceptan imágenes en JPG o PNG. Un GIF, un WebP o un PDF no sirven: conviértela o elige otra.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La imagen pesa más de 5 MB.»?</summary><div><p>La imagen es más grande que 5 MB. Redúcela o guárdala con menos calidad, y vuelve a elegirla.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «La imagen no es válida. Sube un JPG o PNG de 100 a 8000 píxeles por lado.»?</summary><div><p>El archivo no se puede leer como imagen, o sus lados miden menos de 100 píxeles o más de 8000. Prueba con otra imagen.</p></div></details>
+  <details class="faq"><summary>¿Por qué me sale «Esta imagen puede verse borrosa o muy recortada.»?</summary><div><p>Es un aviso, no un error: la imagen es de la otra forma, o su lado mayor mide menos de 1280 píxeles. Puedes guardarla igual, o elegir otra.</p></div></details>
   <p><a class="volver" href="#inicio">↑ Volver al inicio</a></p>
 </section>
 
@@ -1684,7 +1713,7 @@ npm ci</code></pre>
   <p>Para quitarlo, haz clic en <kbd>Quitar logo</kbd> y confirma con <kbd>Quitar</kbd> en el diálogo «¿Quitar el logo?». Tu academia vuelve a mostrar el símbolo de Mybra Tech, también en el carnet de la pantalla, y «Mybra Tech» deja de aparecer al pie de las páginas. El ticket impreso sale sin logo, como antes. El PDF del carnet sale con el símbolo de Mybra Tech en el encabezado del frente, y sin dorso (ver <a href="#carnet">Carnet digital con QR</a>).</p>
   <div class="regla"><p>El logo es público: cualquiera que conozca el nombre corto de tu academia lo puede ver. Un logo cuadrado y con fondo transparente se ve mejor, porque se muestra en un cuadro pequeño (en el frente del PDF del carnet, de 7,5 mm, y en su dorso, de 26 mm). Si la página dice «La imagen no es válida», elige otro archivo: un JPG o PNG real, de al menos 100 × 100 píxeles. Los SVG, GIF, WebP y HEIC no se aceptan.</p></div>
 
-  <div class="consejo"><p>Los colores de tu academia no se cambian aquí: los elige la plataforma (el Superadmin), y se ven en el panel, en las páginas de inscripción e ingreso y en el encabezado del carnet. Ver <a href="#plataforma">Plataforma</a>.</p></div>
+  <div class="consejo"><p>Los colores de tu academia no se cambian aquí: los elige la plataforma (el Superadmin), y se ven en el panel, en las páginas de inscripción e ingreso y en el encabezado del carnet. Las imágenes de fondo, que se ven detrás de esas páginas públicas, también las elige la plataforma. Ver <a href="#plataforma">Plataforma</a>.</p></div>
 
   <h3>Si alguien más cambió la configuración mientras editabas</h3>
   <p>Si otro administrador guarda cambios mientras tú tienes la pantalla abierta, el sistema actualiza los campos que tú no tocaste y conserva los tuyos. Te avisa con este mensaje: «Otro administrador cambió la configuración mientras editabas. Actualizamos los campos que no tocaste; revisa los tuyos antes de guardar.» Revisa tus campos y guarda.</p>

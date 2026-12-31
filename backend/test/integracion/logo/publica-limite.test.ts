@@ -1,6 +1,7 @@
 // spec: 022-logo-academia (pruebas protegidas)
 // Actualizada por la 037b (spec 037-ajustes-inscripcion-y-panel, criterio 6.6; D-43 punto 12, aprobado por Bryan el 22/12/2026): la lista de las demás reglas suma `qr-yape`. No se quitó ni se cambió nada más.
 // Actualizada por la 039c (spec 039-cobro, criterio 41): `GET …/inscripcion/meses` ya no existe, así que las reglas `lectura` de la lista pasan de tres a dos.
+// Actualizada por la 048b (spec 048-apariencia-academia, criterio 32; D-48): la lista de las demás reglas deja fuera la regla nueva `fondo`, que se comprueba en `apariencia/fondos-publica-limite.test.ts`. No se quitó ni se cambió nada más.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LIMITES_PUBLICOS } from '../../../src/modulos/academias/limite-inicio-sesion';
 import {
@@ -202,7 +203,7 @@ describe('criterio 18: la regla en LIMITES_PUBLICOS', () => {
     ]) {
       expect(regla?.patron.test(ruta), ruta).toBe(false);
     }
-    const otras = LIMITES_PUBLICOS.filter((regla) => regla.nombre !== 'logo').map(
+    const otras = LIMITES_PUBLICOS.filter((regla) => regla.nombre !== 'logo' && regla.nombre !== 'fondo').map(
       ({ nombre, metodo, ttl, limite }) => ({ nombre, metodo, ttl, limite }),
     );
     expect(otras).toEqual([

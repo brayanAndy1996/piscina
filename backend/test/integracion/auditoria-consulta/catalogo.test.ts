@@ -34,8 +34,11 @@ import {
 
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7 y 20): suma la muestra de `COLORES_DE_ACADEMIA_CAMBIADOS` (los dos colores antes y después,
 // «Por defecto» si es nulo) y los dos totales suben en uno. No se quitó ni se cambió nada más.
+// Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): suma las muestras de
+// `FONDO_DE_ACADEMIA_ACTUALIZADO` y `FONDO_DE_ACADEMIA_QUITADO` y los totales pasan de 76 a 78 muestras y de 78 a 80 operaciones. No se quitó ni se cambió nada más.
 
 // Unión de la 047b con la 048a (31/12/2026): cada una sumó una operación, así que quedan 77 muestras y 79 operaciones. No se quitó ni se cambió nada más.
+// Unión de la 047b con la 048b (31/12/2026): la 048b sumó otra, así que quedan 79 muestras y 81 operaciones. No se quitó ni se cambió nada más.
 
 const PERSONAL = /^Rosa Alvarez$/;
 const FECHA_HECHO = '2027-03-08T15:00:00.000Z';
@@ -1167,6 +1170,22 @@ const MUESTRAS: Muestra[] = [
       cambio('Color de los encabezados', '#0b7a7e', 'Por defecto'),
     ],
   },
+  // 048b, criterio 28: lo que guardan la subida y el «quitar» de una imagen de fondo. Se ve la forma («Escritorio» o «Celular») y si había imagen.
+  ...(
+    [
+      ['FONDO_DE_ACADEMIA_ACTUALIZADO', 'escritorio', 'Escritorio', false, true],
+      ['FONDO_DE_ACADEMIA_QUITADO', 'celular', 'Celular', true, false],
+    ] as const
+  ).map(([accion, forma, nombreDeForma, antes, despues]): Muestra => {
+    const datos = (hay: boolean) => ({ forma, tieneFondo: hay, ancho: hay ? 1920 : null, alto: hay ? 1080 : null });
+    return {
+      accion,
+      registro: (m) => ({ entidad: 'fondo_academia', entidadId: m.A.id, antes: datos(antes), despues: datos(despues) }),
+      datos: [cambio(/fondo|imagen/i, antes ? 'Sí' : 'No', despues ? 'Sí' : 'No')],
+      flexible: true,
+      nombrados: [nombreDeForma],
+    };
+  }),
 
   // --- Usuarios y contraseñas ---
   {
@@ -1284,8 +1303,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(77);
-  expect(OPERACIONES).toHaveLength(79);
+  expect(MUESTRAS).toHaveLength(79);
+  expect(OPERACIONES).toHaveLength(81);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {

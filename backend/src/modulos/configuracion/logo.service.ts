@@ -7,7 +7,7 @@ import { BaseDatos } from '../../infraestructura/prisma';
 import { RELOJ, type Reloj } from '../../infraestructura/reloj';
 import { AuditoriaService } from '../auditoria';
 import type { SesionVerificada } from '../autenticacion/tipos';
-import { type DefinicionDeImagen, type FilaDeImagen, ImagenDeAcademia } from './imagen-de-academia';
+import { actorDeLaSesion, type DefinicionDeImagen, type FilaDeImagen, ImagenDeAcademia } from './imagen-de-academia';
 
 /** Acciones de auditoría del logo (spec 022a, criterios 10 y 12). La entidad es `logo_academia` y su id es el de la academia. */
 export const ACCION_LOGO_ACTUALIZADO = 'LOGO_ACADEMIA_ACTUALIZADO';
@@ -16,7 +16,7 @@ const ENTIDAD_LOGO = 'logo_academia';
 
 /** El logo en `logos_academia`: la recodificación, la auditoría y el SQL de su tabla. */
 const LOGO: DefinicionDeImagen = {
-  carpeta: 'logo',
+  archivo: { carpeta: 'logo', nombre: 'logo', extension: 'png', tipo: 'image/png' },
   entidad: ENTIDAD_LOGO,
   accionActualizada: ACCION_LOGO_ACTUALIZADO,
   accionQuitada: ACCION_LOGO_QUITADO,
@@ -25,7 +25,10 @@ const LOGO: DefinicionDeImagen = {
     errorAlGuardar: 'No se pudo guardar el logo de la academia.',
     guardada: 'Logo de la academia guardado',
   },
-  recodificar: recodificarLogo,
+  async recodificar(cuerpo, tipo) {
+    const { png, ancho, alto } = await recodificarLogo(cuerpo, tipo);
+    return { contenido: png, ancho, alto };
+  },
 
   async leer(tx) {
     const filas = await tx.cliente.$queryRaw<{ ancho: number; alto: number; actualizado_en: Date }[]>`
@@ -76,6 +79,7 @@ const LOGO: DefinicionDeImagen = {
 @Injectable()
 export class LogoService {
   private readonly imagen: ImagenDeAcademia;
+  private readonly registro: PinoLogger;
 
   constructor(
     baseDatos: BaseDatos,
@@ -85,6 +89,7 @@ export class LogoService {
     registro: PinoLogger,
   ) {
     registro.setContext(LogoService.name);
+    this.registro = registro;
     this.imagen = new ImagenDeAcademia(LOGO, { baseDatos, auditoria, reloj, almacen, registro });
   }
 
@@ -95,11 +100,12 @@ export class LogoService {
 
   /** `PUT /api/configuracion/logo` (criterios 5 a 11). */
   async subir(sesion: SesionVerificada, cuerpo: Buffer, tipo: LogoTipo, ip: string | null): Promise<RespuestaLogo> {
-    return { logo: await this.imagen.subir(sesion, cuerpo, tipo, ip) };
+    const actor = actorDeLaSesion(sesion, this.registro, ip);
+    return { logo: await this.imagen.subir(actor, cuerpo, tipo, ip) };
   }
 
   /** `DELETE /api/configuracion/logo` (criterio 12): idempotente; sin logo no escribe ni audita. */
   quitar(sesion: SesionVerificada, ip: string | null): Promise<void> {
-    return this.imagen.quitar(sesion, ip);
+    return this.imagen.quitar(actorDeLaSesion(sesion, this.registro, ip), ip);
   }
 }

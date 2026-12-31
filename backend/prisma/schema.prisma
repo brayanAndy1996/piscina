@@ -100,6 +100,7 @@ model Academia {
   logo                    LogoAcademia?
   qrYape                  QrYapeAcademia?
   apariencia              AparienciaAcademia?
+  fondos                  FondoAcademia[]
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
   bloqueosCuenta          BloqueoCuenta[]
@@ -1443,6 +1444,25 @@ model AparienciaAcademia {
   academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
 
   @@map("apariencias_academia")
+}
+
+/// Las imágenes de fondo vigentes de cada academia (spec 048b, D-44.7): una fila por academia y forma (`escritorio` o `celular`) como mucho. Una fila con
+/// `clave` nula es una forma sin imagen. Las cinco columnas de la imagen son todas nulas o ninguna, y la clave es exactamente
+/// `academias/{academia_id}/fondos/{forma}-{version}.jpg` (CHECK en la base). El rol de la API no borra filas (sin DELETE).
+model FondoAcademia {
+  academiaId    String   @map("academia_id") @db.Uuid
+  forma         String
+  clave         String?
+  version       String?  @db.Uuid
+  ancho         Int?
+  alto          Int?
+  bytes         Int?
+  actualizadoEn DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([academiaId, forma])
+  @@map("fondos_academia")
 }
 
 /// El logo vigente de cada academia (spec 022, D-22, D-23): una fila por academia como mucho. Una fila con `clave` nula es una academia sin logo.

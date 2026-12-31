@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import type { LogoTipo } from '@aquagestion/contratos';
+import type { FotoTipo } from '@aquagestion/contratos';
 import type { PinoLogger } from 'nestjs-pino';
 import { ErrorNegocio } from '../../comun/errores';
 import type { AlmacenArchivos } from '../../infraestructura/almacen-archivos';
@@ -30,11 +30,25 @@ export interface FilaDeImagen {
   readonly sha256?: string | null;
 }
 
-/** El PNG que se guarda, con sus medidas. */
+/** El archivo que se guarda (PNG o JPEG, según la definición), con sus medidas. */
 export interface ImagenRecodificada {
-  readonly png: Buffer;
+  readonly contenido: Buffer;
   readonly ancho: number;
   readonly alto: number;
+}
+
+/**
+ * Quién sube o quita la imagen (048b): el administrador de la academia (logo y QR de Yape, con su sesión) o el Superadmin (fondos). Cada uno trae sus propias comprobaciones;
+ * la academia de la imagen sale solo de aquí.
+ */
+export interface ActorDeImagen {
+  readonly academiaId: string;
+  readonly id: string;
+  readonly tipo: 'USUARIO' | 'SUPERADMIN';
+  /** Antes de mirar la imagen: una lectura corta, sin bloqueos, en su propia transacción de la academia (que ya responde 404 o 403). */
+  comprobarAntes(tx: TransaccionAcademia): Promise<void>;
+  /** Al empezar la transacción que escribe o quita: los bloqueos y comprobaciones de quien pide, antes de «ahora». */
+  comprobarAlEscribir(tx: TransaccionAcademia): Promise<void>;
 }
 
 /** Lo que se escribe en la fila de una imagen nueva. */
@@ -57,12 +71,17 @@ export interface MedidasAuditadas {
 }
 
 /**
- * Lo que cambia entre las imágenes que el administrador sube por academia (el logo de la 022a y el QR de Yape de la 037b): la recodificación, la carpeta, la auditoría,
- * los textos y el SQL de su tabla. Cada tabla escribe su propio SQL (el nombre de una tabla no viaja como parámetro).
+ * Lo que cambia entre las imágenes por academia (el logo de la 022a, el QR de Yape de la 037b y las imágenes de fondo de la 048b): la recodificación, la carpeta, el formato,
+ * la auditoría, los textos y el SQL de su tabla. Cada tabla escribe su propio SQL (el nombre de una tabla no viaja como parámetro).
  */
 export interface DefinicionDeImagen {
-  /** La clave del archivo es `academias/{academiaId}/{carpeta}/{carpeta}-{version}.png`. */
-  readonly carpeta: 'logo' | 'qr-yape';
+  /** La clave del archivo es `academias/{academiaId}/{carpeta}/{nombre}-{version}.{extension}`. */
+  readonly archivo: {
+    readonly carpeta: 'logo' | 'qr-yape' | 'fondos';
+    readonly nombre: 'logo' | 'qr-yape' | 'escritorio' | 'celular';
+    readonly extension: 'png' | 'jpg';
+    readonly tipo: 'image/png' | 'image/jpeg';
+  };
   readonly entidad: string;
   readonly accionActualizada: string;
   readonly accionQuitada: string;
@@ -73,7 +92,7 @@ export interface DefinicionDeImagen {
     readonly errorAlGuardar: string;
     readonly guardada: string;
   };
-  recodificar(cuerpo: Buffer, tipo: LogoTipo): Promise<ImagenRecodificada>;
+  recodificar(cuerpo: Buffer, tipo: FotoTipo): Promise<ImagenRecodificada>;
   /** La imagen vigente de `tx.academiaId`, sin bloqueos; `undefined` si no tiene. */
   leer(tx: TransaccionAcademia): Promise<{ ancho: number; alto: number; actualizado_en: Date } | undefined>;
   /** Crea la fila vacía si la academia no la tiene (dos primeras subidas a la vez no chocan: la segunda espera a la primera y sigue). */
@@ -81,6 +100,7 @@ export interface DefinicionDeImagen {
   /** La fila de la academia con `FOR UPDATE`; `undefined` si no hay fila. */
   bloquear(tx: TransaccionAcademia): Promise<FilaDeImagen | undefined>;
   escribir(tx: TransaccionAcademia, imagen: ImagenNueva): Promise<void>;
+  /** `actorId` es quien la quita: las tablas que no lo guardan lo ignoran. */
   vaciar(tx: TransaccionAcademia, hora: Date, actorId: string): Promise<void>;
   /** `datosAntes` y `datosDespues` de una imagen (`hay: false` es «sin imagen», con todo nulo). */
   auditado(hay: boolean, medidas: MedidasAuditadas): Record<string, unknown>;
@@ -103,13 +123,50 @@ function esRechazoDeLaTransaccion(error: unknown): boolean {
 }
 
 /**
- * Una imagen que el administrador sube por academia: subir o cambiar, quitar y consultar (spec 022a, criterios 4 a 13; lote 037b, criterios 6.2 y 6.4). La academia sale
- * siempre de la sesión. El permiso, el tipo, la codificación y el tamaño ya los decidieron el middleware, el lector binario y el guard.
+ * El administrador de la academia de la sesión como actor (logo y QR de Yape). Antes de mirar la imagen, una lectura sin bloqueos de su fila (el middleware ya la leyó al
+ * empezar la petición; aquí se repite justo antes de recodificar y guardar un archivo); al escribir, la fila bloqueada (`bloquearActorVigente`). Con el mismo 401 y el mismo aviso.
+ */
+export function actorDeLaSesion(sesion: SesionVerificada, registro: PinoLogger, ip: string | null): ActorDeImagen {
+  const actor = actorDeSesion(sesion);
+  const bloqueo = { id: actor.id, versionToken: actor.versionToken };
+  return {
+    academiaId: actor.academiaId,
+    id: actor.id,
+    tipo: 'USUARIO',
+    async comprobarAntes(tx) {
+      const filas = await tx.cliente.$queryRaw<
+        { estado: string; version_token: number; debe_cambiar_clave: boolean }[]
+      >`
+        SELECT estado::text AS estado, version_token, debe_cambiar_clave
+          FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${actor.id}::uuid`;
+      const fila = filas[0];
+      if (
+        !fila ||
+        fila.estado !== 'ACTIVO' ||
+        Number(fila.version_token) !== actor.versionToken ||
+        fila.debe_cambiar_clave
+      ) {
+        registro.warn(
+          { usuarioId: actor.id, academiaId: tx.academiaId, ip },
+          'Escritura rechazada: quien pide ya no tiene una sesión vigente',
+        );
+        throw noAutenticado();
+      }
+    },
+    async comprobarAlEscribir(tx) {
+      await bloquearActorVigente(tx, bloqueo, { registro, ip });
+    },
+  };
+}
+
+/**
+ * Una imagen por academia: subir o cambiar, quitar y consultar (spec 022a, criterios 4 a 13; lote 037b, criterios 6.2 y 6.4; spec 048b, criterios 22 a 29). La academia sale
+ * siempre del actor (la sesión o la dirección de la plataforma). La sesión, el permiso, el tipo, la codificación y el tamaño ya los decidieron el middleware, el lector binario
+ * y el guard.
  *
- * Subir (criterios 5 a 11 de 022a; DT-6): comprobación previa del actor vigente sin bloqueos, imagen, archivo nuevo con clave del servidor **antes** de la transacción,
- * transacción de la academia (actor, fila con `FOR UPDATE`, fila nueva y auditoría) y, **después de confirmar**, borrado del archivo anterior. Si la transacción la
- * rechaza ella misma (401), se borra el nuevo; con cualquier otro error no se sabe si el `COMMIT` llegó y no se borra nada (lo peor es un archivo sin referencia,
- * riesgo aceptado).
+ * Subir (criterios 5 a 11 de 022a; DT-6): comprobación previa sin bloqueos, imagen, archivo nuevo con clave del servidor **antes** de la transacción, transacción de la
+ * academia (actor, fila con `FOR UPDATE`, fila nueva y auditoría) y, **después de confirmar**, borrado del archivo anterior. Si la transacción la rechaza ella misma (401,
+ * academia), se borra el nuevo; con cualquier otro error no se sabe si el `COMMIT` llegó y no se borra nada (lo peor es un archivo sin referencia, riesgo aceptado).
  */
 export class ImagenDeAcademia {
   constructor(
@@ -124,24 +181,32 @@ export class ImagenDeAcademia {
     return { ancho: fila.ancho, alto: fila.alto, actualizadoEn: fila.actualizado_en.toISOString() };
   }
 
-  async subir(sesion: SesionVerificada, cuerpo: Buffer, tipo: LogoTipo, ip: string | null): Promise<VistaDeImagen> {
+  /**
+   * `responder` arma la respuesta dentro de la misma transacción que escribe (048b: la apariencia entera), así no falla si algo cambia justo después de confirmar. Recibe
+   * la vista de la imagen guardada.
+   */
+  async subir<T = VistaDeImagen>(
+    actor: ActorDeImagen,
+    cuerpo: Buffer,
+    tipo: FotoTipo,
+    ip: string | null,
+    responder?: (tx: TransaccionAcademia, vista: VistaDeImagen) => Promise<T>,
+  ): Promise<T> {
     const { baseDatos, auditoria, reloj, almacen, registro } = this.dependencias;
     const definicion = this.definicion;
-    const actor = actorDeSesion(sesion);
-    const bloqueo = { id: actor.id, versionToken: actor.versionToken };
-    const opciones = { registro, ip };
 
-    // (d) Actor vigente: una lectura corta y sin bloqueos, antes de mirar la imagen.
-    await baseDatos.conAcademia(actor.academiaId, (tx) => this.comprobarActorVigente(tx, bloqueo, ip));
+    // (d) Academia y actor vigentes: una lectura corta y sin bloqueos, antes de mirar la imagen.
+    await baseDatos.conAcademia(actor.academiaId, (tx) => actor.comprobarAntes(tx));
 
     // (e) Imagen, fuera de toda transacción.
     const imagen = await definicion.recodificar(cuerpo, tipo);
-    const sha256 = createHash('sha256').update(imagen.png).digest('hex');
+    const sha256 = createHash('sha256').update(imagen.contenido).digest('hex');
 
     const version = randomUUID();
-    const clave = `academias/${actor.academiaId}/${definicion.carpeta}/${definicion.carpeta}-${version}.png`;
+    const { carpeta, nombre, extension } = definicion.archivo;
+    const clave = `academias/${actor.academiaId}/${carpeta}/${nombre}-${version}.${extension}`;
     const guardado = await Promise.resolve()
-      .then(() => almacen.guardar(actor.academiaId, clave, imagen.png, 'image/png'))
+      .then(() => almacen.guardar(actor.academiaId, clave, imagen.contenido, definicion.archivo.tipo))
       .then(
         () => ({ ok: true as const }),
         (error: unknown) => ({ ok: false as const, error }),
@@ -156,10 +221,10 @@ export class ImagenDeAcademia {
     }
 
     let anterior: FilaDeImagen;
-    let ahora: Date;
+    let respuesta: T;
     try {
-      ({ anterior, ahora } = await baseDatos.conAcademia(actor.academiaId, async (tx) => {
-        await bloquearActorVigente(tx, bloqueo, opciones);
+      ({ anterior, respuesta } = await baseDatos.conAcademia(actor.academiaId, async (tx) => {
+        await actor.comprobarAlEscribir(tx);
         // «Ahora» después de los bloqueos: si la transacción esperó, la hora es la de después de esperar.
         const hora = reloj.ahora();
         await definicion.crearSiFalta(tx, hora);
@@ -169,13 +234,13 @@ export class ImagenDeAcademia {
           version,
           ancho: imagen.ancho,
           alto: imagen.alto,
-          bytes: imagen.png.length,
+          bytes: imagen.contenido.length,
           sha256,
           hora,
           actorId: actor.id,
         });
         await auditoria.registrarEnAcademia(tx, {
-          actorTipo: 'USUARIO',
+          actorTipo: actor.tipo,
           actorId: actor.id,
           accion: definicion.accionActualizada,
           entidad: definicion.entidad,
@@ -184,7 +249,8 @@ export class ImagenDeAcademia {
           datosDespues: definicion.auditado(true, { ancho: imagen.ancho, alto: imagen.alto, sha256 }),
           ip,
         });
-        return { anterior: previa, ahora: hora };
+        const vista = { ancho: imagen.ancho, alto: imagen.alto, actualizadoEn: hora.toISOString() };
+        return { anterior: previa, respuesta: responder ? await responder(tx, vista) : (vista as T) };
       }));
     } catch (error) {
       // Lo decidió la propia transacción (401, academia): es seguro que no se confirmó nada y el archivo nuevo no lo referencia nadie.
@@ -196,24 +262,21 @@ export class ImagenDeAcademia {
     if (anterior.clave !== null && anterior.clave !== clave)
       await this.borrarSinFallar(actor.academiaId, anterior.clave);
     registro.info({ academiaId: actor.academiaId }, definicion.textos.guardada);
-    return { ancho: imagen.ancho, alto: imagen.alto, actualizadoEn: ahora.toISOString() };
+    return respuesta;
   }
 
   /** Idempotente: sin imagen no escribe ni audita. */
-  async quitar(sesion: SesionVerificada, ip: string | null): Promise<void> {
-    const { baseDatos, auditoria, reloj, registro } = this.dependencias;
+  async quitar(actor: ActorDeImagen, ip: string | null): Promise<void> {
+    const { baseDatos, auditoria, reloj } = this.dependencias;
     const definicion = this.definicion;
-    const actor = actorDeSesion(sesion);
-    const bloqueo = { id: actor.id, versionToken: actor.versionToken };
-    const opciones = { registro, ip };
 
     const anterior = await baseDatos.conAcademia(actor.academiaId, async (tx) => {
-      await bloquearActorVigente(tx, bloqueo, opciones);
+      await actor.comprobarAlEscribir(tx);
       const previa = await this.bloquearFila(tx);
       if (previa.clave === null) return null;
       await definicion.vaciar(tx, reloj.ahora(), actor.id);
       await auditoria.registrarEnAcademia(tx, {
-        actorTipo: 'USUARIO',
+        actorTipo: actor.tipo,
         actorId: actor.id,
         accion: definicion.accionQuitada,
         entidad: definicion.entidad,
@@ -231,33 +294,6 @@ export class ImagenDeAcademia {
   /** La fila de la academia con `FOR UPDATE`; sin fila, como una academia sin imagen. */
   private async bloquearFila(tx: TransaccionAcademia): Promise<FilaDeImagen> {
     return (await this.definicion.bloquear(tx)) ?? { clave: null, ancho: null, alto: null, sha256: null };
-  }
-
-  /**
-   * La comprobación previa de quien pide (criterio 5 d de 022a): una lectura sin bloqueos de su fila (el middleware ya la leyó al empezar la petición; aquí se repite justo antes de recodificar y guardar
-   * un archivo). La escritura vuelve a comprobarlo con bloqueo dentro de la transacción. Con el mismo 401 y el mismo aviso de `bloquearActorVigente`.
-   */
-  private async comprobarActorVigente(
-    tx: TransaccionAcademia,
-    actor: { id: string; versionToken: number },
-    ip: string | null,
-  ): Promise<void> {
-    const filas = await tx.cliente.$queryRaw<{ estado: string; version_token: number; debe_cambiar_clave: boolean }[]>`
-      SELECT estado::text AS estado, version_token, debe_cambiar_clave
-        FROM usuarios WHERE academia_id = ${tx.academiaId}::uuid AND id = ${actor.id}::uuid`;
-    const fila = filas[0];
-    if (
-      !fila ||
-      fila.estado !== 'ACTIVO' ||
-      Number(fila.version_token) !== actor.versionToken ||
-      fila.debe_cambiar_clave
-    ) {
-      this.dependencias.registro.warn(
-        { usuarioId: actor.id, academiaId: tx.academiaId, ip },
-        'Escritura rechazada: quien pide ya no tiene una sesión vigente',
-      );
-      throw noAutenticado();
-    }
   }
 
   /** Borra un archivo después de confirmar (o tras un rechazo): un borrado que falla deja un aviso con la academia y el tipo del error, nunca la clave ni la ruta. */

@@ -1471,6 +1471,27 @@ Para probarla, con `npm run dev` encendido, sigue «Probar los colores de cada a
 
 Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/apariencia.spec.ts`, que siembra sus propias academias y deja la academia A sin colores al terminar.
 
+## Después de traer la historia 048b
+
+La 048b trae las imágenes de fondo de cada academia: una para escritorio y otra para celular. Las elige solo el Superadmin, en el diálogo **Apariencia** (ver «Probar las imágenes de fondo de cada academia»). Sin imágenes, la academia se ve como antes. Tiene **una migración nueva**, `20261231150000_fondos_academia`, que crea la tabla `fondos_academia` (una fila por academia y forma). **No cambia ni borra ninguna fila**: ninguna academia tiene imágenes al migrar. No hace falta `docker compose down -v`, y no se pierde nada. No hay paquetes ni variables nuevas en tu `.env`. Si todavía no tienes la 048a, sigue primero «Después de traer la historia 048a».
+
+Si ya tenías el proyecto, haz estos pasos una vez, en la carpeta del proyecto:
+
+```powershell
+git pull
+npm ci
+npm run db:preparar
+npm run dev
+```
+
+- `npm ci` vuelve a generar el cliente de Prisma, porque `schema.prisma` tiene la tabla nueva.
+- `npm run db:preparar` aplica la migración a las dos bases, la de desarrollo y la de pruebas, y revisa los privilegios del rol de la aplicación con la lista de `scripts/lib/rol-app.mjs`, que ya incluye la tabla nueva. Si prefieres solo las migraciones, `npm run db:migrar` y `npm run db:migrar:pruebas` las aplican, sin la semilla.
+- Si la migración dice «Falta el rol aquagestion_app», ejecuta `npm run db:crear` (o `npm run db:preparar`) y vuelve a intentarlo. Está explicado en «Problemas frecuentes».
+
+Para probarla, con `npm run dev` encendido, sigue «Probar las imágenes de fondo de cada academia».
+
+Las pruebas automáticas de esta historia corren con `npm test` (necesita PostgreSQL) y con `npm run test:unit`. El E2E (`npm run e2e`) incluye `e2e/pruebas/apariencia.spec.ts`, que también prueba las imágenes; siembra sus propias academias y deja la academia A sin colores ni imágenes al terminar.
+
 ## Entrar a la plataforma y crear una academia de prueba
 
 Con la historia 001, la plataforma de academias está en **http://localhost:5173/plataforma/ingresar**. La usa el
@@ -2243,9 +2264,46 @@ Desde la 048a, el Superadmin elige dos colores para cada academia: el de los bot
 
 - Una academia **suspendida** no muestra el botón **Apariencia**: reactívala para cambiar sus colores.
 - El administrador y el resto del personal no eligen colores ni los ven en **Configuración**: solo los elige el Superadmin.
-- Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso, que siguen como antes. Las imágenes de fondo llegan con la 048b.
+- Los colores no cambian el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso, que siguen como antes. Las imágenes de fondo se eligen aparte, en el mismo diálogo (ver «Probar las imágenes de fondo de cada academia»).
 
 Esta sección no se ha probado todavía en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática cubre estos pasos (`e2e/pruebas/apariencia.spec.ts`). Si un paso o un texto no coincide con lo que ves, avísalo.
+
+## Probar las imágenes de fondo de cada academia
+
+Desde la 048b, el Superadmin pone a cada academia dos imágenes de fondo: una para escritorio (horizontal) y otra para celular (vertical). Se ven detrás de las páginas públicas de la academia (el ingreso, la inscripción y el seguimiento de una solicitud), con un velo que deja leer el texto. El panel y las pantallas de la plataforma no las usan. Con `npm run dev` encendido y los datos de ejemplo de `delfines`, pulsa **Cerrar sesión** entre un paso y otro cuando cambies de cuenta.
+
+Necesitas dos imágenes de prueba en JPG o PNG, de hasta 5 MB: una horizontal (por ejemplo, de 1920 × 1080) y una vertical (de 1080 × 1920). Usa imágenes inventadas, sin datos reales.
+
+**Elegir las imágenes, como Superadmin**
+
+1. Entra a **http://localhost:5173/plataforma/ingresar** con tu superadmin (ver «Entrar a la plataforma y crear una academia de prueba»). Llegas a **Academias**.
+2. En la fila de **Delfines**, pulsa **Apariencia**. Debajo de los colores aparecen dos secciones: **Fondo para escritorio** y **Fondo para celular**. Cada una dice **Sin imagen** mientras no tenga una.
+3. En **Fondo para escritorio**, pulsa **Elegir imagen** y elige la horizontal. Aparece una vista previa con el velo y una tarjeta de ejemplo. Pulsa **Guardar imagen**: aparece «Imagen guardada.».
+4. En **Fondo para celular**, elige la vertical y pulsa **Guardar imagen**. Con las dos guardadas ya no aparece «Se usará también en el celular.», porque ese aviso solo sale cuando hay una.
+5. Prueba los avisos. Si eliges un archivo que no es JPG ni PNG (un GIF o un PDF), aparece «Elige una imagen JPG o PNG.» y no se puede guardar. Si eliges una imagen vertical para escritorio, aparece «Esta imagen puede verse borrosa o muy recortada.»: es solo un aviso, y puedes guardarla igual. Pulsa **Descartar** para dejarla sin guardar.
+
+**Ver las imágenes en la academia**
+
+6. Abre **http://localhost:5173/a/delfines/ingresar** sin sesión: detrás de la tarjeta del ingreso se ve la imagen. Si la ventana es más ancha que alta, sale la de escritorio; si no, la de celular.
+7. Cambia la forma de la ventana del navegador (por ejemplo, con las herramientas de desarrollo y el modo de dispositivo móvil, en vertical): la imagen cambia sin recargar la página.
+8. Abre **http://localhost:5173/a/delfines/inscripcion** (no hace falta sesión): lleva la misma imagen, y el formulario va sobre un panel opaco del color de la página, así que el texto se lee.
+9. Entra como el administrador (`10000001`) en **http://localhost:5173/a/delfines/ingresar**. Su panel no lleva imagen de fondo: solo se ven los colores de la 048a.
+10. Abre **http://localhost:5173/a/tiburones/ingresar**: Tiburones no tiene imágenes, así que se ve el fondo liso de siempre.
+
+**Quitar**
+
+11. Como Superadmin, pulsa **Apariencia** en la fila de **Delfines**, pulsa **Quitar** en la sección de escritorio y luego **Sí, quitar**. Aparece «Imagen quitada.». Si pulsas **No, dejarla**, no se quita nada.
+12. En la sección de celular aparece ahora «Se usará también en el escritorio.». Abre otra vez **http://localhost:5173/a/delfines/ingresar** en la ventana horizontal: se ve la de celular.
+13. En la sección de celular pulsa **Quitar** y luego **Sí, quitar**. Abre **http://localhost:5173/a/delfines/ingresar** de nuevo: Delfines vuelve a verse con el fondo liso.
+
+**Lo que no cambia**
+
+- Una academia **suspendida** no muestra el botón **Apariencia**, y su página pública no muestra la imagen: reactívala para cambiarla.
+- El administrador y el resto del personal no suben imágenes ni las ven en **Configuración**: solo las elige el Superadmin.
+- Las imágenes no salen en el PDF del cierre de caja, los reportes, los Excel, los correos ni el ticket impreso.
+- Las imágenes se guardan aparte de los colores: **Restablecer** y **Guardar colores** no las tocan.
+
+Esta sección no se ha probado todavía en la PC del responsable (Windows con Docker). Los textos son los que muestra el código de la pantalla, y la suite automática cubre lo principal de estos pasos (`e2e/pruebas/apariencia.spec.ts`). Si un paso o un texto no coincide con lo que ves, avísalo.
 
 ## Probar la foto desde el panel
 
