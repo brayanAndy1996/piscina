@@ -6,7 +6,8 @@
  * La tabla «Catálogo» de la spec: operación, nombre en pantalla, tipo y si se ve el motivo. Actualizada por la 036b (criterios 24 y 28): suma sus dos
  * operaciones nuevas, `AUDITORIA_DESCARGADA` y `DATOS_ANTERIORES_CONSULTADOS`. Actualizada por la 048a (spec 048-apariencia-academia, criterio 20): suma
  * `COLORES_DE_ACADEMIA_CAMBIADOS`, del tipo Configuración. No se quitó ni se cambió nada más. Actualizada por la 048b (criterio 28): suma
- * `FONDO_DE_ACADEMIA_ACTUALIZADO` y `FONDO_DE_ACADEMIA_QUITADO`, del tipo Configuración. No se quitó ni se cambió nada más.
+ * `FONDO_DE_ACADEMIA_ACTUALIZADO` y `FONDO_DE_ACADEMIA_QUITADO`, del tipo Configuración. No se quitó ni se cambió nada más. Actualizada por la 049 (spec 049-limite-alumnos, criterio 25):
+ * suma `LIMITE_DE_ALUMNOS_CAMBIADO`, del tipo Configuración. No se quitó ni se cambió nada más.
  */
 export type MotivoDelCatalogo = 'SI' | 'PANTALLA' | 'NO' | '-';
 export interface Operacion {
@@ -108,6 +109,7 @@ export const OPERACIONES: readonly Operacion[] = [
     ['COLORES_DE_ACADEMIA_CAMBIADOS', 'Cambió los colores de la academia'],
     ['FONDO_DE_ACADEMIA_ACTUALIZADO', 'Cambió la imagen de fondo'],
     ['FONDO_DE_ACADEMIA_QUITADO', 'Quitó la imagen de fondo'],
+    ['LIMITE_DE_ALUMNOS_CAMBIADO', 'Cambió el límite de alumnos'],
   ]),
   ...de('Usuarios y contraseñas', [
     ['USUARIO_CREADO', 'Creó una cuenta'],

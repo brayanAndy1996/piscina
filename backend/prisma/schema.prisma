@@ -101,6 +101,7 @@ model Academia {
   qrYape                  QrYapeAcademia?
   apariencia              AparienciaAcademia?
   fondos                  FondoAcademia[]
+  limiteDeAlumnos         LimiteAlumnos?
   cambiosDatosAlumno      CambioDatosAlumno[]
   cuposPorHora            CupoPorHora[]
   bloqueosCuenta          BloqueoCuenta[]
@@ -1463,6 +1464,19 @@ model FondoAcademia {
 
   @@id([academiaId, forma])
   @@map("fondos_academia")
+}
+
+/// El límite de alumnos que el Superadmin pone a cada academia (spec 049, D-44.10): una fila por academia como mucho. Sin fila o con `limite` nulo, sin límite.
+/// De 1 a 100 000 (CHECK en la base). El rol de la API no borra filas y solo actualiza `limite` y `actualizado_en`.
+model LimiteAlumnos {
+  academiaId    String   @id @map("academia_id") @db.Uuid
+  limite        Int?
+  creadoEn      DateTime @default(now()) @map("creado_en") @db.Timestamptz(3)
+  actualizadoEn DateTime @default(now()) @map("actualizado_en") @db.Timestamptz(3)
+
+  academia Academia @relation(fields: [academiaId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("limites_alumnos")
 }
 
 /// El logo vigente de cada academia (spec 022, D-22, D-23): una fila por academia como mucho. Una fila con `clave` nula es una academia sin logo.

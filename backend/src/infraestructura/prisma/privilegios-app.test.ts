@@ -38,6 +38,7 @@
 // Actualizada por la 036b (spec 036-auditoria-avanzada, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma el SELECT de `cambios_datos_alumno.valores_antes_visibles` y `valores_despues_visibles` (columnas calculadas sin datos de salud; las originales siguen sin lectura). No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): la lista exacta suma `apariencias_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): la lista exacta suma `fondos_academia` (SELECT, INSERT y UPDATE de la tabla entera, columna null, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 5 d; D-47): la lista exacta suma `limites_alumnos` (SELECT e INSERT de la tabla, y UPDATE solo de `limite` y `actualizado_en`; sin DELETE). No se quitó ni se cambió nada más.
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -363,6 +364,11 @@ const LISTA_DEL_CRITERIO_2: PrivilegioApp[] = [
   efectivo('fondos_academia', null, 'SELECT'),
   efectivo('fondos_academia', null, 'INSERT'),
   efectivo('fondos_academia', null, 'UPDATE'),
+  // Historia 049, criterio 5 d: `limites_alumnos` (una fila por academia; SELECT, INSERT y UPDATE solo de `limite` y `actualizado_en`, sin DELETE).
+  efectivo('limites_alumnos', null, 'SELECT'),
+  efectivo('limites_alumnos', null, 'INSERT'),
+  efectivo('limites_alumnos', 'limite', 'UPDATE'),
+  efectivo('limites_alumnos', 'actualizado_en', 'UPDATE'),
 ];
 
 async function cargarDeLaApi(): Promise<Modulo> {

@@ -44,6 +44,7 @@ const servidor = servidorDePruebas();
 // Actualizada por la 043b (spec 043-pagos-pendientes, criterio 22 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 26/12/2026): suma `permisos_sin_pago` y `asistencias_sin_pago`. No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): suma `apariencias_academia`. No se quitó ni se cambió nada más.
 // Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): suma `fondos_academia`. No se quitó ni se cambió nada más.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 5 d; D-47): suma `limites_alumnos`. No se quitó ni se cambió nada más.
 const TABLAS_DESPUES_DE_MIGRAR = [
   '_prisma_migrations',
   'academias',
@@ -101,6 +102,8 @@ const TABLAS_DESPUES_DE_MIGRAR = [
   'apariencias_academia',
   // Historia 048b, criterio 21.
   'fondos_academia',
+  // Historia 049, criterio 5 d.
+  'limites_alumnos',
 ].sort();
 const creadas = [];
 const almacenes = [];

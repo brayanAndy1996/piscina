@@ -166,6 +166,7 @@ const OFERTA = {
   mes: '2026-11',
   hoy: '2026-11-20',
   mesEnCurso: { mes: '2026-11', enLinea: true, aviso: null },
+  recibeInscripciones: true,
   planes: [PLAN],
   horas: [
     { diaSemana: 1, horaInicio: '17:00', cuposRestantes: 5, mesesSinCupo: [] },

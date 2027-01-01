@@ -2,6 +2,7 @@
 // Actualizada por la 038b (spec 038-cupo-por-hora, criterios 24; D-43 punto 9, aprobada por Bryan el 22/12/2026): el formulario público trae `horas` en vez de `clases`; una hora llena o apartada sale con 0.
 // Actualizada por la 038c (spec 038-cupo-por-hora, criterio 44; D-43 punto 5, aprobada por Bryan el 22/12/2026): los planes no dependen del mes pedido (todos los vigentes y programados hoy, con sus `meses`); con un `mes` que no es de inscripción solo `horas` queda vacío.
 // Actualizada por la 039c (spec 039-cobro, criterios 28, 30 y 41; D-43 puntos 6 y 7, aprobada por Bryan el 23/12/2026): no hay ventana ni aperturas; los meses elegibles van de M a M+12 y `MES_CAMBIO` queda para lo que está fuera.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 17; D-47): el formulario suma `recibeInscripciones`. No se quitó ni se cambió nada más.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { en } from '../../utilidades/escenario-asistencia';
 import { type AppCarnet, crearAppCarnet } from '../../utilidades/escenario-carnet';
@@ -34,7 +35,16 @@ import { contarAuditoria } from '../../utilidades/usuarios';
 // `SOLICITUD_INVALIDA` con el campo `mes`; los demás parámetros se ignoran. Ejemplo (27/11/2026, N = 5): c (sábado 10:00, aforo 20) con 16 titulares, 2 de ellos ya renovaron diciembre en c y un cliente con una reserva de 24 horas de diciembre en c: `?mes=2026-12`
 // muestra c con 3 (`20 − 3 − 14`) y sin `mes`, con 4 (`20 − 16`). Una hora con los lugares libres de diciembre todos apartados sale con 0 con `?mes=2026-12`. No escribe, no bloquea y no audita.
 
-const CLAVES_DE_LA_RESPUESTA = ['academia', 'consentimientos', 'horas', 'hoy', 'mes', 'mesEnCurso', 'planes'];
+const CLAVES_DE_LA_RESPUESTA = [
+  'academia',
+  'consentimientos',
+  'horas',
+  'hoy',
+  'mes',
+  'mesEnCurso',
+  'planes',
+  'recibeInscripciones',
+];
 
 describe('GET …/inscripcion con ?mes= (criterio 2)', () => {
   let ctx: AppCarnet;

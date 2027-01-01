@@ -12,6 +12,7 @@ const CLAVE_SESION = ['plataforma', 'sesion'] as const;
 const CLAVE_ACADEMIAS = ['plataforma', 'academias'] as const;
 const claveAdministradores = (academiaId: string) => ['plataforma', 'administradores', academiaId] as const;
 const claveApariencia = (academiaId: string) => ['plataforma', 'apariencia', academiaId] as const;
+const claveLimite = (academiaId: string) => ['plataforma', 'limite-alumnos', academiaId] as const;
 
 /** Sesión del superadmin: un 401 es una respuesta esperada (no hay sesión), no hay que reintentar. */
 export function useSesionPlataforma() {
@@ -132,6 +133,28 @@ export function useQuitarFondo(academiaId: string, forma: FormaDeFondo) {
   return useMutation({
     mutationFn: () => api.quitarFondo(academiaId, forma),
     onSuccess: () => fijar(null),
+  });
+}
+
+/** El límite y el consumo de una academia: una consulta por academia, así un fallo no afecta a las demás (049, criterio 24). */
+export function useLimiteDeAlumnos(academiaId: string) {
+  return useQuery({
+    queryKey: claveLimite(academiaId),
+    queryFn: () => api.obtenerLimiteDeAlumnos(academiaId),
+    retry: false,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+  });
+}
+
+export function useCambiarLimiteDeAlumnos(academiaId: string) {
+  const cliente = useQueryClient();
+  return useMutation({
+    mutationFn: (datos: Parameters<typeof api.cambiarLimiteDeAlumnos>[1]) =>
+      api.cambiarLimiteDeAlumnos(academiaId, datos),
+    onSuccess: (datos) => {
+      cliente.setQueryData(claveLimite(academiaId), datos);
+    },
   });
 }
 

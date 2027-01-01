@@ -660,6 +660,9 @@ const OPERACIONES: Readonly<Record<string, Operacion>> = {
     OCULTOS_DE_FONDO,
   ),
   FONDO_DE_ACADEMIA_QUITADO: op('Quitó la imagen de fondo', 'CONFIGURACION', '-', DATOS_DE_FONDO, OCULTOS_DE_FONDO),
+  LIMITE_DE_ALUMNOS_CAMBIADO: op('Cambió el límite de alumnos', 'CONFIGURACION', '-', [
+    campo('limite', 'Límite de alumnos', entero, { vacio: 'Sin límite' }),
+  ]),
 
   // --- Usuarios y contraseñas ---
   USUARIO_CREADO: op(

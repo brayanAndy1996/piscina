@@ -39,6 +39,7 @@ import {
 
 // Unión de la 047b con la 048a (31/12/2026): cada una sumó una operación, así que quedan 77 muestras y 79 operaciones. No se quitó ni se cambió nada más.
 // Unión de la 047b con la 048b (31/12/2026): la 048b sumó otra, así que quedan 79 muestras y 81 operaciones. No se quitó ni se cambió nada más.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 25; D-47): suma la muestra de `LIMITE_DE_ALUMNOS_CAMBIADO` (el límite antes y después, «Sin límite» si es nulo) y quedan 80 muestras y 82 operaciones. No se quitó ni se cambió nada más.
 
 const PERSONAL = /^Rosa Alvarez$/;
 const FECHA_HECHO = '2027-03-08T15:00:00.000Z';
@@ -1187,6 +1188,18 @@ const MUESTRAS: Muestra[] = [
     };
   }),
 
+  // 049, criterio 25: lo que guarda el cambio del límite que hace el Superadmin.
+  {
+    accion: 'LIMITE_DE_ALUMNOS_CAMBIADO',
+    registro: (m) => ({
+      entidad: 'limite_alumnos',
+      entidadId: m.A.id,
+      antes: { limite: 150 },
+      despues: { limite: null },
+    }),
+    datos: [cambio(/l[ií]mite/i, '150', 'Sin límite')],
+  },
+
   // --- Usuarios y contraseñas ---
   {
     accion: 'USUARIO_CREADO',
@@ -1303,8 +1316,8 @@ it('la tabla de muestras cubre cada operación del catálogo una vez (no pasa en
   expect([...MUESTRAS.map((m) => m.accion), ...COMPROBADAS_CON_LA_API].sort()).toEqual(
     OPERACIONES.map((o) => o.accion).sort(),
   );
-  expect(MUESTRAS).toHaveLength(79);
-  expect(OPERACIONES).toHaveLength(81);
+  expect(MUESTRAS).toHaveLength(80);
+  expect(OPERACIONES).toHaveLength(82);
 });
 
 describe('criterios 11 y 13: cada operación del catálogo, en palabras', () => {

@@ -910,6 +910,51 @@ describe('diálogo «Renovar»: efectivo (criterio 20)', () => {
   });
 });
 
+describe('renovar desde «Acciones» de la lista de alumnos (049, criterio 20)', () => {
+  it('vuelve a pedir el consumo: la cifra y el aviso quedan al día', async () => {
+    let activos = 135;
+    const fila = {
+      id: ID_ALUMNO,
+      nombres: 'Lucía Fernanda',
+      apellidos: 'Prado Quispe',
+      estado: 'ALUMNO_VENCIDO',
+      nivel: 'INTERMEDIO',
+      mensualidad: null,
+      tieneFoto: true,
+      pagoPendiente: false,
+    };
+    const api = servidor({
+      extra: {
+        'POST /api/alumnos/lista': () => ({
+          estado: 200,
+          cuerpo: { mes: '2026-11', pagina: 1, porPagina: 50, total: 1, clase: null, alumnos: [fila] },
+        }),
+        'GET /api/limite-alumnos': () => ({
+          estado: 200,
+          cuerpo: { limite: 150, activos, aviso: activos >= 135 ? 'CERCA' : 'NINGUNO' },
+        }),
+        [RUTA_EFECTIVO]: () => {
+          activos = 136;
+          return { estado: 201, cuerpo: respuestaRenovacion() };
+        },
+      },
+    });
+    mostrar('/panel/alumnos');
+    expect(await screen.findByText('135 de 150 alumnos activos')).toBeInTheDocument();
+    const usuario = userEvent.setup();
+    await usuario.click(await screen.findByRole('button', { name: 'Acciones de Lucía Fernanda Prado Quispe' }));
+    await usuario.click(screen.getByRole('menuitem', { name: 'Renovar' }));
+    const dialogo = await screen.findByRole('dialog', { name: 'Renovar la mensualidad' });
+    await esperarCotizacion(dialogo);
+    const cobrar = await within(dialogo).findByRole('button', { name: 'Cobrar S/ 120.00' });
+    await waitFor(() => expect(cobrar).toBeEnabled());
+    await usuario.click(cobrar);
+    await screen.findByRole('dialog', { name: 'Renovación registrada' });
+    expect(await screen.findByText('136 de 150 alumnos activos')).toBeInTheDocument();
+    expect(llamadas(api, 'GET /api/limite-alumnos')).toHaveLength(2);
+  });
+});
+
 describe('diálogo «Renovar»: Yape o transferencia (criterio 20)', () => {
   async function elegirMetodo(metodo: 'YAPE' | 'TRANSFERENCIA' = 'YAPE') {
     const resultado = await abrirDialogo();

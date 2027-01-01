@@ -51,12 +51,15 @@ const ADMIN_BLOQUEADO = {
 };
 
 const RUTA_ADMINS = `/api/plataforma/academias/${ID_ACTIVA}/administradores`;
+/** Spec 049, criterio 24: cada academia activa de la lista pide su consumo; la suspendida, no. */
+const GET_LIMITE = `GET /api/plataforma/academias/${ID_ACTIVA}/limite-alumnos`;
 
 function conPlataforma(extra: Record<string, Manejador> = {}) {
   return simularApi({
     'GET /api/plataforma/sesion': () => ({ estado: 200, cuerpo: { superadmin: SUPERADMIN } }),
     'GET /api/plataforma/academias': () => ({ estado: 200, cuerpo: { academias: [ACTIVA, SUSPENDIDA] } }),
     [`GET ${RUTA_ADMINS}`]: () => ({ estado: 200, cuerpo: { administradores: [ADMIN, ADMIN_BLOQUEADO] } }),
+    [GET_LIMITE]: () => ({ estado: 200, cuerpo: { limite: 150, activos: 120 } }),
     [`POST ${RUTA_ADMINS}/${ID_ADMIN}/restablecer-clave`]: () => ({ estado: 200, cuerpo: { administrador: ADMIN } }),
     'DELETE /api/plataforma/sesion': () => ({ estado: 204 }),
     ...extra,
@@ -87,8 +90,8 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
     const api = conPlataforma();
     mostrar('/plataforma/academias');
     await screen.findByRole('heading', { level: 1, name: 'Academias' });
-    await screen.findByText('Club de Natación Tiburones');
-    expect(pedidas(api)).toEqual(['GET /api/plataforma/sesion', 'GET /api/plataforma/academias']);
+    await screen.findByText('120 de 150 alumnos activos');
+    expect(pedidas(api)).toEqual(['GET /api/plataforma/sesion', 'GET /api/plataforma/academias', GET_LIMITE]);
     sinRutasDeAcademia(api);
   });
 
@@ -164,11 +167,16 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
     await usuario.click(await screen.findByRole('button', { name: `Administradores de ${ACTIVA.nombre}` }));
     const lista = within(await screen.findByRole('dialog', { name: `Administradores de ${ACTIVA.nombre}` }));
     await lista.findByText('Quispe Mamani, Rosa');
-    expect(pedidas(api)).toEqual(['GET /api/plataforma/sesion', 'GET /api/plataforma/academias', `GET ${RUTA_ADMINS}`]);
+    expect(pedidas(api)).toEqual([
+      'GET /api/plataforma/sesion',
+      'GET /api/plataforma/academias',
+      GET_LIMITE,
+      `GET ${RUTA_ADMINS}`,
+    ]);
 
     await usuario.click(lista.getByRole('button', { name: 'Nuevo administrador' }));
     expect(await screen.findByRole('dialog', { name: `Nuevo administrador de ${ACTIVA.nombre}` })).toBeInTheDocument();
-    expect(pedidas(api)).toHaveLength(3);
+    expect(pedidas(api)).toHaveLength(4);
     await usuario.click(screen.getByRole('button', { name: 'Cancelar' }));
 
     await usuario.click(
@@ -203,6 +211,7 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
     expect(pedidas(api)).toEqual([
       'GET /api/plataforma/sesion',
       'GET /api/plataforma/academias',
+      GET_LIMITE,
       `GET ${RUTA_ADMINS}`,
       `POST ${RUTA_ADMINS}/${ID_ADMIN}/restablecer-clave`,
       `GET ${RUTA_ADMINS}`,
@@ -220,6 +229,7 @@ describe('Peticiones de la plataforma (criterio 148, D-29)', () => {
     expect(pedidas(api)).toEqual([
       'GET /api/plataforma/sesion',
       'GET /api/plataforma/academias',
+      GET_LIMITE,
       'DELETE /api/plataforma/sesion',
     ]);
     sinRutasDeAcademia(api);
@@ -302,11 +312,13 @@ describe('Lo que muestra la plataforma (criterios 145 a 147)', () => {
     expect(within(suspendida).queryByRole('button', { name: /^Suspender/ })).not.toBeInTheDocument();
   });
 
-  it('la lista no muestra ningún dato interno de las academias: solo nombre, nombre corto, estado, fechas y motivo', async () => {
+  it('la lista no muestra ningún dato interno de las academias: solo nombre, nombre corto, estado, fechas, motivo y el consumo', async () => {
     conPlataforma();
     mostrar('/plataforma/academias');
-    await screen.findByText('Club de Natación Tiburones');
-    expect(document.body.textContent).not.toMatch(/DNI|Quispe|Rosa|alumnos|caja|Yape/i);
+    await screen.findByText('120 de 150 alumnos activos');
+    // El conteo es lo único de sus alumnos que ve el Superadmin (049, criterio 19).
+    expect(document.body.textContent).not.toMatch(/DNI|Quispe|Rosa|caja|Yape/i);
+    expect(screen.getAllByText(/alumnos activos/)).toHaveLength(1);
   });
 
   it('el diálogo «Administradores» muestra cada administrador en su `li` con sus insignias de «Activo», «Inactivo» y «Bloqueado», su DNI y «Cargando administradores…» mientras carga', async () => {

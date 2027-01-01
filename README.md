@@ -1032,7 +1032,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** el PDF del carnet no cambia; lo cambia la 047 (criterio 5.4).
 - **Cómo probarlo en tu PC:** sigue «Enlaces de la academia» y «Probar el logo de la academia» en la guía local.
 
-**047 · Carnets: entrenador, carnet impreso y descarga de todos** está construida. La **047a** está unida a `main` (PR #95) y la **047b**, en PR (pendiente de unirse a `main`; la 047 se marca ✅ al unir la 047b). Cada entrega pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44 y D-45 (criterios 1 a 43 en [`spec.md`](specs/047-carnets/spec.md)). Trae:
+**047 · Carnets: entrenador, carnet impreso y descarga de todos** está construida. La **047a** está unida a `main` (PR #95) y la **047b** también ([#97](https://github.com/brayanAndy1996/piscina/pull/97)). Cada entrega pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44 y D-45 (criterios 1 a 43 en [`spec.md`](specs/047-carnets/spec.md)). Trae:
 
 - **Carnet del entrenador:** su foto y su carnet con el QR, en **Mi carnet** (desde su inicio, con **Ver mi carnet**). Recepción lo ve en la lista **Carnets de entrenadores**, y el entrenador cambia su propia foto sin aprobación.
 - **Carnet impreso:** una tarjeta vertical de 54 × 86 mm, con su frente y, si la academia tiene logo, su dorso. Sin logo, sale solo el frente. Ya no lleva «Datos al».
@@ -1042,7 +1042,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): la de las rondas 1 de la 047a y de la 047b.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 047a», «Probar el carnet del entrenador y el carnet impreso» y «Probar la descarga de todos los carnets» en la guía local.
 
-**048a · Colores por academia** está construida y unida a `main` ([#96](https://github.com/brayanAndy1996/piscina/pull/96); la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+**048a · Colores por academia** está construida y unida a `main` ([#96](https://github.com/brayanAndy1996/piscina/pull/96); la 048 quedó completa con la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la primera de las dos entregas de la 048 (D-44, puntos 6 y 7; D-45, puntos 2 y 13; D-46, punto 3; criterios 1 a 20 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
 
 - **Colores de cada academia:** el Superadmin elige, con el botón **Apariencia** de la lista de academias (solo en las activas), el color de los botones y el de los encabezados. Cada uno se escribe con el selector del navegador o con su código; vacío es «Por defecto». Hay vista previa, **Usar un tono más oscuro** y **Restablecer**, y **Guardar colores** guarda los dos a la vez.
 - **Solo colores que se leen:** el de los botones tiene que leerse con blanco y sobre el fondo de la página; el de los encabezados, con blanco. Si no se lee, la API responde 400 con el campo, y la pantalla dice «Con este color el texto no se lee. Elige uno más oscuro.».
@@ -1055,7 +1055,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): F1 y F2 de `rondas.md`.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048a» y «Probar los colores de cada academia» en la guía local.
 
-**048b · Imágenes de fondo por academia** está construida y en PR (desde la rama `claude/awesome-brahmagupta-502d7b`; la 048 se marca ✅ al unir la 048b). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la segunda entrega de la 048 (D-44, punto 7; criterios 21 a 40 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
+**048b · Imágenes de fondo por academia** está construida y unida a `main` ([#98](https://github.com/brayanAndy1996/piscina/pull/98)). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Es la segunda entrega de la 048 (D-44, punto 7; criterios 21 a 40 en [`spec.md`](specs/048-apariencia-academia/spec.md)). Trae:
 
 - **Dos imágenes por academia:** en el diálogo **Apariencia** de la lista de academias, el Superadmin sube una imagen para **escritorio** (horizontal) y otra para **celular** (vertical). Son JPG o PNG de hasta 5 MB; la API las guarda como JPEG de 1920 píxeles como mucho, sin metadatos y con lo transparente en blanco. Cada una se quita con confirmación, y si solo hay una, se usa en los dos casos.
 - **Dónde se ven:** detrás de las páginas públicas de la academia (ingreso, inscripción y seguimiento de la solicitud), con un velo que deja leer el texto y un panel opaco sobre la imagen. La web elige la de escritorio o la de celular según la forma de la pantalla. No aparecen en el panel ni en las pantallas del Superadmin, salvo la vista previa.
@@ -1067,6 +1067,20 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Lo que no trae:** las imágenes en el panel, en el PDF del cierre de caja, los reportes, los Excel, los correos y el ticket (D-45.2).
 - **Deuda** (en `specs/backlog.md`): R1-1 y R1-2 de `rondas.md`, y F1 de la 048a.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048b» y «Probar las imágenes de fondo de cada academia» en la guía local.
+
+**049 · Límite de alumnos por academia** está construido y pendiente de unir, desde la rama `claude/awesome-brahmagupta-502d7b` (la 049 se marca ✅ al unirla). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44, punto 10, y de D-45, puntos 5 a 9 (criterios 1 a 25 en [`spec.md`](specs/049-limite-alumnos/spec.md)). Trae:
+
+- **Un límite por academia:** solo el Superadmin lo pone, con el botón **Límite de alumnos** de la lista de academias: un número de 1 a 100 000, o vacío para no tener límite. Si lo baja por debajo de los alumnos activos, se guarda y no saca a nadie: solo no entran personas nuevas.
+- **Qué cuenta:** los alumnos activos, con una mensualidad pagada del mes en curso o del siguiente. Para el límite, además cuentan las inscripciones en curso (reservas vigentes y comprobantes en verificación) y los meses pagados posteriores al siguiente.
+- **Academia llena:** el formulario público y el envío desde recepción responden 409 `INSCRIPCIONES_CERRADAS`, sin cifras. El formulario dice que no se reciben inscripciones nuevas y muestra el teléfono de la academia. Nada de lo que ya está en marcha se bloquea: cobrar, subir el comprobante, aprobar o rechazar un pago, reintentar un pago rechazado y renovar a un alumno.
+- **Consumo para la academia:** el administrador y la secretaria ven «120 de 150 alumnos activos» en el inicio y en la lista de alumnos, con un aviso al 90 % («cerca del límite») o cuando la academia está completa. Es `GET /api/limite-alumnos`.
+- **Envíos a la vez:** los envíos de una academia con límite se deciden de uno en uno, con un bloqueo consultivo `limite-alumnos:` por academia. Dos envíos por el último lugar no pasan los dos, y los de otra academia no se esperan.
+- **Auditoría:** «Cambió el límite de alumnos», con el límite anterior y el nuevo, en la auditoría de la academia.
+- **Una migración nueva:** `20261231160000_limite_alumnos`, que crea la tabla `limites_alumnos`. Sin datos: ninguna academia tiene límite al migrar.
+- **Sin paquetes ni variables nuevas.**
+- **Lo que no trae:** avisos por correo o WhatsApp, lista de espera, cobrar o pedir la ampliación desde el sistema, y límites para entrenadores, usuarios, archivos o clases particulares.
+- **Deuda** (en `specs/backlog.md`): F1, F2 y F3 de `rondas.md`.
+- **Cómo probarla en tu PC:** sigue «Después de traer la historia 049» y «Probar el límite de alumnos de cada academia» en la guía local.
 
 ## Cómo levantarlo en Windows
 
@@ -1197,6 +1211,8 @@ Si ya tenías la historia 008a y traes la 008b, `git pull` y `npm run dev` basta
 - **Colores por academia (048a):** los colores que elige el Superadmin viajan en la página pública y en las respuestas de la sesión solo si hay algo elegido. La web los pone como variables en la raíz del documento (`frontend/src/lib/apariencia.ts`), y la API y la web comparten la regla de contraste (`packages/contratos/src/apariencia.ts`); la base solo valida el formato. Las reglas están en `docs/arquitectura.md`.
 
 - **Imágenes de fondo por academia (048b):** la API guarda hasta dos JPEG por academia (`fondos_academia`, uno por forma) y los sirve sin sesión en `/api/a/{nombreCorto}/fondo/{forma}`. La web los pone detrás de las páginas públicas (`frontend/src/componentes/FondoDeAcademia.tsx`), sobre un panel opaco. La suspensión y las subidas se coordinan con un bloqueo consultivo (`backend/src/modulos/academias/bloqueo-de-estado.ts`). Las reglas están en `docs/arquitectura.md`.
+
+- **Límite de alumnos (049):** el envío toma el bloqueo consultivo `limite-alumnos:` de la academia, solo si tiene límite y después del bloqueo del DNI. El conteo y la regla de «llena» están en `backend/src/modulos/limite-alumnos/` (`conteo.ts` y `bloqueo.ts`). El cobro, la aprobación y la renovación no lo toman, y `pagos/` y `mensualidades/` no cambian. Las reglas están en `docs/arquitectura.md`.
 
 ## Estructura
 

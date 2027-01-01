@@ -50,6 +50,7 @@
 // Actualizada por la 035a (spec 035-asistencia-entrenadores, criterio 1 y «Pruebas protegidas existentes que cambian», aprobada por Bryan el 27/12/2026): la lista exacta suma `qr_entrenadores` (SELECT, INSERT y UPDATE solo de `token`, `generado_en` y `clave_idempotencia`), `asistencias_entrenador` (SELECT, INSERT y UPDATE solo de las tres columnas de la anulación) y `faltas_entrenador` (SELECT e INSERT), sin DELETE. No se quitó ni se cambió nada más.
 // Actualizada por la 048a (spec 048-apariencia-academia, criterios 7, 9 y 20; D-48): la lista exacta suma `apariencias_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada más.
 // Actualizada por la 048b (spec 048-apariencia-academia, criterios 21 y 28; D-48): la lista exacta suma `fondos_academia` (SELECT, INSERT y UPDATE de la tabla entera, sin DELETE). No se quitó ni se cambió nada más.
+// Actualizada por la 049 (spec 049-limite-alumnos, criterio 5 d; D-47): la lista exacta suma `limites_alumnos` (SELECT e INSERT de la tabla, y UPDATE solo de `limite` y `actualizado_en`; sin DELETE). No se quitó ni se cambió nada más.
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -492,6 +493,11 @@ describe('criterio 102 (P-20): PRIVILEGIOS_APP y privilegiosDeMas en scripts/lib
       'fondos_academia|*|SELECT',
       'fondos_academia|*|INSERT',
       'fondos_academia|*|UPDATE',
+      // Historia 049, criterio 5 d: `limites_alumnos` (UPDATE solo de `limite` y `actualizado_en`, sin DELETE).
+      'limites_alumnos|*|SELECT',
+      'limites_alumnos|*|INSERT',
+      'limites_alumnos|limite|UPDATE',
+      'limites_alumnos|actualizado_en|UPDATE',
     ];
     expect([...PRIVILEGIOS_APP].map(clave).sort()).toEqual([...esperada].sort());
   });

@@ -11,6 +11,7 @@ import { useClavesAsistenciaDelMes } from '../asistencia/hooks';
 import { useClavesCaja } from '../caja/hooks';
 import { useClavesCarnet } from '../carnet/hooks';
 import { useClavesClases } from '../clases/hooks';
+import { useClavesConsumoDeAlumnos } from '../limite-alumnos/hooks';
 import { useClavesPagos } from '../pagos/hooks';
 import { useClavesClasesExtra } from '../recuperables/claves';
 import { useUsuario } from '../sesion/contexto';
@@ -134,8 +135,8 @@ export function useEstadoDeMensualidadDelAlumno(alumnoId: string, activo: boolea
 
 /**
  * Lo que cambia con una renovación: la oferta y la sección, el carnet (su matrícula), la asistencia del mes, la ocupación de las clases, la
- * caja (el efectivo entra) y la bandeja de pagos (un comprobante queda por verificar). Se vuelve a pedir pase lo que pase: un 409 significa
- * que lo que se veía ya no es lo que hay.
+ * caja (el efectivo entra), la bandeja de pagos (un comprobante queda por verificar) y el consumo del límite de alumnos (se renueva desde la
+ * lista de alumnos, que lo muestra). Se vuelve a pedir pase lo que pase: un 409 significa que lo que se veía ya no es lo que hay.
  */
 function useRefrescarTrasRenovar(alumnoId: string) {
   const cliente = useQueryClient();
@@ -146,8 +147,10 @@ function useRefrescarTrasRenovar(alumnoId: string) {
   const clavesCaja = useClavesCaja();
   const clavesPagos = useClavesPagos();
   const clavesExtras = useClavesClasesExtra();
+  const clavesConsumo = useClavesConsumoDeAlumnos();
   return () =>
     Promise.all([
+      cliente.invalidateQueries({ queryKey: clavesConsumo.actual }),
       cliente.invalidateQueries({ queryKey: claves.de(alumnoId) }),
       cliente.invalidateQueries({ queryKey: claves.listados }),
       cliente.invalidateQueries({ queryKey: clavesCarnet.de(alumnoId) }),

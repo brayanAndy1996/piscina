@@ -52,3 +52,13 @@ export function mensajeDeFondo(error: unknown): string {
   if (esErrorDeApi(error, 413)) return MENSAJE_FONDO_PESO;
   return mensajeDeApariencia(error);
 }
+
+/** Mensaje al ver o cambiar el límite de alumnos de una academia (049). */
+export function mensajeDeLimite(error: unknown): string {
+  if (esErrorDeApi(error, 403, 'ACADEMIA_SUSPENDIDA')) {
+    return 'La academia está suspendida. Reactívala para cambiar su límite.';
+  }
+  if (esErrorDeApi(error, 404, 'ACADEMIA_NO_ENCONTRADA')) return 'La academia no existe.';
+  if (esErrorDeApi(error, 400)) return 'Revisa el límite e inténtalo de nuevo.';
+  return mensajeGeneral(error);
+}

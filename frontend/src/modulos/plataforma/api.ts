@@ -1,4 +1,5 @@
 import {
+  type CambiarLimiteDeAlumnos,
   type ColoresDeAcademia,
   type CrearAcademia,
   type CrearAdministrador,
@@ -8,6 +9,7 @@ import {
   respuestaAcademiaSchema,
   respuestaAdministradorSchema,
   respuestaAparienciaSchema,
+  respuestaLimiteDeAlumnosSchema,
   respuestaListaAdministradoresSchema,
   respuestaListaAcademiasSchema,
   respuestaSesionPlataformaSchema,
@@ -85,4 +87,16 @@ export async function subirFondo(academiaId: string, forma: FormaDeFondo, archiv
 
 export async function quitarFondo(academiaId: string, forma: FormaDeFondo): Promise<void> {
   await enviarSinRespuesta('DELETE', rutaDeFondo(academiaId, forma));
+}
+
+/** El límite de alumnos de una academia y cuántos activos tiene (spec 049, criterios 1 y 19): lo único que se recibe. */
+const rutaDelLimite = (academiaId: string) =>
+  `/api/plataforma/academias/${encodeURIComponent(academiaId)}/limite-alumnos`;
+
+export async function obtenerLimiteDeAlumnos(academiaId: string) {
+  return (await pedirJson(rutaDelLimite(academiaId), respuestaLimiteDeAlumnosSchema)).datos;
+}
+
+export async function cambiarLimiteDeAlumnos(academiaId: string, datos: CambiarLimiteDeAlumnos) {
+  return (await enviarJson('PUT', rutaDelLimite(academiaId), datos, respuestaLimiteDeAlumnosSchema, [200])).datos;
 }

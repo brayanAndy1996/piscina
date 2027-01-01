@@ -1,4 +1,5 @@
 // spec: 008-carnet-qr (pruebas protegidas)
+// Actualizada por la 049 (spec 049-limite-alumnos; D-47): la comprobación de D-29 exceptúa exactamente `GET` y `PUT /api/plataforma/academias/:id/limite-alumnos` (el Superadmin pone el límite y ve solo el límite y los activos). No se quitó ni se cambió nada más.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { insertarAuditoria } from '../../utilidades/datos';
@@ -263,12 +264,20 @@ describe('permisos de las rutas del carnet (criterios 4, 6, 11, 13, 15 y 16)', (
     }
   });
 
-  it('D-29: el Superadmin no tiene estas rutas: ninguna ruta de plataforma menciona alumnos, carnets ni QR', () => {
+  it('D-29: el Superadmin no tiene estas rutas: ninguna ruta de plataforma menciona alumnos, carnets ni QR (salvo el límite de alumnos de D-47)', () => {
+    // Método y ruta completos: cualquier otra ruta, u otro método sobre esta misma, sigue haciendo fallar la prueba.
+    const aprobadasPorD47 = new Set([
+      'GET /api/plataforma/academias/:id/limite-alumnos',
+      'PUT /api/plataforma/academias/:id/limite-alumnos',
+    ]);
     const rutas = rutasRegistradas(ctx.app).map(([metodo, ruta]) => `${metodo} ${ruta}`);
 
-    expect(rutas.filter((ruta) => /^[A-Z]+ \/api\/plataforma/.test(ruta) && /alumno|carnet|qr/i.test(ruta))).toEqual(
-      [],
-    );
+    expect(
+      rutas.filter(
+        (ruta) =>
+          /^[A-Z]+ \/api\/plataforma/.test(ruta) && /alumno|carnet|qr/i.test(ruta) && !aprobadasPorD47.has(ruta),
+      ),
+    ).toEqual([]);
   });
 
   it('criterio 4: las rutas del carnet no reciben la academia ni ningún token en la dirección: sin :academiaId, :token, :qr ni :contenido', () => {

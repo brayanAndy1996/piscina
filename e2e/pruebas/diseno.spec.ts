@@ -2906,7 +2906,7 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
   });
 
   // -------------------------------------------------------------------------------------------------------------------------------------------------
-  // Plataforma: la lista de academias y sus seis diálogos, abiertos sin enviar.
+  // Plataforma: la lista de academias y sus siete diálogos, abiertos sin enviar.
   // -------------------------------------------------------------------------------------------------------------------------------------------------
 
   /** Espera a que el diálogo con ese nombre esté a la vista y haya terminado de cargar lo suyo. */
@@ -2968,6 +2968,17 @@ test.describe('021d: páginas públicas, ingreso, inscripción, seguimiento y pl
           .getByRole('button', { name: `Reactivar ${suspendida.nombre}`, exact: true })
           .click({ timeout: 8000 });
         await esperarElDialogo(page, `Reactivar ${suspendida.nombre}`);
+      },
+    },
+    {
+      nombre: 'límite de alumnos',
+      abrir: async (page) => {
+        await page
+          .getByRole('button', { name: `Límite de alumnos de ${nombreDeLaAcademia()}`, exact: true })
+          .click({ timeout: 8000 });
+        await esperarElDialogo(page, `Límite de alumnos de ${nombreDeLaAcademia()}`);
+        // El campo aparece cuando llega el valor actual: antes no hay nada que medir.
+        await expect(page.getByRole('dialog').getByLabel('Límite de alumnos activos')).toBeVisible({ timeout: 10_000 });
       },
     },
     { nombre: 'administradores', abrir: abrirAdministradores },

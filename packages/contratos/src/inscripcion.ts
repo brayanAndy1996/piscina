@@ -405,6 +405,8 @@ export const respuestaFormularioInscripcionSchema = z.strictObject({
   planes: z.array(planDeInscripcionSchema),
   horas: z.array(horaConCupoSchema),
   consentimientos: consentimientosVigentesSchema,
+  /** `false` si la academia llegó a su límite de alumnos (049, criterio 17): no entran personas nuevas. No lleva cifras. */
+  recibeInscripciones: z.boolean(),
 });
 export type RespuestaFormularioInscripcion = z.infer<typeof respuestaFormularioInscripcionSchema>;
 
