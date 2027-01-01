@@ -1068,7 +1068,7 @@ adversarial: una, sin fallas críticas ni altas. Trae:
 - **Deuda** (en `specs/backlog.md`): R1-1 y R1-2 de `rondas.md`, y F1 de la 048a.
 - **Cómo probarla en tu PC:** sigue «Después de traer la historia 048b» y «Probar las imágenes de fondo de cada academia» en la guía local.
 
-**049 · Límite de alumnos por academia** está construido y pendiente de unir, desde la rama `claude/awesome-brahmagupta-502d7b` (la 049 se marca ✅ al unirla). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44, punto 10, y de D-45, puntos 5 a 9 (criterios 1 a 25 en [`spec.md`](specs/049-limite-alumnos/spec.md)). Trae:
+**049 · Límite de alumnos por academia** está terminado y unido a `main` ✅ (PR #99). Pasó la ronda 1 del ataque adversarial, sin fallas críticas ni altas. Sale de D-44, punto 10, y de D-45, puntos 5 a 9 (criterios 1 a 25 en [`spec.md`](specs/049-limite-alumnos/spec.md)). Trae:
 
 - **Un límite por academia:** solo el Superadmin lo pone, con el botón **Límite de alumnos** de la lista de academias: un número de 1 a 100 000, o vacío para no tener límite. Si lo baja por debajo de los alumnos activos, se guarda y no saca a nadie: solo no entran personas nuevas.
 - **Qué cuenta:** los alumnos activos, con una mensualidad pagada del mes en curso o del siguiente. Para el límite, además cuentan las inscripciones en curso (reservas vigentes y comprobantes en verificación) y los meses pagados posteriores al siguiente.
