@@ -40,8 +40,7 @@ T14 a T16 pueden ir a la vez que T9 a T13 una vez terminada T8.
 ## Solo ruta crítica
 
 - [x] Pruebas escritas por test-writer y confirmadas en rojo
-- [ ] Pruebas en verde tras la implementación. Unitarias y E2E, en verde (15.931 y 718, sin fallas). Las pruebas protegidas
-      de integración las corre la CI del PR, y queda por confirmar antes de unir.
+- [x] Pruebas en verde tras la implementación: unitarias, E2E y la integración completa en la CI del PR #99.
 - [x] Ataque adversarial sin fallas críticas ni altas abiertas (como máximo 3 rondas, en `rondas.md`). Prioridades: envíos
       simultáneos e interbloqueos con cobro, aprobación y cancelación; un pago hecho que quede bloqueado; conteo entre
       academias; bordes de mes en Lima; cifras que se filtren en `/api/a`
